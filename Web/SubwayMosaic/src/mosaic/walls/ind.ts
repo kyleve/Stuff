@@ -6,6 +6,7 @@ import { hospital, hospitalEdge } from './hospital.ts';
 import { trackOpening } from './trackside.ts';
 import { pennConduit, pennNumbers, tubeRail } from './penn.ts';
 import { repeatCaption } from './eighth-marker.ts';
+import type { Step } from './band.ts';
 import { indWalls, type IndWall } from './ind-catalog.ts';
 
 // A rail can extend the crop above the stripe. Measure the colored
@@ -25,12 +26,14 @@ export function indArea(id: IndWall, subject: WallSubject): View {
     const margin = sides * pitch;
     const stripe = bandBounds(id, sign.y);
     const rail = 'fixture' in wall ? wall.fixture.height : 0;
-    const y = Math.min(stripe.top, sign.y - (rail + pitch));
+    const rise = wall.step?.direction === 'up' ? pitch : 0;
+    const y = Math.min(stripe.top - rise, sign.y - (rail + pitch));
     const wallEnd = bounds.x + bounds.width;
     // Zero-margin exports must include the stripe and wall numbers
     // even when a single short caption replaces the name tablet.
     const minimum = 'badgeRow' in wall ? wall.badgeRow + 1 : id === 'elmhurstHospital' ? 3 : 0;
-    const bottom = Math.max(bounds.y + bounds.height, stripe.bottom, sign.y + minimum * pitch) + pitch;
+    const drop = wall.step?.direction === 'down' ? pitch : 0;
+    const bottom = Math.max(bounds.y + bounds.height, stripe.bottom + drop, sign.y + minimum * pitch) + pitch;
     const limit = Math.max(bottom, sign.y + sign.height + below * pitch);
     const right = id === 'elmhurstHospital' ? hospitalEdge(subject) + 15 * pitch : wallEnd;
     return { x: bounds.x - margin, y, width: right - bounds.x + margin * 2, height: limit - y };
@@ -55,23 +58,27 @@ function band(id: IndWall, { sign, crop, tile }: WallContext, y: number) {
     for (let row = 0; row < count; row++) course(y + border + row * h, h, fill);
 }
 
-// The two borders step down independently on the upper level at 145 St.
-// Between the steps the yellow field briefly grows to three courses.
-// https://commons.wikimedia.org/wiki/File:145th_Street_Station_001.jpg
-function steppedBand({ sign, crop, tile }: WallContext, top: number) {
-    const { pitch, edge, fill, bandSurface } = indWalls.upper145;
+// At 145 St the foot drops before the top. At 21 St the top
+// rises first. In both cases the gap briefly holds an extra course.
+function steppedBand(id: IndWall, { sign, crop, tile }: WallContext, top: number, step: Step) {
+    const { pitch, edge, fill, bandSurface, rows } = indWalls[id];
     const first = Math.floor((crop.x - sign.x) / pitch);
-    const corner = Math.round(sign.width / pitch) + 4;
+    const corner = Math.round(sign.width / pitch) + step.after;
+    const up = step.direction === 'up';
+    const change = up ? -1 : 1;
+    const head = corner + (up ? 0 : step.stagger);
+    const foot = corner + (up ? step.stagger : 0);
     for (let i = first; sign.x + i * pitch < crop.x + crop.width; i++) {
         const x = sign.x + i * pitch;
-        const upper = i < corner + 3 ? 0 : 1;
-        const lower = i < corner ? 2 : 3;
+        const upper = i < head ? 0 : change;
+        const lower = rows + (i < foot ? 0 : change);
         const put = (y: number, h: number, color: string) => tile(rectangle(x, top + y * pitch, pitch, h * pitch), color, 0, bandSurface);
         put(upper, .5, edge);
         put(lower + .5, .5, edge);
         for (let row = upper; row < lower; row++) put(row + .5, 1, fill);
     }
-    for (const [x, y] of [[corner, 2.5], [corner + 3, 0]]) {
+    const ends = up ? [[foot, rows], [head - .5, -1]] : [[foot, rows + .5], [head, 0]];
+    for (const [x, y] of ends) {
         tile(rectangle(sign.x + x * pitch, top + y * pitch, pitch / 2, pitch), edge, 0, bandSurface);
     }
 }
@@ -81,7 +88,7 @@ export function indWall(id: IndWall, context: WallContext) {
     const wall = indWalls[id];
     const { pitch, repeat } = wall;
     const { top } = bandBounds(id, sign.y);
-    if (id === 'upper145') steppedBand(context, top);
+    if (wall.step) steppedBand(id, context, top, wall.step);
     else band(id, context, top);
     if (repeat) repeatCaption(context, repeat);
     if (id === 'pennRed') pennConduit(context, top);

@@ -1,5 +1,14 @@
 import type { Design } from '../design.ts';
-import { study } from '../study.ts';
+import { study, subwayPhoto } from '../study.ts';
+import { ind } from './ind.ts';
+import type { IndWall } from '../walls/ind-catalog.ts';
+
+function caption(wall: IndWall, text: string, settings?: Partial<Design>) {
+    return ind(wall, text, {
+        tablet: 'indCrosstownCaption', wear: .21, gloss: .55, grout: '#8b847a',
+        colors: { field: '#101014', letter: '#eee9da' }, ...settings,
+    });
+}
 
 const nassau: Design = {
     style: 'ind', tablet: 'indTransferLeft', background: 'nassauLanding', palette: 2, wear: .27, gloss: .51,
@@ -17,6 +26,8 @@ const ramp: Design = {
 };
 
 export const crosstown = [
+    study('G22', 'Court Sq · Track wall', ['83', 'Court_Square_NYC_Subway_IND_Crosstown_Line_Tiles.jpg'], caption('courtTrack', 'COURT SQ'),
+        'The square between COURT and SQ carries no letter. The Q ends in a short white tail just below the curve.'),
     study('G22', 'Court Sq · 45 Avenue', ['8f', 'Court_Sq_Subway_td_(2019-04-11)_29_-_IND_Crosstown_Mezzanine.jpg'], avenue,
         'A green panel points right to 45th Avenue. The raised TH leaves one clear row between the letters and the rule.'),
     study('G22', 'Court Sq · 45 Road left', ['2a', 'Court_Sq_Subway_td_(2019-04-16)_16_-_IND_Crosstown_Mezzanine.jpg'], {
@@ -30,6 +41,10 @@ export const crosstown = [
     study('G22', 'Court Sq · Across the ramp', ['31', 'Court_Sq_Subway_td_(2019-04-16)_23_-_IND_Crosstown_Mezzanine,_IRT_Transfer.jpg'], {
         ...ramp, tablet: 'indStreetRight', background: 'courtRampAcross',
     }, 'At the left edge of the view from the escalator, the 45th Road arrow points right. On this wall each turn is two squares high.'),
+    study('G24', '21 St · Stepped band', ['d8', 'IND_Crosstown_21st_Street-Van_Alst_Tile_Caption.jpg'], caption('vanAlst', '21'),
+        'The black borders climb on opposite sides of the 21. Between them, three green squares fit where there were two.'),
+    study('G24', '21 St · Track wall', subwayPhoto(933), caption('vanAlstTrack', '21', { wear: .28 }),
+        'A view down the tracks in 1999 shows the same short caption repeating under a level stretch of tile.'),
     study('G24', '21 St · Street exit', ['41', 'IND_Crosstown_21st_Street-Van_Alst_Mosaic.jpg'], {
         ...nassau, tablet: 'indStreetLeft', text: '21ST ST.', background: 'vanAlstLanding',
         colors: { field: '#173a21', letter: '#eee5da' }, grout: '#9b927d',

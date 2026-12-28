@@ -6,6 +6,7 @@ import { ordinalKeys, type Design } from './design.ts';
 import { lowerExits } from './lower-level.ts';
 import { stairLine } from './ind-stairs.ts';
 import { indGlyph } from './ind.ts';
+import { crosstownInk } from './ind/crosstown-ink.ts';
 import { numberInk } from './ind-numbers.ts';
 
 // The black-and-white strip under the Lorimer tablet uses the same
@@ -25,8 +26,9 @@ export function captionLetters(text: string, keepSpace = false) {
 }
 
 export function captionInk(key: string, design: Pick<Design, 'tablet' | 'style'>) {
-    const numeral = numberInk(key, design.tablet);
-    if (numeral) return numeral;
+    const face = indFrame(design.tablet)?.captionFace;
+    const fired = (face === 'crosstown' ? crosstownInk(key) : undefined) ?? numberInk(key, face);
+    if (fired) return fired;
     const ind = design.style === 'ind';
     const ink: Polygon[] = [];
     function letter(ch: string, x: number, top: number, w: number, h: number) {
@@ -49,19 +51,36 @@ export function captionInk(key: string, design: Pick<Design, 'tablet' | 'style'>
 
 // Each half of the arrow belongs to one square, with the joint cutting
 // through the head or the feathers. Reflect both the order and the ink.
-function end(head: boolean, right: boolean) {
-    const halves: Polygon[] = head ? [
+function end(halves: Polygon[], side: 'left' | 'right') {
+    if (side === 'right') {
+        halves.reverse();
+        for (const piece of halves) for (const p of piece) p[0] = 1 - p[0];
+    }
+    return halves.map(piece => [piece]);
+}
+
+function arrowEnd(head: boolean): Polygon[] {
+    return head ? [
         [[.08, .47], [.99, .33], [.99, .67], [.08, .53]],
         [[.01, .33], [.24, .29], [.24, .42], [.99, .42], [.99, .58], [.24, .58], [.24, .71], [.01, .67]],
     ] : [
         [[.12, .31], [.99, .31], [.99, .69], [.12, .69], [.22, .5]],
         [[.01, .31], [.25, .31], [.32, .42], [.99, .42], [.99, .58], [.32, .58], [.25, .69], [.01, .69]],
     ];
-    if (right) {
-        halves.reverse();
-        for (const piece of halves) for (const p of piece) p[0] = 1 - p[0];
-    }
-    return halves.map(piece => [piece]);
+}
+
+// At India St and South Portland Av the tip ends just inside the
+// joint and a shallow scallop cuts into the broad end of the shaft.
+function crosstownEnd(head: boolean): Polygon[] {
+    return head ? [
+        [[.075, .452], [.99, .329], [.99, .671], [.075, .548]],
+        [[.01, .329], [.26, .295], [.296, .312], [.296, .394], [.328, .42],
+            [.99, .42], [.99, .58], [.328, .58], [.296, .606], [.296, .688], [.26, .705], [.01, .671]],
+    ] : [
+        [[.168, .33], [.99, .33], [.99, .67], [.168, .67], [.137, .612], [.172, .556],
+            [.18, .5], [.172, .444], [.137, .388]],
+        [[.01, .33], [.272, .33], [.335, .42], [.99, .42], [.99, .58], [.335, .58], [.272, .67], [.01, .67]],
+    ];
 }
 
 type Square = Polygon[] | { glass: string };
@@ -73,7 +92,9 @@ export function captionStrip(design: Design, grid: Size) {
 }
 
 export function captionSquares(design: Pick<Design, 'style' | 'tablet' | 'directions'>) {
-    const exit = indFrame(design.tablet)?.exit;
+    const frame = indFrame(design.tablet);
+    const exit = frame?.exit;
+    const cut = frame?.captionFace === 'crosstown' ? crosstownEnd : arrowEnd;
     const squares: Square[] = [];
     for (const { text, arrow } of design.directions ?? []) {
         if (squares.length) squares.push([]);
@@ -81,8 +102,8 @@ export function captionSquares(design: Pick<Design, 'style' | 'tablet' | 'direct
         // Each one keeps both its point and its notched tail.
         // https://www.nycsubway.org/perl/show?79615
         const double = exit === 'double' && arrow === 'both';
-        if (arrow !== 'none') squares.push(...end(arrow !== 'right', false));
-        if (double) squares.push(...end(false, true));
+        if (arrow !== 'none') squares.push(...end(cut(arrow !== 'right'), 'left'));
+        if (double) squares.push(...end(cut(false), 'right'));
         // Grand and Elmhurst Avenues leave a black square
         // between TH and AVE. The shorter numbered streets close that gap.
         const letters = captionLetters(text, exit === 'spaced').letters;
@@ -91,8 +112,8 @@ export function captionSquares(design: Pick<Design, 'style' | 'tablet' | 'direct
             const smallC = exit === 'smallC' && x === 1 && /^MC[A-Z]/.test(text);
             if (width) squares.push(exit === 'glass' ? { glass: key } : captionInk(smallC ? 'c' : key, design));
         }
-        if (double) squares.push(...end(false, false));
-        if (arrow !== 'none') squares.push(...end(arrow !== 'left', true));
+        if (double) squares.push(...end(cut(false), 'left'));
+        if (arrow !== 'none') squares.push(...end(cut(arrow !== 'left'), 'right'));
     }
     return squares;
 }

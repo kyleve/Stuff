@@ -1,32 +1,14 @@
-import type { Point, Polygon } from '../rendering/geometry.ts';
-import { indFrame } from './ind/frames.ts';
-import type { Tablet } from './design.ts';
-
-// Each side of a counter is one selectable stroke. Keep the old museum
-// figures on their own proportions, including the broader foot of the 1.
-// https://commons.wikimedia.org/wiki/File:For_Want_of_a_Nail_155.jpg
-function bowl(cy: number, rx: number, ry: number, hole: number, height = hole, cx = .5) {
-    const arc = (side: number, inside: boolean) => Array.from({ length: 19 }, (_, i): Point => {
-        const angle = Math.PI * i / 18;
-        return [cx + rx * (inside ? hole : 1) * Math.cos(angle), cy + side * ry * (inside ? height : 1) * Math.sin(angle)];
-    });
-    return [-1, 1].map(side => [...arc(side, false), ...arc(side, true).reverse()]);
-}
-
-function curve(a: Point, b: Point, c: Point, d: Point): Polygon {
-    return Array.from({ length: 21 }, (_, i): Point => {
-        const t = i / 20, u = 1 - t;
-        const at = (k: number) => u ** 3 * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t ** 3 * d[k];
-        return [at(0), at(1)];
-    });
-}
+import type { Polygon } from '../rendering/geometry.ts';
+import type { Frame } from './ind/frames.ts';
+import { bowl, curve } from './ind/print-curves.ts';
 
 // The older 168 tiles have a flared 1, a round shoulder on the 6 and
 // flattened counters. The 2 and 5 at 125 have clipped terminals.
 // https://commons.wikimedia.org/wiki/File:IND_Eighth_168th_Street_Tile_Caption.jpg
 // https://commons.wikimedia.org/wiki/File:125th_Street_Station_001.jpg
-export function numberInk(key: string, tablet?: Tablet): Polygon[] | undefined {
-    const numerals = indFrame(tablet)?.numerals;
+export function numberInk(key: string, numerals: Frame['captionFace']): Polygon[] | undefined {
+    // Keep the old museum figures on their own proportions, including the broader foot of the 1.
+    // https://commons.wikimedia.org/wiki/File:For_Want_of_a_Nail_155.jpg
     if (numerals === 'museum') {
         if (key === '1') return [[
             [.33, .205], [.395, .156], [.446, .065], [.593, .065], [.593, .86],
@@ -54,7 +36,7 @@ export function numberInk(key: string, tablet?: Tablet): Polygon[] | undefined {
             [[.063, .585], [.932, .585], [.932, .742], [.063, .742]],
         ];
     }
-    if (numerals !== 'eighth' && numerals !== 'penn') return;
+    if (numerals !== 'eighth' && numerals !== 'penn' && numerals !== 'crosstown') return;
     switch (key) {
         case '0': return bowl(.5, .42, .438, .56, .58);
         case '1': return [[

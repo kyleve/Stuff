@@ -1,25 +1,6 @@
-import { indSquare, passagePitch } from './geometry.ts';
-
-const commons = 'https://commons.wikimedia.org/wiki/File:';
-const black = '#17171a';
-const polishedBand = { bandSurface: 'glazed', tubeHeight: 3.35 } as const;
-
-// Count the solid courses separately from the two half-height edges.
-// Photographs show the glaze as installed, including later replacements.
-// https://www.nycsubway.org/wiki/IND_Station_Tile_Colors
-function band(title: string, file: string, fill: string, palette: number, options: {
-    rows?: number; edge?: string | null; pitch?: number; grid?: 'square' | 'halfRow' | 'longBrick';
-    sides?: number; below?: number; halfTiles?: boolean; repeat?: number;
-    glaze?: string; tubeHeight?: number; surface?: 'track'; bandSurface?: 'glazed';
-} & ({ gap?: number; beside?: never } | { beside: number; gap?: never }) = {}) {
-    const photo = file.startsWith('https:') ? file : commons + file;
-    const { edge = black, ...details } = options;
-    return {
-        title, photo, fill, palette, rows: 2, sides: 1, below: 0,
-        pitch: indSquare, grid: 'square' as const, ...details,
-        edge: edge ?? black, edgeHeight: edge === null ? 0 : .5,
-    };
-}
+import { passagePitch, indSquare } from './geometry.ts';
+import { band, polishedBand } from './band.ts';
+import { crosstownWalls } from './crosstown-catalog.ts';
 
 export const indWalls = {
     penn: band('34 St · Penn', '34_Street_IND_wall_vc.jpg', '#78282c', 3, { beside: 1.5, sides: 6 }),
@@ -56,6 +37,7 @@ export const indWalls = {
     }),
     upper145: band('145 St · Upper level', '145th_Street_Station_001.jpg', '#8c5b2f', 4, {
         ...polishedBand, sides: 11, edge: '#313236', glaze: '#b3b0a8', surface: 'track',
+        step: { direction: 'down', after: 4, stagger: 3 },
     }),
     harlem125: band('125 St · St Nicholas Av', '125th_Street_Station_001.jpg', '#303b2a', 2, {
         ...polishedBand, edge: '#232522', glaze: '#dbceb9', surface: 'track',
@@ -79,6 +61,8 @@ export const indWalls = {
     kingsbridge: band('Kingsbridge Rd', 'IND_Kingsbridge_Rd_11.JPG', '#303d84', 1, { edge: '#252442' }),
     bedfordPark: band('Bedford Park Blvd', 'Bedford_Pk_Blvd_IND_td_(2019-03-29)_16.jpg', '#226043', 2, { rows: 3, edge: '#174239' }),
     norwood: band('Norwood · 205 St', 'Norwood–205th_St_IND_td_(2019-03-29)_07.jpg', '#878b6b', 2, { edge: '#527c78' }),
+
+    ...crosstownWalls,
 
     // Queens Boulevard
     seventh: band('7 Av · 53 St', 'Seventh_Avenue_Mosaics-2.JPG', '#292642', 0, { rows: 3, tubeHeight: 3.2, halfTiles: true, sides: 6, below: 4 }),

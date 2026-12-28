@@ -20,7 +20,7 @@ interface Grid extends GlassField {
 export type Frame = {
     title: string;
     finish?: 'polished' | 'uniform' | 'convex';
-    numerals?: 'eighth' | 'museum' | 'penn';
+    captionFace?: 'eighth' | 'museum' | 'penn' | 'crosstown';
     exit?: 'double' | 'spaced' | 'smallC' | 'glass';
 } & (
     | { form: 'name'; face: NameFace; spacing?: Spacing; grid: Grid; paired?: 'avenue' }
@@ -36,10 +36,10 @@ export type Frame = {
 );
 
 const standard = { form: 'name', face: 'tablet', grid: { rows: 19, padding: 10, alignment: 'center' } } as const;
-const polished = { finish: 'polished', numerals: 'eighth' } as const;
+const polished = { finish: 'polished', captionFace: 'eighth' } as const;
 const eighth = { ...polished, form: 'name', face: 'eighth', grid: { rows: 19, padding: 12, alignment: 'left' } } as const;
-const penn = { form: 'penn', finish: 'convex', numerals: 'eighth' } as const;
-const passage = { form: 'passage', finish: 'convex', numerals: 'eighth' } as const;
+const penn = { form: 'penn', finish: 'convex', captionFace: 'eighth' } as const;
+const passage = { form: 'passage', finish: 'convex', captionFace: 'eighth' } as const;
 const lower = { ...polished, form: 'lower', face: 'eighth', spacing: 'lower' } as const;
 
 // The keys are serialized in links. Keep labels and rendering choices
@@ -65,7 +65,7 @@ const frames = {
     indPennRight: { ...passage, title: '33 St arrow right', shaft: 'below', arrow: 'right' },
     indHarlem: { ...eighth, title: 'Harlem wide spacing', face: 'harlem' },
     indConcourse: { ...standard, title: 'Concourse Line', face: 'concourse' },
-    indMuseum: { title: 'Museum, tile exit', form: 'museum', numerals: 'museum' },
+    indMuseum: { title: 'Museum, tile exit', form: 'museum', captionFace: 'museum' },
     indMuseumGlass: { title: 'Museum, glass exit', form: 'museum', exit: 'glass' },
     indSoldier: {
         title: 'White tile surround', form: 'name', face: 'concourse', spacing: 'soldier', finish: 'uniform', exit: 'smallC',
@@ -75,9 +75,10 @@ const frames = {
     indUnruled: { ...standard, title: 'Suffix without rule', face: 'unruled' },
     indOpen: { ...standard, title: 'Spaced exit words', exit: 'spaced' },
     indCaption: { title: 'Tile caption', form: 'squares' },
-    indNumber: { title: 'Eighth Avenue numerals', form: 'squares', numerals: 'eighth' },
-    indPennNumber: { title: 'Penn Station numerals', form: 'squares', numerals: 'penn' },
-    indMuseumNumber: { title: 'Museum numerals', form: 'squares', numerals: 'museum' },
+    indCrosstownCaption: { title: 'Crosstown caption', form: 'squares', captionFace: 'crosstown' },
+    indNumber: { title: 'Eighth Avenue numerals', form: 'squares', captionFace: 'eighth' },
+    indPennNumber: { title: 'Penn Station numerals', form: 'squares', captionFace: 'penn' },
+    indMuseumNumber: { title: 'Museum numerals', form: 'squares', captionFace: 'museum' },
     indInlay: { title: 'Inlaid band', form: 'band', row: 1 },
     indHigh: { title: 'Raised inlay', form: 'band', row: 2 },
     indLow: { title: 'Lowered inlay', form: 'band', row: 0 },
