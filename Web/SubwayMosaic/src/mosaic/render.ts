@@ -118,6 +118,9 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
     const source = backdrop?.reflection;
     const rail = relief && source?.target === 'rail' ? source : undefined;
     const rolled = source?.target === 'platform' && 'rolled' in source;
+    // The same slip looks smoother under diffuse light than
+    // under a bright bank of lamps reflected across the tracks.
+    const slipContrast = rolled ? .3 + .7 * clamp(Math.sqrt(1.75 * tube * gloss * source.rolled.power)) : 1;
     const glints = relief?.reflection;
     const platform = glints && source?.target === 'platform'
         ? platformGlint(mosaic, source, energy, glints) : undefined;
@@ -416,9 +419,9 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
                     // Fine runs in the slip stop at the round lip. Keep
                     // their spacing in wall coordinates, even on a close crop.
                     // https://commons.wikimedia.org/wiki/File:Fulton_Street_NYC_Subway_IND_8th_Avenue_Line_Tiles.jpg
-                    const run = noise(x * 2.94 + .09 * cloud, y * .193 + tile.tiltX);
-                    const grain = noise(x * 7.82, y * .474);
-                    face += tile.gloss * (1 - edge) * (21 * run + 12 * grain + 8 * cloud);
+                    const run = noise(x * 2.94 + tile.tiltY * 7 + .09 * cloud, y * .316 + tile.tiltX);
+                    const grain = noise(x * 7.82, y * 1.12 + tile.tiltX * 13);
+                    face += slipContrast * tile.gloss * (1 - edge) * (16 * run + 14 * grain + 10 * cloud + 7 * rough);
                     face += 9 * edge;
                 }
             }

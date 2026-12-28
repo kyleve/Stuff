@@ -149,7 +149,7 @@ export const fultonWalls = {
     fultonBrace: band('Fulton St · Wall bracket in 2025', 'Fulton_Street_Station_January_2025_001.jpg', '#645c6e', 0, {
         ...curved, edge: '#322f3e', glaze: '#e8dfd1', repeat: { columns: 21 },
         sides: 12.14, above: 5.67, below: 9.36,
-        base: { ...track(), draw: fultonPipes('brace') },
+        base: { ...track(-1.15), draw: fultonPipes('brace') },
         reflection: {
             target: 'platform', rolled: { course: -1.86, power: .026, heightScale: 1.61, span: { center: -2.13, radius: 2.1 } },
         },
