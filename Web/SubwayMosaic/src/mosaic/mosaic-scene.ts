@@ -60,8 +60,10 @@ const ceramic = `
     }
     outgoingLight = enamel * (1. - shadow) + shine * glaze;
     #ifdef USE_EMISSIVEMAP
-        // The red channel holds the reflected platform lamps. Keep
-        // them separate from the warm pool of light on the wall.
+        // A reflected panel replaces part of the view of the enamel.
+        // The lamp adds light. On lamp-only walls an R8 map reads
+        // zero in green, so all three cases share the same program.
+        outgoingLight = mix(outgoingLight, panelColor, emissiveColor.g * glaze);
         outgoingLight += reflectionTint * emissiveColor.r * glaze;
     #endif
     if (tubes.y > 0.) {
@@ -134,8 +136,9 @@ export function photographTiles(image: Painting, surface: TileRelief, design: De
         // Removing a material map changes the shader program. A
         // one-pixel black map keeps the warm program when a slider
         // hits zero or the next wall has no opposite platform.
-        const reflection = surface.reflection
-            ? new THREE.DataTexture(new Uint8Array(surface.reflection.buffer), width, height, THREE.RedFormat)
+        const lamps = surface.reflection;
+        const reflection = lamps
+            ? new THREE.DataTexture(new Uint8Array(lamps.data.buffer), width, height, lamps.panelColor ? THREE.RGFormat : THREE.RedFormat)
             : new THREE.DataTexture(new Uint8Array(1), 1, 1, THREE.RedFormat);
         for (const map of [face, relief, reflection]) {
             map.flipY = true;
@@ -168,7 +171,8 @@ export function photographTiles(image: Painting, surface: TileRelief, design: De
             shader.uniforms.fillRegion = { value: region(pools?.fill) };
             shader.uniforms.keyTint = { value: new THREE.Vector3(...(pools?.key.color ?? [0, 0, 0])) };
             shader.uniforms.fillTint = { value: new THREE.Vector3(...(pools?.fill.color ?? [0, 0, 0])) };
-            shader.uniforms.reflectionTint = { value: new THREE.Vector3(...(surface.reflectionTint ?? [.83, .94, 1.1])) };
+            shader.uniforms.reflectionTint = { value: new THREE.Vector3(...(lamps?.tint ?? [0, 0, 0])) };
+            shader.uniforms.panelColor = { value: new THREE.Vector3(...(lamps?.panelColor ?? [0, 0, 0])) };
             const mount = surface.fixture;
             const tubes = mount?.kind === 'tubes' ? mount : undefined;
             shader.uniforms.fixtureCenter = { value: mount?.center ?? 0 };
@@ -187,7 +191,7 @@ export function photographTiles(image: Painting, surface: TileRelief, design: De
             shader.fragmentShader = `
                 uniform bool station;
                 uniform vec4 tubes, keyRegion, fillRegion;
-                uniform vec3 keyTint, fillTint, reflectionTint, bandExtent;
+                uniform vec3 keyTint, fillTint, reflectionTint, panelColor, bandExtent;
                 uniform float wallAmbient;
                 uniform float pitch, wallTop, stripHeight, stripPower, fixtureCenter, lampPower, halfSeparation;
             ` + shader.fragmentShader.replace('#include <opaque_fragment>', ceramic);

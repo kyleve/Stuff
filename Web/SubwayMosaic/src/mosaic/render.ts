@@ -8,7 +8,7 @@ import { overheadShade, softenDistance, stripHeight, wallLighting } from './wall
 import { indSquare, plastered, seamless, smaltiPitch, wooden } from './walls/geometry.ts';
 import { limewash } from './walls/vault.ts';
 import { grain } from './walls/bench.ts';
-import { platformGlint } from './walls/platform-light.ts';
+import { platformGlint, reflectionMap } from './walls/platform-light.ts';
 import { bandLight, reflectedStrip } from './walls/band-light.ts';
 import { periodFinish } from './walls/period-finish.ts';
 import { noise } from '../rendering/noise.ts';
@@ -117,7 +117,7 @@ export function tileRelief(mosaic: Mosaic, view: View, width: number, height: nu
     const power = heightAbove ? overheadLevel(mosaic.design) / .35 : 0;
     const source = wall && power > 0 && mosaic.design.gloss !== 0 ? wallInfo(mosaic.design).reflection : undefined;
     const platform = source?.target === 'platform' ? source : undefined;
-    const reflection = platform ? new Uint8ClampedArray(width * height) : undefined;
+    const reflection = platform && reflectionMap(platform, width * height);
     return {
         data: new Uint8ClampedArray(width * height * 2),
         pitch: width / view.width,
@@ -127,7 +127,7 @@ export function tileRelief(mosaic: Mosaic, view: View, width: number, height: nu
         stripHeight: heightAbove ?? 0,
         // The wall and glass shaders were calibrated at 35% power.
         // Changing the preset must not rescale manually chosen levels.
-        stripPower: power, reflection, reflectionTint: platform?.tint,
+        stripPower: power, reflection,
         // A wide direction strip or an export crop can move the
         // center of the mounted light away from the image center.
         fixture: fixture && { ...fixture, center: fixture.center - view.x },
@@ -200,7 +200,7 @@ function paintTiles(
     const source = backdrop?.reflection;
     const rail = relief && source && 'course' in source ? source : undefined;
     const glints = relief?.reflection;
-    const platform = glints && source?.target === 'platform' ? platformGlint(mosaic, source, energy) : undefined;
+    const platform = glints && source?.target === 'platform' ? platformGlint(mosaic, source, energy, glints) : undefined;
     const strip = relief && reflectedStrip(mosaic, view, relief, energy);
     // A close fitting concentrates its reflected light in a few rows
     // of glass. At Penn the same glow spreads across the whole border.
@@ -344,11 +344,10 @@ function paintTiles(
                         (.16 + 1.83 * tile.gloss ** 2) * spot ** 3;
                 }
             }
-            if (platform && glints && !cast) {
+            if (platform && !cast) {
                 // Light from the far platform survives a shadow on
                 // the wall. Send it to the shader separately from the dye.
-                const hit = platform(tile, x, y, u, v, cloud, rough, glass);
-                glints[i] = 255 * hit * amount * (1 - .86 * edge);
+                platform(i, tile, x, y, u, v, cloud, rough, glass, amount * (1 - .86 * edge));
             } else if (polished && polish && glass) {
                 // A second reflection breaks across the upper part of the
                 // polished glass. Each square catches its own strip of it.

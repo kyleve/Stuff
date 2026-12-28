@@ -65,7 +65,9 @@ export interface PlatformLight {
     // Color of the reflected tube in linear RGB, independent of the room light.
     tint?: LightPool['color'];
     main: PlatformStrip;
-    second?: PlatformStrip;
+    // A second lamp shares the first one's tint. An opaque panel
+    // reflected beside it has its own linear RGB image instead.
+    second?: PlatformStrip & { panelColor?: LightPool['color'] };
 }
 
 // Physical lights that can enter the crop. Distances use the same

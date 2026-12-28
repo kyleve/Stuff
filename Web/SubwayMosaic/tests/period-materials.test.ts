@@ -6,6 +6,7 @@ import { svg } from '../src/mosaic/svg.ts';
 import { vintageExamples } from '../src/mosaic/vintage-stations.ts';
 import { backgrounds, wallInfo, type Background } from '../src/mosaic/walls/catalog.ts';
 import { softenDistance } from '../src/mosaic/walls/platform-depth.ts';
+import { platformGlint, reflectionMap } from '../src/mosaic/walls/platform-light.ts';
 import { initial, type Design } from '../src/mosaic/design.ts';
 
 const end = vintageExamples.find(s => s.design.background === 'westEnd')!.design;
@@ -137,12 +138,26 @@ void test('opposite platform reflections need a visible wall, light and glossy g
     const mosaic = compose(design);
     const view = framing(mosaic, true, 'wide');
     const lit = render(mosaic, view, 540, true, 186);
-    assert.ok(lit.relief.reflection?.some(value => value > 0));
+    assert.equal(lit.relief.reflection?.data.length, 540 * 186);
+    assert.ok(lit.relief.reflection.data.some(value => value > 0));
     assert.equal(tileRelief(mosaic, view, 540, 186, false).reflection, undefined);
     for (const change of [{ overhead: 0 }, { lighting: 'studio' }, { gloss: 0 }, { background: 'plain' }] as const) {
         const other = compose({ ...design, ...change });
         assert.equal(tileRelief(other, view, 540, 186).reflection, undefined);
     }
+});
+
+void test('a bright lamp and panel share the available reflection in proportion to their intensities', () => {
+    const mosaic = compose({ ...initial, gloss: 1 });
+    const light = {
+        target: 'platform', diffuserHeight: 1.32, main: { course: 0, power: 10 },
+        second: { course: 0, power: 30, panelColor: [.2, .8, 1] },
+    } as const;
+    const map = reflectionMap(light, 1);
+    const glint = platformGlint(mosaic, light, 1, map);
+    const tile = { ...mosaic.tiles[0], gloss: 1, tiltY: 0 };
+    glint(0, tile, 0, -mosaic.inset, 0, 0, 0, 0, false, 1);
+    assert.deepEqual([...map.data], [64, 191]);
 });
 
 void test('the outdoor sky has no fluorescent reflection or tile joints', () => {

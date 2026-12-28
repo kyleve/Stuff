@@ -596,14 +596,17 @@ export const crosstownWalls = {
             step: { direction: 'up', before: 4, stagger: 3 }, gap: 0,
         }),
         reflection: {
-            target: 'platform' as const, diffuserHeight: 1.96, polishedLetters: true,
-            main: { course: .29, power: .35, slope: .014, span: { center: 6, radius: 9.21 } },
-            second: { course: 1.81, power: 3.9, span: { center: -12.6, radius: 9 } },
+            target: 'platform' as const, diffuserHeight: 1.89,
+            main: { course: 1.56, power: 10.55, slope: .013, span: { center: -11.41, radius: 7.84 } },
+            second: {
+                course: -.343, power: 8.88, slope: .098, span: { center: 5.58, radius: 9.74 },
+                panelColor: [.422, .807, 1.04] as const,
+            },
         },
         illumination: {
             ambient: .555,
             key: { x: 0, y: 4.39, spreadX: 20, spreadY: 4.9, color: [.58, .62, .655] },
-            fill: { x: 4.9, y: -2.09, spreadX: 4.74, spreadY: .535, color: [.018, 1.23, 2.06] },
+            fill: { x: -8.9, y: -2.03, spreadX: 4.47, spreadY: 2.49, color: [.145, .185, .213] },
         } as const,
     },
     fultonPlain: {
