@@ -339,7 +339,7 @@ export function compose(design: Design, frame: ExportFrame = {}, includeWall = t
     if (strip) backing.push(groutBed(strip));
     const subject = {
         sign, bounds: bounds(tiles), text: design.text, line2: design.line2, badge: design.badge,
-        caption: tablet.caption && { squares: tablet.caption, field: colors.caption, ink: colors.print },
+        caption: tablet.caption && { ...tablet.caption, field: colors.caption, ink: colors.print },
     };
     const pattern = stationWall(design, subject);
     const fixture = mountFixture(design, width / 2, pattern.tubeMask);

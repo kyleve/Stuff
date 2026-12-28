@@ -426,11 +426,11 @@ void test('a long Chambers edit moves the post beside the name and leaves space 
     assert.equal(Math.floor(next / pitch), 42);
 });
 
-void test('the old Canal St layer shows the last three occupied squares, including a whole ordinal', () => {
+void test('the old Canal St layer keeps the last three occupied squares together', () => {
     for (const background of ['canalLayers', 'canalSeam'] as const) {
         const preset = stations.find(s => s.design.background === background)!.design;
-        const exposed = (text: string, fullPlatform?: true) => {
-            const mosaic = compose({ ...preset, text, fullPlatform }, { margin: 0 });
+        const exposed = (text: string, fullPlatform?: true, tablet = preset.tablet) => {
+            const mosaic = compose({ ...preset, text, fullPlatform, tablet }, { margin: 0 });
             const frame = framing(mosaic, true);
             const ink = mosaic.tiles.filter(t => t.wallSurface === 'ink' && t.y > mosaic.height);
             assert.ok(ink.length && ink.every(t => t.shape.every(([x, y]) =>
@@ -441,6 +441,10 @@ void test('the old Canal St layer shows the last three occupied squares, includi
         // the hundreds digit is hidden and changing the tens is visible.
         assert.deepEqual(exposed('103RD'), exposed('203RD', true));
         assert.notDeepEqual(exposed('103RD'), exposed('123RD'));
+        // The condensed AND needs its own ink even on the older alphabet.
+        exposed('AND', true, 'indHudson');
+        // With AND on one tile, the initial still reaches the exposed layer.
+        assert.notDeepEqual(exposed('H AND M', true, 'indHudson'), exposed('X AND M', true, 'indHudson'));
     }
 });
 

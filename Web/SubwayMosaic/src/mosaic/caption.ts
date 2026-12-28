@@ -38,7 +38,9 @@ export function squareName(text: string, tablet: Design['tablet']) {
 }
 
 export function captionInk(key: string, design: Pick<Design, 'tablet' | 'style'>) {
-    const face = indFrame(design.tablet)?.captionFace;
+    // A wall can reletter this tile in an older alphabet. Carry over
+    // the entire three-letter mark when that alphabet has no AND.
+    const face = key === 'AND' ? 'hudson' : indFrame(design.tablet)?.captionFace;
     if (face === 'canal' || face === 'chambers' || face === 'hudson') {
         const marks = face === 'canal' ? canalInk(key) : face === 'hudson' ? hudsonInk(key) : chambersInk(key);
         if (marks) return marks;
@@ -169,23 +171,30 @@ export function captionSquares(design: Pick<Design, 'style' | 'tablet' | 'direct
     return squares;
 }
 
+export interface CaptionLine {
+    // The keys omit the extra spacers on the wide setting. Older
+    // layers use the same groups of letters with their own spacing.
+    keys: string[];
+    squares: Polygon[][];
+}
+
 export function captionName(design: Design, spaced: boolean, pitch: number, place: PlaceTile) {
     const text = design.line2 ? [design.text, design.line2] : [design.text];
-    const lines = text.map(value => {
+    const lines = text.map((value): CaptionLine => {
         const squares: Polygon[][] = [];
-        for (const { key, width } of squareName(value, design.tablet).letters) {
-            if (!width) continue;
+        const keys = squareName(value, design.tablet).letters.filter(l => l.width).map(l => l.key);
+        for (const key of keys) {
             if (spaced) squares.push([]);
             squares.push(captionInk(key, design));
         }
         if (spaced) squares.push([]);
-        return squares;
+        return { keys, squares };
     });
     // Both lines cover the same rectangular bed. Use blank end tiles
     // to keep their joints aligned, even when just one square is spare.
-    const columns = Math.max(...lines.map(line => line.length));
+    const columns = Math.max(...lines.map(line => line.squares.length));
     const width = columns * pitch;
-    lines.forEach((line, index) => {
+    lines.forEach(({ squares: line }, index) => {
         const first = Math.floor((columns - line.length) / 2);
         const padded = Array.from({ length: columns }, (_, i) => line[i - first] ?? []);
         drawSquares(padded, 0, pitch * index, pitch, pitch, place);

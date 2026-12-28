@@ -63,8 +63,8 @@ export function chambersBays(context: WallContext, bottom: number, bay: Chambers
 // center instead of above. Turn that one tile only while the initials
 // still occupy the first two squares. Other names repeat normally.
 // https://commons.wikimedia.org/wiki/File:Chambers_Street_Station_003.jpg
-function chambersLeft({ caption, text }: WallContext) {
-    if (!caption || !text.startsWith('CH') || caption.squares.length !== text.length) return;
+function chambersLeft({ caption }: WallContext) {
+    if (!caption || caption.keys[0] !== 'C' || caption.keys[1] !== 'H' || caption.squares.length !== caption.keys.length) return;
     const squares = [...caption.squares];
     squares[1] = squares[1].map(stroke => stroke.map(([x, y]) => [1 - x, 1 - y]));
     return squares;

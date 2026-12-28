@@ -1,5 +1,5 @@
 import { random, rectangle, type Point } from '../../rendering/geometry.ts';
-import { captionInk, captionLetters } from '../caption.ts';
+import { captionInk } from '../caption.ts';
 import { indSquare as pitch, type WallContext, type WallSubject } from './geometry.ts';
 
 // The heavy joint stands just left of the step. Two much thinner
@@ -42,7 +42,7 @@ const joints = {
 // the last three letters of the name one course below the new one.
 // https://www.nycsubway.org/perl/show?119031
 // https://www.nycsubway.org/perl/show?140376
-export function canalJoint({ sign, bounds, caption, text }: WallSubject, year: keyof typeof joints) {
+export function canalJoint({ sign, bounds, caption }: WallSubject, year: keyof typeof joints) {
     const joint = joints[year];
     const narrow = year === 2013;
     const right = bounds.x + bounds.width;
@@ -50,7 +50,7 @@ export function canalJoint({ sign, bounds, caption, text }: WallSubject, year: k
     const start = sign.x + (end + joint.gap) * pitch;
     const next = start + joint.following * pitch;
     const edge = narrow && caption ? next + sign.width : start + joint.width * pitch;
-    const last = caption ? captionLetters(text).letters.filter(l => l.width).slice(-3) : [];
+    const last = caption?.keys.slice(-3) ?? [];
     const at = (u: number, v: number): Point => [start + u * pitch, sign.y + v * pitch];
     const size = (x: number, y: number, w = 1, h = 1) => rectangle(...at(x, y), w * pitch, h * pitch);
     return {
@@ -87,7 +87,7 @@ export function canalJoint({ sign, bounds, caption, text }: WallSubject, year: k
                 for (let row = 0; row < foot; row++) {
                     const face = size(u, row + .08, w);
                     if (row === 1 && ink) {
-                        const marks = captionInk(ink.key, { style: 'ind', tablet: 'indCrosstownCaption' });
+                        const marks = captionInk(ink, { style: 'ind', tablet: 'indCrosstownCaption' });
                         fired(face, '#242123', [{ marks, color: joint.ink }], -.5);
                     } else if (narrow && !x && row === 1 && last.length === 3) {
                         tile(face, '#241f1b', -.5);

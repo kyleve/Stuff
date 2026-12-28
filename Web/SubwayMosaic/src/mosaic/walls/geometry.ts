@@ -1,4 +1,5 @@
 import type { Point, Polygon } from '../../rendering/geometry.ts';
+import type { CaptionLine } from '../caption.ts';
 import type { View } from '../layout.ts';
 
 // All cuts share the tablet's coordinate system. The wall can extend beyond
@@ -232,7 +233,7 @@ export interface WallSubject {
     line2?: string;
     badge?: string;
     // A second copy needs room before we choose the wall crop.
-    caption?: { squares: Polygon[][]; field: string; ink: string };
+    caption?: CaptionLine & { field: string; ink: string };
 }
 
 // A soffit cuts off the light from above. A rail stands clear

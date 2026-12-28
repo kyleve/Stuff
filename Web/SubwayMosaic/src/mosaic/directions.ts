@@ -4,7 +4,7 @@ import { isIndTablet } from './ind/frames.ts';
 import type { Design } from './design.ts';
 import { rectangle, type PlaceTile, type Polygon } from '../rendering/geometry.ts';
 import { placeLine, typeset } from './lines.ts';
-import { captionStrip, type CaptionGrid } from './caption.ts';
+import { captionStrip, type CaptionGrid, type CaptionLine } from './caption.ts';
 import { placeMotif } from './motifs.ts';
 
 export function diamond(cx: number, cy: number, tile: PlaceTile) {
@@ -113,7 +113,7 @@ export interface TabletLayout extends Size {
         joints?: { field: number; letter: number };
     };
     // A wall can repeat the marks on a single row of printed squares.
-    caption?: Polygon[][];
+    caption?: CaptionLine;
     captionGrid?: CaptionGrid;
 }
 
