@@ -75,6 +75,7 @@ export interface Spot {
 }
 
 type StripLighting = {
+    spot?: never;
     polishedLetters?: boolean;
     main: PlatformStrip;
     // A second lamp shares the first one's tint. An opaque panel
@@ -91,7 +92,7 @@ export type PlatformLight = {
     target: 'platform';
     // Linear RGB, independent of the room light.
     tint?: LightPool['color'];
-} & (StripLighting | { spot: Spot; second?: never });
+} & (StripLighting | { spot: Spot; main?: never; second?: never });
 
 // Physical lights that can enter the crop. Distances use the same
 // coordinates as the tiles, relative to the center of the top edge.

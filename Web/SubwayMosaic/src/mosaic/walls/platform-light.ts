@@ -19,7 +19,7 @@ export function platformGlint(
     mosaic: Mosaic, source: PlatformLight, energy: number, { data, panelColor }: ReturnType<typeof reflectionMap>,
 ) {
     const power = 2.1 * (mosaic.design.gloss ?? .5) * energy / (.51 + energy);
-    if ('spot' in source) return spotGlint(mosaic, source.spot, power, data);
+    if (source.spot) return spotGlint(mosaic, source.spot, power, data);
     const middle = mosaic.width / 2;
     const soft = source.diffuserHeight;
     // A nearby fixture subtends a wider angle. Its reflection
