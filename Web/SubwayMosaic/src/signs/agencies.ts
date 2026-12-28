@@ -64,7 +64,7 @@ export function bayExample(style: BayStyle, example = style.examples[0]): BaySig
     };
 }
 
-export function examplesFor(family: DesignFamily): { name: string; design: Artwork; source?: string }[] {
+export function examplesFor(family: DesignFamily): { name: string; design: Artwork; source?: string; photoUrl?: string }[] {
     if (family === 'street') return streets;
     if (family === 'mosaic') return stations;
     if (!isBay(family)) return signExamples[family];

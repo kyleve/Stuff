@@ -4,7 +4,7 @@ import { catalog, series } from '../src/editor/catalog.ts';
 import { inventory } from '../src/archive/inventory.ts';
 import { lines } from '../src/archive/paths.ts';
 import { atStop, coverage, featured, findStops, stops, works } from '../src/archive/index.ts';
-import { photos } from '../src/archive/photos.ts';
+import { comparisonPhoto } from '../src/archive/photos.ts';
 import { openingStops } from '../src/mosaic/opening.ts';
 
 void test('the map reaches all active platform groups and counts multi-level stations only once', () => {
@@ -27,7 +27,7 @@ void test('every real subway example has a place and its own photo when sourced'
     assert.deepEqual(works.map(w => w.entry.id), subway.map(e => e.id));
     for (const { entry, code } of works) {
         assert.ok(stops.some(stop => stop.gtfs === code), entry.name);
-        if (entry.source) assert.match(photos[entry.source], /^https:\/\//, entry.name);
+        if (entry.source) assert.match(comparisonPhoto(entry) ?? '', /^https:\/\//, entry.name);
     }
     const original = works.filter(w => w.entry.family === 'mosaic' && openingStops.includes(w.entry.name));
     assert.equal(new Set(original.map(w => w.code)).size, 28);

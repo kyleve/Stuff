@@ -1,9 +1,8 @@
-import type { CommonsPhoto } from '../mosaic/study.ts';
-import { studies } from '../mosaic/stations.ts';
+import { commonsPhoto, type CommonsPhoto } from '../mosaic/study.ts';
 
-// Load a reference only when someone asks to compare. The original source
-// URL is the stable key, so two views of the same station can use different photos.
-export const photos: Record<string, string> = {
+// Older examples only carried a source URL. New studies supply their own
+// comparison photograph, so two views can cite the same article.
+const photos: Record<string, string> = {
     'https://www.nycsubway.org/perl/show?88712': 'https://images.cf.nycsubway.org/images/i88000/img_88712.jpg',
 };
 
@@ -33,7 +32,6 @@ for (const file of [
 // Each Commons file page supplies the two-character directory and preview
 // width. Very long names can have a separate thumbnail filename.
 const commons: CommonsPhoto[] = [
-    ...studies.map(item => item.photo),
     // Mosaics
     ['2d', 'Pacific_Street_BMT_4th_Avenue_Mosaics_One.jpg'],
     ['3e', '81_Street_wall_vc.jpg'],
@@ -104,11 +102,13 @@ const commons: CommonsPhoto[] = [
     ['f3', 'Delancey_Essex_transfer_vc.jpg'],
 ];
 
-const base = 'https://thumb.wikimedia.org/wikipedia/commons/thumb/';
-for (const [directory, file, width = 960, thumbnail] of commons) {
-    const name = file.replaceAll('(', '%28').replaceAll(')', '%29').replaceAll(',', '%2C');
-    const path = `${directory[0]}/${directory}/${name}/${width}px-${thumbnail ?? name}`;
-    photos['https://commons.wikimedia.org/wiki/File:' + file] = base + path;
+for (const photo of commons) {
+    const { source, photoUrl } = commonsPhoto(photo);
+    photos[source] = photoUrl;
+}
+
+export function comparisonPhoto({ source, photoUrl }: { source?: string; photoUrl?: string }) {
+    return photoUrl ?? (source ? photos[source] : undefined);
 }
 
 const vernon = 'https://forgotten-ny.com/wp-content/uploads/2012/01/vernon.jpg';

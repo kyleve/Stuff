@@ -4,6 +4,23 @@ import type { Design } from './design.ts';
 // together. Several different designs can belong to one station.
 export type CommonsPhoto = [directory: string, file: string, width?: number, thumbnail?: string];
 
-export function study(stop: string, name: string, photo: CommonsPhoto, design: Design, note: string) {
-    return { stop, name, photo, source: 'https://commons.wikimedia.org/wiki/File:' + photo[1], design, note };
+interface Photo {
+    source: string;
+    photoUrl: string;
+}
+
+// A single article can illustrate several different walls. Keep the
+// comparison image with the installation, even if the source URL repeats.
+export function commonsPhoto([directory, file, width = 960, thumbnail]: CommonsPhoto): Photo {
+    const name = file.replaceAll('(', '%28').replaceAll(')', '%29').replaceAll(',', '%2C').replaceAll('&', '%26');
+    const path = `${directory[0]}/${directory}/${name}/${width}px-${thumbnail ?? name}`;
+    return {
+        source: 'https://commons.wikimedia.org/wiki/File:' + file,
+        photoUrl: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/' + path,
+    };
+}
+
+export function study(stop: string, name: string, photo: CommonsPhoto | Photo, design: Design, note: string) {
+    const reference = Array.isArray(photo) ? commonsPhoto(photo) : photo;
+    return { stop, name, ...reference, design, note };
 }

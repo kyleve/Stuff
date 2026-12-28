@@ -5,7 +5,7 @@ import { renderExample, type Rendering } from '../signs/agencies.ts';
 import { routeColor, type Artwork } from '../signs/signs.ts';
 import { atStop, coverage, covered, featured, findStops, stops, works, type Filters, type Stop, type Work } from './index.ts';
 import { stationMap } from './map.ts';
-import { photos } from './photos.ts';
+import { comparisonPhoto } from './photos.ts';
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', style = '') {
     const el = document.createElement(tag);
@@ -25,7 +25,7 @@ function bullets(stop: Stop) {
     return group;
 }
 
-function reference(source: string, name: string) {
+function reference(source: string, name: string, url?: string) {
     const link = element('a', 'Source ↗');
     link.href = source;
     link.rel = 'noreferrer';
@@ -33,7 +33,6 @@ function reference(source: string, name: string) {
     link.setAttribute('aria-label', 'Source for ' + name);
     const actions = element('div', '', 'archive-source');
     actions.append(link);
-    const url = photos[source];
     if (!url) return actions;
     const button = element('button', 'Compare photo');
     button.setAttribute('aria-expanded', 'false');
@@ -92,7 +91,7 @@ export function openArchive(load: (design: Artwork) => void, mode: Rendering) {
         if (entry.family === 'mosaic' && stationNotes[entry.name]) {
             article.append(element('p', stationNotes[entry.name], 'station-history'));
         }
-        if (entry.source) article.append(reference(entry.source, entry.name));
+        if (entry.source) article.append(reference(entry.source, entry.name, comparisonPhoto(entry)));
         else article.append(element('p', 'Illustrative design'));
         return article;
     }

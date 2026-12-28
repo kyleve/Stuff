@@ -8,6 +8,7 @@ import { broadway, princeStreet, type Design } from './design.ts';
 export interface Station {
     name: string;
     source?: string;
+    photoUrl?: string;
     design: Design;
 }
 
