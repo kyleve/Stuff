@@ -60,9 +60,8 @@ export const queensWalls = {
     fortySixEarly: band('46 St · 2003', 'https://www.nycsubway.org/perl/show?27769', '#504964', 0, {
         glaze: '#e3deda', edge: '#211c1c', tubeHeight: 4.1, sides: 6, below: 2,
         reflection: {
-            target: 'platform', nearTubeSeparation: .27, tint: [1.08, 1.11, 1.28],
-            main: { course: 4.53, power: 3.74, span: { center: -.77, radius: 1.58 } },
-            second: { course: 3.11, power: .92, span: { center: -.77, radius: 3.45 } },
+            target: 'platform', tint: [1, 1.07, 1.36],
+            spot: { center: -.68, course: 4.55, spreadX: 1.42, spreadY: 1.8, power: 2.64 },
         },
         illumination: {
             ambient: .25,

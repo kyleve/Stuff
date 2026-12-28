@@ -66,11 +66,16 @@ export interface PlatformStrip {
     span?: { center: number; radius: number; separation?: number };
 }
 
-export type PlatformLight = {
-    target: 'platform';
+export interface Spot {
+    center: number;
+    course: number;
+    spreadX: number;
+    spreadY: number;
+    power: number;
+}
+
+type StripLighting = {
     polishedLetters?: boolean;
-    // Color of the reflected tube in linear RGB, independent of the room light.
-    tint?: LightPool['color'];
     main: PlatformStrip;
     // A second lamp shares the first one's tint. An opaque panel
     // reflected beside it has its own linear RGB image instead.
@@ -81,6 +86,12 @@ export type PlatformLight = {
     | { diffuserHeight: number; nearTubeSeparation?: never }
     | { diffuserHeight?: never; nearTubeSeparation?: number }
 );
+
+export type PlatformLight = {
+    target: 'platform';
+    // Linear RGB, independent of the room light.
+    tint?: LightPool['color'];
+} & (StripLighting | { spot: Spot; second?: never });
 
 // Physical lights that can enter the crop. Distances use the same
 // coordinates as the tiles, relative to the center of the top edge.

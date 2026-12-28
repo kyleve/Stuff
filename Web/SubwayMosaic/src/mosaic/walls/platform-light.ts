@@ -1,6 +1,6 @@
 import { noise } from '../../rendering/noise.ts';
 import type { Mosaic, Tile } from '../layout.ts';
-import type { PlatformLight, PlatformStrip } from './geometry.ts';
+import type { PlatformLight, PlatformStrip, Spot } from './geometry.ts';
 
 export function reflectionMap({ tint, second }: PlatformLight, pixels: number) {
     return {
@@ -18,6 +18,8 @@ export function reflectionMap({ tint, second }: PlatformLight, pixels: number) {
 export function platformGlint(
     mosaic: Mosaic, source: PlatformLight, energy: number, { data, panelColor }: ReturnType<typeof reflectionMap>,
 ) {
+    const power = 2.1 * (mosaic.design.gloss ?? .5) * energy / (.51 + energy);
+    if ('spot' in source) return spotGlint(mosaic, source.spot, power, data);
     const middle = mosaic.width / 2;
     const soft = source.diffuserHeight;
     // A nearby fixture subtends a wider angle. Its reflection
@@ -35,7 +37,6 @@ export function platformGlint(
     // samples for most of the surrounding wall and wallpaper.
     const peak = source.main.power + (source.second?.power ?? 0);
     const halo = Math.sqrt(Math.max(0, Math.cbrt(peak / cutoff) - 1) / porcelain);
-    const power = 2.1 * (mosaic.design.gloss ?? .5) * energy / (.51 + energy);
 
     function strip({ course, span, power: intensity, slope = 0 }: PlatformStrip) {
         const center = span?.center ?? 0;
@@ -154,4 +155,48 @@ export function platformGlint(
         const peak = polished ? 8 : tile.material === 'letter' ? 5.2 : 20;
         return power * light * (.024 + .045 * shine + peak * facing ** 2 * spots);
     }
+}
+
+// In the 2003 view of 46 St a small light is reflected under
+// the TH. It spreads down the glossy exit tiles. On the curved
+// glass each facet catches a distinct, nearly round point.
+// https://www.nycsubway.org/perl/show?27769
+function spotGlint(mosaic: Mosaic, spot: Spot, energy: number, data: Uint8ClampedArray) {
+    const { width, height } = mosaic.wallTile;
+    const cx = mosaic.width / 2 + spot.center * width;
+    const cy = spot.course * height - mosaic.inset;
+    const rx = width * spot.spreadX, ry = height * spot.spreadY;
+    return (
+        i: number, tile: Tile, x: number, y: number, u: number, v: number, cloud: number, rough: number,
+        glass: boolean, coverage: number, footprint = 0,
+    ) => {
+        const dx = (x - cx) / rx;
+        if (Math.abs(dx) > 3) return;
+        const dy = (y - cy) / ry;
+        if (Math.abs(dy) > 3) return;
+        const a = dx + .47 * tile.tiltX + .096 * cloud;
+        const b = dy + .32 * tile.tiltY + .082 * rough;
+        const falloff = Math.max(0, 1 / (1 + a * a + b * b) - .105);
+        if (!falloff) return;
+        const shine = tile.gloss * tile.gloss;
+        let strength: number;
+        if (glass) {
+            // As a pixel comes to span the whole spot, widen
+            // the highlight and conserve its integrated energy.
+            const focus = 1 / (1 + 8 * footprint * footprint);
+            const du = u + .75 * tile.tiltX + .21 * rough;
+            const dv = v + .68 * tile.tiltY + .31 * cloud;
+            const lit = 1 / (1 + (17 * du * du + 25 * dv * dv) * focus);
+            const facing = Math.max(.05, .1 + shine + .72 * cloud + .63 * tile.tiltX);
+            strength = .17 + .13 * shine + 5.64 * focus * lit ** 2 * facing;
+        } else {
+            // The dark fired caption and the purple surround show the
+            // source clearly. On the white wall its contrast falls away.
+            const fired = tile.material === 'caption' || tile.material === 'print';
+            const contrast = fired ? 2.12 : tile.material === 'wall' ? .05 : 1;
+            const lobe = 1 / (1 + 12 * (u + .33 * tile.tiltX) ** 2 + 4 * (v + .7 * tile.tiltY) ** 2);
+            strength = contrast * (.45 + .68 * shine + .17 * rough + .36 * cloud + .8 * lobe);
+        }
+        data[i] = 255 * energy * spot.power * strength * coverage * falloff ** 2;
+    };
 }
