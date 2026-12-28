@@ -14,4 +14,8 @@ export const canalStreet = [
         tablet: 'indCanal', wear: .13, gloss: .51, light: .3, grout: '#b9b5ad',
         colors: { field: '#171221', outer: '#161326', letter: '#e3d7c5' },
     }), 'The six capitals fit on 90 columns of glass. The W alone takes sixteen columns, with two narrow points halfway up the letter.', laterTilework),
+    study('A34', 'Canal St · Step in 1999', subwayPhoto(742), ind('canalStep', 'CANAL', {
+        tablet: 'indCanalCaption', wear: .05, gloss: .77, light: .26, grout: '#cec3c6',
+        colors: { field: '#201423', letter: '#fffbf3' },
+    }), 'Five small capitals sit below the step. The bottom of the blue band drops four squares before the top. On the full platform, every third name sits over a dark opening.', laterTilework),
 ];

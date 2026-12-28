@@ -137,6 +137,7 @@ renderings('IND Canal Street', {
     canalBlue: 'mosaic/Canal St · Blue frame',
     canalExpress: 'mosaic/Canal St · Between the tracks',
     canalUptown: 'mosaic/Canal St · Uptown',
+    canalStep: 'mosaic/Canal St · Step in 1999',
 });
 
 renderings('IND Penn Station', {

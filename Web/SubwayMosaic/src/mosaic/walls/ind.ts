@@ -5,6 +5,7 @@ import { hospital, hospitalEdge } from './hospital.ts';
 import { trackBays, trackDetails, trackFoot, trackOpening } from './trackside.ts';
 import { pennConduit, pennNumbers, tubeRail } from './penn.ts';
 import { broadwayPipe } from './broadway-pipe.ts';
+import { canalPosts } from './canal-wall.ts';
 import { captionBays } from './caption-bays.ts';
 import { springGate } from './spring-gate.ts';
 import { springConduit, springNeighbor, springPoster, vandamRepairs } from './spring-street.ts';
@@ -49,7 +50,7 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
     const height = curbHeight(platform?.stone);
     const rise = platform?.stairs ? guardHeight : seat ? benchRise(!!platform.view) : 0;
     const clearance = rise ? rise + 1 - height : 2;
-    const curb = base?.kind === 'track' ? trackFoot(subject)
+    const curb = base?.kind === 'track' ? trackFoot(subject, base)
         : Math.max(stoneTop({ ...subject, bounds }, pitch, platform?.courses, clearance), bays?.curb ?? -Infinity);
     const paving = curb + height * pitch;
     const view = platform?.view && platformView(subject, paving, pitch, platform.view);
@@ -83,6 +84,7 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
             stripe.draw(context);
             // Additional captions are glazed squares over the setting bed.
             if (base?.kind === 'track' && base.detail) trackDetails[base.detail].wall(context);
+            if (id === 'canalStep') canalPosts(context, curb);
             bays?.draw(context);
             neighbor?.draw(context);
             drawWall(id, context, stripe.top, horizon);

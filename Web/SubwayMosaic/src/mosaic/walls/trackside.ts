@@ -13,23 +13,26 @@ export const trackDetails = { westUpper: upperLoss, westLower: lowerLoss, westPl
 // interval between the alternating street names.
 // https://commons.wikimedia.org/wiki/File:Bedford_Nostrand_Avenue_Station.jpg
 // https://www.nycsubway.org/perl/show?881
-export interface TrackBays {
+export type TrackBays = {
     kind: 'track';
     offset: number;
     columns: number;
     interval: number;
     frame?: 'caption' | 'wall';
     bed?: TrackBed;
-    detail?: keyof typeof trackDetails;
-    plates?: 'patched' | 'alternate';
     skirt: string;
-}
+} & (
+    // A dark opening has no tiled back to patch. Count the white
+    // courses above the opening separately from its clear height.
+    | { opening: { gap: number; rows: number }; detail?: never; plates?: never }
+    | { opening?: never; detail?: keyof typeof trackDetails; plates?: 'patched' | 'alternate' }
+);
 
-export function trackFoot({ sign, bounds }: WallSubject) {
+export function trackFoot({ sign, bounds }: WallSubject, { opening }: TrackBays) {
     // Count entire courses. The irregular outer edge of the black
     // caption can extend a fraction of a joint into the next square.
     const rows = Math.round((bounds.y + bounds.height - sign.y) / pitch);
-    return sign.y + (rows + 13) * pitch;
+    return sign.y + (rows + (opening ? opening.gap + opening.rows : 13)) * pitch;
 }
 
 export interface Recess {
@@ -61,10 +64,10 @@ function recesses(context: WallContext, bays: TrackBays, bottom: number, bed: nu
     const { sign, crop, tile, overhang } = context;
     const origin = sign.x + bays.offset * pitch;
     const period = bays.interval * pitch;
-    const width = (bays.columns + .6) * pitch;
+    const width = (bays.columns + (bays.opening ? 0 : .6)) * pitch;
     const floor = crop.y + crop.height;
     const first = Math.floor((crop.x - origin) / period - .5);
-    const top = bottom - reveal;
+    const top = bottom - (bays.opening ? bays.opening.rows * pitch : reveal);
     let featured: Recess | undefined;
     for (let i = first; origin + (i - .5) * period < crop.x + crop.width; i++) {
         const center = origin + i * period;
@@ -95,6 +98,10 @@ function recesses(context: WallContext, bays: TrackBays, bottom: number, bed: nu
             }
         }
         if (top >= floor) continue;
+        if (bays.opening) {
+            darkOpening(context, center, top, width, bottom);
+            continue;
+        }
         const bay = opening(context, center, top, width, bays);
         if (!i) featured = bay;
         if (bays.plates === 'patched') patch(context, bay, bays.columns, i);
@@ -102,6 +109,22 @@ function recesses(context: WallContext, bays: TrackBays, bottom: number, bed: nu
     // Run the repairs across bay boundaries after painting all
     // sections of the black base. Later bays can cover the streaks.
     if (featured && bays.detail) trackDetails[bays.detail].inside(context, featured);
+}
+
+// At Canal Street the opposite jamb and the underside of the
+// lintel are visible against the dark opening beyond the tracks.
+// https://www.nycsubway.org/perl/show?119031
+function darkOpening({ sign, tile, overhang }: WallContext, center: number, top: number, width: number, bottom: number) {
+    const left = center - width / 2, right = center + width / 2;
+    const offset = (sign.x + sign.width / 2 - center) / (44 * pitch);
+    const side = offset > 0 ? left : right;
+    const shift = Math.max(-.69, Math.min(.69, offset)) * pitch;
+    const inset = side + shift;
+    const foot = bottom + .11 * pitch;
+    tile(rectangle(left, top, width, foot - top), '#1c171d', -1, 'plaster');
+    if (shift) tile([[side, top], [inset, top + .48 * pitch], [inset, foot], [side, foot]], '#4c4240', -.6, 'cement');
+    overhang([[left, top], [right, top], [right + Math.min(0, shift), top + .48 * pitch],
+        [left + Math.max(0, shift), top + .48 * pitch]], '#0f0d11', -.23, { kind: 'ledge', reach: .64 * pitch });
 }
 
 function opening(context: WallContext, center: number, top: number, width: number, bays: TrackBays): Recess {

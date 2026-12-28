@@ -7,6 +7,7 @@ import { ordinalKeys, type Design } from './design.ts';
 import { lowerExits } from './lower-level.ts';
 import { stairLine } from './ind-stairs.ts';
 import { indGlyph } from './ind.ts';
+import { canalInk } from './ind/canal-ink.ts';
 import { crosstownInk } from './ind/crosstown-ink.ts';
 import { numberInk } from './ind-numbers.ts';
 
@@ -28,6 +29,10 @@ export function captionLetters(text: string, keepSpace = false) {
 
 export function captionInk(key: string, design: Pick<Design, 'tablet' | 'style'>) {
     const face = indFrame(design.tablet)?.captionFace;
+    if (face === 'canal') {
+        const marks = canalInk(key);
+        if (marks) return marks;
+    }
     // The street exits at 167 and 170 St share the flared numbers
     // of Eighth Avenue and the curved letterforms of the Crosstown.
     const fired = face === 'street' ? numberInk(key, 'eighth') ?? crosstownInk(key)
@@ -49,6 +54,15 @@ export function captionInk(key: string, design: Pick<Design, 'tablet' | 'style'>
     } else if (key !== ' ') {
         const width = key === 'I' ? .17 : '1.,!'.includes(key) ? .37 : .84;
         letter(key, .5 - width / 2, .09, width, .82);
+    }
+    // The modern caption leaves nearly a fifth of the square
+    // empty above and below a capital. Carry that inset through
+    // the punctuation and raised suffixes of an edited name.
+    if (face === 'canal') {
+        for (const path of ink) for (const p of path) {
+            p[0] = .5 + .67 * (p[0] - .5);
+            p[1] = .5 + .82 * (p[1] - .5);
+        }
     }
     return ink;
 }

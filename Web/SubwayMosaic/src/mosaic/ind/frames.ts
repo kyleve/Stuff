@@ -29,7 +29,7 @@ export type Frame = {
     fieldFinish?: 'matte' | 'smooth';
     rimFinish?: 'satin';
     captionColors?: { field: string; ink: string };
-    captionFace?: 'eighth' | 'museum' | 'penn' | 'crosstown' | 'street';
+    captionFace?: 'eighth' | 'museum' | 'penn' | 'crosstown' | 'street' | 'canal';
     exit?: 'double' | 'spaced' | 'smallC' | 'glass' | 'long' | 'low';
 } & (
     | {
@@ -132,6 +132,7 @@ const frames = {
     indUnruled: { ...standard, title: 'Suffix without rule', face: 'unruled' },
     indOpen: { ...standard, title: 'Spaced exit words', exit: 'spaced' },
     indCaption: { title: 'Tile caption', form: 'squares' },
+    indCanalCaption: { title: 'Canal St · Small capitals', form: 'squares', captionFace: 'canal' },
     indCrosstownCaption: { title: 'Crosstown caption', form: 'squares', captionFace: 'crosstown' },
     indNumber: { title: 'Eighth Avenue numerals', form: 'squares', captionFace: 'eighth' },
     indPennNumber: { title: 'Penn Station numerals', form: 'squares', captionFace: 'penn' },

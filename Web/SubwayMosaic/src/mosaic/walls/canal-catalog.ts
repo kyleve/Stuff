@@ -1,5 +1,14 @@
 import { band } from './band.ts';
 
+// Three five-square captions fit between the tall openings. A
+// dark joint passes immediately before the change of course in 1999.
+// https://www.nycsubway.org/perl/show?742
+// https://www.nycsubway.org/perl/show?119031
+const local = {
+    kind: 'track', columns: 8.25, interval: 42, opening: { gap: 7, rows: 14 },
+    bed: { distance: 41, paving: '#827562', channel: 'dry' }, skirt: '#151217', frame: 'caption',
+} as const;
+
 export const canalWalls = {
     canalBlue: band('Canal St · Below the stripe', 'Canal_Street_Mosaic_Tile_001.jpg', '#2a2c40', 1, {
         rows: 1, edge: null, bandSurface: 'satin', glaze: '#ebdfc4', sides: 3, above: 3.7, below: 3,
@@ -53,6 +62,33 @@ export const canalWalls = {
             kind: 'platform', frame: 'caption', courses: 6,
             stone: { height: 2.22, granite: '#827865' },
             view: { distance: 39, paving: '#655740' },
+        },
+    }),
+    canalStep: band('Canal St · Step in 1999', 'https://www.nycsubway.org/perl/show?742', '#231f50', 1, {
+        rows: 3, gap: 2, edge: '#100818', glaze: '#f8efed',
+        step: { direction: 'down', before: 4, stagger: 4 }, repeat: { columns: 14 },
+        sides: 7, above: 7, below: 3, tubeHeight: 4.75,
+        base: { ...local, offset: 16.38 },
+        vault: { height: 8.84, span: 14, offset: .2, finish: 'iron', rib: 'flush' },
+        reflection: {
+            target: 'platform', tint: [1.14, 1.01, .836], diffuserHeight: .95,
+            main: {
+                course: -4.71, power: 7.14, slope: .003, heightScale: .616,
+                span: { center: 19.15, radius: 5.43, separation: 24.79 },
+                pairs: [
+                    { top: [-3.14, -4.39], bottom: [-2.85, -3.62], separation: .183, power: 1.47 },
+                    { top: [.67, -3.29], bottom: [1.23, -2.76], separation: .304, power: 1.04 },
+                ],
+            },
+            second: {
+                course: -4.08, power: .61, slope: .013, heightScale: .37, span: { center: 5.79, radius: 5.83 },
+            },
+        },
+        illumination: {
+            ambient: .802,
+            key: { x: -6.2, y: 2.78, spreadX: 25, spreadY: 19, color: [.526, .542, .715] },
+            fill: { x: 19, y: 6.13, spreadX: 23, spreadY: 9.03, color: [.29, .277, .191] },
+            bounce: { x: 5.53, y: .16, spreadX: 6.21, spreadY: 3.53, color: [.109, .12, .105] },
         },
     }),
 };
