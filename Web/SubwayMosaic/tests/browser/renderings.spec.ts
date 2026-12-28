@@ -78,6 +78,17 @@ function renderings(title: string, examples: Record<string, Example>, mode: Mode
     });
 }
 
+// The wide references read the native canvas. At phone size the last
+// scaling step can lose the raised TH and the joints behind the bench.
+test('46 St lettering and grout at phone size', async ({ page, baseURL }) => {
+    test.setTimeout(renderTimeout + 30_000);
+    await page.setViewportSize({ width: 393, height: 852 });
+    await page.goto(exampleLink('mosaic/46 St · 46 St left', '3d', baseURL!));
+    const sign = page.locator('#preview[aria-busy="false"] #sign:not([hidden])');
+    await expect(sign).toHaveAccessibleName(/^3D scene,/, { timeout: renderTimeout });
+    expect(await sign.screenshot()).toMatchSnapshot('queensBench-phone.png', { threshold: .1, maxDiffPixels: 0 });
+});
+
 renderings('IND Eighth Avenue', {
     inwood: 'mosaic/Inwood · 207 after 1999',
     upper145: 'mosaic/145 St · Upper level',

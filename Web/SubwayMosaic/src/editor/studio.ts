@@ -9,13 +9,13 @@ import { reflectsTube } from '../mosaic/walls/platform-depth.ts';
 import { exitChoices, exitTilesFor } from '../mosaic/ind/exit-tiles.ts';
 import { hasRim, indFrame } from '../mosaic/ind/frames.ts';
 import { borderless, canarsieArrow, colorsFor, finishKeys, groutColor, overheadLevel, initial, printed, isHistoricTablet, princeStreet, lettering, maxLength, maxPaint, panelName, styles, tablets, tabletStyle, type Design, type Direction, type Motif, type Style, type Tablet, type TileColor } from '../mosaic/design.ts';
-import type { Painting } from '../rendering/paint.worker.ts';
+import { mosaicDisplay } from './mosaic-display.ts';
 import { fullscreenFrame, setupFullscreen, shadePanel } from './fullscreen.ts';
 import { setupExport } from './export.ts';
 import { isLighting } from '../rendering/lighting.ts';
 import { balanceLines } from '../mosaic/lines.ts';
 import { editableLink, readDesign } from '../mosaic/links.ts';
-import { byId, draw, drawSample, progressIndicator, raster, retrySamples } from '../rendering/painting.ts';
+import { byId, drawSample, progressIndicator, raster, retrySamples } from '../rendering/painting.ts';
 import { setupSignControls } from './sign-controls.ts';
 import { readSign, signLink, validateSign } from '../signs/sign-links.ts';
 import { families, isFlat, placements, type Artwork, type TransitSign } from '../signs/signs.ts';
@@ -40,7 +40,6 @@ const paint = byId<HTMLInputElement>('paint');
 const tip = byId('paint-tip');
 const undo = byId<HTMLButtonElement>('undo');
 const clear = byId<HTMLButtonElement>('clear-paint');
-let pieces: Painting['pieces'];
 const colors = document.querySelectorAll<HTMLInputElement>('[data-color]');
 const artwork = document.querySelectorAll<HTMLInputElement>('[name="motif"]');
 const name = byId<HTMLInputElement>('name');
@@ -170,6 +169,7 @@ function updatePalette() {
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
 let enlarged = false;
+const display = mosaicDisplay(sign, wall, () => enlarged);
 let focusX = 0.5,
     focusY = 0.5;
 function position(x: number, y: number) {
@@ -181,6 +181,7 @@ function position(x: number, y: number) {
 
 function setZoom(value: boolean, x = 0.5, y = 0.5) {
     enlarged = value;
+    display.fit();
     stage.classList.toggle('zoomed', value);
     zoom.title = value ? 'Zoom out' : 'Zoom in';
     zoom.setAttribute('aria-label', zoom.title);
@@ -213,11 +214,14 @@ function paintTip() {
 }
 
 function paintTile(x: number, y: number) {
-    if (!pieces || (design.paint?.length ?? 0) >= maxPaint) return;
+    const frame = display.current;
+    if (!frame?.pieces || (design.paint?.length ?? 0) >= maxPaint) return;
+    const { pieces, width, height } = frame;
     const rect = sign.getBoundingClientRect();
-    const column = Math.floor((x - rect.left) * sign.width / rect.width);
-    const row = Math.floor((y - rect.top) * sign.height / rect.height);
-    const id = pieces.ids[row * sign.width + column];
+    const column = Math.floor((x - rect.left) * width / rect.width);
+    const row = Math.floor((y - rect.top) * height / rect.height);
+    if (column < 0 || column >= width || row < 0 || row >= height) return;
+    const id = pieces.ids[row * width + column];
     if (id === undefined || id === 0xffffffff || id < pieces.first) {
         tip.textContent = 'Choose a tile on the sign or artwork. Use Wall to change the surrounding tiles.';
         return;
@@ -296,8 +300,8 @@ async function refresh() {
             if (obsolete()) continue;
             if (!image) {
                 const unavailable = current.view && !draftPreview && !modelSurface();
+                display.clear();
                 setZoom(false);
-                pieces = undefined;
                 sign.hidden = true;
                 zoom.disabled = true;
                 exportButton.disabled = copy.disabled = !unavailable;
@@ -308,11 +312,10 @@ async function refresh() {
                     : 'Could not render this design. Edit it to try again.';
                 break;
             }
-            draw(sign, image);
+            display.show(image);
             shadePanel(sign);
             retrySamples();
             wall.classList.toggle('flat', isFlat(current));
-            pieces = image.pieces;
             message.textContent = '';
             sign.hidden = false;
             if ('kind' in current) sign.removeAttribute('aria-description');
@@ -402,6 +405,7 @@ function queue(next: Artwork, problem?: string) {
     stage.setAttribute('aria-busy', String(!!pending));
     previewProgress(!!pending);
     if (!pending) {
+        display.clear();
         setZoom(false);
         sign.hidden = true;
         message.textContent = !problem ? 'Type a name to begin' : 'Check the text below';
@@ -530,8 +534,8 @@ function show(next: Artwork) {
     byId('bay-controls').hidden = !isBay(family);
     if (family !== 'mosaic') byId('sign-heading').textContent = street ? 'Street names' : isBay(family)
         ? systems[agency] + ' · ' + allFamilies[family] : headings[family];
+    display.discardPicks();
     setZoom(false);
-    pieces = undefined;
 }
 
 function selectFamily(family: DesignFamily) {
@@ -658,7 +662,7 @@ function load(next: Artwork) {
 // Changing the geometry can give a tile's index to an entirely different
 // piece. Finish-only edits leave both the cut map and the paint intact.
 function recut(changes: Partial<Design> = {}) {
-    pieces = undefined;
+    display.discardPicks();
     edit({ ...changes, paint: undefined });
 }
 for (const field of [name, second, layout, ...labels.flatMap(d => [d.field, d.arrow])]) {
@@ -670,7 +674,7 @@ function reframe() {
     // A different crop is still the same draft, including its validation
     // and any pending opportunity to undo a reset.
     if (!validDraft) return;
-    pieces = undefined;
+    display.discardPicks();
     pending = active;
     stage.setAttribute('aria-busy', 'true');
     previewProgress(true);
@@ -685,7 +689,7 @@ for (const input of eras) input.onchange = () => recut({
 });
 for (const input of document.querySelectorAll<HTMLInputElement>('[name="background"]')) {
     input.onchange = () => {
-        pieces = undefined;
+        display.discardPicks();
         edit({ background: input.value as Background });
     };
 }

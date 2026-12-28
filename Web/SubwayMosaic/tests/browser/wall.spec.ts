@@ -3,9 +3,9 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { stations } from '../../src/mosaic/stations.ts';
 import { readDesign } from '../../src/mosaic/links.ts';
 import { webGLTimeout, prepareWebGL, requireWebGL } from './webgl.ts';
-import { interactionPreview, waitForPreview } from './preview.ts';
+import { hasPinkTile, interactionPreview, waitForPreview } from './preview.ts';
 
-async function ready(page: Page, timeout = test.info().tags.includes('@finish') ? webGLTimeout() : undefined) {
+async function ready(page: Page, timeout?: number) {
     await waitForPreview(page, timeout);
     await expect(page.locator('#copy-link')).toBeEnabled({ timeout });
 }
@@ -16,10 +16,8 @@ async function panel(page: Page, title: string) {
 
 test.beforeEach(async ({ page }, { tags }) => {
     if (tags.includes('@png')) await requireWebGL(page, 3);
-    if (tags.includes('@finish')) {
-        test.slow();
-        await prepareWebGL(page, 4);
-    } else await interactionPreview(page);
+    // The brush test needs a draft wide enough to shrink on the phone.
+    await interactionPreview(page, { width: tags.includes('@paint') ? 900 : undefined });
 });
 
 test('an exit repair follows the strip until the destination changes', async ({ page }) => {
@@ -219,7 +217,8 @@ test('history navigation dismisses an export for the previous wall', { tag: '@pn
     await expect(page.locator('#name')).toHaveValue('UNION SQ');
 });
 
-test('a tap while zoomed paints the actual foreground tile, with undo and a shareable color', { tag: '@finish' }, async ({ page }) => {
+test('the reduced preview and the zoomed view paint the same tile and share its color', { tag: '@paint' }, async ({ page }) => {
+    await page.setViewportSize({ width: 400, height: 844 });
     await page.addInitScript(() => {
         Object.defineProperty(navigator, 'clipboard', {
             value: { writeText: (s: string) => { document.body.dataset.copy = s; } },
@@ -230,33 +229,44 @@ test('a tap while zoomed paints the actual foreground tile, with undo and a shar
     await panel(page, 'Materials');
     await page.locator('#paint').check();
     await page.locator('#brush').fill('#ff0077');
-    await page.locator('#zoom').click();
     const sign = page.locator('#sign');
-    const sample = () => sign.evaluate((canvas: HTMLCanvasElement) => {
-        // A pointer lands on a CSS pixel. Inspect the pieces near it in the
-        // higher-resolution painting, including either side of a grout joint.
-        const region = canvas.getContext('2d')!.getImageData(canvas.width / 2 - 24, canvas.height / 2 - 24, 48, 48);
-        let pink = 0;
-        for (let i = 0; i < region.data.length; i += 4) {
-            if (region.data[i] > 170 && region.data[i + 1] < 75 && region.data[i + 2] > 50) pink++;
-        }
-        return pink;
-    });
-    const original = await sample();
-    const box = (await page.locator('#wall').boundingBox())!;
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-    await ready(page);
-    await expect(page.locator('#undo')).toBeEnabled();
-    expect(await sample()).toBeGreaterThan(original);
-    await page.locator('#copy-link').click();
-    const link = await page.locator('body').getAttribute('data-copy');
-    expect(readDesign(new URL(link!).hash)?.paint?.[0].color).toBe('#ff0077');
+    const zoom = page.locator('#zoom');
+    // Aim just left of center, at the same wall coordinates at each scale.
+    const x = 4 / 9;
+    const tap = async () => {
+        const box = (await sign.boundingBox())!;
+        await page.mouse.click(box.x + box.width * x, box.y + box.height / 2);
+        await ready(page);
+        await expect(page.locator('#undo')).toBeEnabled();
+        await page.evaluate(() => document.body.removeAttribute('data-copy'));
+        await page.locator('#copy-link').click();
+        return (await page.locator('body').getAttribute('data-copy'))!;
+    };
+    const displayedWidth = () => sign.evaluate((canvas: HTMLCanvasElement) => canvas.width);
+    const reduced = await displayedWidth();
+    expect(reduced).toBeLessThan(900);
+    expect(await hasPinkTile(page, x)).toBe(false);
+    const link = await tap();
+    expect(await hasPinkTile(page, x)).toBe(true);
+    expect(readDesign(new URL(link).hash)?.paint?.[0].color).toBe('#ff0077');
     await page.locator('#undo').click();
     await ready(page);
-    expect(await sample()).toEqual(original);
-    await page.goto(link!);
+    await expect(page.locator('#undo')).toBeDisabled();
+    expect(await hasPinkTile(page, x)).toBe(false);
+    await zoom.click();
+    await expect(sign).toHaveAttribute('width', '900');
+    expect(await tap()).toBe(link);
+    expect(await hasPinkTile(page, x)).toBe(true);
+    await zoom.click();
+    await expect(sign).toHaveAttribute('width', String(reduced));
+    // A resize within the same crop must also refit the existing preview.
+    await page.setViewportSize({ width: 430, height: 844 });
+    await expect.poll(displayedWidth).toBeGreaterThan(reduced);
+    await page.goto('about:blank');
+    await page.goto(link);
     await ready(page);
-    expect(await sample()).toBeGreaterThan(original);
+    await expect(page.locator('#undo')).toBeEnabled();
+    expect(await hasPinkTile(page, x)).toBe(true);
     await page.locator('#name').fill('New cuts');
     await panel(page, 'Materials');
     await expect(page.locator('#clear-paint')).toBeDisabled();
