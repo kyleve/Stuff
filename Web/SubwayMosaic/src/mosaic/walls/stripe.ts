@@ -72,16 +72,19 @@ function borderedBand(band: Band, { sign, crop, tile }: WallContext, top: number
     const right = endGap === undefined ? Infinity : columns + endGap;
     // Change the color on the cut itself. A second tile on top of
     // the original would give the patch its own bevel and shadow.
-    function color(x: number, course: 'top' | 'bottom' | number) {
-        let stock: { edge: string; fill: string } = band;
+    function replacement(x: number, course: 'top' | 'bottom' | 'full' | number) {
+        let stock: string | undefined;
         for (const repair of repairs ?? []) {
             const dx = x - column(repair, columns);
             if (dx < 0) continue;
             if ('course' in repair) {
                 if (repair.course === course && dx < repair.count) return repair.color;
-            } else stock = repair;
+            } else if (course !== 'full') stock = typeof course === 'number' ? repair.fill : repair.edge;
         }
-        return typeof course === 'number' ? stock.fill : stock.edge;
+        return stock;
+    }
+    function color(x: number, course: 'top' | 'bottom' | number) {
+        return replacement(x, course) ?? (typeof course === 'number' ? band.fill : band.edge);
     }
     const first = Math.floor((crop.x - sign.x) / pitch);
     for (let i = first; sign.x + i * pitch < crop.x + crop.width; i++) {
@@ -91,6 +94,16 @@ function borderedBand(band: Band, { sign, crop, tile }: WallContext, top: number
         const lower = rows + (turn?.lower(i) ?? 0);
         const put = (y: number, h: number, color: string, start = 0, width = 1) =>
             tile(rectangle(x + start * pitch, top + y * pitch, width * pitch, h * pitch), color, 0, bandSurface);
+        // In the 1999 Steinway repair three whole squares replace two
+        // courses and both half edges. Use the wider wall joints.
+        // https://www.nycsubway.org/perl/show?1058
+        const full = replacement(i, 'full');
+        if (full) {
+            for (let row = upper; row <= lower; row++) {
+                tile(rectangle(x, top + row * pitch, pitch, pitch), full);
+            }
+            continue;
+        }
         put(upper, .5, color(i, 'top'));
         put(lower + .5, .5, color(i, 'bottom'));
         for (let row = upper; row < lower; row++) {

@@ -10,7 +10,7 @@ import { column, disc, indSquare as pitch, type Column, type WallContext, type W
 interface RepeatedCaption {
     columns: number;
     neighbor?: { text: string; pattern: 'all' | 'alternate' };
-    panel?: 'posters' | 'inset';
+    panel?: 'posters' | 'inset' | 'steinway';
 }
 
 type GroupedPosters = { columns: number } & (
@@ -125,7 +125,8 @@ export function captionBays(
     if ('group' in bays) return posterGroup(subject, bays, bottom, foot);
     const { panel, columns, neighbor } = bays;
     const boards = panel === 'posters' ? posterBoards(sign.x, bottom + 3 * pitch, columns)
-        : panel === 'inset' ? framedPanels(sign.x, bottom + 1.5 * pitch, columns) : undefined;
+        : panel === 'inset' ? framedPanels(sign.x, bottom + 1.5 * pitch, columns)
+        : panel === 'steinway' ? steinwayBoards(sign.x, bottom + 1.58 * pitch) : undefined;
     // A neighboring name can be longer than the edited one.
     const margin = neighbor ? (columns + neighbor.text.length + 1) * pitch - sign.width : 0;
     return {
@@ -251,6 +252,21 @@ export function repeatCaption(context: WallContext, { columns, neighbor }: Repea
         const squares = other && (neighbor.pattern === 'all' || i % 2) ? other : caption.squares;
         plate(context, sign.x + i * step, sign.y, squares);
     }
+}
+
+// In the view along the patched band the narrower poster frame
+// ends below the S. The wider one starts eleven tiles before the
+// previous S. Leave the whole group below an added exit.
+// https://www.nycsubway.org/perl/show?1058
+function steinwayBoards(left: number, top: number) {
+    return {
+        preview: top + 3.2 * pitch,
+        curb: top + 14 * pitch,
+        draw(context: WallContext) {
+            board(context, left - 37.6 * pitch, top, 21.1, 11);
+            board(context, left - 14.12 * pitch, top, 14.47, 11);
+        },
+    };
 }
 
 // The black poster boards come in groups. The wide middle board

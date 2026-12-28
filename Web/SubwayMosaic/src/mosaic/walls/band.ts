@@ -30,7 +30,7 @@ export type Step = Column & {
 // replace just a few pieces in a single course. Count from the top.
 type Repair = Column & (
     | { edge: string; fill: string }
-    | { course: number | 'top' | 'bottom'; count: number; color: string }
+    | { course: number | 'top' | 'bottom' | 'full'; count: number; color: string }
 );
 
 // Count the solid courses separately from the two half-height edges.

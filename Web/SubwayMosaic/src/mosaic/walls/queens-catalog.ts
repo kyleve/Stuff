@@ -79,6 +79,22 @@ export const queensWalls = {
             fill: { x: -8.7, y: 1.4, spreadX: 6.9, spreadY: 12.2, color: [.31, .32, .28] },
         },
     }),
+    steinwayPatch: band('Steinway St · 1999 repair', 'https://www.nycsubway.org/perl/show?1058', '#43244c', 0, {
+        bandSurface: 'satin', edge: '#21152f', glaze: '#f4ece3', tubeHeight: 4.05,
+        sides: { left: 30, right: 2 }, above: 11.36, aboveBand: { bond: 'running', gap: 1 },
+        repeat: { columns: 26, panel: 'steinway' },
+        repairs: [
+            { before: 23, fill: '#2d1935', edge: '#1e1326' },
+            { before: 11, course: 'full', count: 11, color: '#6c4f72' },
+            { before: 0, fill: '#392753', edge: '#190f21' },
+        ],
+        vault: { height: 7.25, span: 14, offset: -5.45, finish: 'whitewash' },
+        illumination: {
+            ambient: .085,
+            key: { x: -3.1, y: -.8, spreadX: 12.1, spreadY: 17.6, color: [.94, 1.06, 1.24] },
+            fill: { x: -21.6, y: 11.1, spreadX: 8.1, spreadY: 14.2, color: [.76, .57, .32] },
+        },
+    }),
     steinwayPlatform: band('Steinway St · 2009 platform', 'https://www.nycsubway.org/perl/show?107681', '#393552', 0, {
         bandSurface: 'satin', edge: '#252437', glaze: '#f0e9e6', tubeHeight: 4.3,
         above: 11.1, aboveBand: { bond: 'running', gap: 1 },
