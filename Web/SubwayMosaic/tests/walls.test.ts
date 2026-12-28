@@ -450,6 +450,30 @@ void test('enlarging the crop keeps the curve, ceiling and reflected lamp in pla
     assert.deepEqual(a.relief.reflection?.data, b.relief.reflection?.data);
 });
 
+void test('extending a Fulton St export preserves the pipe shadows at all three cut edges', () => {
+    // The lower pipe is just outside the first crop. The other two
+    // cuts fall close to a junction between lengths of the same pipe.
+    for (const [background, width, height, row, margin] of [
+        ['fultonBrace', 432, 175, 170, 2],
+        ['nassauReturn', 1176, 400, 305, 1],
+        ['fultonHook', 1092, 400, 384, 1],
+    ] as const) {
+        const { design } = stations.find(s => s.design.background === background)!;
+        const exact = { width, height };
+        const close = compose(design, { exact, margin: 0 });
+        const wide = compose(design, { exact, margin });
+        const view = framing(close, true);
+        const y = view.y + (row + .5) * view.height / height;
+        const profile = (wall: typeof close) => {
+            const shade = overheadShade(wall, view.x, width, width / view.width)!;
+            return Array.from({ length: width }, (_, col) => shade(col, y));
+        };
+        const shadow = profile(close);
+        assert.ok(shadow.some(light => light < 1), background);
+        assert.deepEqual(profile(wide), shadow, background);
+    }
+});
+
 void test('a long Chambers edit moves the post beside the name and leaves space before the next copy', () => {
     const preset = stations.find(s => s.design.background === 'chambersStep')!.design;
     const text = 'STATEN ISLAND';
