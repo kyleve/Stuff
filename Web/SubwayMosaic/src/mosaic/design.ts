@@ -161,12 +161,11 @@ export interface Design {
 }
 
 export const finishKeys = ['gloss', 'light', 'overhead'] as const;
-export const stationOverhead = .35;
 
 // A manual level follows the draft between environments. Otherwise a
 // studio or daylight exposure starts without a fluorescent reflection.
 export function overheadLevel({ overhead, lighting = 'station' }: Design) {
-    return overhead ?? (lighting === 'station' ? stationOverhead : lighting === 'night' ? .08 : 0);
+    return overhead ?? (lighting === 'station' ? .10 : lighting === 'night' ? .08 : 0);
 }
 
 const enamel = {

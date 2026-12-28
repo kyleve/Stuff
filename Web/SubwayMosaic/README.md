@@ -50,7 +50,7 @@ Use the sun menu below the preview. In **Flat** mode the artwork has no lighting
 
 ![The same K Ingleside destination and crop in Station light, Daylight, Golden hour and Night. Daylight reflects the platform across the glass and Night leaves the illuminated letters bright.](docs/screenshots/lighting.jpg)
 
-For indoor mosaics, open **Materials**. **Overhead light** controls the strip reflected in the glass and wall tiles. Try **0%** for a diffuse finish or **35%** for the usual station lighting. **Gloss** changes the surface and **Brightness** adjusts the whole design. A manual overhead level follows the draft between lighting presets. **Restore palette and finish** resets it.
+For indoor mosaics, open **Materials**. **Overhead light** controls the strip reflected in the glass and wall tiles. Try **0%** for a diffuse finish or **10%** for the usual station lighting. **Gloss** changes the surface and **Brightness** adjusts the whole design. A manual overhead level follows the draft between lighting presets. **Restore palette and finish** resets it.
 
 Choose PNG to keep the lighting, reflections and glow. The SVG preview on signs shows the editable vector artwork. Both formats use the same letter positions, including the segmented Breda display.
 
@@ -313,7 +313,7 @@ The mosaic library spans the three subway eras and includes an imagined Coney Is
 
 Zoom in on the white tiles above the name. Under **Materials**, try **Station** light and move **Gloss** from zero to full. The fluorescent reflection bends across the glazed faces and breaks at the matte grout. Switch to **Studio** to see the raised edges in softer light. Both environments keep your colors and individually painted pieces.
 
-![46 St in Station lighting with Overhead light at 35% in Materials](docs/screenshots/materials.jpg)
+![46 St in Station lighting with Overhead light at 10% in Materials](docs/screenshots/materials.jpg)
 
 ![Two lines of cream IND lettering above a left-pointing Museum sign, with a monarch mosaic and the Artwork controls](docs/screenshots/editor.jpg)
 

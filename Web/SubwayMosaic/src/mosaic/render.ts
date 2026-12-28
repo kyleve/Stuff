@@ -1,5 +1,5 @@
 import { random } from '../rendering/geometry.ts';
-import { groutColor, isHistoricTablet, overheadLevel, stationOverhead } from './design.ts';
+import { groutColor, isHistoricTablet, overheadLevel } from './design.ts';
 import type { Mosaic, View } from './layout.ts';
 import { isTrackWall } from './walls/canarsie-catalog.ts';
 import { backgroundFor } from './walls/catalog.ts';
@@ -107,9 +107,10 @@ export function tileRelief(mosaic: Mosaic, view: View, width: number, height: nu
         data: new Uint8ClampedArray(width * height * 2),
         pitch: width / view.width,
         top: view.y + mosaic.inset,
-        // The material pass and wall shader share the same light source.
         stripHeight: heightAbove ?? 0,
-        stripPower: heightAbove ? overheadLevel(mosaic.design) / stationOverhead : 0,
+        // The wall and glass shaders were calibrated at 35% power.
+        // Changing the preset must not rescale manually chosen levels.
+        stripPower: heightAbove ? overheadLevel(mosaic.design) / .35 : 0,
         // A custom wallpaper can move the post away from the image center.
         post: wall && backgroundFor(mosaic.design) === 'woodside' ? mosaic.width / 2 - view.x : undefined,
     };

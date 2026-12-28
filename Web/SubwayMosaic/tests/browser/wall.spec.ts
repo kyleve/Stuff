@@ -77,7 +77,7 @@ test('customize a station and restore the artwork, signs and finish on a second 
     await expect(other.locator('#overhead')).toHaveValue('68');
     await expect(other.locator('input[data-color="grout"]')).toHaveValue('#234567');
     await other.locator('#restore').click();
-    await expect(other.locator('#overhead')).toHaveValue('35');
+    await expect(other.locator('#overhead')).toHaveValue('10');
     await other.locator('#reset').click();
     await ready(other);
     expect(new URL(other.url()).hash).toBe('');

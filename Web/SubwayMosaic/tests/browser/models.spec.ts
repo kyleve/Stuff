@@ -171,6 +171,10 @@ test('the strip reflected in the white wall tiles fades when gloss is turned dow
     // occupies the top of the decorated crop in place of these tiles.
     await page.click('#walls-tab');
     await page.getByRole('radio', { name: 'Plain tile' }).check();
+    // Use a bright tube to isolate the effect of gloss from the station
+    // preset, which lights the white wall very gently.
+    await page.locator('#materials-tab').click();
+    await page.locator('#overhead').fill('50');
     await ready(page);
     // Count bright reflections without depending on their exact position.
     const highlights = () => page.locator('#sign').evaluate((canvas: HTMLCanvasElement) => {
@@ -182,7 +186,6 @@ test('the strip reflected in the white wall tiles fades when gloss is turned dow
         return bright / (data.length / 4);
     });
     const glazed = await highlights();
-    await page.locator('#materials-tab').click();
     await page.locator('#gloss').fill('0');
     await ready(page);
     expect(glazed).toBeGreaterThan(await highlights() + .005);
