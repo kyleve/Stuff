@@ -116,7 +116,7 @@ function vanAlst({ sign, crop, tile, white }: WallContext) {
 }
 
 interface Fittings {
-    draw?: Wall['draw'];
+    draw?: (context: WallContext) => void;
     left?: number;
     right?: number;
     bottom?: number;

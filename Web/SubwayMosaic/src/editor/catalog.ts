@@ -148,6 +148,18 @@ export const collections: Collection[] = [
         includes: item => item.stop === 'A36' || item.stop === 'E01',
     },
     {
+        name: 'Fulton St · Broadway–Nassau',
+        note: 'A C · Compare the original pair of names with FULTON ST and FULTON on the Manhattan platform.',
+        history: true,
+        includes: item => item.stop === 'A38',
+    },
+    {
+        name: 'Fulton St · Crosstown',
+        note: 'G · Compare the green name tablets, exit arrows and short captions at Fulton St in Brooklyn.',
+        history: true,
+        includes: item => item.stop === 'G36',
+    },
+    {
         name: '34 St · Penn Station',
         note: 'Eighth Avenue · Compare the two name tablets, the little 34s and the arrows to Madison Square Garden.',
         history: true,

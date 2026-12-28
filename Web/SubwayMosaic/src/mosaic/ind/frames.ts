@@ -149,7 +149,7 @@ const frames = {
         title: 'Broadway–Nassau · 16 tiles apart', form: 'squares', captionFace: 'nassau', arrangement: { gap: 16 },
     },
     indFulton: {
-        title: 'Fulton St · Flared capitals', form: 'squares', captionFace: 'fulton', arrangement: { gap: 1 },
+        title: 'Fulton St · Flared capitals', form: 'squares', finish: 'uniform', captionFace: 'fulton', arrangement: { gap: 1 },
     },
     indCrosstownCaption: { title: 'Crosstown caption', form: 'squares', captionFace: 'crosstown' },
     indNumber: { title: 'Eighth Avenue numerals', form: 'squares', captionFace: 'eighth' },

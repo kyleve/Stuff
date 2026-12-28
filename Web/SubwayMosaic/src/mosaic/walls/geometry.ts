@@ -4,7 +4,7 @@ import type { View } from '../layout.ts';
 
 // All cuts share the tablet's coordinate system. The wall can extend beyond
 // the visible crop, but moving that crop must never shift the tile courses.
-export type WallSurface = 'smalti' | 'granite' | 'paving' | 'curb' | 'bronze' | 'cement' | 'steel' | 'plaster' | 'vault' | 'ink' | 'glazed' | 'track' | 'satin' | 'wood' | 'matteWood' | 'varnishedWood' | 'uprightWood' | 'rubbedWood' | 'oak';
+export type WallSurface = 'smalti' | 'granite' | 'paving' | 'curb' | 'bronze' | 'cement' | 'steel' | 'plaster' | 'vault' | 'ink' | 'glazed' | 'track' | 'satin' | 'streaked' | 'wood' | 'matteWood' | 'varnishedWood' | 'uprightWood' | 'rubbedWood' | 'oak';
 
 // Maximum distance, in drawing units, that the ceramic shader
 // samples the relief map on either side of the current pixel.
@@ -134,11 +134,19 @@ export type StripLighting = {
 // Broad sheets of pressed tile show separate images on the face
 // and on the rounded edges at the joints. A train across the track
 // can add a second color, measured from the right of the name.
-export interface CabLights {
+export interface TailLight {
+    tail: Readonly<Point>;
+    slope: number;
+    power: number;
+    interval: number;
+    from: number;
+}
+
+export type CabLights = TailLight | {
     route: Readonly<Point>;
     tail: Readonly<Point>;
     post: Readonly<Point>;
-}
+};
 
 export interface RolledLighting {
     rolled: PlatformStrip;
@@ -202,7 +210,10 @@ export interface Wall {
     upperBrick?: { bond: UpperBond; bottom: number };
     // Replaced tiles occupy the original grid and share its joints.
     replacement?: (column: number, row: number) => { color: string; surface: WallSurface } | undefined;
-    draw?: (context: WallContext) => void;
+    // Wall tiles and their fittings can follow a curved tunnel face.
+    // The floor, platform and rails still have their own perspective.
+    tiledFace?: (context: WallContext) => WallContext;
+    draw?: (context: WallContext, face: WallContext) => void;
 }
 
 // Chambers' caption starts halfway across the white tile above it.

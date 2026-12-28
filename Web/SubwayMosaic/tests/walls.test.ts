@@ -436,6 +436,20 @@ void test('paired captions leave the wall exposed and keep right-hand paint when
     assert.equal(svg(painted, framing(painted, false), false), svg(other, framing(other, false), false));
 });
 
+void test('enlarging the crop keeps the curve, ceiling and reflected lamp in place at Fulton St', () => {
+    const design = stations.find(s => s.design.background === 'fultonTail')!.design;
+    const close = compose(design, { margin: 0 });
+    const wide = compose({ ...design, fullPlatform: true }, { margin: 0 });
+    // Project the same wall coordinates twice. A change in the
+    // dimensions of the steel lining can even move its reflection.
+    const frame = framing(close, true);
+    const a = render(close, frame, 320);
+    const b = render(wide, frame, 320);
+    assert.deepEqual(a.pixels, b.pixels);
+    assert.deepEqual(a.relief.data, b.relief.data);
+    assert.deepEqual(a.relief.reflection?.data, b.relief.reflection?.data);
+});
+
 void test('a long Chambers edit moves the post beside the name and leaves space before the next copy', () => {
     const preset = stations.find(s => s.design.background === 'chambersStep')!.design;
     const text = 'STATEN ISLAND';

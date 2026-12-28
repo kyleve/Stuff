@@ -193,14 +193,15 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
             // If a glass tablet replaces CHAMBERS, its smaller pieces
             // still catch the overhead tube independently.
             const reflected = rolled && glass ? undefined : platform;
-            const satin = tile.wallSurface === 'satin';
+            const streaked = tile.wallSurface === 'streaked';
+            const satin = streaked || tile.wallSurface === 'satin';
             // At the former Prince Street exit the lamp runs across
             // the white letters and rim. The blue field scatters it.
             // https://commons.wikimedia.org/wiki/File:Spring_Street_Station_Mosaic_Tile_006.jpg
             const unglazed = matteField && tile.material === 'field';
             const fine = unglazed || fineGlass && !!tile.glass;
             const variation = rough * .028 + fleck * .016 + cloud * .012 + chip;
-            const joint = variation + (satin ? .028 : flush ? .034 : glass ? (tile.glass ?? ordinary).joint / 2
+            const joint = variation + (streaked ? .071 : satin ? .028 : flush ? .034 : glass ? (tile.glass ?? ordinary).joint / 2
                 : large ? (tile.ceramicJoint ?? .12) / 2 : .03);
             const steel = tile.wallSurface === 'steel';
             const bronze = tile.wallSurface === 'bronze';
@@ -411,6 +412,15 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
                 // pale joints and have little color variation across a face.
                 face *= .45;
                 bevel *= .4;
+                if (streaked) {
+                    // Fine runs in the slip stop at the round lip. Keep
+                    // their spacing in wall coordinates, even on a close crop.
+                    // https://commons.wikimedia.org/wiki/File:Fulton_Street_NYC_Subway_IND_8th_Avenue_Line_Tiles.jpg
+                    const run = noise(x * 2.94 + .09 * cloud, y * .193 + tile.tiltX);
+                    const grain = noise(x * 7.82, y * .474);
+                    face += tile.gloss * (1 - edge) * (21 * run + 12 * grain + 8 * cloud);
+                    face += 9 * edge;
+                }
             }
             const paving = tile.wallSurface === 'paving';
             if (tile.wallSurface === 'granite' || paving) {

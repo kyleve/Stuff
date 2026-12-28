@@ -82,24 +82,24 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
     }
     const area = !base || base.frame === 'caption' ? close : base.frame === 'wall' ? room : full;
     return {
-        pitch, grid, area, horizon, platform: base?.frame && full, tubeMask: tracks?.mask,
+        pitch, grid, area, horizon, tiledFace: tracks?.tiledFace, platform: base?.frame && full, tubeMask: tracks?.mask,
         replacement: bays?.replacement ?? exit?.replacement,
         upperBrick: wall.aboveBand && {
             bond: wall.aboveBand.bond,
             bottom: stripe.top + (wall.step?.direction === 'down' ? pitch : 0) - (wall.aboveBand.gap ?? 0) * pitch,
         },
-        draw(context) {
-            stripe.draw(context);
+        draw(context, face) {
+            stripe.draw(face);
             // Additional captions are glazed squares over the setting bed.
             if (base?.kind === 'track' && base.detail) trackDetails[base.detail].wall(context, curb);
-            bays?.draw(context, curb);
+            bays?.draw(face, curb);
             neighbor?.draw(context);
             if (view) mezzanine?.draw(context, view);
             partition?.recess(context);
             drawWall(id, context, stripe.top, horizon);
             if (platform?.church) churchPassage(context, curb, platform.church);
             if (partition) partition.draw(context);
-            else if (tracks) tracks.draw(context);
+            else if (tracks) tracks.draw(context, face);
             else stoneBase(context, pitch, curb, platform?.stone, view);
             if (id === 'springGate' && view) springGate(context, paving, view);
             if (wall.vault) bays?.mountToVault?.(context, paving, wall.vault);

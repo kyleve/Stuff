@@ -4,6 +4,7 @@ import { hudsonPrune, hudsonRetile } from './hudson-terminal.ts';
 import { repeatCaption } from './caption-bays.ts';
 import { platformWeathering } from './west-platform.ts';
 import { lowerLoss, upperLoss } from './west-fourth.ts';
+import { boreWall, tunnelLip, type Bore } from './bore.ts';
 import { trackBed, type TrackBed } from './track-bed.ts';
 import { stoneTop } from './stone.ts';
 
@@ -14,14 +15,17 @@ export const trackDetails = { westUpper: upperLoss, westLower: lowerLoss, westPl
 // interval between the alternating street names.
 // https://commons.wikimedia.org/wiki/File:Bedford_Nostrand_Avenue_Station.jpg
 // https://www.nycsubway.org/perl/show?881
-export type TrackBays = {
+type Track = {
     kind: 'track';
-    offset: number;
-    columns: number;
-    interval: number;
     frame?: 'caption' | 'wall';
     bed?: TrackBed;
     skirt: string;
+};
+
+type Recesses = Track & {
+    offset: number;
+    columns: number;
+    interval: number;
 } & (
     // A dark opening has no tiled back to patch. Count the white
     // courses above the opening separately from its clear height.
@@ -29,11 +33,23 @@ export type TrackBays = {
     | { opening?: never; recess?: { rows: number; paint?: string }; detail?: keyof typeof trackDetails; plates?: 'patched' | 'alternate' }
 );
 
-export function trackFoot({ sign, bounds }: WallSubject, { opening }: TrackBays) {
+// A continuous wall has no regular openings. Its fittings follow
+// the foot of the tile, so a deeper edit can move them as a group.
+export type TrackBays = Recesses | (Track & {
+    below: number;
+    span: number;
+    bed: TrackBed;
+    bore?: Bore;
+    draw: (context: WallContext, bottom: number) => void;
+    detail?: never;
+});
+
+export function trackFoot({ sign, bounds }: WallSubject, bays: TrackBays) {
     // Count entire courses. The irregular outer edge of the black
     // caption can extend a fraction of a joint into the next square.
     const rows = Math.round((bounds.y + bounds.height - sign.y) / pitch);
-    return sign.y + (rows + (opening ? opening.gap + opening.rows : 13)) * pitch;
+    const below = 'below' in bays ? bays.below : bays.opening ? bays.opening.gap + bays.opening.rows : 13;
+    return sign.y + (rows + below) * pitch;
 }
 
 export interface Recess {
@@ -47,19 +63,44 @@ export function trackBays(subject: WallSubject, bays: TrackBays, bottom: number)
     // Six black squares can be the entire inscription. Show the
     // bay on either side of it when looking across both rails.
     const { sign } = subject;
-    const span = Math.max(bays.interval * pitch, (bed?.mask?.outer ?? 0) - sign.width / 2);
+    const side = 'span' in bays ? bays.span : bays.interval;
+    const top = 'bore' in bays && bays.bore ? sign.y - (bays.bore.above + 4.5) * pitch : undefined;
+    const span = Math.max(side * pitch, (bed?.mask?.outer ?? 0) - sign.width / 2);
     return {
+        tiledFace: 'below' in bays && bays.bore ? boreWall(bays.bore, bays.bed.distance) : undefined,
         mask: bed?.mask, horizon: bed?.horizon,
-        extent: bed && { x: sign.x - span, width: sign.width + 2 * span, bottom: bed.bottom },
-        draw(context: WallContext) {
-            const floor = context.crop.y + context.crop.height;
-            recesses(context, bays, bottom, bed?.floor ?? floor);
+        extent: bed && { x: sign.x - span, width: sign.width + 2 * span, top, bottom: bed.bottom },
+        draw(context: WallContext, face: WallContext) {
+            const { sign, crop } = context;
+            const floor = bed?.floor ?? crop.y + crop.height;
+            if ('below' in bays) {
+                const period = bays.span * pitch;
+                const first = Math.floor((crop.x - sign.x) / period);
+                for (let i = first; sign.x + i * period < crop.x + crop.width; i++) {
+                    skirt(context, sign.x + (i + .5) * period, period, i, bottom, floor, bays.skirt);
+                }
+                if (bays.bore) tunnelLip(context, bays.bore);
+                bays.draw(face, bottom);
+            } else recesses(context, bays, bottom, floor);
             bed?.draw(context);
         },
     };
 }
 
-function recesses(context: WallContext, bays: TrackBays, bottom: number, bed: number) {
+function skirt(
+    { tile, crop }: WallContext, center: number, period: number, i: number, bottom: number, bed: number, color: string,
+) {
+    if (bottom >= crop.y + crop.height) return;
+    // The black paint runs a little way up and down the
+    // bottom course. Adjacent runs share their endpoints.
+    const roll = random(823 + i);
+    const edge = Array.from({ length: 124 }, (_, j): Point => [
+        center + period * (j / 123 - .5), bottom + (j && j < 123 ? .11 * (roll() - .5) * pitch : 0),
+    ]);
+    tile([...edge, [center + period / 2, bed], [center - period / 2, bed]], color, .04, 'plaster');
+}
+
+function recesses(context: WallContext, bays: Recesses, bottom: number, bed: number) {
     const { sign, crop, tile, overhang } = context;
     const origin = sign.x + bays.offset * pitch;
     const period = bays.interval * pitch;
@@ -71,15 +112,7 @@ function recesses(context: WallContext, bays: TrackBays, bottom: number, bed: nu
     let featured: Recess | undefined;
     for (let i = first; origin + (i - .5) * period < crop.x + crop.width; i++) {
         const center = origin + i * period;
-        if (bottom < floor) {
-            // The black paint runs a little way up and down the
-            // bottom course. Adjacent runs share their endpoints.
-            const roll = random(823 + i);
-            const edge = Array.from({ length: 124 }, (_, j): Point => [
-                center + period * (j / 123 - .5), bottom + (j && j < 123 ? .11 * (roll() - .5) * pitch : 0),
-            ]);
-            tile([...edge, [center + period / 2, bed], [center - period / 2, bed]], bays.skirt, .04, 'plaster');
-        }
+        skirt(context, center, period, i, bottom, bed, bays.skirt);
         if (center + width / 2 < crop.x || center - width / 2 > crop.x + crop.width) continue;
         if (bays.plates === 'patched' || (bays.plates === 'alternate' && i % 2)) {
             const u = center - .84 * pitch;
@@ -128,7 +161,7 @@ function darkOpening({ sign, tile, overhang }: WallContext, center: number, top:
 }
 
 function opening(
-    context: WallContext, center: number, top: number, width: number, bays: TrackBays, rows: number, bed: number,
+    context: WallContext, center: number, top: number, width: number, bays: Recesses, rows: number, bed: number,
 ): Recess {
     const reveal = (rows + .25) * pitch;
     const { sign, tile, overhang, white } = context;

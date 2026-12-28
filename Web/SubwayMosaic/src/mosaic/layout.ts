@@ -159,6 +159,7 @@ function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 
     const finish = random(156);
     const frame = indFrame(design.tablet);
     const fieldTint = frame?.fieldFinish === 'matte' ? .19 : frame?.form === 'guide' ? .42 : frame?.finish ? .58 : 1;
+    const captionTint = frame?.form === 'squares' && frame.finish === 'uniform' ? .19 : 1;
     const satin = frame?.rimFinish === 'satin';
     const irregularity = design.style === 'ind' ? 0.42 : 1;
     const batch = !backdrop && isCanarsie(design.tablet) ? mixedGlass(colors, design.tablet) : undefined;
@@ -185,7 +186,8 @@ function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 
         // from the plaster beneath, without tile-by-tile tint changes.
         const satinRim = satin && material === 'outer';
         const tint = ink || material === 'mortar' || plastered(wall?.surface) ? 0 : satinRim || wall?.surface === 'satin' ? .16 :
-            material === 'field' ? fieldTint : material === 'letter' || material === 'wall' || material === 'porcelain' ? .52 : 1;
+            wall?.surface === 'streaked' ? .31 : material === 'field' ? fieldTint : material === 'caption' ? captionTint :
+            material === 'letter' || material === 'wall' || material === 'porcelain' ? .52 : 1;
         const shade = (dice() + dice() - 1) * 19 * tint;
         const hue = (dice() - 0.5) * 13 * tint;
         const hex = parseInt(color.slice(1), 16);
@@ -205,6 +207,9 @@ function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 
             tile.gloss = .29 + .63 * tile.gloss;
             tile.tiltY *= .76;
         }
+        // The fired squares have a continuous gloss even where the
+        // vertical streaks make one face duller than the next.
+        if (wall?.surface === 'streaked') tile.gloss = .36 + .52 * tile.gloss;
         if (wall?.surface) tile.wallSurface = wall.surface;
         if (backdrop && material === 'print') tile.stencil = true;
         tiles.push(tile);

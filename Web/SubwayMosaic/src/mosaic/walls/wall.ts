@@ -161,7 +161,8 @@ function upperBricks({ crop, sign, tile, white }: WallContext, { bottom, bond }:
 }
 
 export function layWall(wall: Wall, design: Design, context: WallContext, place: PlaceTile) {
-    const { sign, crop, tile, white } = context;
+    const surfaceContext = wall.tiledFace?.(context) ?? context;
+    const { sign, crop, tile, white } = surfaceContext;
     // The first white course below the name starts with a half
     // brick on the Concourse. The other bonds start with a full one.
     const stagger = wall.grid === 'concourseBrick' ? 0 : wall.grid === 'brick' || wall.grid === 'longBrick' ? 1 : undefined;
@@ -202,5 +203,5 @@ export function layWall(wall: Wall, design: Design, context: WallContext, place:
         courses(4 * Math.floor(crop.x / 4), 0, sign.height, place);
         courses(sign.width, 4 * Math.ceil(right / 4), sign.height, place);
     }
-    wall.draw?.(context);
+    wall.draw?.(context, surfaceContext);
 }
