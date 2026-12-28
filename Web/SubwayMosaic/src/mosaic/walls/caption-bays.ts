@@ -1,6 +1,7 @@
 import { rectangle, type Polygon } from '../../rendering/geometry.ts';
 import { captionInk, captionLetters } from '../caption.ts';
 import { accessCovers } from './access.ts';
+import { vaultJoint, type Vault } from './vault.ts';
 import { servicePipe } from './service-pipe.ts';
 import { firedNumber } from './eighth-marker.ts';
 import { column, disc, indSquare as pitch, type Column, type WallContext, type WallSubject } from './geometry.ts';
@@ -46,7 +47,7 @@ interface Layout {
     preview?: number;
     curb?: number;
     draw(context: WallContext): void;
-    mount?(context: WallContext, paving: number): void;
+    mountToVault?(context: WallContext, paving: number, roof: Vault): void;
 }
 
 type Foot = (x: number) => number;
@@ -162,8 +163,9 @@ function serviceBay(
             const sheet = rectangle(x + .09 * pitch, top + .09 * pitch, 14.82 * pitch, 10.32 * pitch);
             context.tile(sheet, '#c7beb5', .53, 'plaster');
         },
-        mount(context, paving) {
-            servicePipe(context, left + 2 * pitch, paving, pipe);
+        mountToVault(context, paving, roof) {
+            const center = left + 2 * pitch;
+            servicePipe(context, center, vaultJoint(roof, context, center), paving, pipe);
         },
     };
 }

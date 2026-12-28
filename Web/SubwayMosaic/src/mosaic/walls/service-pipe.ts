@@ -7,7 +7,7 @@ import { disc, indSquare as pitch, type WallContext } from './geometry.ts';
 // https://commons.wikimedia.org/wiki/File:46th_Street_Station_by_David_Shankbone.jpg
 // https://commons.wikimedia.org/wiki/File:46th_St_IND_td_(2022-10-03)_07.jpg
 export function servicePipe(
-    { sign, tile, overhang, stencil }: WallContext, center: number, paving: number, finish: 'iron' | 'ivory',
+    { sign, tile, overhang, stencil }: WallContext, center: number, ceiling: number, paving: number, finish: 'iron' | 'ivory',
 ) {
     const dark = finish === 'iron';
     const metal = (x: number, y: number, w: number, h: number, color: string, level: number) =>
@@ -27,13 +27,16 @@ export function servicePipe(
             stencil([[x - w, y], [x + w, y], [x, end]], i % 3 ? '#b69970' : '#60442d');
         }
     }
-    const length = foot + 5.98;
-    overhang(rectangle(center - .26 * pitch, sign.y - 5.85 * pitch, .52 * pitch, length * pitch),
+    // Extend both ends under the collars. The joint can rise
+    // across the width of the pipe near the side of the arch.
+    const top = (ceiling - sign.y) / pitch - .18;
+    const length = foot + .13 - top;
+    overhang(rectangle(center - .26 * pitch, sign.y + top * pitch, .52 * pitch, length * pitch),
         dark ? '#151317' : '#736d60', 1.13, { kind: 'upright', reach: (dark ? .89 : .44) * pitch });
-    metal(-.21, -5.85, .34, length, dark ? '#262629' : '#e9e7d6', 1.27);
-    metal(-.09, -5.85, .19, length, dark ? '#34343a' : '#fffced', 1.31);
-    metal(.11, -5.85, .09, length, dark ? '#242125' : '#c8c4b0', 1.24);
-    for (const y of [-5.68, foot + .04]) {
+    metal(-.21, top, .34, length, dark ? '#262629' : '#e9e7d6', 1.27);
+    metal(-.09, top, .19, length, dark ? '#34343a' : '#fffced', 1.31);
+    metal(.11, top, .09, length, dark ? '#242125' : '#c8c4b0', 1.24);
+    for (const y of [top + .17, foot + .04]) {
         metal(-.36, y - .14, .72, .21, dark ? '#181616' : '#bab1a0', 1.36);
         metal(-.33, y - .14, .66, .046, dark ? '#413732' : '#e4dbbd', 1.39);
     }

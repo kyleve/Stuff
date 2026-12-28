@@ -33,7 +33,17 @@ function section({ height, span, offset, rib }: Vault, middle: number, top: numb
     const depth = flush ? .19 : .94;
     const side = (flush ? .38 : .78) * pitch;
     const joint = (t: number) => foot - (flush ? .076 : .32) * pitch - rise * (1 - t * t);
-    return { foot, width, center, rise, joint, depth, side };
+    function jointAt(x: number) {
+        const u = (x - center) / width;
+        return joint(2 * (u - Math.round(u)));
+    }
+    return { foot, width, center, rise, joint, jointAt, depth, side };
+}
+
+// An upright fixed beside the end of the inscription can meet
+// a different point on the arch when the edited tablet gets wider.
+export function vaultJoint(roof: Vault, { sign }: WallContext, x: number) {
+    return section(roof, sign.x + sign.width / 2, sign.y).jointAt(x);
 }
 
 // The crown can rise more than two courses above the ribs.
@@ -107,12 +117,11 @@ export function vault(context: WallContext, roof: Vault) {
 // Whitewash darkens into the crown's joint and flakes in irregular
 // patches. The same curve drives both the joint and contact shadow.
 export function limewash(roof: Vault, middle: number, top: number, wear: number) {
-    const { width, center, joint, depth: ribDepth } = section(roof, middle, top);
+    const { width, center, jointAt, depth: ribDepth } = section(roof, middle, top);
     const horizon = top + eye * pitch;
     const side = (roof.height + eye + ribDepth) * pitch;
     return (x: number, y: number, cloud: number, rough: number) => {
-        const u = (x - center) / width;
-        const depth = Math.max(0, (joint(2 * (u - Math.round(u))) - y) / pitch);
+        const depth = Math.max(0, (jointAt(x) - y) / pitch);
         // Project back onto the wall to find the ribs on either side.
         // The arc catches less light near the spring of the arch.
         const v = (middle - center + (x - middle) * Math.min(1, side / (horizon - y))) / width;
