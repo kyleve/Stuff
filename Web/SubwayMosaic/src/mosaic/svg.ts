@@ -1,4 +1,5 @@
 import type { Mosaic, Tile, View } from './layout.ts';
+import { smaltiPitch } from './walls/geometry.ts';
 import { noise } from '../rendering/noise.ts';
 import { groutColor, type Design } from './design.ts';
 
@@ -40,6 +41,14 @@ function extent({ x, y, width, height }: View) {
     return `x="${round(x)}" y="${round(y)}" width="${round(width)}" height="${round(height)}"`;
 }
 
+const joint = .075;
+
+function outline(tile: Tile) {
+    if (tile.material === 'print' || tile.stencil || tile.wallSurface === 'bronze') return ' stroke="none"';
+    if (tile.wallSurface === 'smalti') return ` stroke-width="${round(joint * smaltiPitch)}"`;
+    return '';
+}
+
 export function svg(mosaic: Mosaic, view: View, wall: boolean): string {
     const { line2, directions } = mosaic.design;
     const names = mosaic.design.tablet === 'panel' ? ['72 St decorative panel'] : [mosaic.design.text, line2];
@@ -58,13 +67,12 @@ export function svg(mosaic: Mosaic, view: View, wall: boolean): string {
         ...backing.map(bed => `<rect ${extent(bed)} fill="${grout}"/>`),
         // Use the same pairs of crossings as the PNG scanline painter.
         // A lowercase a on a red tile has a second loop inside its bowl.
-        `<g fill-rule="evenodd" stroke="${grout}" stroke-width=".075" stroke-linejoin="round">`,
+        `<g fill-rule="evenodd" stroke="${grout}" stroke-width="${joint}" stroke-linejoin="round">`,
     ];
     for (const tile of mosaic.tiles) {
         if (!wall && tile.material === 'wall') continue;
         const points = tile.shape.map(([x, y]) => `${round(x)},${round(y)}`).join(' ');
-        const stroke = tile.material === 'print' || tile.stencil ? ' stroke="none"' : '';
-        parts.push(`<polygon points="${points}" fill="${enamel(tile, mosaic.design)}"${stroke}/>`);
+        parts.push(`<polygon points="${points}" fill="${enamel(tile, mosaic.design)}"${outline(tile)}/>`);
     }
     parts.push('</g>');
     if (wall) parts.push(`<rect ${extent(view)} fill="url(#light)" pointer-events="none"/>`);

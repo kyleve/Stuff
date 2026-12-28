@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { captionStrip } from '../src/mosaic/caption.ts';
 import { colorsFor, initial, type Design } from '../src/mosaic/design.ts';
 import { compose, framing, type View } from '../src/mosaic/layout.ts';
 import { editableLink, readDesign } from '../src/mosaic/links.ts';
@@ -63,6 +64,26 @@ void test('a fired caption has paintable strokes without changing the relief of 
     assert.ok(printed.ids.some(id => sign.tiles[id]?.material === 'print'));
     assert.deepEqual(printed.relief.data, blank.relief.data);
     assert.notDeepEqual(printed.pixels, blank.pixels);
+});
+
+void test('editing a glass exit keeps punctuation and descenders on its backing', () => {
+    const exit = stations.find(s => s.design.tablet === 'indMuseumGlass')!.design;
+    const strip = captionStrip({ ...exit, directions: [{ text: 'QUEENS, NY', arrow: 'left' }] }, { width: 1, height: 1 })!;
+    const points: number[] = [];
+    strip.draw(0, .5, (shape, material) => {
+        if (material === 'letter') points.push(...shape.map(([, y]) => y));
+    });
+    assert.ok(points.length && Math.min(...points) >= 0 && Math.max(...points) <= 1);
+});
+
+void test('SVG keeps the cast free of grout while outlining the surrounding squares', () => {
+    const design = stations.find(s => s.design.background === 'museumCast')!.design;
+    const mosaic = compose({ ...design, grout: '#ed147c' });
+    const vector = svg(mosaic, framing(mosaic, true), true);
+    assert.match(vector, /stroke="#ed147c"/);
+    const polygons = vector.match(/<polygon [^>]+>/g)!;
+    const cast = mosaic.tiles.flatMap((tile, i) => tile.wallSurface === 'bronze' ? [polygons[i]] : []);
+    assert.ok(cast.length && cast.every(piece => piece.includes('stroke="none"')));
 });
 
 void test('a stenciled wall retains the relief of the tiles under the lettering', () => {

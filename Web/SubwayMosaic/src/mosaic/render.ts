@@ -4,6 +4,7 @@ import type { Mosaic, View } from './layout.ts';
 import { isTrackWall } from './walls/canarsie-catalog.ts';
 import { backgroundFor } from './walls/catalog.ts';
 import { softenDistance, stripHeight } from './walls/platform-depth.ts';
+import { smaltiPitch } from './walls/geometry.ts';
 import { periodFinish } from './walls/period-finish.ts';
 import { noise } from '../rendering/noise.ts';
 
@@ -203,12 +204,12 @@ function paintTiles(
             const chip = wear * max(0, rough + fleck - 0.39) * 0.29;
             const glass = !large && !cast;
             const joint = (glass ? .044 : large ? .06 : .03) + rough * .028 + fleck * .016 + cloud * .012 + chip;
-            const unit = tile.glassPitch ?? (smalti ? .55 : 1);
+            const unit = tile.glassPitch ?? (smalti ? smaltiPitch : 1);
             // The bones and surrounding rock were cast in one piece.
             // Their contours change the relief without exposing mortar.
             const bronze = tile.wallSurface === 'bronze';
             const rim = d[i] * scale / unit - (bronze ? 0 : joint);
-            const amount = clamp(0.5 + rim * min(49, pitch * unit * 1.03));
+            const amount = bronze ? 1 : clamp(0.5 + rim * min(49, pitch * unit * 1.03));
             const edge = 1 - clamp(rim / (cast ? 0.25 : large ? 0.125 : 0.065));
             let bevel = 0;
             if (edge > 0 && col > 0 && col + 1 < width && row > 0 && row + 1 < height) {

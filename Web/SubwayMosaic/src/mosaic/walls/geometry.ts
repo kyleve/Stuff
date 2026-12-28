@@ -6,6 +6,8 @@ import type { View } from '../layout.ts';
 export type WallSurface = 'smalti' | 'granite' | 'bronze';
 export type WallTile = (shape: Polygon, color: string, elevation?: number, surface?: WallSurface) => void;
 
+export const smaltiPitch = .55;
+
 // The smaller inscriptions in passages are shown closer than the
 // platform signs. Match the cuts to their wall course at either scale.
 export const indSquare = 5.8;

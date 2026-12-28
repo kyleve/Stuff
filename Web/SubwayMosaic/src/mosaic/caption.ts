@@ -137,11 +137,17 @@ function glassSquare(key: string, x: number, y: number, pitch: number, tile: Pla
     }
     const line = stairLine(key);
     const w = Math.min(.88 / line.width, .21);
+    // The comma and Q descend past the six rows of a capital. Fit
+    // the full stroke so it stays on the dark square under the name.
+    let height = 6;
+    for (const { glyph } of line.letters) {
+        for (const shape of glyph.face) for (const [, v] of shape) height = Math.max(height, v);
+    }
     for (const letter of line.letters) {
         for (const shape of letter.glyph.face) {
             tile(shape.map(([u, v]) => [
                 x + pitch * (.5 + w * (letter.x + u - line.width / 2)),
-                y + pitch * (.03 + .94 * v / 6),
+                y + pitch * (.03 + .94 * v / height),
             ]), 'letter');
         }
     }
