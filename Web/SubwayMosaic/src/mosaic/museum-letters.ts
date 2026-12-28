@@ -1,34 +1,14 @@
-import { rectangle, type PlaceTile, type Point } from '../rendering/geometry.ts';
+import type { PlaceTile, Point } from '../rendering/geometry.ts';
 import type { Design } from './design.ts';
-import { inlay, letterCuts } from './ind-cuts.ts';
+import { glassField, pairedCuts } from './ind-cuts.ts';
 import { stairLine } from './ind-stairs.ts';
-import { diagonalCuts, indGlyph, type Cut } from './ind.ts';
-import { surround } from './surround.ts';
+import { indGlyph } from './ind.ts';
 
 // At 81 St both lines use two-piece stems and an eleven-piece capital.
 // The turns are fans cut across the stroke, including the bowls of the 8.
 // https://commons.wikimedia.org/wiki/File:81st_Street-Museum_of_Natural_History_station_mosaic,_New_York_City,_November_2024.jpg
 function capital(key: string, previous: string) {
-    const { face, box, stroke, glyph } = letterCuts();
-
-    function diagonal(start: Cut, end: Cut) {
-        const { steps, cut } = diagonalCuts(start, end);
-        stroke(steps, 2, t => {
-            const [x, y, u, v] = cut(t);
-            return [[x, y], [u, v]];
-        });
-    }
-
-    function arc(cx: number, cy: number, rx: number, ry: number, from: number, to: number) {
-        const steps = Math.round((rx + ry + .4) * Math.PI * Math.abs(to - from) / 360);
-        const cut = (t: number): [Point, Point] => {
-            const a = (from + (to - from) * t) * Math.PI / 180;
-            const point = (inset: number): Point => [cx + (rx - inset) * Math.cos(a), cy + (ry - inset) * Math.sin(a)];
-            return [point(0), point(2)];
-        };
-        stroke(steps, 2, cut);
-        return [cut(0), cut(1)];
-    }
+    const { face, box, stroke, glyph, diagonal, arc } = pairedCuts();
 
     if (key.length === 2) {
         const suffix = stairLine(key);
@@ -173,17 +153,8 @@ export function museumTablet(design: Design, pitch: number, tile: PlaceTile) {
     // Two lines of glass, including a single row of black squares
     // around the edge, fit in seven courses of white wall tile.
     const rows = second ? 30 : 16;
-    const unit = (second ? 7 : 4) * pitch / (rows + 8);
     const cols = Math.ceil(Math.max(first.width, second ? second.width * lower : 0)) + 11;
-    const inset = 4 * unit;
-    const width = Math.round((cols + 8) * unit / pitch) * pitch - 2 * inset;
-    const height = rows * unit;
-    const step = width / cols;
-    surround(width, height, 0, inset, inset, 'outer', tile);
-    for (let j = 0; j < rows; j++) {
-        for (let i = 0; i < cols; i++) tile(rectangle(i * step, j * unit, step, unit), 'field');
-    }
-    const draw = inlay(cols, 1, (shape, color) => tile(shape.map(([x, y]) => [x * step, y * unit]), color));
+    const { width, height, inset, unit, draw } = glassField(cols, rows, pitch, tile);
     draw(first, second ? 2 : 2.5);
     if (second) draw(second, 16 + 5.5 * (1 - lower), lower);
     return { width, height, inset, glass: { pitch: unit, variation: .22 } };

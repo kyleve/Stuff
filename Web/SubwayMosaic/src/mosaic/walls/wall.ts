@@ -24,6 +24,7 @@ import { lostWalls, type LostWall } from './lost-catalog.ts';
 import { platformArea, platformWall } from './platforms.ts';
 import { platformWalls, type PlatformWall } from './platform-catalog.ts';
 import { originalWalls, type OriginalWall } from './original-catalog.ts';
+import { ventilation } from './ventilation.ts';
 import { viaductArea, viaductWall } from './viaduct.ts';
 import { irtArea, irtWall } from './irt.ts';
 
@@ -69,6 +70,7 @@ export function stationWall(design: Design, subject: WallSubject): Wall {
         };
     }
     switch (id) {
+        case 'heightsGrilles': return ventilation(subject);
         case 'sugarHill': case 'parkWest': return localPlatform(subject);
         case 'uptownBrick': return { area: bounds, grid: 'longBrick', pitch: passagePitch / 1.2 };
         case 'inwood': case 'bridge175': return trackside(id, subject);

@@ -234,17 +234,18 @@ export function stairway(design: Design, pitch: number, tile: PlaceTile) {
     const run = Math.max(first.width, (second?.width ?? 0) * lower);
     // The double arrow at 170 St sits in a four-brick opening. Ten
     // pieces span a long brick. Six fit a square tile at River Avenue.
-    const both = design.tablet === 'indStairBoth';
+    const compact = design.tablet === 'indStairShort';
+    const both = compact || design.tablet === 'indStairBoth';
     const across = both ? 5 : 6;
     const cols = Math.max(4, Math.round((run + 8) / across)) * across;
-    const rows = second ? 18 : 12;
+    const rows = second ? 18 : compact ? 10 : 12;
     const unit = pitch / across;
     const width = cols * unit;
     for (let y = 0; y < rows; y++) {
         for (let x = 0; x < cols; x++) tile(rectangle(x * unit, y * unit, unit, unit), 'field');
     }
     const line = inlay(width, unit, tile);
-    line(first, second ? .66 : both ? 2 : 1.28);
+    line(first, second ? .66 : compact ? .88 : both ? 2 : 1.28);
     if (second) line(second, 7.43 + 3 * (1 - lower), lower);
     arrow(cols, rows, design.tablet !== 'indStairRight', design.tablet !== 'indStairLeft', shape =>
         tile(shape.map(([x, y]) => [x * unit, y * unit]), 'letter'));

@@ -27,6 +27,13 @@ function platform(text: string, field: string, palette = 1, gloss = .52): Design
     };
 }
 
+const amsterdam: Design = {
+    ...platform('163RD STREET', '#ac6417', 4, .45), line2: 'AMSTERDAM AVE.', layout: 'subtitle',
+};
+const cathedral: Design = {
+    ...platform('110TH STREET', '#0b0c24', 1, .54), line2: "CATHEDRAL P'KWAY.", layout: 'subtitle',
+};
+
 const sugarHill = platform('155TH ST.', '#945312', 4);
 const harlem = { ...platform('135TH ST.', '#103711', 2, .48), tablet: 'indHarlem' } as const;
 const morningside = { ...platform('116TH ST.', '#0b2542', 1, .43), tablet: 'indHarlem' } as const;
@@ -74,6 +81,18 @@ export const eighthAvenue = [
             ...number, gloss: .64, colors: { field: '#111d26', letter: '#eceae2' },
         }),
         'The foot of the 1 flares a little. The two openings in the 8 are flattened ovals, narrower at the top.'),
+    study('A10', '163 St · Ventilation grilles', ['1b', '163rd_Street_Amsterdam_Avenue_Mosaic_Tile.jpg'], { ...amsterdam, background: 'heightsGrilles' },
+        'Beneath the grilles the upright of the 1 is two pieces wide. The small R in RD uses a single piece across its stem.'),
+    study('A10', '163 St · 161 Street exit', subwayPhoto(95083), { ...amsterdam, ...exit('161', 'left') },
+        'The glass names 163 Street and Amsterdam Avenue. The separate strip points left to 161 Street.'),
+    study('A10', '163 St · 163 Street right', ['3a', '163rd_Street_Amsterdam_Avenue_Station_Mosaic.jpg'], { ...amsterdam, ...exit('163', 'right') },
+        'The underline beneath RD is a single course of white glass. The right arrow repeats the number alone.'),
+    study('A10', '163 St · 163 Street left', ['a9', '163_St-Amsterdam_Av_(43142722030).jpg'], { ...amsterdam, ...exit('163', 'left') },
+        'Over a bench on this platform the 163 Street arrow points left. Each figure fills one black square.'),
+    study('A10', '163 St · Downtown', subwayPhoto(95081), {
+        text: 'DOWNTOWN', style: 'ind', tablet: 'indStairShort', background: 'stairHall', palette: 4,
+        wear: .4, colors: { field: '#9e5418', letter: '#ead8bc' },
+    }, 'Two arrowheads fit just below the letters. Ten rows of orange glass span two courses of white tile.'),
     study('A11', '155 St · 153 Street exit', ['d2', '155th_Street_-_Brooklyn_Bound_Platform.jpg'],
         { ...sugarHill, ...exit('153', 'left') },
         'The large amber tablet says 155TH. Read the arrow below it for the exit two streets south.'),
@@ -84,6 +103,9 @@ export const eighthAvenue = [
         text: 'UPTOWN', style: 'ind', tablet: 'indStairRight', background: 'uptownBrick', palette: 4,
         wear: .33, gloss: .32, colors: { field: '#7c3916', letter: '#dddac7' },
     }, 'Four courses of long, staggered white bricks flank the orange glass at this stairway.'),
+    study('A11', '155 St · Ventilation grilles', subwayPhoto(645),
+        { ...sugarHill, background: 'heightsGrilles', ...exit('155', 'left') },
+        'Over this left arrow the black frame sits one square below the grilles. Look for the same ironwork at 163 Street.'),
     study('A12', '145 St · Upper level', ['1c', '145th_Street_Station_001.jpg'],
         ind('upper145', '145', {
             ...number, wear: .55, colors: { field: '#313133', letter: '#afada5' }, grout: '#776b62',
@@ -105,6 +127,16 @@ export const eighthAvenue = [
         'Six columns of blue glass separate the two strokes of 11. The raised TH has the same wide rule as 135 Street.'),
     study('A16', '116 St · 116 Street exit', ['55', '116th_Street_Station_Mosaic_Tile.jpg'], { ...morningside, ...exit('116', 'left') },
         'A white row separates the blue name tablet from this arrow. Compare the wide spacing above with the three small digits below.'),
+    study('A17', 'Cathedral Pkwy · 109 Street right', ['6b', '110th_Street_Cathedral_Parkway_Mosaic_Tile.jpg'], { ...cathedral, ...exit('109', 'right') },
+        'Look for the triangular apostrophe between P and K on the lower line. The right arrow names 109 Street.', laterTilework),
+    study('A17', 'Cathedral Pkwy · 109 Street left', subwayPhoto(97393), { ...cathedral, ...exit('109', 'left') },
+        'In this view over a wooden bench, the 109 Street arrow points left.', laterTilework),
+    study('A17', 'Cathedral Pkwy · 110 Street exit', ['2d', '2026-11-18_14_19_39_Mosaic_within_the_110th_Street-Cathedral_Parkway_stop_on_the_IND_Eighth_Avenue_Line_in_Manhattan,_New_York_City,_New_York.jpg'], { ...cathedral, ...exit('110', 'right') },
+        'Two narrow strokes and a broad zero identify 110 Street. The exit tiles repeat the number with an arrow.', laterTilework),
+    study('A17', 'Cathedral Pkwy · 110 caption', subwayPhoto(625), { ...cathedral, ...exit('110', 'none') },
+        'A 1999 photograph shows just three black squares below the tablet, with no arrow at either end.', laterTilework),
+    study('A17', 'Cathedral Pkwy · Name tablet', ['bf', '2013_110th_Street_Cathedral_Parkway_Station.jpg'], cathedral,
+        'Here the wall runs unbroken below the tablet. The letters in CATHEDRAL are shorter than those in STREET.', laterTilework),
     study('A18', '103 St · 102 Street exit', ['2b', '103rd_Street_IND_IMG_9258.JPG'], { ...west103, ...exit('102', 'left') },
         'The narrow 1, flat-sided 0 and curved 3 leave space for a raised RD. The arrow below points to 102 Street.'),
     study('A18', '103 St · 103 Street exit', ['9f', '103rd_Street_IND_8th_Avenue_Line_Mosaic_Name_Tablet.jpg'], { ...west103, ...exit('103', 'right') },

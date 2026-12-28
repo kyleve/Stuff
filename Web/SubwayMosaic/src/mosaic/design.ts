@@ -58,6 +58,7 @@ const indTablets = {
     indStairLeft: 'IND · Stairway arrow left',
     indStairRight: 'IND · Stairway arrow right',
     indStairBoth: 'IND · Stairway double arrow',
+    indStairShort: 'IND · Compact double arrow',
     indGuideLeft: 'IND · Concourse arrow left',
     indGuideRight: 'IND · Concourse arrow right',
 };
@@ -96,7 +97,7 @@ export function indForm(id?: Tablet) {
         case 'indMarker': return 'marker';
         case 'indRibbon': return 'ribbon';
         case 'indGuideLeft': case 'indGuideRight': return 'guide';
-        case 'indStairLeft': case 'indStairRight': case 'indStairBoth': return 'stair';
+        case 'indStairLeft': case 'indStairRight': case 'indStairBoth': case 'indStairShort': return 'stair';
         default: return id satisfies never;
     }
 }

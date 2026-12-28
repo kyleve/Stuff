@@ -27,6 +27,7 @@ export const backgrounds = {
     ...museumWalls,
     inwood: { title: '207 St · Before renovation', photo: subway + '115475', glaze: '#d5d3cc' },
     bridge175: { title: '175 St · Track wall', photo: commons + 'IND_175th_Street_Platform.jpg', glaze: '#dfd8cb' },
+    heightsGrilles: { title: '155–163 St · Ventilation grilles', photo: commons + '163rd_Street_Amsterdam_Avenue_Mosaic_Tile.jpg', glaze: '#e0d5c7' },
     sugarHill: { title: 'St Nicholas Av · White tile', photo: commons + 'IND_135th_Street_Mosaic_Name_Tablet.jpg', glaze: '#e0dad1' },
     uptownBrick: { title: '155 St · Brick stairwell', photo: subway + '70273', glaze: '#d0d4c5' },
     parkWest: { title: 'Central Park West', photo: commons + '103rd_Street_IND_8th_Avenue_Line_Mosaic_Name_Tablet.jpg', glaze: '#e9e3d8' },
