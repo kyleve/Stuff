@@ -42,8 +42,8 @@ function gap(left: string, right: string, next: string, h: Height, setting: Sett
     if (pair === 'LT') return -2;
     if (pair === 'T.') return -1;
     if (pair === 'ST') return 0;
-    if (['HI', 'IN', 'NG', 'UL', 'TO'].includes(pair)) return 3;
-    return ['SO', 'VE', 'AS'].includes(pair) ? 1 : 2;
+    if (['HI', 'IN', 'NG', 'UL', 'ON'].includes(pair)) return 3;
+    return ['SO', 'VE', 'AS', 'SS'].includes(pair) ? 1 : 2;
 }
 
 function line(text: string, h: Height, setting: Setting) {
@@ -77,13 +77,15 @@ export function crosstownTablet(design: Design, frame: { setting: Setting }, pit
     const padding = lower ? subtitle ? 14 : 11 : margins[frame.setting];
     const { width, height, inset, unit, draw } = glassField({
         cols: Math.ceil(run - 1e-6) + padding, rows, courses: lower ? 7 : 5,
-        square: !lower && (frame.setting === 'north' || frame.setting === 'south'),
+        square: !lower && frame.setting === 'north',
         align: lower && !subtitle ? Math.floor : Math.round,
     }, pitch, place);
-    // At Greenpoint, Nassau and Metropolitan the final period
-    // sits outside the centered AVE on the first line.
-    const centerAve = (!lower && frame.setting === 'north') || (subtitle && frame.setting === 'metropolitan');
-    const dot = centerAve && design.text.endsWith('.') ? 2 : 0;
+    // Center the street suffix without the period on the northern
+    // tablets and at Fulton. In CLASSON AVE. and
+    // FLUSHING AVE. the period occupies the last two columns.
+    const hangingDot = !lower && (frame.setting === 'north' || frame.setting === 'south' && design.text.endsWith('ST.'))
+        || subtitle && frame.setting === 'metropolitan';
+    const dot = hangingDot && design.text.endsWith('.') ? 2 : 0;
     draw({ ...upper, width: upper.width - hanging - dot }, subtitle ? 1.5 : 2);
     if (lower) draw(lower, subtitle ? 17.5 : 17);
     // South of Broadway pale grout shows between the green squares.

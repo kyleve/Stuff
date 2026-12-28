@@ -12,6 +12,7 @@ export function platformGlint(mosaic: Mosaic, source: PlatformLight, energy: num
     const soft = source.diffuserHeight;
     const spread = soft ? 4 / (soft * soft) : 9.4;
     const porcelain = soft ? 2.7 : 35;
+    const polished = source.polishedLetters;
     const power = 2.1 * (mosaic.design.gloss ?? .5) * energy / (.51 + energy);
 
     function strip({ course, span, power: intensity, slope = 0 }: PlatformStrip) {
@@ -40,6 +41,17 @@ export function platformGlint(mosaic: Mosaic, source: PlatformLight, energy: num
         if (light < (soft ? .008 : .05)) return 0;
         const shine = tile.gloss * tile.gloss;
         if (!glass) return power * light * (soft ? .46 + .88 * shine : .55 + 2.2 * shine);
+        if (polished && tile.material === 'letter') {
+            // At Classon a few polished faces in each curved stroke
+            // catch a bright, nearly white image of the lamp. Most
+            // neighbors see only the opposite wall.
+            // https://www.nycsubway.org/perl/show?100314
+            const ray = v + .64 * tile.tiltY + .28 * u * tile.tiltX + .08 * rough;
+            const arc = Math.max(0, 1 - 11 * ray * ray - 1.24 * u * u);
+            const facing = Math.max(0, tile.gloss + .23 * cloud - .41);
+            const peak = soft ? 8.6 : 23;
+            return power * light * (.035 + peak * arc * facing ** 2);
+        }
         // At Myrtle–Willoughby the reflection spreads over several
         // courses. Each tilted piece catches a patch of the source
         // with its brightest part a little off center.
@@ -48,8 +60,8 @@ export function platformGlint(mosaic: Mosaic, source: PlatformLight, energy: num
             const dx = u + .36 * tile.tiltX;
             const dy = v + .47 * tile.tiltY + .23 * u * tile.tiltX;
             const patch = Math.max(0, 1 - 1.7 * dx * dx - 2.6 * dy * dy + .19 * rough);
-            const milk = tile.material === 'letter' ? .26 : 1;
-            return power * light * milk * (.09 + (.31 + 1.22 * shine) * patch ** 2);
+            const strength = polished ? .56 : tile.material === 'letter' ? .26 : 1;
+            return power * light * strength * (.09 + (.31 + 1.22 * shine) * patch ** 2);
         }
         // Two thin tubes can resolve within a single piece. Only
         // facets facing the platform pick up their bright cores.
@@ -58,7 +70,7 @@ export function platformGlint(mosaic: Mosaic, source: PlatformLight, energy: num
         const facing = Math.max(0, tile.gloss + .43 * cloud - .36);
         // The much paler milk glass scatters more of the incident
         // light. A reflection on the dark ground is more distinct.
-        const peak = tile.material === 'letter' ? 5.2 : 20;
+        const peak = polished ? 8 : tile.material === 'letter' ? 5.2 : 20;
         return power * light * (.024 + .045 * shine + peak * facing ** 2 * spot ** 2);
     };
 }

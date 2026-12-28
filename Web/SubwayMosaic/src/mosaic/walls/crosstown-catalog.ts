@@ -187,8 +187,9 @@ export const crosstownWalls = {
             vault: { height: 5.55, span: 14, offset: -.8, finish: 'cream' },
         }),
         reflection: {
-            target: 'platform' as const, main: { course: 2.46, power: .35, slope: -.017, span: { center: -4, radius: 12, separation: 18 } },
-            second: { course: 3.79, power: .18, slope: .017 },
+            target: 'platform' as const, polishedLetters: true,
+            main: { course: 2.52, power: .39, slope: -.017, span: { center: -4, radius: 12, separation: 18 } },
+            second: { course: 3.74, power: .22, slope: .017 },
         },
     },
     flushingStep: {
@@ -317,6 +318,48 @@ export const crosstownWalls = {
             ambient: .33,
             key: { x: -17, y: 3.5, spreadX: 17, spreadY: 11, color: [.58, .64, .817] },
             fill: { x: 9, y: .3, spreadX: 19, spreadY: 8.1, color: [.52, .44, .27] },
+        } as const,
+    },
+    classonName: {
+        ...band('Classon Av · Name tablet', 'Classon_Avenue_Station_Mosaic_Tile.jpg', '#697053', 2, {
+            ...hunter, glaze: '#ebdacc', edge: '#334f40', sides: 2,
+        }),
+        reflection: {
+            target: 'platform' as const, diffuserHeight: 2.62, polishedLetters: true,
+            main: { course: 2.44, power: .63, slope: -.016 },
+            second: { course: 2.39, power: .21, span: { center: 1.67, radius: 11, separation: 19 } },
+        },
+    },
+    classonEarly: {
+        ...band('Classon Av · 1999', 'https://www.nycsubway.org/perl/show?897', '#72887d', 2, {
+            ...hunter, glaze: '#f5f2f7', edge: '#1e3c45', above: 8.2, sides: 6,
+            vault: { height: 5.6, span: 14, offset: -.9, finish: 'concrete' },
+        }),
+        reflection: {
+            target: 'platform' as const,
+            main: { course: .61, power: 1.36, slope: -.009, span: { center: -16.5, radius: 8 } },
+        },
+        illumination: {
+            ambient: .086,
+            key: { x: -6, y: 3.1, spreadX: 7.7, spreadY: 7.6, color: [.32, .275, .249] },
+            fill: { x: 12.3, y: .4, spreadX: 8.46, spreadY: 10, color: [1.64, 1.94, 2.38] },
+        } as const,
+    },
+    classonBench: {
+        ...band('Classon Av · Bench bay', 'https://www.nycsubway.org/perl/show?100314', '#797d54', 2, {
+            ...hunter, glaze: '#e7cec1', edge: '#454e43', sides: 3, above: 7.3,
+            vault: { height: 5.47, span: 14, offset: -1.52, finish: 'cream' },
+            base: { kind: 'platform', courses: 11, bench: { offset: .8, finish: 'dark' } },
+        }),
+        reflection: {
+            target: 'platform' as const, polishedLetters: true,
+            main: { course: .18, power: .85, span: { center: 0, separation: 24, radius: 10 } },
+            second: { course: 1.22, power: .32, span: { center: -.2, radius: 10.7 } },
+        },
+        illumination: {
+            ambient: .192,
+            key: { x: -8, y: 2.6, spreadX: 10, spreadY: 6.6, color: [.43, .31, .28] },
+            fill: { x: 8.2, y: .1, spreadX: 12, spreadY: 7.8, color: [.21, .13, .16] },
         } as const,
     },
 };

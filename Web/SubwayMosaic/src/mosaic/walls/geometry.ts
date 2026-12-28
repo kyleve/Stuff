@@ -61,6 +61,7 @@ export interface PlatformLight {
     // Apparent height of a diffuse source in wall courses. An
     // exposed pair of tubes has two sharp cores instead.
     diffuserHeight?: number;
+    polishedLetters?: boolean;
     main: PlatformStrip;
     second?: PlatformStrip;
 }

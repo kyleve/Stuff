@@ -35,6 +35,11 @@ const myrtle = ind('willoughby', 'MYRTLE-', {
     colors: { field: '#296658', letter: '#e5dbd6', outer: '#8fa691' },
 });
 
+const classon = ind('classonName', 'CLASSON AVE.', {
+    tablet: 'indCrosstown', wear: .22, gloss: .58, grout: '#858270',
+    colors: { field: '#566e57', letter: '#d0c9bd', outer: '#859475' },
+});
+
 const nassau: Design = {
     style: 'ind', tablet: 'indTransferLeft', background: 'nassauLanding', palette: 2, wear: .27, gloss: .51,
     text: 'BROOKLYN', colors: { field: '#193919', letter: '#e6ddca' }, grout: '#887963',
@@ -170,4 +175,14 @@ export const crosstown = [
     study('G33', 'Bedford–Nostrand · Nostrand', subwayPhoto(881), caption('nostrandRecess', 'NOSTRAND', {
         colors: { field: '#17131b', letter: '#fff8f4' }, grout: '#908699', wear: .16,
     }), 'In a 1999 view, one opening falls between BEDFORD and NOSTRAND. The next has a dark cover above it.'),
+    study('G34', 'Classon Av · Name tablet', ['81', 'Classon_Avenue_Station_Mosaic_Tile.jpg'], classon,
+        'A white course separates the tablet from the green tile band. The two S curves sit closer together than the C and L.'),
+    study('G34', 'Classon Av · 1999', subwayPhoto(897), {
+        ...classon, background: 'classonEarly', wear: .14, grout: '#cac0c5',
+        colors: { field: '#35544d', letter: '#f1ecec', outer: '#93a68f' },
+    }, 'On the right the flash picks out the pale green frame and individual pieces of AVE. The tablet has no exit strip.'),
+    study('G34', 'Classon Av · Wood bench', subwayPhoto(100314), {
+        ...classon, background: 'classonBench', wear: .32, gloss: .48, grout: '#5c4f48',
+        colors: { field: '#63796c', letter: '#c3b5ae', outer: '#87956d' },
+    }, 'The warm light in a 2009 view catches the upper edges of the letters above a wooden bench.'),
 ];
