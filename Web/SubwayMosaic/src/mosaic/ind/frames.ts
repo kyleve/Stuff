@@ -28,7 +28,10 @@ export type Frame = {
     captionFace?: 'eighth' | 'museum' | 'penn' | 'crosstown' | 'street';
     exit?: 'double' | 'spaced' | 'smallC' | 'glass' | 'long' | 'low';
 } & (
-    | { form: 'name'; face: NameFace; spacing?: Spacing; grid: Grid; paired?: 'avenue'; exitPlacement?: ExitPlacement }
+    | {
+        form: 'name'; face: NameFace; spacing?: Spacing; grid: Grid;
+        rimFinish?: 'satin'; paired?: 'avenue'; exitPlacement?: ExitPlacement;
+    }
     | { form: 'crosstown'; setting: 'north' | 'broadway' | 'south' | 'metropolitan' }
     | { form: 'penn'; border: 'double' | 'single' }
     | { form: 'lower'; face: 'eighth'; spacing: 'lower'; stacked: boolean }
@@ -65,7 +68,7 @@ const frames = {
         grid: { ...standard.grid, alignment: 'left' },
     },
     indSteinway: {
-        ...queens, title: 'Steinway Street', face: 'steinway', exitPlacement: 'towardArrow',
+        ...queens, title: 'Steinway Street', face: 'steinway', rimFinish: 'satin', exitPlacement: 'towardArrow',
         grid: { ...standard.grid, padding: 12, alignment: 'left', extraColumn: true },
     },
     indEighth: { ...eighth, title: 'Eighth Avenue', paired: 'avenue' },

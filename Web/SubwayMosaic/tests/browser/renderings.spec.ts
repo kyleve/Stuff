@@ -152,6 +152,7 @@ renderings('MTA mosaics and enamel plates', {
     bushwick: 'mosaic/Bushwick Av · Pillar',
     panel: 'mosaic/72 St · Historic panel',
     bleecker: 'mosaic/Bleecker St',
+    steinway: 'mosaic/Steinway St',
     fortySix: 'mosaic/46 St',
     patchedExit: 'mosaic/46 St · Patched exit',
     queensBench: 'mosaic/46 St · 46 St left',

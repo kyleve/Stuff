@@ -21,7 +21,7 @@ const fifth = {
     colors: { field: '#972f2b', letter: '#e4d4d1' },
 } as const;
 
-const steinway = ind('purple', 'STEINWAY ST.', { tablet: 'indSteinway' });
+const steinway = { text: 'STEINWAY ST.', style: 'ind', tablet: 'indSteinway', palette: 0, wear: .28 } as const;
 
 const fortySix = { text: '46TH ST.', style: 'ind', tablet: 'indQueens', palette: 0, wear: .3 } as const;
 
@@ -54,17 +54,25 @@ export const queensBoulevard = [
         ind('purple', '36TH ST.'),
         'The white wall tiles continue below this tablet. The TH shares one underline above the baseline.'),
     study('G19', 'Steinway St', ['5b', 'IND_Queens_Boulevard_Steinway_Street_Mosaic.jpg'],
-        { ...steinway, ...exit('BROADWAY', 'left') },
-        'The narrow I leaves room for three wide diagonals in WAY. The exit strip points left to Broadway.'),
+        { ...steinway, background: 'steinwayBroadway', grout: '#8b827a', ...exit('BROADWAY', 'left'),
+            colors: { field: '#101215', outer: '#343149', letter: '#dad8d5' } },
+        'Follow the arrow left to Broadway. Four plum tiles interrupt the violet stripe above the space before ST.'),
+    study('G19', 'Steinway St · Broadway right', subwayPhoto(130075),
+        { ...steinway, background: 'steinwayUpper', grout: '#807870', ...exit('BROADWAY', 'right'),
+            colors: { field: '#3a3431', outer: '#443e42', letter: '#cdc5be' } },
+        'In this 2011 view the Broadway arrow points the other way. It still spans twelve black squares.'),
     study('G19', 'Steinway St · 34 Av right', ['47', 'Steinway_Street_Mosaic_Tile.jpg'],
-        { ...steinway, ...exit('34TH AV', 'right') },
-        'The exit uses the two-letter AV. Its arrow points to the right along the platform.'),
+        { ...steinway, background: 'steinwayRight', grout: '#766c5e', ...exit('34TH AV', 'right'),
+            colors: { field: '#252421', outer: '#3a353e', letter: '#d4d0c7' } },
+        'The exit points right to 34th Avenue. Two ribbons of light cross the bottom border and the small black tiles.'),
     study('G19', 'Steinway St · 34 Av left', ['cf', 'Steinway_Street_Station_Mosaic_Tile_002.jpg'],
-        { ...steinway, ...exit('34TH AV', 'left') },
-        'The arrowhead and notched tail trade ends under another Steinway tablet.'),
+        { ...steinway, background: 'steinwayLeft', grout: '#71695d', ...exit('34TH AV', 'left'),
+            colors: { field: '#0d0e10', outer: '#252434', letter: '#cec6b9' } },
+        'The nine exit tiles shift one square to the left. The arrowhead is still eight squares from the end of the frame.'),
     study('G19', 'Steinway St · Name tablet', ['44', 'Steinway_Street_Station_Mosaic_Tile_004.jpg'],
-        steinway,
-        'A dark violet border runs around the whole name with a separate stripe above it.'),
+        { ...steinway, background: 'steinwayName', grout: '#a0948f', wear: .21,
+            colors: { field: '#3b393e', outer: '#4d4956', letter: '#c4bfbb' } },
+        'The last S sits closer to its T than the first. White squares continue below this tablet without an exit.'),
     study('G18', '46 St', ['a9', 'IND_Queens_Boulevard_46th_Street_Mosaic.jpg'],
         { ...fortySix, background: 'fortySixExit', ...exit('48TH ST', 'left'),
             colors: { field: '#18151c', outer: '#383453', letter: '#e8e4e0' } },

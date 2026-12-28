@@ -43,7 +43,7 @@ export function band(title: string, file: string, fill: string, palette: number,
     base?: Platform | TrackBays;
     step?: Step; reflection?: BandLight | PlatformLight; illumination?: WallLighting;
     repairs?: readonly Repair[];
-    glaze?: string; tubeHeight?: number; surface?: 'track'; bandSurface?: 'glazed';
+    glaze?: string; tubeHeight?: number; surface?: 'track'; bandSurface?: 'glazed' | 'satin';
 } & (
     | { gap?: number; beside?: never; endGap?: never; stop?: Column }
     | { beside: number; gap?: never; endGap?: number; stop?: never }

@@ -4,7 +4,75 @@ export const queensWalls = {
     seventh: band('7 Av · 53 St', 'Seventh_Avenue_Mosaics-2.JPG', '#292642', 0, { rows: 3, tubeHeight: 3.2, halfTiles: true, sides: 6, below: 4 }),
     lostEly: band('23 St · Ely Avenue', 'Court_Square_NYC_Subway_Complex_-_014.jpg', '#98492b', 3, { edge: '#361e1a' }),
     queensPlaza: band('Queens Plaza', 'Queens_Plaza_Station_004.jpg', '#161327', 0, { rows: 3, gap: 2 }),
-    purple: band('46 St · Steinway St', 'IND_Queens_Boulevard_46th_Street_Northbound_Platform.jpg', '#443d66', 0),
+    purple: band('36 St · Violet band', '36th_Street_Station_Mosaic_Tile_002.jpg', '#443d66', 0),
+    steinwayBroadway: band('Steinway St · Broadway', 'IND_Queens_Boulevard_Steinway_Street_Mosaic.jpg', '#292844', 0, {
+        bandSurface: 'satin', edge: '#0c0c10', glaze: '#ede6e0', tubeHeight: 4.5, sides: 2,
+        repairs: [
+            { after: -7, course: 0, count: 2, color: '#2e1929' },
+            { after: -7, course: 1, count: 2, color: '#291927' },
+        ],
+        reflection: {
+            target: 'platform', nearTubeSeparation: .296, tint: [.82, .95, 1.38],
+            main: { course: .9, power: 2.94, slope: .005 },
+            second: { course: .31, power: 2.67, span: { center: -1.3, radius: 20 } },
+        },
+        illumination: {
+            ambient: .6,
+            key: { x: .3, y: .1, spreadX: 11.9, spreadY: 4.4, color: [.38, .43, .49] },
+            fill: { x: -1.1, y: 6.5, spreadX: 21.1, spreadY: 3.7, color: [.43, .43, .45] },
+        },
+    }),
+    steinwayUpper: band('Steinway St · Broadway in 2011', 'https://www.nycsubway.org/perl/show?130075', '#39353d', 0, {
+        bandSurface: 'satin', edge: '#241f26', glaze: '#e8e0d3', tubeHeight: 4.45, aboveBand: 'running', above: 5.3, below: 4,
+        reflection: {
+            target: 'platform', nearTubeSeparation: .297, tint: [1.02, .98, .97],
+            main: { course: 1.86, power: 2.86, slope: -.007 },
+        },
+        illumination: {
+            ambient: .2,
+            key: { x: -1.3, y: 2.8, spreadX: 13.2, spreadY: 7, color: [.48, .47, .44] },
+            fill: { x: -1.5, y: 5.7, spreadX: 11.1, spreadY: 5.3, color: [.4, .41, .48] },
+        },
+    }),
+    steinwayRight: band('Steinway St · 34 Av right', 'Steinway_Street_Mosaic_Tile.jpg', '#413a46', 0, {
+        bandSurface: 'satin', edge: '#1f1d1a', glaze: '#ece5d7', tubeHeight: 4.35, sides: { left: 1, right: 6 }, below: 5,
+        reflection: {
+            target: 'platform', nearTubeSeparation: .299, tint: [1.05, 1, .98],
+            main: { course: 4.52, power: 3.64, slope: -.005 },
+            second: { course: 6.46, power: .42, slope: -.009 },
+        },
+        illumination: {
+            ambient: .47,
+            key: { x: -6.3, y: 5.2, spreadX: 16.3, spreadY: 4.9, color: [.32, .32, .33] },
+            fill: { x: 10, y: 4.1, spreadX: 13.4, spreadY: 7.7, color: [.4, .39, .4] },
+        },
+    }),
+    steinwayLeft: band('Steinway St · 34 Av left', 'Steinway_Street_Station_Mosaic_Tile_002.jpg', '#191822', 0, {
+        bandSurface: 'satin', edge: '#0b0b10', glaze: '#e7dfce', tubeHeight: 4.59, sides: { left: 3, right: 1 }, below: 5,
+        reflection: {
+            target: 'platform', nearTubeSeparation: .238, tint: [1.02, 1, 1.08],
+            main: { course: 3.14, power: 2.17, slope: -.012 },
+            second: { course: 4.71, power: .26 },
+        },
+        illumination: {
+            ambient: .22,
+            key: { x: -6, y: 6.4, spreadX: 10.1, spreadY: 5.8, color: [.38, .39, .46] },
+            fill: { x: .9, y: 2.7, spreadX: 9.5, spreadY: 5, color: [.28, .28, .23] },
+        },
+    }),
+    steinwayName: band('Steinway St · Name tablet', 'Steinway_Street_Station_Mosaic_Tile_004.jpg', '#413f4b', 0, {
+        bandSurface: 'satin', edge: '#2b2a30', glaze: '#e4dbd3', tubeHeight: 4.05,
+        reflection: {
+            target: 'platform', nearTubeSeparation: .286, tint: [1, .96, 1.05],
+            main: { course: 2.52, power: 3.31, slope: -.029 },
+            second: { course: 4.58, power: .6 },
+        },
+        illumination: {
+            ambient: .26,
+            key: { x: 5.2, y: .5, spreadX: 15.1, spreadY: 3.9, color: [.48, .44, .42] },
+            fill: { x: -5.4, y: 3.6, spreadX: 13.5, spreadY: 4, color: [.33, .36, .39] },
+        },
+    }),
     fortySixExit: band('46 St · 48 St exit', 'IND_Queens_Boulevard_46th_Street_Mosaic.jpg', '#322c4a', 0, {
         glaze: '#eae3db', edge: '#100f15', tubeHeight: 4.5,
         reflection: {

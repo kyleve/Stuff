@@ -150,6 +150,7 @@ function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 
     const finish = random(156);
     const frame = indFrame(design.tablet);
     const fieldTint = frame?.form === 'guide' ? .42 : frame?.finish ? .58 : 1;
+    const satin = frame?.form === 'name' && frame.rimFinish === 'satin';
     const irregularity = design.style === 'ind' ? 0.42 : 1;
     const batch = !backdrop && isCanarsie(design.tablet) ? mixedGlass(colors, design.tablet) : undefined;
     // Distorting shared corners in world space keeps adjacent pieces together.
@@ -173,7 +174,8 @@ function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 
         const ink = layer === 'paint' && material === 'letter' && elevation > 0;
         // A single coat of paint spans many piers. Its texture comes
         // from the plaster beneath, without tile-by-tile tint changes.
-        const tint = ink || material === 'mortar' || plastered(wall?.surface) ? 0 : wall?.surface === 'satin' ? .16 :
+        const satinRim = satin && material === 'outer';
+        const tint = ink || material === 'mortar' || plastered(wall?.surface) ? 0 : satinRim || wall?.surface === 'satin' ? .16 :
             material === 'field' ? fieldTint : material === 'letter' || material === 'wall' || material === 'porcelain' ? .52 : 1;
         const shade = (dice() + dice() - 1) * 19 * tint;
         const hue = (dice() - 0.5) * 13 * tint;
@@ -181,6 +183,12 @@ function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 
         const rgb: Tile['rgb'] = [(hex >> 16) + shade + hue, ((hex >> 8) & 255) + shade, (hex & 255) + shade - hue];
         const tile: Tile = { shape, material: backdrop ? 'wall' : material, x, y, rgb, elevation,
             tiltX: dice() - 0.5, tiltY: dice() - 0.5, gloss: dice() };
+        // On the Steinway frame the reflected tubes vary slightly
+        // across the border, even where they break up on the glass.
+        if (satinRim) {
+            tile.gloss = .33 + .42 * tile.gloss;
+            tile.tiltY *= .6;
+        }
         if (wall?.surface) tile.wallSurface = wall.surface;
         if (backdrop && material === 'print') tile.stencil = true;
         tiles.push(tile);
