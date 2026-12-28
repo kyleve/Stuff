@@ -153,6 +153,18 @@ In **NYC archive → Concourse Line**, select **174-175 Sts**. Both names stay o
 <img src="docs/screenshots/stairway.jpg" width="410" alt="170 St double arrow set into four courses of white brick with the glass finish controls open">
 <img src="docs/screenshots/concourse.jpg" width="410" alt="174-175 Sts in the archive with opposite arrows for the two exits">
 
+## Visit both levels of 81 St
+
+Open **Station library → Collections → 81 St · Natural History**. On the [upper level](https://commons.wikimedia.org/wiki/File:81st_Street-Museum_of_Natural_History_station_mosaic,_New_York_City,_November_2024.jpg), look for a short underline beneath the raised ST and a separate 81 in the arrow. On the [lower level](https://commons.wikimedia.org/wiki/File:81st_Street_Museum_of_Natural_History_Mosaic_Tile_005.jpg), small pieces of glass spell MUSEUM between the black end tiles. Use **Directions** to edit either exit.
+
+<img src="docs/screenshots/museum-library.jpg" width="410" alt="Two museum exits, the original illustrated wall and the lizard in the 81 St collection"> <img src="docs/screenshots/museum-arrow.jpg" width="410" alt="A left arrow with six mosaic letters under the museum name and the Directions controls">
+
+The MTA Arts & Design Collaborative worked with the American Museum of Natural History on [For Want of a Nail](https://www.mta.info/agency/arts-design/collection/for-want-of-a-nail) in 2000. Compare the glass animals with the bronze [Coelophysis cast](https://www.amnh.org/explore/news-blogs/coelophysis-subway-display). These drawings interpret individual details of the installation. The first example in the collection brings the monarch and fossil reliefs together. The salamander wall places one editable number between the two animals.
+
+Search for **81 St** in **Wall** to try seven settings with the same inscription. On the lizard wall, type a longer number and watch the tail follow it. To export just the number, uncheck **Include surrounding wall**.
+
+<img src="docs/screenshots/museum-archive.jpg" width="410" alt="The archive locates the glass lizard and quail at 81 St on Central Park West"> <img src="docs/screenshots/museum-wall.jpg" width="410" alt="A lizard loops its tail around 81 above seven wall choices">
+
 ## Explore early New York tilework
 
 Choose **Collections** → **72 St · Broadway** for the 1, 2 and 3. Look for the decorative wall, an editable name, the column lettering and the stairs to the local and express tracks.
