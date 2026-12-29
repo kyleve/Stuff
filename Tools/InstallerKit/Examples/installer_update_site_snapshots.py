@@ -25,11 +25,11 @@ from urllib.parse import urlsplit
 from Tools.InstallerKit.installer_site_data import prepared_sites
 from Tools.InstallerKit.installer_update_site import render_site
 from Tools.InstallerKit.Examples.installer_update_fixtures import (
+    example_branding,
     write_fixture,
     site_scenarios,
-    FEED_URL,
-    REPO,
 )
+from Tools.InstallerKit.Examples.releases import FEED_URL, REPO
 
 
 class OfflineAssets(HTMLParser):
@@ -85,24 +85,28 @@ def pages():
     cases = {
         "full": [
             ("Index", "apps/index.html"),
-            ("App", "apps/where/index.html"),
-            ("Channel", "apps/where/pr-42/index.html"),
+            ("App", "apps/lantern/index.html"),
+            ("Channel", "apps/lantern/pr-42/index.html"),
         ],
-        "unavailable-history": [("UnavailableHistory", "apps/where/pr-42/index.html")],
-        "retired": [("Retired", "apps/where/pr-42/index.html")],
+        "unavailable-history": [
+            ("UnavailableHistory", "apps/lantern/pr-42/index.html")
+        ],
+        "retired": [("Retired", "apps/lantern/pr-42/index.html")],
         "empty": [("Empty", "apps/index.html")],
         "missing-details": [("MissingDetails", "apps/example/pr-42/index.html")],
         "preparing": [
-            ("Preparing", "apps/where/pr-42/index.html"),
-            ("PreparingApp", "apps/where/index.html"),
+            ("Preparing", "apps/lantern/pr-42/index.html"),
+            ("PreparingApp", "apps/lantern/index.html"),
         ],
-        "failed": [("Failed", "apps/where/pr-42/index.html")],
-        "rebuilding": [("Rebuilding", "apps/where/pr-42/index.html")],
-        "unpublished": [("Unpublished", "apps/where/pr-42/index.html")],
+        "failed": [("Failed", "apps/lantern/pr-42/index.html")],
+        "rebuilding": [("Rebuilding", "apps/lantern/pr-42/index.html")],
+        "unpublished": [("Unpublished", "apps/lantern/pr-42/index.html")],
     }
     result = []
     scenarios = site_scenarios()
-    with prepared_sites(list(scenarios.values()), REPO, FEED_URL) as sites:
+    with prepared_sites(
+        list(scenarios.values()), REPO, FEED_URL, branding=example_branding()
+    ) as sites:
         for name, site in zip(scenarios, sites):
             files = render_site(site.web)
             result.extend(

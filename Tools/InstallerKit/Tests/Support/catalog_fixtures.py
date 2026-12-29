@@ -6,22 +6,17 @@ import json
 from urllib.error import HTTPError
 
 from Tools.InstallerKit.catalog_manager import Release
+from Tools.InstallerKit.Examples.releases import FEED_URL, REPO
 from Tools.InstallerKit.installer_installation import asset_url, manifest_url
+from Tools.InstallerKit.Tests.Support.release_catalogs import WHERE_DEV as APP
 from Tools.InstallerKit.Tests.Support.where_distribution_fixtures import SHA
 
 
-APP = {
-    "id": "where",
-    "name": "Where Dev",
-    "bundleIdentifier": "com.stuff.where.development",
-}
 THROW = {
     "id": "throw",
     "name": "Throw",
     "bundleIdentifier": "com.stuff.throw.development",
 }
-REPO = "fixture/Stuff"
-FEED_URL = "https://fixture.github.io/Stuff/updates.json"
 
 
 def release(run, sha=SHA, attempt=1, channel="pr-42", *, app_id="where"):

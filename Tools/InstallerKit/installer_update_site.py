@@ -9,7 +9,7 @@ import tempfile
 
 from Tools.InstallerKit.installer_files import assemble
 from Tools.InstallerKit.installer_installation import site_url, validate_repository
-from Tools.InstallerKit.installer_site_data import prepared_sites
+from Tools.InstallerKit.installer_site_data import prepared_sites, registered_branding
 from Tools.repository import INSTALLER_WORKSPACE, repository_root
 from Tools.Web.astro_site import build_astro, build_environment, stage_workspace
 from Tools.Web.site_files import read_tree, require_new_output, write_site
@@ -43,7 +43,9 @@ def render_site(web):
 
 
 def build_installer(catalog, repository, feed_url):
-    with prepared_sites([catalog], repository, feed_url, install=True) as (site,):
+    with prepared_sites(
+        [catalog], repository, feed_url, branding=registered_branding(), install=True
+    ) as (site,):
         return assemble(render_site(site.web), read_tree(site.install), feed_url)
 
 

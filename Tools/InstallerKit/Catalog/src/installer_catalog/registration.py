@@ -46,7 +46,9 @@ def presentation(value):
             or Path(path).is_absolute()
             or ".." in Path(path).parts
         ):
-            raise ValueError("App artwork must be a repository-relative PNG path")
+            raise ValueError(
+                f"site.{key} must be a relative PNG path inside the artwork root"
+            )
     if value.get("darkIcon") and not value.get("icon"):
         raise ValueError("Dark app artwork also requires a default icon")
     return AppPresentation(value["subtitle"], value.get("icon"), value.get("darkIcon"))
@@ -62,15 +64,23 @@ def registered_sites(values):
     """Read site inputs even for revisions with an older signing schema."""
     if not isinstance(values, list) or not values:
         raise ValueError("Expected installer app registrations")
+    return index_sites(enumerate(values, start=1))
+
+
+def index_sites(entries):
+    """Keep each caller's record label so a bad app in a batch can be located."""
     bundles = set()
     sites = {}
-    for value in values:
-        validate_metadata(value)
-        if value["id"] in sites or value["bundleIdentifier"] in bundles:
-            raise ValueError("Duplicate installer app or bundle identifier")
-        bundles.add(value["bundleIdentifier"])
-        sites[value["id"]] = SiteRegistration(
-            value["bundleIdentifier"],
-            presentation(value.get("site", {"subtitle": "Development build"})),
-        )
+    for label, value in entries:
+        try:
+            validate_metadata(value)
+            if value["id"] in sites or value["bundleIdentifier"] in bundles:
+                raise ValueError("Duplicate installer app or bundle identifier")
+            bundles.add(value["bundleIdentifier"])
+            sites[value["id"]] = SiteRegistration(
+                value["bundleIdentifier"],
+                presentation(value.get("site", {"subtitle": "Development build"})),
+            )
+        except (KeyError, TypeError, ValueError) as error:
+            raise ValueError(f"{label}: {error}") from error
     return sites

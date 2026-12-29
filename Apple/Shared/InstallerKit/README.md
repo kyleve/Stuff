@@ -77,7 +77,7 @@ The existing Where integration lives in `RegularApplicationRuntime` and `Develop
 
 ## Tests
 
-The [reviewed schema 3 feed](Tests/Fixtures/installer-catalog-v3.json) comes from the synthetic `full` scenario.
+The [reviewed schema 3 feed](Tests/Fixtures/installer-catalog-v3.json) comes from [fixed release inputs](../../../Tools/InstallerKit/Tests/Support/release_catalogs.py) independent of website previews and registered apps.
 The [producer tests](../../../Tools/InstallerKit/Tests/test_installer_site_data.py) compare the published bytes.
 `UpdateCatalogTests` reads those same bytes from the test bundle and checks the exact installation URL.
 Review any fixture change alongside both checks. An invalid release anywhere in the history invalidates the whole feed.

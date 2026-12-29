@@ -13,7 +13,13 @@ import unittest
 from unittest.mock import patch
 
 from Tools.InstallerKit import signing_project as signing
-from Tools.InstallerKit.installer_apps import load_app, SIGNING_REGISTRY
+from Tools.InstallerKit.installer_apps import load_app
+from Tools.InstallerKit.Tests.Support.registrations import (
+    ROOT,
+    copy_settings,
+    settings as product_settings,
+    write_json,
+)
 from Tools.InstallerKit.signing_profiles import validate_profiles
 from Tools.InstallerKit.Tests.Support.where_distribution_fixtures import (
     TARGET_NAMES,
@@ -45,35 +51,47 @@ class SigningProjectTests(unittest.TestCase):
         self.project = self.source / "Apps/Stuff.xcodeproj"
         self.project.mkdir(parents=True)
         self.where = load_app("where")
-        self.descriptor = json.loads(SIGNING_REGISTRY.read_text())["where"]
+        self.descriptor = json.loads(
+            (ROOT / product_settings("Where") / "signing.json").read_text()
+        )
         self.registration = signing.registered_project(self.where, self.descriptor)
 
     def test_unsigned_check_uses_only_present_apps_and_their_own_settings(self):
-        apps = {"where": self.where, "mrreview": load_app("mrreview")}
-        reader = self.source / "Apple/Apps/MrReview"
-        (reader / "Tools").mkdir(parents=True)
+        copy_settings(self.source, "Where", "MrReview")
         listed = {"workspace": {"schemes": ["Where Development", "MrReview"]}}
         invalid = [
             {"target": "MrReview", "buildSettings": {"PRODUCT_BUNDLE_IDENTIFIER": "*"}}
         ]
-        args = ["check", "--source", str(self.source)]
-        with (
-            patch.object(signing, "load_apps", return_value=apps),
-            patch.object(
-                signing, "xcode", side_effect=[rows(), listed, rows(), listed, invalid]
-            ),
-            redirect_stdout(StringIO()) as output,
-            redirect_stderr(StringIO()) as errors,
+        with patch.object(
+            signing, "xcode", side_effect=[rows(), listed, rows(), listed, invalid]
         ):
-            self.assertEqual(signing.main(args), 0, errors.getvalue())
             self.assertEqual(
-                json.loads(output.getvalue()),
+                signing.check(self.source, controller=self.source),
                 {"where": dict(zip(TARGET_NAMES, BUNDLE_IDS))},
             )
+            (self.source / "Apple/Apps/MrReview/App").mkdir()
+            with self.assertRaisesRegex(ValueError, "MrReview: expected an explicit"):
+                signing.check(self.source, controller=self.source)
 
-            (reader / "App").mkdir()
+    def test_settings_alone_cannot_satisfy_explicit_signing(self):
+        copy_settings(self.source, "MrReview")
+        args = ["resolve", "--app", "mrreview", "--source", str(self.source)]
+        with (
+            redirect_stdout(StringIO()) as output,
+            redirect_stderr(StringIO()) as errors,
+            patch.object(signing, "generate", side_effect=AssertionError),
+        ):
             self.assertEqual(signing.main(args), 1)
-            self.assertIn("MrReview: expected an explicit", errors.getvalue())
+        self.assertEqual(output.getvalue(), "")
+        self.assertIn("mrreview: missing requested app source", errors.getvalue())
+
+    def test_absent_source_does_not_hide_invalid_signing_settings(self):
+        copy_settings(self.source, "MrReview")
+        path = self.source / product_settings("MrReview") / "signing.json"
+        descriptor = json.loads(path.read_text())
+        write_json(path, {**descriptor, "scheme": ""})
+        with self.assertRaisesRegex(ValueError, "mrreview: expected a scheme"):
+            signing.check(self.source, controller=self.source)
 
     def test_links_and_files_are_not_absent_apps(self):
         app = load_app("mrreview")

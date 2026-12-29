@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="552" height="336" viewBox="0 0 552 336" role="img" aria-labelledby="title desc">
+  <title id="title">What the full PR check waits for</title>
+  <desc id="desc">Seven jobs run alongside the iOS build. One Mac builds both schemes. One runs units and checks the snapshot inventory. Four run snapshot assignments, including an intake worker. Verification needs all ten jobs.</desc>
+  <rect width="552" height="336" rx="8" fill="#fff"/>
+  <path d="M367 70V90H275V107 M367 90H458V107 M96 236V271 M275 236V271 M458 236V271" fill="none" stroke="#526b80" stroke-width="2"/>
+  <path d="M269 103h12l-6 9z M452 103h12l-6 9z M90 266h12l-6 9z M269 266h12l-6 9z M452 266h12l-6 9z" fill="#526b80"/>
+  <rect x="10" y="10" width="172" height="226" rx="9" fill="#eff4fa" stroke="#9eb6c9"/>
+  <g fill="#e2f5ee" stroke="#75a797">
+    <rect x="193" y="10" width="349" height="60" rx="9"/>
+    <rect x="193" y="112" width="164" height="124" rx="9"/>
+    <rect x="372" y="112" width="170" height="124" rx="9"/>
+  </g>
+  <rect x="10" y="276" width="532" height="50" rx="9" fill="#183249"/>
+  <g text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" fill="#19364c" font-size="18">
+    <g font-weight="bold">
+      <text x="96" y="39">7 parallel jobs</text>
+      <text x="367" y="35">iOS build · 1 Mac</text>
+      <text x="275" y="137">Unit tests</text>
+      <text x="457" y="137">Snapshots</text>
+      <text x="276" y="307" fill="#fff">Final check waits for all 10 jobs</text>
+    </g>
+    <text x="96" y="70">Mac lint</text>
+    <text x="96" y="94">Web lint</text>
+    <text x="96" y="118">Architecture</text>
+    <text x="96" y="142">Models</text>
+    <text x="96" y="166">Tool tests</text>
+    <text x="96" y="190">Host tests</text>
+    <text x="96" y="214">Web tests</text>
+    <text x="367" y="58">Compiles both test schemes</text>
+    <text x="275" y="161">1 job on 1 Mac</text>
+    <text x="275" y="193">Also verifies the</text>
+    <text x="275" y="215">suite inventory</text>
+    <text x="457" y="161">1 job on 4 Macs</text>
+    <text x="457" y="193">WebKit shares</text>
+    <text x="457" y="215">worker 0</text>
+  </g>
+</svg>

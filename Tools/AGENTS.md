@@ -114,7 +114,7 @@ Shared installer tools have scoped rules in [`InstallerKit/AGENTS.md`](Installer
 ## Install-site snapshots
 
 - Generate the HTML fixtures through `installer_update_site.render_site` and the production
-  [Astro project](../Web/InstallerKit/AGENTS.md). Render fresh fixtures locally and on the iOS builder, including registered artwork.
+  [Astro project](../Web/InstallerKit/AGENTS.md). Render fresh fixtures locally and on the iOS builder with [fictional apps and artwork](InstallerKit/Examples/installer_update_fixtures.py).
   Keep fixture catalogs deterministic and offline.
   Inline the generated CSS and artwork in those fixtures without changing the rendered layout.
   Do not copy generated HTML into the test sources.

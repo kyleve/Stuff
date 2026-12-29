@@ -15,7 +15,7 @@ class SigningWorkflowTest < Minitest::Test
   def setup
     @source = File.realpath(Dir.mktmpdir('source ü '))
     @output = path('output')
-    %w[Apps/Stuff.xcodeproj StuffApps.xcworkspace Apple/Apps/MrReview/App Throw .github fastlane Tools/InstallerKit].each do |dir|
+    %w[Apps/Stuff.xcodeproj StuffApps.xcworkspace Apple/Apps/MrReview/App Throw fastlane Tools/InstallerKit].each do |dir|
       FileUtils.mkdir_p(path(dir))
     end
     %w[xcode mise security].each do |tool|
@@ -25,8 +25,15 @@ class SigningWorkflowTest < Minitest::Test
     # A regular package on PYTHONPATH can shadow the controller’s Tools namespace.
     File.write(path('Tools/__init__.py'), 'raise RuntimeError("loaded caller package")')
     # The selected source contributes project files only.
-    %w[Gemfile fastlane/Fastfile Tools/InstallerKit/signing_project.py .github/installer-signing-apps.json].each do |file|
+    %w[Gemfile fastlane/Fastfile Tools/InstallerKit/signing_project.py].each do |file|
       File.write(path(file), 'abort "used source controller"')
+    end
+    FileUtils.mkdir_p(path('.installerkit'))
+    File.write(path('.installerkit/apps.json'), '[]')
+    %w[Where Throw MrReview].each do |product|
+      settings = path("Apple/Apps/#{product}/.installerkit")
+      FileUtils.mkdir_p(settings)
+      %w[app.json signing.json].each { |file| File.write(File.join(settings, file), '{}') }
     end
     File.write(path('key.json'), JSON.generate(key_id: 'key', issuer_id: 'issuer', key: 'fixture'))
     @env = {

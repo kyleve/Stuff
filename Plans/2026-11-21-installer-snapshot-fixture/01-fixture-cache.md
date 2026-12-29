@@ -29,7 +29,7 @@ Python can write bytecode into the source tree just by importing a module. Indep
 
 The [helper](../../.circleci/installer_snapshot_fixture.py) now asks Git for tracked paths in the input set and hashes their names and working-tree bytes. The set includes InstallerKit, fixture sources, rendering and build helpers, workflow and project configuration, tool pins, workspace package manifests and lockfile inputs. It also records the Python runtime, platform, kernel release and machine architecture.
 
-Some inputs live outside those directories. For example, the generated pages embed Where's light and dark app icons. Following the [installer registry](../../.github/installer-apps.json) and hashing each referenced file catches a new drawing saved under the old name.
+Some inputs live outside those directories. For example, the generated pages embed Where's light and dark app icons. Following the [installer registry](https://github.com/kyleve/Stuff/blob/3685c04e25080da1710eb037f546bf0eca4f661b/.github/installer-apps.json) and hashing each referenced file catches a new drawing saved under the old name.
 
 The [regression tests](../../.circleci/Tests/test_installer_snapshot_fixture.py) move an entry to another checkout, change untracked bytecode and forbid npm. That must hit. Editing either icon, changing the renderer or tracking a new workspace manifest must change the key.
 

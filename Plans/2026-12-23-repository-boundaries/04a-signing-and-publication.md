@@ -45,7 +45,7 @@ Give a standard-library IPA reader the archive, the trusted [app registration](.
 
 - Require a nonempty profile and `_CodeSignature/CodeResources` for the host and each registered extension.
 - The reader compares run and attempt as stamped strings. The commands validate the pair with [`build_id`](../../Tools/InstallerKit/installer_installation.py). Only the publisher needs `build_order` to compare against the catalog at this boundary. A retry of publication uses the [original archive attempt](../../.github/workflows/installer-distribute-app.yml).
-- Keep app-specific settings in [registration](../../.github/installer-apps.json). In the trial, we required `WhereSwiftCompilationMode = wholemodule` there. [Where already stamps this field](../../Apple/Apps/Where/App/Scripts/stamp-build-info.sh). All three checks rejected missing or wrong values without a Where branch in the reader. That requirement was only an example. A new stamp would also need a producer change.
+- Keep app-specific settings in [registration](https://github.com/kyleve/Stuff/blob/3685c04e25080da1710eb037f546bf0eca4f661b/.github/installer-apps.json). In the trial, we required `WhereSwiftCompilationMode = wholemodule` there. [Where already stamps this field](../../Apple/Apps/Where/App/Scripts/stamp-build-info.sh). All three checks rejected missing or wrong values without a Where branch in the reader. That requirement was only an example. A new stamp would also need a producer change.
 
 | Boundary | What else must happen there? |
 | --- | --- |

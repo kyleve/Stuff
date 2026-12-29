@@ -26,11 +26,12 @@ from Tools.Flyover.Tests.Support.flyover_release_fixtures import (
 from Tools.Flyover.Tests.Support.flyover_test_support import write_viewer
 from Tools.InstallerKit import github_catalog
 from Tools.InstallerKit.catalog_snapshot import CatalogSnapshot
-from Tools.InstallerKit.Examples.installer_update_fixtures import (
+from Tools.InstallerKit.Examples.releases import (
     FEED_URL,
     REPO,
     catalog,
 )
+from Tools.InstallerKit.Tests.Support.release_catalogs import WHERE_DEV
 from Tools.Pages import stage as pages
 from Tools.repository import repository_root
 from Tools.Testing.workflows import load_workflows
@@ -127,7 +128,7 @@ class PagesStagingTests(unittest.TestCase):
             if command[:2] == ["mise", "trust"]:
                 subprocess.run([resolve_mise(), *command[1:]], cwd=checkout, check=True)
 
-        published = catalog()
+        published = catalog(WHERE_DEV)
         where = self.add("where", "a" * 40)
         with (
             patch.dict(os.environ, GH_TOKEN="fixture-token", GITHUB_REPOSITORY=REPO),
@@ -278,14 +279,18 @@ class PagesStagingTests(unittest.TestCase):
         self.assertNotIn("./where/", index.read_text())
 
     def test_mismatched_or_unverified_input_stops_before_building(self):
-        published = {"repository": REPO, "catalog": catalog(), "revision": "c" * 40}
+        published = {
+            "repository": REPO,
+            "catalog": catalog(WHERE_DEV),
+            "revision": "c" * 40,
+        }
         flyover_pages.fetch(self.captures, self.github)
         with patch.object(pages, "build_installer") as build:
             for record in (
                 {**published, "repository": "other/repo"},
                 {**published, "revision": None},
                 {**published, "revision": "short"},
-                {"repository": REPO, "catalog": catalog(), "firstUse": True},
+                {"repository": REPO, "catalog": catalog(WHERE_DEV), "firstUse": True},
             ):
                 self.snapshot.write_text(json.dumps(record))
                 with self.subTest(keys=record.keys()), self.assertRaises(ValueError):

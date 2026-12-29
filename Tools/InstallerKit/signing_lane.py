@@ -1,10 +1,10 @@
 """Prepare Fastlane invocations in the trusted checkout for direct use or setup."""
 
-import json
 import os
 import subprocess
 import sys
 
+from Tools.InstallerKit.installer_apps import archive_product
 from Tools.InstallerKit.workspace import require_launcher
 
 
@@ -13,16 +13,10 @@ def require_local():
         raise ValueError("Signing maintenance is local only")
 
 
-def check_source(root, app_id, source):
-    registry = json.loads((root / ".github/installer-signing-apps.json").read_text())
-    if not isinstance(registry, dict) or not isinstance(registry.get(app_id), dict):
-        raise ValueError("Select a registered app with --app")
-    require_launcher(source)
-
-
 def lane_command(root, lane, app_id, source, environment, **options):
     # PR tool installation happens after setup’s initial checks.
-    check_source(root, app_id, source)
+    archive_product(app_id, root)
+    require_launcher(source)
     env = {
         **environment,
         "INSTALLER_SIGNING_PYTHON": sys.executable,
