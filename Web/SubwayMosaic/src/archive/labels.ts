@@ -1,5 +1,5 @@
 import { toScreen } from './projection.ts';
-import { font, ink, type Box, type Frame, type Hit } from './cartography.ts';
+import { annotationOpacity, font, ink, type Box, type Frame, type Hit } from './cartography.ts';
 import type { Point } from './diagram.ts';
 import { onDiagram, positionAt, type Position } from './landscape.ts';
 import type { Network, Platform } from './network.ts';
@@ -16,13 +16,15 @@ const landmarks: Record<string, string> = {
 // the abbreviated, multi-line names used at the closest interchanges.
 const names: Record<string, string> = {
     A24: '59 St-Columbus|Circle', '124': '66 St-Lincoln|Center', A21: '81 St-Museum of Natural History',
-    A27: '42 St-Port Authority|Bus Terminal', '127': 'Times|Sq|42 St', '128': '34 St|Penn|Station',
-    A28: '34 St|Penn Station', '631': 'Grand Central|42 St', D16: '42 St|Bryant|Pk', D17: '34 St-Herald Sq',
+    A27: '42 St-Port Authority|Bus Terminal', '127': 'Times Sq|42 St', '128': '34 St|Penn|Station',
+    A28: '34 St|Penn|Station', '631': 'Grand Central|42 St', D16: '42 St|Bryant|Pk', D17: '34 St-Herald Sq',
     D15: '47-50 Sts|Rockefeller|Center', A32: 'W 4 St|Wash Sq', R20: '14 St-Union Sq',
     '640': 'Bklyn|Bridge|City|Hall', R24: 'City|Hall', '634': '23 St-Baruch College',
     D21: 'Broadway-Lafayette St', '635': '14 St-Union Sq', '126': '50|St',
     E01: 'World Trade|Center', A36: 'Chambers|St', '228': 'Park Pl', '639': 'Canal St', '630': '51 St', R11: 'Lexington Av/59 St', D14: '7 Av', B08: 'Lexington Av/63 St', '125': '59 St-Columbus|Circle',
-    '628': '68 St|Hunter|College', '133': 'Christopher St-Stonewall', '142': 'South Ferry',
+    '628': '68 St|Hunter|College', '133': 'Christopher St-Stonewall', '142': 'South Ferry', '419': 'Wall|St',
+    '724': '5 Av', R27: 'Whitehall St|South Ferry', R21: '8 St|NYU', D43: 'Coney Island|Stillwell Av',
+    G05: 'Jamaica Center-Parsons/Archer', A33: 'Spring|St', R22: 'Prince|St',
 };
 const right = new Set(('A14 A15 A16 A17 A18 A19 A20 A21 A22 A25 A30 ' +
     '128 621 622 623 624 625 626 627 628 629 630 631 632 633 634 635 636 637 638 ' +
@@ -30,21 +32,23 @@ const right = new Set(('A14 A15 A16 A17 A18 A19 A20 A21 A22 A25 A30 ' +
 
 // Fixed type positions where several lines share the same short block.
 // Coordinates mark the nearest edge of the text, not the symbol.
-const callouts: Record<string, [number, number, CanvasTextAlign]> = {
-    '124': [59, 246, 'right'], '123': [59, 237, 'right'], A24: [75, 265, 'right'], '125': [75, 265, 'right'], '126': [96, 287, 'right'],
-    '127': [101, 304, 'right'], A27: [75, 287, 'right'], '128': [115, 327, 'left'],
-    A28: [75, 326, 'right'], D15: [163, 282.5, 'left'], D16: [163, 305.5, 'left'],
-    D17: [163, 320, 'left'], '631': [207, 301, 'left'], '629': [193, 265, 'right'],
-    R11: [211, 265, 'left'], R13: [176, 248, 'center'], R15: [135, 279, 'left'],
-    R14: [135, 262, 'left'], F11: [211, 279, 'left'], B08: [181, 232, 'right'], '724': [174, 299, 'left'],
-    D14: [110, 262, 'center'], D18: [145, 351, 'right'], '630': [193, 279, 'right'],
-    '132': [115, 366, 'left'], R20: [207, 358, 'left'], D19: [145, 366, 'right'],
-    A32: [133, 386, 'right'], D21: [211, 383.5, 'left'], '637': [207, 379, 'left'],
-    A34: [133, 422, 'right'], R23: [172, 422, 'right'], A36: [133, 450, 'right'],
-    '635': [207, 357.5, 'left'], R24: [173, 448, 'right'], '640': [193, 447, 'right'], M21: [227, 439, 'left'],
-    '228': [151, 453, 'left'], E01: [151, 465, 'left'], '418': [196, 464, 'left'],
-    R25: [173, 482, 'right'], M23: [217, 485, 'right'], '229': [235, 468, 'left'],
-    R26: [173, 492, 'right'], '419': [193, 481, 'right'], '420': [203, 492, 'left'],
+const callouts: Record<string, [number, number, CanvasTextAlign, number?]> = {
+    '124': [59, 246, 'right'], '123': [59, 237, 'right'], A24: [75, 265.65, 'right'], '125': [75, 265.65, 'right'], '126': [96, 287, 'right'],
+    '127': [105.4, 303.2, 'right'], A27: [75, 287, 'right'], '128': [119, 328, 'left'],
+    A28: [75, 328, 'right'], D15: [163, 282.5, 'left'], D16: [163, 304.8, 'left'],
+    D17: [163, 320, 'left'], '631': [207, 301, 'left'], '629': [193, 261.9, 'right'],
+    R11: [211, 261.9, 'left'], R13: [176, 245, 'center'], R15: [135, 279, 'left'],
+    R14: [135, 261.9, 'left'], F11: [211, 266, 'left'], B08: [181, 232, 'right'], '724': [174, 299.5, 'left'],
+    D14: [110, 262, 'center'], D18: [145, 351, 'right'], '630': [211, 282, 'left'], F12: [191, 266, 'right'],
+    '132': [119, 366, 'left'], R20: [207, 358, 'left'], D19: [145, 366, 'right'],
+    A32: [133, 385, 'right', .88], D21: [211, 383.5, 'left'], '637': [207, 380, 'left'],
+    A34: [133, 422, 'right'], R23: [172, 422, 'right'], A36: [133, 444, 'right', .8],
+    '635': [207, 357.5, 'left'], R24: [173, 448, 'right'], '640': [193.4, 444.25, 'right', .91], M21: [227, 439, 'left'],
+    '228': [150, 450, 'left'], E01: [150.6, 465.2, 'left'],
+    R25: [173, 482, 'right'], M23: [217.9, 484, 'right'], '229': [235, 468, 'left'],
+    R26: [173, 492, 'right'], R27: [179, 504, 'right', .875], '230': [235, 480, 'left'], '419': [193, 482.7, 'right'], '420': [203, 498, 'left'],
+    D43: [486, 789, 'left'], D40: [548, 709, 'left'], G05: [611, 258, 'left'], R01: [305, 170, 'right'],
+    '101': [65, 23, 'left'], '201': [275, 5, 'left'], '401': [175, 23, 'right'], '501': [309, 20, 'left'],
 };
 
 function outside(p: Point, frame: Frame) {
@@ -98,15 +102,15 @@ export function captions(ctx: CanvasRenderingContext2D, network: Network) {
         if (!widths.has(text)) widths.set(text, ctx.measureText(text).width);
         return widths.get(text)!;
     }
-    return (frame: Frame, { pitch, rows, hits }: { pitch: number; rows: Platform[]; hits: Hit[] }) => {
+    return (frame: Frame, { pitch, rows, hits, reserved }: { pitch: number; rows: Platform[]; hits: Hit[]; reserved: Box[] }) => {
         const { mix, width, height, selected, hover, matches } = frame;
         const screen = (p: Position) => toScreen(positionAt(p, mix), frame);
-        const opacity = Math.max(0, 1 - 6 * Math.min(mix, 1 - mix));
+        const opacity = annotationOpacity(mix);
         if (!opacity) return hits;
         ctx.save();
         ctx.globalAlpha = opacity;
         ctx.textBaseline = 'alphabetic';
-        const occupied: Box[] = [{ x: 30, y: 93, w: 60, h: 186 }, { x: width - 30, y: 30, w: 60, h: 60 }];
+        const occupied: Box[] = [...reserved, { x: 30, y: 93, w: 60, h: 186 }, { x: width - 30, y: 30, w: 60, h: 60 }];
         const card = pitch < 6.5 || mix > .5 && matches.size < 20 ? selected : undefined;
         function callout(card: Platform) {
             if (outside(screen(card), frame)) return;
@@ -139,7 +143,7 @@ export function captions(ctx: CanvasRenderingContext2D, network: Network) {
         rows.sort((a, b) => score(b) - score(a));
         const identifier = ({ station }: Platform) => station.complex + '/' + station.name;
         const named = new Set(card ? [identifier(card)] : []);
-        const size = Math.min(25, Math.max(10, pitch * .97));
+        const size = Math.min(25, Math.max(9.5, pitch * .925));
         const line = size * 1.035;
         ctx.font = '100px ' + font;
         for (const p of rows) {
@@ -149,7 +153,10 @@ export function captions(ctx: CanvasRenderingContext2D, network: Network) {
             if (pitch < 4 && !landmarks[gtfs] && (matches.size > 32 || !active)) continue;
             const label = (pitch < 7 && landmarks[gtfs]) || names[gtfs] || name.replace(/-(?=[A-Z])/, '|');
             const parts = label.split('|');
-            const w = Math.max(...parts.map(measure)) * size / 100 + 2;
+            const note = callouts[gtfs];
+            const fixed = note && mix === 0 && pitch >= 10;
+            const stretch = fixed ? note[3] ?? 1 : 1;
+            const w = Math.max(...parts.map(measure)) * size * stretch / 100 + 2;
             const h = parts.length * line;
             const points = Object.values(p.tracks).map(screen);
             const x = points.map(q => q.x), y = points.map(q => q.y);
@@ -172,8 +179,6 @@ export function captions(ctx: CanvasRenderingContext2D, network: Network) {
                     }
                 }
             }
-            const note = callouts[gtfs];
-            const fixed = note && mix === 0 && pitch >= 10;
             if (fixed) {
                 const [x, y, align] = note;
                 const loc = toScreen(onDiagram(x, y), frame);
@@ -188,11 +193,11 @@ export function captions(ctx: CanvasRenderingContext2D, network: Network) {
                 if (active) hits.push({ ...box, stop: p });
                 ctx.save();
                 ctx.translate(pos.x, pos.y);
-                ctx.scale(size / 100, size / 100);
+                ctx.scale(size * stretch / 100, size / 100);
                 ctx.textAlign = pos.align as CanvasTextAlign;
                 ctx.fillStyle = active || !frame.route && matches.size <= 8 ? ink : '#555';
                 const offset = pos.align === 'center' ? 0 : (pos.align === 'left' ? -1 : 1) * (w / 2 - 1);
-                parts.forEach((text, i) => ctx.fillText(text, offset * 100 / size, (i - (parts.length - 1) / 2) * 103.5 + 35));
+                parts.forEach((text, i) => ctx.fillText(text, offset * 100 / (size * stretch), (i - (parts.length - 1) / 2) * 103.5 + 35));
                 ctx.restore();
                 break;
             }

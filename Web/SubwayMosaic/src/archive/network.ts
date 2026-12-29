@@ -1,5 +1,5 @@
 import type { SubwayStation } from './inventory.ts';
-import { corners, diagram, type Point } from './diagram.ts';
+import { corners, diagram, terminals, type Point } from './diagram.ts';
 import { onDiagram, type Position } from './landscape.ts';
 import { lines } from './paths.ts';
 import { distance, normal, pairBends } from './geometry.ts';
@@ -122,10 +122,36 @@ function bends(from: Platform, to: Platform, route: string): Position[] {
 // sit in one outlined bar. Keys are platforms, never station names.
 const passages = new Set([
     'A27', '724', 'F11', 'R11', 'L01', 'L02', 'L10', 'M21', 'A36', 'R25', 'E01', '228',
-    '142', 'R28', 'B16', 'S04', 'R09', 'G22', 'S01', 'F23', 'R33',
+    '142', 'R28', 'B16', 'S04', 'R09', 'G22', 'S01', 'F23', 'R33', '637',
 ]);
 
-export interface Link { a: Position; b: Position; thin: boolean }
+interface SymbolPoint { point: Position; code: string }
+interface Link { a: Position; b: Position; thin: boolean }
+
+// Keep long connections off the rails. The diagram has room to turn
+// corners, while the geographic layout links the nearby platforms directly.
+const passageBends: Record<string, [number, number][]> = {
+    'A27-725': [[86, 297.5], [104, 297.5]],
+    'D16-724': [[160, 297.5], [173, 297.5]],
+    'A36-228': [[148, 448]],
+    'E01-R25': [[148, 480]],
+    'F11-630': [[208, 279]],
+    '629-R11': [[208, 262]],
+    '637-D21': [[208, 384]],
+    'B16-N04': [[390, 685]],
+};
+
+function connect(from: SymbolPoint, to: SymbolPoint, thin: boolean): Link[] {
+    if (from.code === to.code) return [{ a: from.point, b: to.point, thin }];
+    const key = from.code + '-' + to.code;
+    const reverse = to.code + '-' + from.code;
+    const turns = passageBends[key] ?? passageBends[reverse]?.toReversed();
+    const a = from.point, b = to.point;
+    if (!turns) return [{ a, b, thin }];
+    const path = [a, ...pairBends([a.diagram, ...turns.map(([x, y]) => onDiagram(x, y)), b.diagram],
+        [a.geographic, b.geographic], () => .65), b];
+    return path.slice(1).map((p, i) => ({ a: path[i], b: p, thin }));
+}
 
 // Connect the nearest symbols within each complex, keeping the same
 // connections as they move. Never join stations on the strength of a name.
@@ -150,7 +176,7 @@ function connections(group: Platform[]) {
         }
         const [target] = remaining.splice(closest, 1);
         const thin = group.length === 1 || passages.has(source.code) || passages.has(target.code);
-        tree.push({ a: source.point, b: target.point, thin });
+        tree.push(...connect(source, target, thin));
         joined.push(target);
     }
     return tree;
@@ -194,8 +220,8 @@ export function network(stations: SubwayStation[], covered: Set<string>) {
         stop.geographic = mean(stop.station.routes.map(key => stop.tracks[key].geographic));
     }
 
-    // Two complexes have a T or L shaped passage through an intermediate
-    // point that is not a platform. Move that elbow with its station.
+    // At Fulton the transfer meets a T junction. At Herald Square it
+    // continues in a straight line to the R end of the sloping bar.
     const groups = [...complexes.values()].map(group => {
         const links = connections(group);
         const has = (code: string) => group.some(p => p.station.gtfs === code);
@@ -208,20 +234,26 @@ export function network(stations: SubwayStation[], covered: Set<string>) {
             }
             links.push({ a: middle, b: stem, thin: false });
         }
-        if (has('E01')) {
-            const end = platforms.get('E01')!.tracks.E;
-            const elbow = { diagram: onDiagram(148, 480), geographic: end.geographic };
-            const link = links.find(l => l.a === end && l.b === platforms.get('R25')!.tracks.R ||
-                l.b === end && l.a === platforms.get('R25')!.tracks.R);
-            if (link) {
-                if (link.a === end) link.a = elbow;
-                else link.b = elbow;
-                links.push({ a: end, b: elbow, thin: true });
+        if (has('R17')) {
+            const { N, R } = platforms.get('R17')!.tracks;
+            const B = platforms.get('D17')!.tracks.B;
+            for (const link of links) {
+                if (link.a === B && link.b === N) link.b = R;
+                if (link.b === B && link.a === N) link.a = R;
             }
         }
         return { group, links };
     });
-    return { tracks, platforms, groups };
+    const bullets = terminals.map(([code, route, x, y, u = x, v = y]) => {
+        const stop = platforms.get(code)!;
+        const { diagram, geographic } = stop.tracks[route];
+        return {
+            stop, route,
+            diagram: { x: diagram.x + x * pitch.diagram, y: diagram.y + y * pitch.diagram },
+            geographic: { x: geographic.x + u * pitch.geographic, y: geographic.y + v * pitch.geographic },
+        };
+    });
+    return { tracks, platforms, groups, bullets };
 }
 
 export type Network = ReturnType<typeof network>;

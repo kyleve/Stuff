@@ -9,7 +9,7 @@ import { network, pitch } from '../src/archive/network.ts';
 import { lines } from '../src/archive/paths.ts';
 import { traces } from '../src/archive/traces.ts';
 
-const { platforms, tracks, groups } = network(stops, covered);
+const { platforms, tracks, groups, bullets } = network(stops, covered);
 
 void test('each service stays on its own ribbon through both projections, including express skips', () => {
     const edges = new Set<string>();
@@ -33,6 +33,11 @@ void test('each service stays on its own ribbon through both projections, includ
         for (const { diagram, geographic } of path) {
             assert.ok([diagram.x, diagram.y, geographic.x, geographic.y].every(Number.isFinite), route);
         }
+    }
+    for (const { route, stop } of bullets) {
+        const point = stop.tracks[route];
+        const ends = tracks.filter(t => t.route === route && (t.path[0] === point || t.path.at(-1) === point));
+        assert.equal(ends.length, 1, stop.station.name + ' · ' + route);
     }
     const canal = groups.find(({ group }) => group.includes(platforms.get('639')!))!;
     const symbols = new Set(canal.links.flatMap(({ a, b }) => [a, b]));

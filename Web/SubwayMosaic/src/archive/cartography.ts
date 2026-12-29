@@ -75,6 +75,8 @@ function landscape(ctx: CanvasRenderingContext2D, data: ReturnType<typeof artwor
     ctx.fill(data.parks);
     ctx.fillStyle = '#ffedc7';
     ctx.fill(data.beaches);
+    ctx.restore();
+    ctx.save();
     ctx.fillStyle = '#1c1b1a48';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -120,6 +122,46 @@ function circle(ctx: CanvasRenderingContext2D, p: Point, radius: number, fill: s
     ctx.fill();
 }
 
+// Keep route letters and station names upright. Offsets designed for one
+// layout can cross other tracks in transit, so annotations fade together.
+export function annotationOpacity(mix: number) {
+    return Math.max(0, 1 - 6 * Math.min(mix, 1 - mix));
+}
+
+function letter(ctx: CanvasRenderingContext2D, key: string, point: Point, size: number, color: string) {
+    // Scale a regular-sized glyph. Some engines snap text laid out
+    // directly at one or two world units to whole pixels.
+    ctx.save();
+    ctx.translate(point.x, point.y);
+    ctx.scale(size / 16, size / 16);
+    ctx.fillStyle = color;
+    ctx.fillText(key, 0, 5.5);
+    ctx.restore();
+}
+
+function terminals(ctx: CanvasRenderingContext2D, network: Network, frame: Frame, width: number, hits: Hit[]) {
+    const opacity = annotationOpacity(frame.mix);
+    const ratio = width * frame.scale;
+    const reserved: Box[] = [];
+    if (!opacity || ratio < 1.45) return reserved;
+    for (const bullet of network.bullets) {
+        const { stop, route } = bullet;
+        const point = positionAt(bullet, frame.mix);
+        const { x, y } = toScreen(point, frame);
+        if (x < -ratio || y < -ratio || x > frame.width + ratio || y > frame.height + ratio) continue;
+        const active = frame.matches.has(stop.station.gtfs) && (!frame.route || frame.route === route);
+        const box = { x, y, w: 2.1 * ratio, h: 2.1 * ratio };
+        reserved.push(box);
+        if (active) hits.push({ ...box, stop });
+        ctx.globalAlpha = !active && (frame.route || frame.matches.size > 8) ? opacity * .35 : opacity;
+        circle(ctx, point, width * 1.069, '#fff');
+        circle(ctx, point, width * .986, palette.get(route)!);
+        if (ratio >= 4.2) letter(ctx, route, point, width * 1.56, 'NQRW'.includes(route) ? ink : '#fff');
+    }
+    ctx.globalAlpha = 1;
+    return reserved;
+}
+
 function symbols(ctx: CanvasRenderingContext2D, network: Network, frame: Frame, width: number) {
     const { scale, mix, selected, matches } = frame;
     const hits: Hit[] = [];
@@ -133,6 +175,7 @@ function symbols(ctx: CanvasRenderingContext2D, network: Network, frame: Frame, 
         Math.abs(p.y - frame.center.y) < (frame.height / 2 + margin) / scale;
     ctx.textAlign = 'center';
     ctx.font = '700 16px ' + font;
+    const reserved = terminals(ctx, network, frame, width, hits);
     for (const { group, links } of network.groups) {
         if (!group.some(stop => visible(positionAt(stop, mix)))) continue;
         if (links.length && ratio > 2) {
@@ -199,19 +242,11 @@ function symbols(ctx: CanvasRenderingContext2D, network: Network, frame: Frame, 
                 const size = key ? radius : Math.max(radius, min / scale);
                 circle(ctx, point, size, color);
                 if (closed) circle(ctx, point, size * .74, '#fff');
-                if (!key || ratio < 6.5) continue;
-                ctx.save();
-                ctx.translate(point.x, point.y);
-                // Scale a regular-sized glyph. Some engines snap text
-                // laid out directly at one or two world units to whole pixels.
-                ctx.scale(width * .046, width * .046);
-                ctx.fillStyle = '#fff';
-                ctx.fillText(key, 0, 5.5);
-                ctx.restore();
+                if (key && ratio >= 6.5) letter(ctx, key, point, width * .735, '#fff');
             }
         }
     }
-    return { hits, rows, pitch: ratio };
+    return { hits, rows, reserved, pitch: ratio };
 }
 
 export function cartography(ctx: CanvasRenderingContext2D, network: Network) {
