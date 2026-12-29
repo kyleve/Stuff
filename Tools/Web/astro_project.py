@@ -179,16 +179,20 @@ def live_server(project):
     return server if server and owns_process(project, server) else None
 
 
-def current_addresses():
-    """Discover current IPv4 interfaces rather than Astro's cached startup URLs."""
-    command = node_command(str(Path(__file__).with_name("preview-network.mjs")))
+def current_network(server):
+    """Discover current interfaces and check Serve against this running project."""
+    command = node_command(
+        str(Path(__file__).with_name("preview-network.mjs")),
+        str(server.port),
+        str(server.pid),
+        server.path,
+    )
     result = subprocess.run(
         command, cwd=SOURCE_ROOT, text=True, capture_output=True, timeout=10
     )
     if result.returncode:
         raise ValueError(f"Cannot discover network interfaces: {result.stderr.strip()}")
-    network = json.loads(result.stdout)
-    return network["addresses"], network["tailnet"]
+    return json.loads(result.stdout)
 
 
 def responds(host, server, *, require_lan=False):
@@ -224,9 +228,12 @@ def report(project, server, *, path="/", lan_required=False, wait_seconds=0):
     print(
         f"Project: {project}\nPID: {server.pid}\nLocal: http://localhost:{server.port}{server.path}"
     )
-    addresses, tailnet = current_addresses()
+    network = current_network(server)
+    tailnet = network["tailnet"]
     if not tailnet:
         print("Tailscale unavailable. Skipping tailnet preview.")
+    elif network["https"]:
+        print(f"Tailscale: {network['https']}")
     elif responds(tailnet, server):
         print(f"Tailscale: http://{tailnet}:{server.port}{server.path}")
     else:
@@ -234,7 +241,7 @@ def report(project, server, *, path="/", lan_required=False, wait_seconds=0):
             "Tailscale link unavailable. The listener may still be active. Check the route and logs or restart the server."
         )
     lan_available = False
-    for name, address in addresses:
+    for name, address in network["addresses"]:
         if address != tailnet and responds(address, server, require_lan=True):
             lan_available = True
             print(f"Network ({name}): http://{address}:{server.port}{server.path}")

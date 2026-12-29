@@ -799,7 +799,7 @@ mise exec -- npm run dev -w Web/SubwayMosaic
 mise exec -- npm run dev:status -w Web/SubwayMosaic
 ```
 
-Open [Station Type](http://localhost:4397/). The [preview manager](../../Tools/Web/astro_project.py) starts the editor in the background and reuses its server. Use the [Tailscale link](../../Tools/README.md#astro-development-previews) from `dev:status` for another device on your tailnet. To also allow LAN access, stop the existing server and run `mise exec -- npm run dev -w Web/SubwayMosaic -- --lan`.
+Open [Station Type](http://localhost:4397/). The [preview manager](../../Tools/Web/astro_project.py) starts the editor in the background and reuses its server. Use the [Tailscale link](../../Tools/README.md#astro-development-previews) from `dev:status` for another device on your tailnet. For in-app browsers that require HTTPS, the manager prefers an existing private Tailscale Serve route to port 4397. To also allow LAN access, stop the existing server and run `mise exec -- npm run dev -w Web/SubwayMosaic -- --lan`.
 
 ```sh
 mise exec -- npm run dev:logs -w Web/SubwayMosaic

@@ -47,8 +47,8 @@ class PrototypeTests(unittest.TestCase):
         with (
             patch.object(
                 astro_project,
-                "current_addresses",
-                return_value=([("en0", "192.0.2.2")], None),
+                "current_network",
+                return_value={"addresses": [("en0", "192.0.2.2")], "tailnet": None},
             ),
             patch.object(astro_project, "responds", return_value=True) as responds,
             contextlib.redirect_stdout(io.StringIO()) as output,
@@ -188,8 +188,11 @@ class PrototypeTests(unittest.TestCase):
         with (
             patch.object(
                 astro_project,
-                "current_addresses",
-                return_value=([("en0", "192.0.2.2"), ("vpn", "192.0.2.3")], None),
+                "current_network",
+                return_value={
+                    "addresses": [("en0", "192.0.2.2"), ("vpn", "192.0.2.3")],
+                    "tailnet": None,
+                },
             ),
             patch.object(astro_project, "responds", side_effect=responds),
             contextlib.redirect_stdout(io.StringIO()) as output,
@@ -202,7 +205,11 @@ class PrototypeTests(unittest.TestCase):
 
     def test_lan_request_cannot_succeed_for_loopback_only_server(self):
         with (
-            patch.object(astro_project, "current_addresses", return_value=([], None)),
+            patch.object(
+                astro_project,
+                "current_network",
+                return_value={"addresses": [], "tailnet": None},
+            ),
             patch.object(astro_project, "responds", return_value=True),
             contextlib.redirect_stdout(io.StringIO()),
         ):
@@ -239,8 +246,8 @@ class PrototypeTests(unittest.TestCase):
         with (
             patch.object(
                 astro_project,
-                "current_addresses",
-                return_value=([("utun1", "100.64.0.1")], None),
+                "current_network",
+                return_value={"addresses": [("utun1", "100.64.0.1")], "tailnet": None},
             ),
             patch.object(astro_project.http.client, "HTTPConnection") as connection,
             contextlib.redirect_stdout(io.StringIO()) as output,
@@ -256,7 +263,7 @@ class PrototypeTests(unittest.TestCase):
 
     def test_tailnet_alone_satisfies_default_but_not_explicit_lan(self):
         address = "100.64.0.1"
-        network = {"addresses": [["utun1", address]], "tailnet": address}
+        network = {"addresses": [["utun1", address]], "tailnet": address, "https": None}
         with (
             patch("Tools.Web.astro_site.resolve_mise", return_value="/pinned/mise"),
             patch.object(
@@ -277,15 +284,38 @@ class PrototypeTests(unittest.TestCase):
                 ["/pinned/mise", "exec", "node", "--", "node"],
             )
             self.assertEqual(run.call_args.kwargs["cwd"], astro_project.SOURCE_ROOT)
+            self.assertEqual(
+                run.call_args.args[0][-3:], ["4321", str(self.server.pid), "/demo/"]
+            )
             with self.assertRaisesRegex(ValueError, "LAN preview is unavailable"):
                 astro_project.report(self.project, self.server, lan_required=True)
+
+    def test_verified_serve_link_replaces_the_http_tailnet_address(self):
+        secure = "https://example.test.ts.net:9443/demo/"
+        network = {
+            "addresses": [("utun1", "100.64.0.1")],
+            "tailnet": "100.64.0.1",
+            "https": secure,
+        }
+        with (
+            patch.object(astro_project, "current_network", return_value=network),
+            patch.object(astro_project, "responds", return_value=True),
+            contextlib.redirect_stdout(io.StringIO()) as output,
+        ):
+            astro_project.report(self.project, self.server, path="/demo/")
+        self.assertIn("Local: http://localhost:4321/demo/", output.getvalue())
+        self.assertIn(f"Tailscale: {secure}", output.getvalue())
+        self.assertNotIn("100.64.", output.getvalue())
+        self.assertNotIn("Network (", output.getvalue())
 
     def test_missing_or_unreachable_tailnet_keeps_local_url(self):
         for address in (None, "100.64.0.1"):
             with (
                 self.subTest(address=address),
                 patch.object(
-                    astro_project, "current_addresses", return_value=([], address)
+                    astro_project,
+                    "current_network",
+                    return_value={"addresses": [], "tailnet": address, "https": None},
                 ),
                 patch.object(astro_project, "responds", side_effect=[True, False]),
                 contextlib.redirect_stdout(io.StringIO()) as output,
