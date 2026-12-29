@@ -335,7 +335,7 @@ export function setupExport(getDesign: () => Artwork) {
             vectorDetail.textContent = 'Scalable artwork cropped to the sign edges. Text uses local fonts. Choose PNG to preserve the exact lettering.';
         } else {
             vectorDetail.textContent = sign ? 'SVG shows the editable front view. Choose PNG to keep the 3D scene.'
-                : 'Editable vector tiles with simplified shading. Resize freely in a vector editor.';
+                : 'Both looks share the same editable vector tiles. Choose PNG to keep the selected lighting.';
         }
         error.textContent = '';
         prepared = undefined;

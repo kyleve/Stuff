@@ -92,6 +92,7 @@ test('customize a station and restore the artwork, signs and finish on a second 
     await page.locator('#gloss').fill('77');
     await page.locator('#light').fill('33');
     await page.getByLabel('Overhead light', { exact: true }).fill('68');
+    await page.getByRole('radio', { name: 'Realistic' }).check();
     await ready(page);
     await page.locator('#copy-link').click();
     const url = new URL(await page.locator('#manual-link').inputValue());
@@ -99,7 +100,7 @@ test('customize a station and restore the artwork, signs and finish on a second 
     expect(readDesign(url.hash)).toMatchObject({
         text: 'SEA & SKY', line2: "CHILDREN'S MUSEUM", layout: 'subtitle', style: 'ind', motif: 'whale', background: 'canal',
         directions: [{ text: 'MUSEUM', arrow: 'both' }, { text: 'PLANETARIUM', arrow: 'right' }],
-        colors: { letter: '#edcba9', field: '#221f4b' }, grout: '#234567', light: 0.33, gloss: 0.77, overhead: 0.68,
+        colors: { letter: '#edcba9', field: '#221f4b' }, grout: '#234567', look: 'realistic', light: 0.33, gloss: 0.77, overhead: 0.68,
     });
     const other = await page.context().newPage();
     await interactionPreview(other);
@@ -116,6 +117,7 @@ test('customize a station and restore the artwork, signs and finish on a second 
     await expect(other.locator('input[data-color="grout"]')).toHaveValue('#234567');
     await other.locator('#restore').click();
     await expect(other.locator('#overhead')).toHaveValue('10');
+    await expect(other.getByRole('radio', { name: 'Realistic' })).toBeChecked();
     await other.locator('#reset').click();
     await ready(other);
     expect(new URL(other.url()).hash).toBe('');
@@ -203,7 +205,7 @@ test('copy link works from a selected example and after editing without changing
     await expect(page.locator('#notice')).toContainText('copied');
     const href = await page.locator('body').getAttribute('data-copy');
     const original = stations.find(station => station.name === 'Coney Island (concept)')!.design;
-    expect(readDesign(new URL(href!).hash)).toEqual({ ...original, view: 'model' });
+    expect(readDesign(new URL(href!).hash)).toEqual({ ...original, view: 'model', look: 'illustration' });
     await page.locator('#second').fill('Boardwalk');
     await ready(page);
     await page.locator('#copy-link').click();

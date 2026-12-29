@@ -11,19 +11,16 @@ function pixels(page: Page, selector = '#sign') {
     });
 }
 
-test('the selected environment follows each draft and SVG previews omit photographic effects', { tag: '@finish' }, async ({ page }) => {
+test('mosaic looks and sign lighting follow their own drafts and SVG previews omit photographic effects', { tag: '@finish' }, async ({ page }) => {
     test.slow();
     await prepareWebGL(page, 12);
     await page.goto('./');
     const light = page.locator('#sign-lighting');
     await waitForPreview(page, webGLTimeout());
     await page.locator('#materials-tab').click();
-    const station = await pixels(page);
-    await page.locator('#tile-lighting').selectOption('night');
+    const realistic = page.getByRole('radio', { name: 'Realistic' });
+    await realistic.check();
     await waitForPreview(page, webGLTimeout());
-    const night = await pixels(page);
-    expect(night).toBeGreaterThan(station * .1);
-    expect(night).toBeLessThan(station * .95);
     await page.locator('[data-agency=muni]').click();
     await page.locator('[data-family=lrv]').click();
     await page.locator('[data-vehicle=breda]').click();
@@ -38,7 +35,7 @@ test('the selected environment follows each draft and SVG previews omit photogra
     await page.locator('#bay-name').fill('Sunset');
     await page.locator('[data-agency=mta]').click();
     await waitForPreview(page, webGLTimeout());
-    await expect(page.locator('#tile-lighting')).toHaveValue('night');
+    await expect(realistic).toBeChecked();
     await page.locator('[data-agency=muni]').click();
     await waitForPreview(page, webGLTimeout());
     await expect(light).toHaveValue('daylight');

@@ -2,7 +2,7 @@ import { canarsieWalls, trackWalls } from './canarsie-catalog.ts';
 import { eighthWalls } from './eighth-catalog.ts';
 import { midtownWalls } from './midtown-catalog.ts';
 import { museumWalls } from './museum-catalog.ts';
-import type { BandLight, Fixture, MountedFixture, PlatformLight, WallFinish, WallLighting } from './geometry.ts';
+import type { BandLight, MountedFixture, PlatformLight, TubeRail, WallFinish, WallLighting } from './geometry.ts';
 import type { Vault } from './vault.ts';
 import { landingWalls } from './landing-catalog.ts';
 import { indWalls } from './ind-catalog.ts';
@@ -10,7 +10,7 @@ import { vintageWalls } from './vintage-catalog.ts';
 import { lostWalls } from './lost-catalog.ts';
 import { platformWalls } from './platform-catalog.ts';
 import { originalWalls } from './original-catalog.ts';
-import type { Design, HistoricTablet } from '../design.ts';
+import type { Design, HistoricTablet, MosaicLook } from '../design.ts';
 
 const commons = 'https://commons.wikimedia.org/wiki/File:';
 const subway = 'https://www.nycsubway.org/perl/show?';
@@ -32,7 +32,24 @@ export const backgrounds = {
     bleecker: { title: 'Bleecker St', glaze: '#ece9dd', photo: commons + 'IRT_Lexington_Bleecker_Street.jpg' },
     stockade: { title: 'Wall St', photo: commons + 'Wall_Street_IRT_003.JPG' },
     city: { title: 'Old City Hall', glaze: '#b47b56', photo: commons + 'City_Hall_subway_NYC_3109146936_a4c41446bc.jpg' },
-    prince: { title: 'Prince St', photo: commons + 'NYC_Subway_-_Prince_Street_Station_-_Sign.jpg' },
+    prince: {
+        title: 'Prince St', photo: commons + 'NYC_Subway_-_Prince_Street_Station_-_Sign.jpg',
+        defaultLook: 'illustration',
+        // The tubes break up on the white course between the pendants,
+        // above the miter. A warmer bounce reaches the lettering below.
+        // https://commons.wikimedia.org/wiki/File:Prince_Street_BMT_002.JPG
+        reflection: {
+            target: 'platform', tint: [.97, .99, 1.06], nearTubeSeparation: .21,
+            main: { course: -1.42, heightScale: 1.34, power: 6.8, slope: -.018, span: { center: .12, radius: 3.5 } },
+            second: { course: -1.42, heightScale: 1.35, power: 3, slope: -.003, span: { center: -.31, separation: 13.9, radius: 1.93 } },
+        },
+        illumination: {
+            ambient: .235,
+            key: { x: -2.9, y: -3.7, spreadX: 7.45, spreadY: 2.73, color: [.51, .58, .66] },
+            fill: { x: -2.9, y: 6.6, spreadX: 23.5, spreadY: 3.1, color: [.8, .86, 1] },
+            bounce: { x: 1.1, y: .16, spreadX: 10.4, spreadY: 1.79, color: [.28, .19, .064] },
+        },
+    },
     canal: { title: 'Canal St', photo: subway + '1662' },
     ...trackWalls,
     ...canarsieWalls,
@@ -64,6 +81,11 @@ export const backgrounds = {
     ...vintageWalls,
     viaduct: {
         title: '125 St · Viaduct', glaze: '#d4d9d5', tubeHeight: false,
+        illumination: {
+            ambient: .52,
+            key: { x: -7, y: -4, spreadX: 14, spreadY: 7, color: [.38, .44, .5] },
+            fill: { x: 3, y: 6, spreadX: 18, spreadY: 5, color: [.29, .24, .18] },
+        },
         photo: commons + '125TH_STREET_ELEVATED_TRAIN_PLATFORM_-_NARA_-_548254.jpg',
     },
 } as const;
@@ -75,11 +97,12 @@ export interface WallInfo {
     photo: string;
     glaze?: string;
     surface?: WallFinish<'track' | 'satin' | 'streaked' | 'glazed'>;
+    defaultLook?: MosaicLook;
     illumination?: WallLighting;
     // Blur the wall below this elevation. The radius in drawing
     // units determines how much of the scene a crop must retain.
     blur?: { below: number; radius: number };
-    fixture?: Fixture;
+    fixture?: TubeRail;
     vault?: Vault;
     // The reflection is measured on the wall, in tile courses. The
     // source itself may sit behind a cover or outside the picture.
@@ -97,8 +120,7 @@ export function wallInfo(design: Design): WallInfo {
 export function mountFixture(design: Design, center: number, mask?: MountedFixture['mask']): MountedFixture | undefined {
     const { fixture } = wallInfo(design);
     if (!fixture) return;
-    const offset = fixture.kind === 'tubes' ? fixture.offset ?? 0 : 0;
-    return { ...fixture, center: center + offset, mask };
+    return { ...fixture, center: center + (fixture.offset ?? 0), mask };
 }
 
 // The original frame picker selects a matching wall. Adding another

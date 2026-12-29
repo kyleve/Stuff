@@ -1,4 +1,5 @@
 import { namesFirst, stationWords } from '../archive/search.ts';
+import type { MosaicLook } from '../mosaic/design.ts';
 import { previews } from './previews.ts';
 import { byId } from '../rendering/painting.ts';
 import { systems, renderExample, type DesignFamily, type Rendering } from '../signs/agencies.ts';
@@ -19,7 +20,7 @@ function favorites() {
 
 export function setupLibrary(
     load: (design: Artwork) => void, currentFamily: () => DesignFamily,
-    rendering: () => Rendering, currentName: () => string,
+    rendering: () => { mode: Rendering; look?: MosaicLook }, currentName: () => string,
 ) {
     const dialog = byId<HTMLDialogElement>('library');
     const template = byId<HTMLTemplateElement>('library-card');
@@ -32,6 +33,7 @@ export function setupLibrary(
     const family = byId<HTMLSelectElement>('library-family');
     const collection = byId<HTMLSelectElement>('library-collection');
     const mode = byId<HTMLSelectElement>('library-view');
+    const render = (design: Artwork) => renderExample(design, mode.value as Rendering, rendering().look);
     const custom = byId<HTMLInputElement>('library-try');
     const text = byId<HTMLInputElement>('library-text');
     const saved = byId<HTMLButtonElement>('library-saved');
@@ -117,7 +119,7 @@ export function setupLibrary(
             }
             const design = preview(entry.design);
             if (design) {
-                const node = card(entry, renderExample(design, mode.value as Rendering));
+                const node = card(entry, render(design));
                 if (group?.history && entry.note) {
                     const caption = document.createElement('p');
                     caption.className = 'station-history';
@@ -220,7 +222,7 @@ export function setupLibrary(
             dispose = openArchive(design => {
                 dialog.close();
                 load(design);
-            }, mode.value as Rendering);
+            }, render);
         } catch {
             if (!dialog.open || request !== visit) return;
             showArchive(false);
@@ -238,7 +240,7 @@ export function setupLibrary(
         grid.replaceChildren();
     };
     byId('library-button').onclick = () => {
-        mode.value = rendering();
+        mode.value = rendering().mode;
         dialog.showModal();
         reset(currentFamily());
     };

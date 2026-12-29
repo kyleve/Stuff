@@ -8,7 +8,7 @@ import { bayLink, readBay, validateBay } from '../signs/bay/bay-links.ts';
 import { reflectsTube } from '../mosaic/walls/platform-depth.ts';
 import { exitChoices, exitTilesFor } from '../mosaic/ind/exit-tiles.ts';
 import { hasRim, independentExits, indFrame, pairedCaptions } from '../mosaic/ind/frames.ts';
-import { borderless, canarsieArrow, colorsFor, finishKeys, groutColor, overheadLevel, initial, printed, isHistoricTablet, princeStreet, lettering, maxLength, maxPaint, panelName, styles, tablets, tabletStyle, type Design, type Direction, type Motif, type Style, type Tablet, type TileColor } from '../mosaic/design.ts';
+import { borderless, canarsieArrow, colorsFor, finishKeys, groutColor, overheadLevel, initial, printed, isHistoricTablet, princeStreet, lettering, maxLength, maxPaint, mosaicLook, panelName, styles, tablets, tabletStyle, type Design, type Direction, type MosaicLook, type Motif, type Style, type Tablet, type TileColor } from '../mosaic/design.ts';
 import { mosaicDisplay } from './mosaic-display.ts';
 import { fullscreenFrame, setupFullscreen, shadePanel } from './fullscreen.ts';
 import { setupExport } from './export.ts';
@@ -47,7 +47,8 @@ const mode = byId<HTMLFieldSetElement>('sign-mode');
 const modelMode = byId<HTMLInputElement>('mode-3d');
 const flatMode = byId<HTMLInputElement>('flat-mode');
 const signLight = byId<HTMLSelectElement>('sign-lighting');
-const tileLight = byId<HTMLSelectElement>('tile-lighting');
+const lookPicker = byId<HTMLFieldSetElement>('mosaic-look');
+const looks = lookPicker.querySelectorAll<HTMLInputElement>('input');
 const slider = byId<HTMLInputElement>('wear');
 const sign = byId<HTMLCanvasElement>('sign');
 const wall = byId('wall');
@@ -119,7 +120,8 @@ function describe(current: Artwork) {
 }
 
 
-function updatePalette() {
+function updatePalette(look: MosaicLook) {
+    for (const input of looks) input.checked = input.value === look;
     updateWall(design);
     if (frameStyle !== design.style) {
         const options = (Object.keys(tablets) as Tablet[])
@@ -179,7 +181,7 @@ function paintTip() {
     tip.textContent = !paint.checked && !count ? '' :
         count === maxPaint ? 'All ' + maxPaint + ' strokes used. Undo a stroke to paint again.' :
         (paint.checked ? 'Tap a tile on the sign or artwork. Use the magnifier for detail. ' : '') +
-        'Changing the text, layout, style, frame, directions or artwork clears painted tiles. ' + count + ' / ' + maxPaint;
+        'Changing the text, layout, station style, frame, directions or artwork clears painted tiles. ' + count + ' / ' + maxPaint;
 }
 
 function paintTile(x: number, y: number) {
@@ -356,8 +358,12 @@ function edit(changes: Partial<Design> = {}) {
     byId('art-tab').classList.toggle('used', !!design.motif);
     byId('materials-tab').classList.toggle('used', !!design.colors || !!design.grout || finishKeys.some(key => design[key] !== undefined) || !!design.paint?.length);
     paintTip();
-    updatePalette();
-    queue(design, design.text ? undefined : problem || '');
+    // Keep the wall's suggestion out of the user's preference for the
+    // next example. Links and exports keep the visible look even if the
+    // user removes the surrounding wall in the export sheet.
+    const look = mosaicLook(design);
+    updatePalette(look);
+    queue({ ...design, look }, design.text ? undefined : problem || '');
 }
 
 function queue(next: Artwork, problem?: string) {
@@ -400,7 +406,7 @@ function visibleSign(draft: TransitSign): TransitSign {
 
 function editSign(sign: TransitSign) {
     const draft: TransitSign = {
-        ...sign, lighting: environment(signLight),
+        ...sign, lighting: signLighting(),
         view: rendering() === '3d' ? 'model' : undefined, flat: flatMode.checked ? true : undefined,
     };
     byId('sign-environment').hidden = byId('sign-weathering').hidden = isFlat(draft);
@@ -410,12 +416,13 @@ function editSign(sign: TransitSign) {
 }
 
 const populateSign = setupSignControls(editSign);
-function environment(control: HTMLSelectElement) {
-    return isLighting(control.value) && control.value !== 'station' ? control.value : undefined;
+function signLighting() {
+    const { value } = signLight;
+    return isLighting(value) && value !== 'station' ? value : undefined;
 }
 
 function editBay(sign: BaySign) {
-    const draft = { ...sign, lighting: environment(signLight), view: modelView(sign.style) };
+    const draft = { ...sign, lighting: signLighting(), view: modelView(sign.style) };
     drafts.set(familyFor(draft), draft);
     const next = visibleBay(draft);
     queue(next, validateBay(next));
@@ -425,7 +432,7 @@ const populateBay = setupBayControls(editBay);
 
 function editStreet(sign: StreetSign) {
     const draft: StreetSign = {
-        ...sign, lighting: environment(signLight),
+        ...sign, lighting: signLighting(),
         view: rendering() === '3d' ? 'model' : undefined, flat: flatMode.checked ? true : undefined,
     };
     byId('sign-environment').hidden = byId('street-weathering').hidden = isFlat(draft);
@@ -448,9 +455,11 @@ mode.onchange = signLight.onchange = () => {
     changed.add(currentFamily());
     renderDraft();
 };
-tileLight.onchange = () => {
+// Clicking the suggested look also selects it for subsequent examples.
+for (const input of looks) input.onclick = () => {
+    if (input.value === design.look) return;
     changed.add('mosaic');
-    edit({ lighting: environment(tileLight) });
+    edit({ look: input.value as MosaicLook });
 };
 const quickFamily = byId<HTMLSelectElement>('quick-family');
 quickFamily.onchange = () => {
@@ -494,7 +503,7 @@ function show(next: Artwork) {
         button.setAttribute('aria-pressed', String(button.dataset.family === family));
     }
     byId('mosaic-tabs').hidden = byId('mosaic-controls').hidden = family !== 'mosaic';
-    byId('tile-environment').hidden = family !== 'mosaic';
+    lookPicker.hidden = lookPicker.disabled = family !== 'mosaic';
     byId('sign-environment').hidden = byId('sign-heading').hidden = family === 'mosaic';
     byId('sign-controls').hidden = !mtaSign;
     byId('bay-controls').hidden = !isBay(family);
@@ -611,7 +620,6 @@ function load(next: Artwork) {
     design = { ...next };
     // Keep a legacy panel’s implicit Broadway courses when adding lettering.
     if (next.tablet === 'panel') design.background = backgroundFor(next);
-    tileLight.value = next.lighting ?? 'station';
     lines(next.line2 !== undefined);
     name.value = next.text;
     second.value = next.line2 ?? '';
@@ -702,8 +710,7 @@ for (const key of finishKeys) {
     range.oninput = () => edit({ [key]: range.valueAsNumber / 100 });
 }
 byId('restore').onclick = () => {
-    tileLight.value = 'station';
-    edit({ colors: undefined, grout: undefined, gloss: undefined, light: undefined, overhead: undefined, lighting: undefined });
+    edit({ colors: undefined, grout: undefined, gloss: undefined, light: undefined, overhead: undefined });
 };
 byId('remove-line').onclick = () => {
     lines(false);
@@ -829,6 +836,6 @@ setupPickers(() => design);
 setupLibrary(example => {
     load(example);
     changed.add(currentFamily());
-}, currentFamily, rendering, () => changed.has(currentFamily()) ? customName() : '');
+}, currentFamily, () => ({ mode: rendering(), look: design.look }), () => changed.has(currentFamily()) ? customName() : '');
 setupExport(() => active);
 openLink();

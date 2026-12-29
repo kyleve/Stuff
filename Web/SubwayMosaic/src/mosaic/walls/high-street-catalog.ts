@@ -35,7 +35,7 @@ export const highStreetWalls = {
                 bounce: { x: 20.53, y: 5.38, spreadX: 8.29, spreadY: 6.66, color: [.27, .222, .168] },
             },
         }),
-        fixture: { kind: 'tubes' as const, height: 11.07 * indSquare, period: 34 * indSquare,
+        fixture: { height: 11.07 * indSquare, period: 34 * indSquare,
             radius: .61 * indSquare, gap: 3.5 * indSquare, offset: -1.1 * indSquare },
     },
     highBracket: band('High St · Track bracket in 2009', 'https://www.nycsubway.org/perl/show?97202', '#615463', 0, {

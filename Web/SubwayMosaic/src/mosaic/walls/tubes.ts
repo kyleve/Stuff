@@ -4,7 +4,7 @@ import { disc, paintedWall, type WallContext } from './geometry.ts';
 // Include a whole socket on either edge. The crop picks which bays
 // to draw and never moves a joint or changes the length of a tube.
 export function* tubeBays({ sign, crop, fixture }: WallContext) {
-    if (fixture?.kind !== 'tubes') return;
+    if (!fixture) return;
     const { height, period, gap, radius, center, separation = 0 } = fixture;
     const top = sign.y - height;
     const first = Math.floor((crop.x - center - gap / 2) / period);

@@ -1,5 +1,7 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test as base, type Page } from '@playwright/test';
 import { catalog } from '../../src/editor/catalog.ts';
+import type { MosaicLook } from '../../src/mosaic/design.ts';
 import { editableLink } from '../../src/mosaic/links.ts';
 import { renderExample } from '../../src/signs/agencies.ts';
 import { bayLink } from '../../src/signs/bay/bay-links.ts';
@@ -8,12 +10,13 @@ import { setLine } from '../../src/signs/lettering.ts';
 import { signLink } from '../../src/signs/sign-links.ts';
 import { streetLink } from '../../src/streets/street.ts';
 import type { Lighting } from '../../src/rendering/lighting.ts';
-import { limitPreview } from './preview.ts';
+import { interactionPreview, limitPreview } from './preview.ts';
 
 type Mode = '3d' | 'flat';
 interface Preset {
     id: string;
     lighting?: Lighting;
+    look?: MosaicLook;
     fullPlatform?: true;
 }
 
@@ -32,10 +35,10 @@ const test = base.extend<object, { editor: Page }>({
     }, { scope: 'worker' }],
 });
 
-function exampleLink({ id, lighting, fullPlatform }: Preset, mode: Mode, base: string) {
+function exampleLink({ id, lighting, look, fullPlatform }: Preset, mode: Mode, base: string) {
     const entry = catalog.find(item => item.id === id);
     if (!entry) throw new Error('Missing catalog example ' + id);
-    const design = renderExample(lighting ? { ...entry.design, lighting } : entry.design, mode);
+    const design = renderExample(lighting && 'kind' in entry.design ? { ...entry.design, lighting } : entry.design, mode, look);
     if (!('kind' in design)) return editableLink(fullPlatform ? { ...design, fullPlatform } : design, base);
     if (design.kind === 'street') return streetLink(design, base);
     if (design.kind === 'bay') return bayLink(design, base);
@@ -54,8 +57,8 @@ function renderings(title: string, examples: Record<string, Example>, mode: Mode
         });
         for (const [name, example] of Object.entries(examples)) {
             const preset = typeof example === 'string' ? { id: example } : example;
-            const { id, lighting } = preset;
-            await test.step(lighting ? id + ' · ' + lighting : id, async () => {
+            const { id, lighting, look } = preset;
+            await test.step([id, lighting, look].filter(Boolean).join(' · '), async () => {
                 await page.goto(exampleLink(preset, mode, baseURL!));
                 // Fragment navigation can finish before the editor sees hashchange.
                 // Several walls at 81 St share the same two number tiles.
@@ -65,10 +68,8 @@ function renderings(title: string, examples: Record<string, Example>, mode: Mode
                     return sign?.ariaLabel && (sign.ariaLabel !== last.label || sign.ariaDescription !== last.wall);
                 }, previous, { timeout: renderTimeout });
                 await expect(page.locator('#notice')).toBeEmpty();
-                if (lighting) {
-                    const control = id.startsWith('mosaic/') ? '#tile-lighting' : '#sign-lighting';
-                    await expect(page.locator(control)).toHaveValue(lighting);
-                }
+                if (lighting) await expect(page.locator('#sign-lighting')).toHaveValue(lighting);
+                if (look) await expect(page.locator('#mosaic-look :checked')).toHaveValue(look);
                 const { label, wall, width, height, png } = await page.locator('#sign').evaluate((canvas: HTMLCanvasElement) => ({
                     label: canvas.ariaLabel, wall: canvas.ariaDescription, width: canvas.width, height: canvas.height,
                     png: canvas.toDataURL('image/png').slice('data:image/png;base64,'.length),
@@ -94,6 +95,23 @@ test('46 St lettering and grout at phone size', async ({ page, baseURL }) => {
     const sign = page.locator('#preview[aria-busy="false"] #sign:not([hidden])');
     await expect(sign).toHaveAccessibleName(/^3D scene,/, { timeout: renderTimeout });
     expect(await sign.screenshot()).toMatchSnapshot('queensBench-phone.png', { threshold: .1, maxDiffPixels: 0 });
+});
+
+// Removing the wall gives the tablet its own light. A wall snapshot
+// cannot catch that light washing out the pale joints above the name.
+test('Union Square preserves the ivory frame in a transparent Realistic PNG', async ({ page, baseURL }) => {
+    // The first proof can start drawing before the wall is unchecked.
+    test.setTimeout(2 * renderTimeout + 30_000);
+    await interactionPreview(page);
+    await page.goto(exampleLink({ id: 'mosaic/14 St – Union Square', look: 'realistic' }, '3d', baseURL!));
+    await page.locator('#export-button').click();
+    await page.getByLabel('Include surrounding wall').uncheck();
+    await page.getByLabel('1,024', { exact: true }).check();
+    const pending = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download PNG' }).click();
+    const download = await pending;
+    const png = await readFile(await download.path());
+    expect(png).toMatchSnapshot('union-realistic-transparent.png', { threshold: .1, maxDiffPixels: 0 });
 });
 
 renderings('IND Eighth Avenue', {
@@ -291,9 +309,14 @@ renderings('MTA mosaics and enamel plates', {
     jamaica: 'mosaic/179 St · Platform ribbons',
     fifth: 'mosaic/5 Av · 53 St lower platform',
     museum: 'mosaic/81 St – Museum of Natural History',
-    woodsideNight: { id: 'mosaic/61 St · Woodside', lighting: 'night' },
     enamel: 'mosaic/50 St · West End',
     woodside: 'mosaic/61 St · Woodside',
+});
+
+renderings('Alternate mosaic looks', {
+    princeRealistic: { id: 'mosaic/Prince St', look: 'realistic' },
+    steinwayIllustration: { id: 'mosaic/Steinway St', look: 'illustration' },
+    woodsideIllustration: { id: 'mosaic/61 St · Woodside', look: 'illustration' },
 });
 
 renderings('MTA station and commuter rail signs', {
