@@ -1,0 +1,31 @@
+---
+import './key.css';
+---
+<button popovertarget="map-key" class="open-key" aria-label="Map key">Key</button>
+<section id="map-key" popover aria-labelledby="key-title">
+    <div class="key-title">
+        <h3 id="key-title">Map key</h3>
+        <button popovertarget="map-key" popovertargetaction="hide" aria-label="Close map key">×</button>
+    </div>
+    <ul>
+        <li><span aria-hidden="true"><b>1</b></span>Trains that stop here</li>
+        <li><span aria-hidden="true"><b class="terminal">1</b></span>End of a line</li>
+        <li><span aria-hidden="true"><b class="transfer">A C</b></span>Transfer between trains</li>
+        <li><span class="rush" aria-hidden="true"><b>7</b></span>Limited service or peak express</li>
+        <li><span class="other-rail" aria-hidden="true"></span>Other rail lines</li>
+        <li><span aria-hidden="true"><b class="former"></b></span>Former station</li>
+        <li><span aria-hidden="true"><b class="selected">Q</b></span>Selected platform</li>
+        <li>
+            <span aria-hidden="true">
+                <svg viewBox="0 0 32 32">
+                    <rect class="blue" width="32" height="32" rx="4"/>
+                    <circle cx="13" cy="5.5" r="2"/>
+                    <path d="M19.6 22.5A8 8 0 1 1 9.2 12.5M13 10l1 7h8l4 8 3-1M14 12h6"/>
+                </svg>
+            </span>
+            Accessible service where marked
+        </li>
+    </ul>
+    <p>Zoom in for names and access symbols. Tap a station or choose it in the list to see its designs. Gray stops fall outside your filters.</p>
+    <p>Station data from December 2026. Check the MTA for <a href="https://www.mta.info/accessibility/stations" target="_blank" rel="noreferrer">access details</a> and <a href="https://www.mta.info/elevator-escalator-status" target="_blank" rel="noreferrer">live elevator status</a>.</p>
+</section>

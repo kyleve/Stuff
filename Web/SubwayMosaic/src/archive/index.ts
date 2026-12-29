@@ -24,6 +24,8 @@ export const stops: Stop[] = [
     former(-5, 'South Ferry (loop)', 'Broadway - 7Av', 40.7025, -74.0128, 2017, 1905),
 ];
 
+export const stopByCode = new Map(stops.map(stop => [stop.gtfs, stop]));
+
 // A design tradition describes the reference, not an attribution of a
 // particular later replacement tablet to the architect of the original line.
 function tradition({ design }: Entry) {
@@ -84,12 +86,16 @@ export interface Filters {
 export const featured = series.filter(group => group.sequence).map(group => group.name);
 
 export function fits(work: Work, f: Filters) {
+    if (f.status === 'Mosaics' && work.entry.family !== 'mosaic') return false;
+    if (f.status === 'Modern signs' && work.entry.family === 'mosaic') return false;
     if (f.status && featured.includes(f.status) && !work.entry.topics.includes(searchTerms(f.status))) return false;
     return (!f.era || f.era === work.era) && (!f.designer || f.designer === work.designer);
 }
 
 export function findStops(f: Filters) {
     const words = stationWords(f.query ?? '');
+    const withArtwork = f.era || f.designer || f.status === 'Mosaics' || f.status === 'Modern signs'
+        || featured.includes(f.status ?? '');
     const results = index.filter(({ stop, terms, examples }) => {
         if (f.status === 'Closed' && !stop.closed) return false;
         if (f.status === 'With designs' && !examples.length) return false;
@@ -98,7 +104,7 @@ export function findStops(f: Filters) {
         if (f.line && stop.line !== f.line) return false;
         if (f.route && !stop.routes.includes(f.route)) return false;
         if (f.year && stop.year !== Number(f.year)) return false;
-        if ((f.era || f.designer || featured.includes(f.status ?? '')) && !examples.some(w => fits(w, f))) return false;
+        if (withArtwork && !examples.some(w => fits(w, f))) return false;
         return matchesStation(terms, words);
     }).map(({ stop }) => stop);
     return namesFirst(results, words, stop => covered.has(stop.gtfs));
@@ -106,4 +112,10 @@ export function findStops(f: Filters) {
 
 export function atStop(stop: Stop, filters: Filters) {
     return byStop.get(stop.gtfs)?.filter(work => fits(work, filters)) ?? [];
+}
+
+// A name can refer to unrelated stations (e.g. Canal St). Only group
+// platforms a rider can reach inside the same transfer complex.
+export function platforms(stop: Stop) {
+    return stops.filter(s => s.complex === stop.complex);
 }

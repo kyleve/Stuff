@@ -70,7 +70,7 @@ test('customize a station and restore the artwork, signs and finish on a second 
     await page.goto('./');
     await page.locator('#library-button').click();
     const library = page.locator('#library');
-    await expect(library.locator('a')).toHaveCount(stations.filter(station => station.source).length);
+    await expect(library.locator('#library-grid a')).toHaveCount(stations.filter(station => station.source).length);
     await expect(library.locator('.station-choice')).toHaveCount(stations.length);
     await expect(library.locator('canvas[data-loaded]').first()).toBeVisible();
     await library.getByRole('button', { name: /Use 81 St – Museum of Natural History/ }).click();
@@ -223,7 +223,7 @@ test('library and keyboard-operated design panels fit and expose accessible cont
     await ready(page);
     await page.locator('#library-button').click();
     const check = async () => {
-        const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+        const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
         expect(result.violations.map(v => [v.id, v.nodes.map(n => n.target)])).toEqual([]);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     };
@@ -477,5 +477,12 @@ test('find and apply a second wall at the same station without replacing the nam
     await expect(page.locator('#name')).toHaveValue(name);
     await panel(page, 'Wall');
     await expect(search).toHaveValue('');
-    await expect(page.getByRole('radio', { name: '137 St · City College' })).toBeChecked();
+    const current = page.getByRole('radio', { name: '137 St · City College' });
+    await expect(current).toBeChecked();
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(current).toBeInViewport();
+    await expect(search).toBeInViewport();
+    await expect(page.getByRole('tab', { name: 'Design' })).toBeInViewport();
+    await panel(page, 'Design');
+    await expect(page.locator('#name')).toBeInViewport({ ratio: 1 });
 });

@@ -14,6 +14,7 @@ import { fullscreenFrame, setupFullscreen, shadePanel } from './fullscreen.ts';
 import { setupExport } from './export.ts';
 import { isLighting } from '../rendering/lighting.ts';
 import { balanceLines } from '../mosaic/lines.ts';
+import type { Preview } from '../mosaic/layout.ts';
 import { editableLink, readMosaicLink } from '../mosaic/links.ts';
 import { byId, progressIndicator, retrySamples } from '../rendering/painting.ts';
 import { setupSignControls } from './sign-controls.ts';
@@ -34,7 +35,12 @@ const labels = [0, 1].map(i => ({
 const copy = byId<HTMLButtonElement>('copy-link');
 const notice = byId('notice');
 const reset = byId<HTMLButtonElement>('reset');
-let recover: (() => void) | undefined;
+const undoSwitch = byId<HTMLButtonElement>('undo-switch');
+interface Recovery {
+    kind: 'reset' | 'switch';
+    restore: () => void;
+}
+let recovery: Recovery | undefined;
 
 const paint = byId<HTMLInputElement>('paint');
 const tip = byId('paint-tip');
@@ -64,6 +70,7 @@ let frameStyle: Style | undefined;
 const swatches = document.querySelectorAll<HTMLInputElement>('input[name="palette"]');
 const eras = document.querySelectorAll<HTMLInputElement>('input[name="style"]');
 let design = { ...princeStreet };
+let mosaicStop: string | undefined;
 
 let active: Artwork = design;
 const previewProgress = progressIndicator(byId('progress'), () => 'kind' in active ? 'Updating sign…' : 'Updating mosaic…');
@@ -122,7 +129,7 @@ function describe(current: Artwork) {
 
 function updatePalette(look: MosaicLook) {
     for (const input of looks) input.checked = input.value === look;
-    updateWall();
+    updateWall(mosaicStop);
     if (frameStyle !== design.style) {
         const options = (Object.keys(tablets) as Tablet[])
             .filter(key => tabletStyle(key) === design.style)
@@ -135,8 +142,8 @@ function updatePalette(look: MosaicLook) {
     tablet.value = design.tablet ?? '';
     ordinals.checked = !!design.ordinals;
     byId('ordinal-picker').hidden = design.style !== 'irt' || design.tablet === 'panel';
-    byId('lettering').hidden = design.tablet === 'panel';
-    byId('panel-note').hidden = design.tablet !== 'panel';
+    byId('lettering').hidden = byId('name-label').hidden = design.tablet === 'panel';
+    byId('panel-note').hidden = byId('panel-label').hidden = design.tablet !== 'panel';
     const palettes = styles[design.style].palettes;
     // Spring St's extension has a solid ceramic border. Only the
     // optional exit strip has an extra rim of glass.
@@ -205,6 +212,19 @@ undo.onclick = () => edit({ paint: design.paint?.slice(0, -1) });
 clear.onclick = () => edit({ paint: undefined });
 
 const compact = matchMedia('(max-width: 700px)');
+const sideBySide = matchMedia('(min-width: 960px), (min-width: 800px) and (orientation: landscape)');
+let requestedCrop: Preview | undefined;
+
+function previewCrop(current: Artwork): Preview {
+    if (compact.matches) return 'compact';
+    return sideBySide.matches && !('kind' in current) ? 'studio' : 'wide';
+}
+
+// Sticky controls and keyboard focus scrolling need the same offset.
+// Measure the actual stage so it follows wrapping, zoom and type size.
+new ResizeObserver(([entry]) => {
+    document.documentElement.style.setProperty('--stage-height', entry.contentRect.height + 'px');
+}).observe(stage.parentElement!);
 // A flat sign can finish while a mosaic is still downloading the 3D
 // camera. Let each path run once and keep only the latest pending edit.
 const inFlight = new Set<'flat' | 'model'>();
@@ -244,10 +264,12 @@ async function refresh() {
     const obsolete = () => current !== active || !!pending;
     try {
         const width = Math.min(previewLimit, Math.max(1600, Math.ceil(wall.clientWidth * 2.3)));
+        requestedCrop = previewCrop(current);
         const rendered = await display.show({
             design: current, width, frame: fullscreenFrame(width),
             wall: true, vectorProof: draftPreview,
-            preview: compact.matches ? 'compact' : 'wide', pickTiles: true,
+            preview: requestedCrop,
+            pickTiles: true,
         }, obsolete);
         if (obsolete()) return;
         if (!rendered) return showRenderError();
@@ -305,6 +327,7 @@ function edit(changes: Partial<Design> = {}) {
     if (backgroundFor(next) !== backgroundFor(design)) {
         next.badge = undefined;
         next.fullPlatform = undefined;
+        mosaicStop = undefined;
     }
     // Keep unpublished lettering in the controls so Add lettering can restore
     // it. The plain panel's links, initials and exports only use its own name.
@@ -361,7 +384,7 @@ function edit(changes: Partial<Design> = {}) {
 }
 
 function queue(next: Artwork, problem?: string) {
-    if (recover) offerUndo(undefined);
+    if (recovery) offerUndo();
     active = next;
     validDraft = problem === undefined;
     pending = validDraft ? next : undefined;
@@ -496,6 +519,7 @@ function show(next: Artwork) {
         button.setAttribute('aria-pressed', String(button.dataset.family === family));
     }
     byId('mosaic-tabs').hidden = byId('mosaic-controls').hidden = family !== 'mosaic';
+    byId('wall-context').hidden = family !== 'mosaic';
     lookPicker.hidden = lookPicker.disabled = family !== 'mosaic';
     byId('sign-environment').hidden = byId('sign-heading').hidden = family === 'mosaic';
     byId('sign-controls').hidden = !mtaSign;
@@ -527,11 +551,15 @@ byId('streets').onclick = () => selectFamily('street');
 for (const button of familyButtons) button.onclick = () => selectFamily(button.dataset.family as DesignFamily);
 for (const id of ['mosaic-controls', 'sign-controls', 'bay-controls', 'street-controls']) {
     const controls = byId(id);
-    controls.addEventListener('input', () => changed.add(currentFamily()));
+    controls.addEventListener('input', event => {
+        if (event.target !== byId('wall-search')) changed.add(currentFamily());
+    });
     // Shuffle, route rows and vehicle choices can change a design without
     // firing input. Keep those drafts when carrying text between agencies.
     controls.addEventListener('click', event => {
-        if (event.target instanceof Element && event.target.closest('button:not(#guide-button)')) changed.add(currentFamily());
+        if (event.target instanceof Element && event.target.closest('button:not(#guide-button, #wall-map, #undo-switch)')) {
+            changed.add(currentFamily());
+        }
     });
 }
 
@@ -593,7 +621,7 @@ function switchAgency(agency: Agency, choice?: DesignFamily) {
 
 for (const button of agencyButtons) button.onclick = () => switchAgency(button.dataset.agency as Agency);
 
-function load(next: Artwork) {
+function load(next: Artwork, stop?: string) {
     show(next);
     if ('kind' in next) {
         signLight.value = next.lighting ?? 'station';
@@ -610,6 +638,7 @@ function load(next: Artwork) {
         return;
     }
     paint.checked = false;
+    mosaicStop = sharedWallStop(next, stop);
     design = { ...next };
     // Keep a legacy panel’s implicit Broadway courses when adding lettering.
     if (next.tablet === 'panel') design.background = backgroundFor(next);
@@ -649,7 +678,11 @@ function reframe() {
     setPreviewBusy(true);
     void refresh();
 }
-compact.onchange = reframe;
+compact.onchange = sideBySide.onchange = () => {
+    // Rotating a phone can change both queries. The first callback
+    // already sees the new orientation and requests the right crop.
+    if (requestedCrop !== previewCrop(active) && !document.documentElement.classList.contains('immersive')) reframe();
+};
 setupFullscreen(reframe);
 
 for (const input of eras) input.onchange = () => recut({
@@ -659,6 +692,7 @@ for (const input of eras) input.onchange = () => recut({
 ordinals.onchange = () => recut({ ordinals: ordinals.checked || undefined });
 const fullPlatform = byId<HTMLInputElement>('full-platform');
 fullPlatform.onchange = () => {
+    changed.add('mosaic');
     display.invalidate('layout');
     edit({ fullPlatform: fullPlatform.checked || undefined });
 };
@@ -726,20 +760,22 @@ byId('shuffle').onclick = () => {
     name.value = options[Math.floor(Math.random() * options.length)];
     recut();
 };
-function offerUndo(restore: (() => void) | undefined) {
-    recover = restore;
-    const action = restore ? 'Undo reset' : 'Reset';
-    reset.toggleAttribute('data-recover', !!restore);
-    reset.title = restore ? action : 'Reset design';
+function offerUndo(next?: Recovery) {
+    recovery = next;
+    undoSwitch.hidden = next?.kind !== 'switch';
+    const undoReset = next?.kind === 'reset';
+    const action = undoReset ? 'Undo reset' : 'Reset';
+    reset.toggleAttribute('data-recover', undoReset);
+    reset.title = undoReset ? action : 'Reset design';
     reset.setAttribute('aria-label', action);
     reset.querySelector('span')!.textContent = action;
 }
 
 // Use the original fields for mosaics. A blank destination, an invalid
 // character or an automatic line break may be absent in the rendered design.
-function beforeReset() {
-    const family = currentFamily();
+function rememberDraft(family: DesignFamily) {
     const wasEdited = changed.has(family);
+    const stop = mosaicStop;
     const address = location.href;
     const draft = drafts.get(family) ?? {
         ...design, text: name.value, line2: secondWrap.hidden ? undefined : second.value,
@@ -750,8 +786,9 @@ function beforeReset() {
     const vehicle = populateBay.rememberVehicle();
     return () => {
         history.replaceState(null, '', address);
-        load(draft);
+        load(draft, stop);
         if (wasEdited) changed.add(family);
+        else changed.delete(family);
         if ('kind' in draft) {
             if (draft.kind === 'bay') vehicle();
         } else {
@@ -763,23 +800,29 @@ function beforeReset() {
 }
 
 reset.onclick = () => {
-    if (recover) {
-        recover();
+    if (recovery?.kind === 'reset') {
+        recovery.restore();
         return;
     }
-    const restore = beforeReset();
+    const restore = rememberDraft(currentFamily());
     history.replaceState(null, '', location.pathname + location.search);
     changed.delete(currentFamily());
     const example = !('kind' in active) ? princeStreet : active.kind === 'bay'
         ? bayExample(bayStyle(active.style)) : examplesFor(active.kind)[0].design;
     load(renderExample(example, rendering()));
-    offerUndo(restore);
+    offerUndo({ kind: 'reset', restore });
+};
+
+undoSwitch.onclick = () => {
+    if (recovery?.kind !== 'switch') return;
+    recovery.restore();
+    document.querySelector<HTMLButtonElement>('#mosaic-tabs [aria-selected="true"]')!.focus();
 };
 
 let copyFeedback: number | undefined;
 async function shareLink() {
     const current = active;
-    const url = !('kind' in current) ? editableLink(current, location.href)
+    const url = !('kind' in current) ? editableLink(current, location.href, mosaicStop)
         : current.kind === 'street' ? streetLink(current, location.href)
         : current.kind === 'bay' ? bayLink(current, location.href) : signLink(current, location.href);
     try {
@@ -815,19 +858,26 @@ function openLink() {
     const other = readStreet(location.hash) ?? readBay(location.hash) ?? readSign(location.hash);
     const mosaic = other ? undefined : readMosaicLink(location.hash);
     const shared = other ?? mosaic?.design;
-    load(shared ?? princeStreet);
+    load(shared ?? princeStreet, mosaic?.stop);
     if (shared) changed.add(currentFamily());
     if (mosaic?.paintReset) notice.textContent = 'The tile shapes have changed. This design opened without its old brush strokes.';
     if (location.hash && !shared) notice.textContent = 'This link could not be read. Showing the original design.';
 }
 window.addEventListener('hashchange', openLink);
-const { selectPanel, updateWall } = setupPickers(() => design, background => {
+const { selectPanel, updateWall, sharedWallStop } = setupPickers(() => design, background => {
     display.invalidate('layout');
     edit({ background });
 });
-setupLibrary(example => {
-    load(example);
-    changed.add(currentFamily());
-}, currentFamily, () => ({ mode: rendering(), look: design.look }), () => changed.has(currentFamily()) ? customName() : '');
+setupLibrary({
+    load(example, entry) {
+        const restore = entry.family === 'mosaic' && changed.has('mosaic') ? rememberDraft('mosaic') : undefined;
+        load(example, entry.stop);
+        changed.add(currentFamily());
+        if (restore) offerUndo({ kind: 'switch', restore });
+    },
+    currentFamily,
+    rendering: () => ({ mode: rendering(), look: design.look }),
+    currentName: () => changed.has(currentFamily()) ? customName() : '',
+});
 setupExport(() => active);
 openLink();

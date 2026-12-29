@@ -1,0 +1,85 @@
+.route-bullets {
+    display: inline-flex;
+    gap: 3px;
+    flex-wrap: wrap;
+    vertical-align: middle;
+}
+
+.route-disc {
+    display: grid;
+    place-items: center;
+    color: #fff;
+    width: 1.36em;
+    height: 1.36em;
+    font: bold var(--disc, 16px)/1 Helvetica, Arial, sans-serif;
+    border-radius: 50%;
+    letter-spacing: -0.02em;
+}
+
+.route-strip {
+    --disc: 19px;
+
+    display: flex;
+    position: relative;
+    align-items: center;
+    overflow-x: auto;
+    scroll-padding-left: 100px;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: thin;
+}
+
+.route-strip label {
+    display: grid;
+    position: relative;
+    flex: none;
+    place-items: center;
+    width: 38px;
+    height: 44px;
+}
+
+.route-strip label:first-child {
+    width: auto;
+    padding-inline: 8px 12px;
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--paper);
+    white-space: nowrap;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.route-strip input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+}
+
+.route-strip label:has(:focus-visible) {
+    outline-offset: -3px;
+}
+
+.route-strip label:first-child:has(:checked) {
+    text-decoration: underline;
+    text-underline-offset: 5px;
+    text-decoration-thickness: 2px;
+}
+
+.route-strip label:has(:checked) .route-disc {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+}
+
+@media (hover: hover) {
+    .route-strip label:hover {
+        background: var(--soft);
+        border-radius: 4px;
+    }
+}
+
+@media (pointer: coarse) {
+    .route-strip label { width: 44px; }
+}

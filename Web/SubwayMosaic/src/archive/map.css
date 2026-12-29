@@ -4,7 +4,7 @@ canvas.station-map {
     width: 100%;
     height: 100%;
     cursor: grab;
-    background: #a8d4eb;
+    background: #c8d7ee;
     touch-action: none;
     user-select: none;
 }
@@ -15,6 +15,8 @@ canvas.station-map {
     top: 10px;
     display: grid;
     grid-template-columns: 40px;
+    grid-auto-rows: minmax(0, 40px);
+    max-height: calc(100% - 20px);
     gap: 1px;
     background: #353535;
     border: 2px solid #171717;
@@ -24,7 +26,7 @@ canvas.station-map {
 
 .station-map-controls button {
     padding: 0;
-    min-height: 40px;
+    min-height: 0;
     background: #fff;
     color: #161616;
     font-size: 24px;
@@ -33,7 +35,7 @@ canvas.station-map {
     border-radius: 2px;
 }
 
-.station-map-controls button:last-child {
+.station-map-controls button[aria-label='Fit stations'] {
     font-size: 14px;
     font-weight: 700;
 }
@@ -49,4 +51,58 @@ canvas.station-map {
 
 .station-map-controls button:enabled:hover {
     background: var(--yellow);
+}
+
+#archive-expand {
+    position: absolute;
+    background: white;
+    border: 2px solid #171717;
+    font-weight: bold;
+    box-shadow: 0 1px 4px #0002;
+    top: 10px;
+    right: 10px;
+    width: 42px;
+    padding: 0;
+}
+
+#archive-expand[aria-pressed='true'] path:first-child,
+#archive-expand[aria-pressed='false'] path:last-child {
+    display: none;
+}
+
+#archive-projection {
+    display: flex;
+    border-radius: 4px;
+    border: 1px solid #151515;
+    background: #fff;
+}
+
+#archive-nearby, #archive-projection button {
+    padding: 0 12px;
+    white-space: nowrap;
+    font-size: 14px;
+    font-weight: 700;
+    min-height: 38px;
+    border-radius: 2px;
+}
+
+#archive-projection [aria-pressed='true'] {
+    background: #151515;
+    color: #fff;
+}
+
+#archive-nearby {
+    color: #174b80;
+    text-decoration: underline;
+}
+
+#archive-expand:hover, #archive-nearby:hover, #archive-projection [aria-pressed='false']:hover {
+    background: var(--yellow);
+}
+
+@media (width <= 400px), (1081px <= width <= 1150px), (width <= 710px) and (height <= 540px) {
+    #archive-nearby, #archive-projection button {
+        font-size: 13px;
+        padding: 0 7px;
+    }
 }

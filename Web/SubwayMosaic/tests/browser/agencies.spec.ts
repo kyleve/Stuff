@@ -206,7 +206,7 @@ test('the agency library opens a bilingual sign and its editable link restores t
     const last = page.locator('#library canvas').last();
     await last.scrollIntoViewIfNeeded();
     await expect(last).toHaveAttribute('data-loaded', '');
-    await expect(page.locator('#library a')).toHaveCount(vehicles.length);
+    await expect(page.locator('#library-grid a')).toHaveCount(vehicles.length);
     await menu.selectOption('metro');
     await page.getByRole('button', { name: 'Use Chinatown - Rose Pak' }).click();
     await page.locator('#bay-name').fill('A & B');

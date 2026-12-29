@@ -67,7 +67,12 @@ export type Origin = { x: number; y: number };
 export type View = Origin & Size;
 
 // All measurements are relative to the upper-left corner of the colored field.
-export type Preview = 'compact' | 'wide';
+const crops = {
+    compact: { aspect: 1.8, minimum: 112 },
+    studio: { aspect: 2.1, minimum: 120 },
+    wide: { aspect: 2.9, minimum: 145 },
+};
+export type Preview = keyof typeof crops;
 
 export interface ExportFrame {
     margin?: number;
@@ -82,12 +87,11 @@ export function framing(mosaic: Mosaic, wall: boolean, preview?: Preview): View 
     const cx = box.x + box.width / 2;
     const cy = box.y + box.height / 2;
     if (preview && !mosaic.frame.exact) {
-        const compact = preview === 'compact';
-        const aspect = compact ? 1.8 : 2.9;
+        const { aspect, minimum } = crops[preview];
         // Single-course number tiles can occupy just two squares.
         // Fit the caption and its surroundings to the available preview.
-        const minimum = indFrame(mosaic.design.tablet)?.form === 'squares' ? 0 : compact ? 112 : 145;
-        const width = Math.max(minimum, box.width + 12, (box.height + 10) * aspect);
+        const width = Math.max(indFrame(mosaic.design.tablet)?.form === 'squares' ? 0 : minimum,
+            box.width + 12, (box.height + 10) * aspect);
         const height = width / aspect;
         return { x: cx - width / 2, y: cy - height / 2, width, height };
     }

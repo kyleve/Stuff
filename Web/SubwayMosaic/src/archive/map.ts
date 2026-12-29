@@ -1,281 +1,190 @@
-import { routeColor } from '../signs/signs.ts';
 import type { SubwayStation } from './inventory.ts';
-import { lines } from './paths.ts';
-import { shore } from './shore.ts';
+import type { Point } from './diagram.ts';
+import { positionAt, type Position } from './landscape.ts';
+import type { Network, Platform } from './network.ts';
+import { cartography, type Hit } from './cartography.ts';
+import { blend, clamp, coveredByControl, fitViews, follow, maxScale, toScreen, type Camera, type Views } from './projection.ts';
+import { captions } from './labels.ts';
 
-interface Point { x: number; y: number }
-interface Dot extends Point { station: SubwayStation; covered: boolean }
-interface Box extends Point { w: number; h: number; station?: SubwayStation }
+export type MapAction = 'fit' | 'reveal' | 'center' | 'keep';
 
-const ink = '#131416';
-const paper = '#faf7ea';
-const yellow = '#fccc0a';
-const font = 'Helvetica, Arial, sans-serif';
-const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(n, high));
-
-// The shoreline uses the same local projection, in thousandths of a degree
-// of latitude. Correct for the narrower east-west scale at New York.
-function project(station: SubwayStation, covered: boolean): Dot {
-    return { x: (station.lon + 74.28) * 760, y: (40.95 - station.lat) * 1000, station, covered };
-}
-
-function extent(dots: Dot[]) {
-    const xs = dots.map(p => p.x), ys = dots.map(p => p.y);
-    const x = Math.min(...xs), y = Math.min(...ys);
-    return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
-}
-
-// Adjacent services on the same trunk share one stripe. On shared
-// segments, draw distinct trunks side by side, centered on the stops.
-function tracks(byCode: Map<string, Dot>) {
-    return lines.map(line => {
-        const stops = line.stops.map(code => byCode.get(code)!);
-        const path = stops.map(({ x, y }, i) => {
-            const a = stops[Math.max(0, i - 1)], b = stops[Math.min(stops.length - 1, i + 1)];
-            const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-            return { x, y, dx: (a.y - b.y) / length, dy: (b.x - a.x) / length };
-        });
-        return { path, colors: [...new Set(line.routes.map(routeColor))] };
-    });
-}
-
-const boroughs: [string, number, number, number][] = [
-    ['MANHATTAN', 215, 117, -1.13], ['THE BRONX', 369, 68, 0],
-    ['QUEENS', 359, 174, 0], ['BROOKLYN', 290, 324, 0],
-];
-
-// At city scale, prefer landmarks. The full names appear on hover and
-// selection, and become regular labels as streets move apart on zoom.
-const landmarks: Record<string, string> = {
-    '127': 'Times Sq', '142': 'South Ferry', '701': 'Flushing', D43: 'Coney Island',
-    '101': 'Van Cortlandt Park', F01: 'Jamaica', '601': 'Pelham Bay Park',
-    '120': '96 St', '116': '125 St', A24: 'Columbus Circle', A02: 'Inwood',
-    H11: 'Far Rockaway', H15: 'Rockaway Park', R45: 'Bay Ridge', R01: 'Astoria',
-};
-
-function contains(box: Box, p: Point) {
-    return p.x >= box.x && p.x <= box.x + box.w && p.y >= box.y && p.y <= box.y + box.h;
-}
-
-export function stationMap(root: HTMLElement, select: (station: SubwayStation) => void,
-    all: SubwayStation[], covered: Set<string>) {
+export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (station: SubwayStation) => void,
+    data: Network, camera?: Camera) {
     const canvas = document.createElement('canvas');
     canvas.className = 'station-map';
     canvas.setAttribute('aria-hidden', 'true');
     const ctx = canvas.getContext('2d')!;
-    const land = new Path2D(shore);
-    const dots = all.map(s => project(s, covered.has(s.gtfs))).sort((a, b) => Number(a.covered) - Number(b.covered));
-    const city = extent(dots);
-    const network = tracks(new Map(dots.map(p => [p.station.gtfs, p])));
+    const dots = [...data.platforms.values()];
+    const paint = cartography(ctx, data);
+    const label = captions(ctx, data);
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
     const controls = document.createElement('div');
     controls.className = 'station-map-controls';
     root.replaceChildren(canvas, controls);
-    const button = (text: string, label: string, run: () => void) => {
+    const button = (text: string, label: string, run: () => void, parent: HTMLElement = controls) => {
         const b = document.createElement('button');
         b.type = 'button';
         b.textContent = text;
         b.title = label;
         b.setAttribute('aria-label', label);
         b.addEventListener('click', run);
-        controls.append(b);
+        parent.append(b);
         return b;
     };
     const zoomIn = button('+', 'Zoom in', () => zoom(1.7));
     const zoomOut = button('−', 'Zoom out', () => zoom(1 / 1.7));
     button('Fit', 'Fit stations', () => fit());
+    const locate = button('◎', 'Center on selected station', () => reveal('center'));
+    const diagram = button('Diagram', 'Diagram', () => choose('diagram'), switcher);
+    const geographic = button('Geographic', 'Geographic', () => choose('geographic'), switcher);
 
-    let width = 0, height = 0, scale = 1, minimum = 1, frame = 0;
-    let center = { x: 0, y: 0 };
+    let width = 0, height = 0, frame = 0;
+    let layout = camera?.layout ?? 'diagram';
+    let phase = layout === 'diagram' ? 0 : 1;
+    let mix = phase;
+    let previousTime = 0;
+    let framing = camera?.framing ?? 'results';
+    let fitted: Views;
+    let view = typeof framing === 'string' ? { center: { x: 0, y: 0 }, scale: 1 } : blend(framing, mix);
+    let initial = !camera;
+    let pending: 'reveal' | 'center' | undefined;
+    let city: Views;
+    let route = '';
     let visible = dots;
-    let selected: SubwayStation | undefined;
-    let hover: SubwayStation | undefined;
-    let hits: Dot[] = [];
-    const boxes: Box[] = [];
-    const maximum = 26;
-    const screen = (p: Point) => ({
-        x: (p.x - center.x) * scale + width / 2, y: (p.y - center.y) * scale + height / 2,
-    });
+    let matches = new Set<string>();
+    let selected: Platform | undefined;
+    let hover: Platform | undefined;
+    let hits: Hit[] = [];
+    const minimum = () => blend(city, mix).scale;
+    const screen = (p: Position) => toScreen(positionAt(p, mix), { ...view, width, height });
 
     function refresh() {
-        center.x = clamp(center.x, city.x - 22 / scale, city.x + city.w);
-        center.y = clamp(center.y, city.y, city.y + city.h);
-        if (!frame) frame = requestAnimationFrame(draw);
+        if (!width || !height || frame) return;
+        frame = requestAnimationFrame(draw);
     }
 
-    function fit(rows = visible) {
-        const points = rows.length ? rows : dots;
-        const box = points === dots ? city : extent(points);
-        const middle = { x: box.x + box.w / 2, y: box.y + box.h / 2 };
-        const fitted = (extra: number) => Math.min(Math.max(1, width - 42 - extra) / box.w,
-            Math.max(1, height - 42) / box.h, 10);
-        scale = fitted(0);
-        center = middle;
-        // Give the controls a clear column if even one marker would
-        // otherwise land beneath them. Keep the wider city view when safe.
-        if (points.some(point => {
-            const p = screen(point);
-            return p.x < 64 && p.y < 147;
-        })) {
-            scale = fitted(44);
-            center = { ...middle, x: middle.x - 22 / scale };
-        }
-        refresh();
-    }
-
-    function zoom(factor: number, anchor?: Point) {
-        // Keep the chosen station on screen when using the zoom buttons.
-        anchor ??= hits.find(p => p.station === selected) ?? { x: width / 2, y: height / 2 };
-        const next = clamp(scale * factor, Math.min(scale, minimum), maximum);
-        center.x += (anchor.x - width / 2) * (1 / scale - 1 / next);
-        center.y += (anchor.y - height / 2) * (1 / scale - 1 / next);
-        scale = next;
-        if (scale === minimum) fit(dots);
-        refresh();
-    }
-
-    function draw() {
-        frame = 0;
+    function fit(scope: 'results' | 'city' = 'results') {
+        framing = scope;
         if (!width || !height) return;
-        const filtered = visible.length !== dots.length;
+        fitted = scope === 'city' || !visible.length || visible.length === dots.length
+            ? city : fitViews(visible, width, height, selected);
+        view = blend(fitted, mix);
+        refresh();
+    }
+
+    function nearCenter() {
+        if (selected) {
+            const p = screen(selected);
+            if (p.x >= 0 && p.x <= width && p.y >= 0 && p.y <= height) return selected;
+        }
+        const distance = (point: Position) => {
+            const p = positionAt(point, mix);
+            return Math.hypot(p.x - view.center.x, p.y - view.center.y);
+        };
+        return dots.reduce((a, b) => distance(a) < distance(b) ? a : b);
+    }
+
+    function pan() {
+        const next = follow(view, nearCenter(), mix, city);
+        if (next === 'city') fit(next);
+        else framing = next;
+    }
+
+    function selectedInView() {
+        if (!selected || !width || !height) return false;
+        const p = screen(selected);
+        return p.x >= 12 && p.y >= 12 && p.x <= width - 12 && p.y <= height - 12 && !coveredByControl(p, width);
+    }
+
+    function reveal(action: 'reveal' | 'center') {
+        if (!selected) return;
+        if (!width || !height) {
+            pending = action;
+            return;
+        }
+        if (action === 'center') {
+            view = { center: positionAt(selected, mix), scale: Math.max(view.scale, 9 + mix * 19) };
+        } else if (!selectedInView()) view.center = positionAt(selected, mix);
+        else if (framing === 'city' || framing === 'results' && visible.length > 8) return;
+        pan();
+        refresh();
+    }
+
+    function zoom(factor: number, at?: Point) {
+        if (!width || !height) return;
+        at ??= selected ? screen(selected) : { x: width / 2, y: height / 2 };
+        if (at.x < 0 || at.x > width || at.y < 0 || at.y > height) at = { x: width / 2, y: height / 2 };
+        const next = clamp(view.scale * factor, Math.min(view.scale, minimum()), maxScale(mix));
+        if (next === view.scale) return;
+        view.center.x += (at.x - width / 2) * (1 / view.scale - 1 / next);
+        view.center.y += (at.y - height / 2) * (1 / view.scale - 1 / next);
+        view.scale = next;
+        pan();
+        refresh();
+    }
+
+    function pressed() {
+        diagram.setAttribute('aria-pressed', String(layout === 'diagram'));
+        geographic.setAttribute('aria-pressed', String(layout === 'geographic'));
+    }
+    pressed();
+
+    function choose(next: keyof Position) {
+        if (layout === next) return;
+        layout = next;
+        pressed();
+        hover = undefined;
+        previousTime = performance.now();
+        refresh();
+    }
+
+    function draw(time: number) {
+        frame = 0;
+        const target = layout === 'diagram' ? 0 : 1;
+        if (phase !== target) {
+            const elapsed = Math.max(0, time - previousTime);
+            // Reversing midway simply runs the same timeline backwards.
+            phase = motion.matches ? target : clamp(phase + (target ? 1 : -1) * elapsed / 740, 0, 1);
+            previousTime = time;
+            mix = phase * phase * (3 - 2 * phase);
+            view = blend(typeof framing === 'string' ? fitted : framing, mix);
+            if (phase !== target) refresh();
+        }
+        const bounds = blend(city, mix);
+        const w = width / (2 * bounds.scale), h = height / (2 * bounds.scale);
+        view.center.x = clamp(view.center.x, bounds.center.x - w, bounds.center.x + w);
+        view.center.y = clamp(view.center.y, bounds.center.y - h, bounds.center.y + h);
+        const current = { ...view, width, height, selected, matches, mix, route, hover };
         ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
         ctx.clearRect(0, 0, width, height);
-        ctx.save();
-        ctx.translate(width / 2, height / 2);
-        ctx.scale(scale, scale);
-        ctx.translate(-center.x, -center.y);
-        ctx.fillStyle = paper;
-        ctx.fill(land, 'evenodd');
-        ctx.lineJoin = ctx.lineCap = 'round';
-        ctx.globalAlpha = filtered ? .45 : 1;
-        const weight = clamp(1.75 * Math.sqrt(scale), 1.45, 5.5);
-        for (const { path, colors } of network) {
-            ctx.lineWidth = weight / (scale * Math.sqrt(colors.length));
-            colors.forEach((color, i) => {
-                const offset = (i - (colors.length - 1) / 2) * ctx.lineWidth;
-                ctx.strokeStyle = color;
-                ctx.beginPath();
-                for (const p of path) ctx.lineTo(p.x + p.dx * offset, p.y + p.dy * offset);
-                ctx.stroke();
-            });
-        }
-        ctx.restore();
-        boxes.length = 0;
-        boxes.push({ x: 0, y: 0, w: 59, h: 142 });
-        const onScreen = (p: Point) => p.x >= -5 && p.x < width + 5 && p.y >= -5 && p.y < height + 5;
-        hits = visible.map(p => ({ ...p, ...screen(p) })).filter(onScreen);
-        function circle({ x, y }: Point, radius: number, fill: string, stroke: string, line: number) {
-            ctx.beginPath();
-            ctx.arc(x, y, radius, 0, 2 * Math.PI);
-            ctx.fillStyle = fill;
-            ctx.fill();
-            ctx.strokeStyle = stroke;
-            ctx.lineWidth = line;
-            ctx.stroke();
-        }
-        const r = clamp(Math.sqrt(scale) * 1.35, 1, 4);
-        for (const p of hits) {
-            if (p.covered) circle(p, r + 1, ink, '#fff', .85);
-            else circle(p, filtered ? r + 1 : r, '#fff', filtered ? ink : '#6e787d', filtered ? 1.4 : .7);
-        }
-        const chosen = hits.find(p => p.station.gtfs === selected?.gtfs);
-        const current = hits.find(p => p.station === hover) ?? chosen;
-        if (chosen) {
-            circle(chosen, 7, yellow, ink, 1.5);
-            circle(chosen, 2.5, chosen.covered ? ink : '#fff', ink, 1);
-        }
-        if (current) {
-            if (current !== chosen) circle(current, 4, ink, '#fff', 1.5);
-            const name = current.station.name;
-            ctx.font = '700 13px ' + font;
-            const y = current.y < 43 ? current.y + 12 : current.y - 39;
-            const left = y < 142 ? 59 : 6;
-            const w = Math.min(width - left - 6, ctx.measureText(name).width + 18);
-            const x = clamp(current.x - w / 2, left, width - 6 - w);
-            boxes.push({ x, y, w, h: 27, station: current.station });
-            ctx.fillStyle = ink;
-            ctx.fillRect(x, y, w, 27);
-            ctx.fillStyle = '#fff';
-            ctx.fillText(name, x + 9, y + 18, w - 18);
-        }
-        for (const [name, x, y, angle] of boroughs) {
-            const p = screen({ x, y });
-            if (!onScreen(p)) continue;
-            ctx.font = '700 ' + clamp(8.5 + scale, 10, 15) + 'px ' + font;
-            const size = ctx.measureText(name).width;
-            const w = Math.abs(size * Math.cos(angle)) + 12, h = Math.abs(size * Math.sin(angle)) + 16;
-            const left = p.x - w / 2, top = p.y - h / 2;
-            if (!available(left, top, w, h)) continue;
-            boxes.push({ x: left, y: top, w, h });
-            ctx.save();
-            ctx.translate(p.x, p.y);
-            ctx.rotate(angle);
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillStyle = '#465762';
-            ctx.fillText(name, 0, 0);
-            ctx.restore();
-        }
-        if (scale > 1.15 || visible.length < 30) labels(current);
-        zoomIn.disabled = scale >= maximum;
-        zoomOut.disabled = scale <= minimum;
-    }
-
-    function available(x: number, y: number, w: number, h: number) {
-        return x >= 2 && x + w <= width - 2 && y >= 2 && y + h <= height - 2 &&
-            !boxes.some(b => x < b.x + b.w && x + w > b.x && y < b.y + b.h && y + h > b.y);
-    }
-
-    function labels(skip?: Dot) {
-        ctx.font = '700 ' + (scale > 3 ? 12 : 11) + 'px ' + font;
-        ctx.fillStyle = ink;
-        ctx.strokeStyle = paper;
-        ctx.lineWidth = 3;
-        ctx.lineJoin = 'round';
-        // Several lines can have separate platforms inside the same complex.
-        // Name the complex once, with priority given to the selected platform.
-        const named = new Set([skip?.station.complex]);
-        for (let i = hits.length - 1; i >= 0; i--) {
-            const p = hits[i];
-            if (named.has(p.station.complex)) continue;
-            const landmark = landmarks[p.station.gtfs];
-            if (!landmark && visible.length > 30 && scale < (p.covered ? 2.7 : 4.5)) continue;
-            const name = scale < 3.5 && landmark ? landmark : p.station.name;
-            const w = ctx.measureText(name).width + 5;
-            for (const x of [p.x + 6, p.x - 6 - w]) {
-                const y = p.y - 9;
-                if (!available(x, y, w, 18)) continue;
-                if (hits.some(q => q.x >= x - 3 && q.x <= x + w + 3 && Math.abs(q.y - p.y) < 11)) continue;
-                named.add(p.station.complex);
-                boxes.push({ x, y, w, h: 18, station: p.station });
-                ctx.strokeText(name, x + 2, y + 13);
-                ctx.fillText(name, x + 2, y + 13);
-                break;
-            }
-        }
+        hits = label(current, paint(current));
+        locate.disabled = !selected;
+        zoomIn.disabled = view.scale >= maxScale(mix);
+        zoomOut.disabled = view.scale <= bounds.scale;
     }
 
     function nearest(point: Point) {
-        const label = boxes.find(box => box.station && contains(box, point));
-        if (label) return label.station;
-        let distance = 13, match: SubwayStation | undefined;
-        for (const { x, y, station } of hits) {
-            const d = Math.hypot(point.x - x, point.y - y);
-            if (d <= distance) {
+        let distance = 13, closest = Infinity, match: SubwayStation | undefined;
+        for (const { x, y, w, h, stop } of hits) {
+            const d = Math.hypot(Math.max(0, Math.abs(point.x - x) - w / 2), Math.max(0, Math.abs(point.y - y) - h / 2));
+            const fromCenter = Math.hypot(point.x - x, point.y - y);
+            if (d < distance || d === distance && fromCenter <= closest) {
                 distance = d;
-                match = station;
+                closest = fromCenter;
+                match = stop.station;
             }
         }
         return match;
     }
 
     const pointers = new Map<number, Point>();
-    let tap: Point | undefined;
+    let tap: (Point & { target?: SubwayStation }) | undefined;
     const position = (e: PointerEvent) => ({ x: e.offsetX, y: e.offsetY });
     canvas.addEventListener('pointerdown', e => {
         if (e.button !== 0) return;
         canvas.setPointerCapture(e.pointerId);
         pointers.set(e.pointerId, position(e));
-        tap = pointers.size === 1 ? position(e) : undefined;
+        tap = pointers.size === 1 ? { ...position(e), target: nearest(position(e)) } : undefined;
         hover = undefined;
         canvas.style.cursor = 'grabbing';
         refresh();
@@ -284,8 +193,8 @@ export function stationMap(root: HTMLElement, select: (station: SubwayStation) =
         const before = pointers.get(e.pointerId), p = position(e);
         if (!before) {
             const station = nearest(p);
-            if (station !== hover) {
-                hover = station;
+            if (station !== hover?.station) {
+                hover = station ? data.platforms.get(station.gtfs) : undefined;
                 canvas.style.cursor = hover ? 'pointer' : 'grab';
                 refresh();
             }
@@ -299,17 +208,18 @@ export function stationMap(root: HTMLElement, select: (station: SubwayStation) =
             const distance = (q: Point) => Math.max(1, Math.hypot(q.x - other.x, q.y - other.y));
             zoom(distance(p) / distance(before), other);
         } else {
-            center.x += (before.x - p.x) / scale;
-            center.y += (before.y - p.y) / scale;
+            view.center.x += (before.x - p.x) / view.scale;
+            view.center.y += (before.y - p.y) / view.scale;
+            pan();
             refresh();
         }
     });
     canvas.addEventListener('pointerup', e => {
-        const station = tap && nearest(tap);
+        const station = tap?.target;
         pointers.delete(e.pointerId);
         tap = undefined;
         canvas.style.cursor = 'grab';
-        if (station) select(station);
+        if (station && matches.has(station.gtfs)) select(station);
     });
     canvas.addEventListener('lostpointercapture', e => {
         pointers.delete(e.pointerId);
@@ -323,37 +233,75 @@ export function stationMap(root: HTMLElement, select: (station: SubwayStation) =
         }
     });
 
+    canvas.addEventListener('wheel', event => {
+        if (event.metaKey) return;
+        event.preventDefault();
+        const delta = event.deltaY * (event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? 1 : 16);
+        zoom(Math.exp(-clamp(delta, -140, 140) * .005), { x: event.offsetX, y: event.offsetY });
+    }, { passive: false });
+    canvas.addEventListener('dblclick', event => {
+        zoom(2, { x: event.offsetX, y: event.offsetY });
+    });
+
     const observer = new ResizeObserver(() => {
+        // The phone list temporarily covers the map. Do not let its zero
+        // size erase a user's viewport when switching back.
+        if (!canvas.clientWidth || !canvas.clientHeight) return;
+        const keepVisible = selectedInView();
         width = canvas.clientWidth;
         height = canvas.clientHeight;
-        if (!width || !height) return;
         const ratio = Math.min(window.devicePixelRatio, 3);
         canvas.width = width * ratio;
         canvas.height = height * ratio;
-        fit(dots);
-        minimum = scale;
-        fit();
+        city = fitViews(dots, width, height);
+        if (initial && !pending && selected && visible.length === dots.length) {
+            // A legible neighborhood is a more useful starting point than
+            // 480 symbols in a phone-sized map. Fit still shows the city.
+            const scale = clamp(Math.min(width / 105, height / 86), 4.4, 6.5);
+            const center = positionAt(selected, mix);
+            view = { center: { x: center.x + width * .12 / scale, y: center.y + height * .09 / scale }, scale };
+            pan();
+        }
+        initial = false;
+        if (typeof framing === 'string') fit(framing);
+        else {
+            const next = clamp(view.scale, minimum(), maxScale(mix));
+            if (view.scale !== next || next === minimum()) {
+                view.scale = next;
+                pan();
+            }
+            refresh();
+        }
+        if (pending) reveal(pending);
+        else if (keepVisible && !selectedInView()) reveal('reveal');
+        pending = undefined;
     });
     observer.observe(canvas);
     return {
-        update(rows: SubwayStation[], station: SubwayStation | undefined, refit: boolean) {
-            const ids = new Set(rows.map(s => s.gtfs));
-            visible = dots.filter(p => ids.has(p.station.gtfs));
-            selected = station;
-            hover = undefined;
-            if (refit) fit();
-            else if (station) {
-                const p = project(station, false);
-                const { x, y } = screen(p);
-                if (x < 10 || x > width - 10 || y < 10 || y > height - 10 || (x < 59 && y < 142)) center = p;
+        get moving() { return !!frame || pointers.size > 0; },
+        update(rows: SubwayStation[], station: SubwayStation | undefined, action: MapAction, train = '') {
+            // Explore nearby keeps the two fitted views while the list grows.
+            if (action === 'keep' && framing === 'results' && width && visible.length !== rows.length) {
+                framing = fitted === city ? 'city' : fitted;
             }
+            route = train;
+            matches = new Set(rows.map(s => s.gtfs));
+            visible = dots.filter(p => matches.has(p.station.gtfs));
+            selected = station ? data.platforms.get(station.gtfs) : undefined;
+            hover = undefined;
+            if (action === 'fit') {
+                pending = undefined;
+                fit();
+            } else if (action !== 'keep') reveal(action);
             refresh();
         },
-        destroy() {
+        destroy(): Camera {
             cancelAnimationFrame(frame);
             observer.disconnect();
             canvas.remove();
+            switcher.replaceChildren();
             controls.remove();
+            return { layout, framing };
         },
     };
 }

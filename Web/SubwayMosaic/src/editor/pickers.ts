@@ -3,6 +3,8 @@ import { placeMotif } from '../mosaic/motifs.ts';
 import { stations } from '../mosaic/stations.ts';
 import { backgroundFor, backgrounds, hasFullPlatform, plaqueLimit, plaqueText, type Background } from '../mosaic/walls/catalog.ts';
 import { matchesStation, namesFirst, stationTerms, stationWords } from '../archive/search.ts';
+import { bullets } from '../archive/bullets.ts';
+import type { WallIndex } from '../archive/walls.ts';
 import { previews } from './previews.ts';
 import { byId } from '../rendering/painting.ts';
 
@@ -23,13 +25,11 @@ function paintArtwork(design: Design) {
     }
 }
 
-function setupWalls(change: (wall: Background) => void) {
+function setupWalls(container: HTMLElement, index: WallIndex, change: (wall: Background) => void) {
     const choices = new Map<Background, HTMLInputElement>();
     const thumbs = previews(null);
     const search = byId<HTMLInputElement>('wall-search');
-    const container = byId('walls').querySelector<HTMLElement>('.choices')!;
     const template = byId<HTMLTemplateElement>('wall-choice');
-    const aliases = JSON.parse(container.dataset.stations!) as Record<string, string>;
     const examples = new Map<Background, Design>();
     for (const { design } of stations) {
         const key = design.background;
@@ -46,7 +46,9 @@ function setupWalls(change: (wall: Background) => void) {
         const canvas = label.querySelector('canvas')!;
         canvas.dataset.wall = id;
         thumbs.watch(canvas, examples.get(id) ?? initial);
-        const terms = stationTerms([wall.title, 'alias' in wall ? wall.alias : '', aliases[id], plaqueText(id)].join(' '));
+        const entry = index[id];
+        const names = entry?.platforms.map(p => p.name).join(' ');
+        const terms = stationTerms([wall.title, 'alias' in wall ? wall.alias : '', entry?.aliases, names, plaqueText(id)].join(' '));
         return { name: wall.title, label, terms };
     });
     const filter = () => {
@@ -56,6 +58,7 @@ function setupWalls(change: (wall: Background) => void) {
         // focused wall is hidden. Keep only the matching labels in the
         // group, in reading order, and reuse their canvases.
         container.replaceChildren(...results.map(wall => wall.label));
+        container.scrollTop = 0;
         const matches = results.length;
         byId('wall-count').textContent = matches === 0 ? 'No matching walls' : matches === 1 ? '1 wall' : matches + ' walls';
     };
@@ -63,7 +66,16 @@ function setupWalls(change: (wall: Background) => void) {
     filter();
 
     let selectedWall: HTMLInputElement | undefined;
-    return selectWall;
+    return { selectWall, revealWall };
+
+    function revealWall() {
+        // Scope the scroll to the gallery. Scrolling the page as well
+        // would move the preview or the user's active tool out of reach.
+        const label = selectedWall?.parentElement;
+        if (!label || !label.isConnected) return;
+        const first = container.firstElementChild as HTMLElement;
+        container.scrollTop = label.offsetTop - first.offsetTop;
+    }
 
     function selectWall(key: Background) {
         // A search can detach the previous choice from its radio group.
@@ -76,7 +88,11 @@ function setupWalls(change: (wall: Background) => void) {
 }
 
 export function setupPickers(getDesign: () => Design, change: (wall: Background) => void) {
-    let selectWall: ReturnType<typeof setupWalls> | undefined;
+    const container = byId('walls').querySelector<HTMLElement>('.choices')!;
+    const index = JSON.parse(container.dataset.stations!) as WallIndex;
+    const map = byId('wall-map');
+    const station = byId('wall-station');
+    let walls: ReturnType<typeof setupWalls> | undefined;
     const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
     tabs.forEach((tab, i) => {
         tab.onclick = () => selectPanel(tab.getAttribute('aria-controls')!);
@@ -91,13 +107,16 @@ export function setupPickers(getDesign: () => Design, change: (wall: Background)
             tabs[index].click();
         };
     });
-    return { selectPanel, updateWall };
+    return { selectPanel, updateWall, sharedWallStop };
+
+    // Only shared walls need a station hint in the draft or its link.
+    // Ignore stale or unrelated platform codes in a pasted address.
+    function sharedWallStop(design: Design, code?: string) {
+        const platforms = index[backgroundFor(design)]?.platforms ?? [];
+        if (platforms.length > 1 && platforms.some(p => p.gtfs === code)) return code;
+    }
 
     function selectPanel(id: string) {
-        if (id === 'walls' && !selectWall) {
-            selectWall = setupWalls(change);
-            selectWall(backgroundFor(getDesign()));
-        }
         byId('fields').scrollTop = 0;
         for (const tab of tabs) {
             const panel = byId(tab.getAttribute('aria-controls')!);
@@ -107,17 +126,40 @@ export function setupPickers(getDesign: () => Design, change: (wall: Background)
             panel.hidden = !selected;
         }
         const search = byId<HTMLInputElement>('wall-search');
+        if (id === 'walls') {
+            walls ??= setupWalls(container, index, change);
+            walls.selectWall(backgroundFor(getDesign()));
+            walls.revealWall();
+        }
         if (id !== 'walls' && search.value) {
             search.value = '';
             search.dispatchEvent(new Event('input'));
         }
         if (id === 'art') paintArtwork(getDesign());
+        // The tabs can stay pinned while the previous panel scrolls past
+        // them. Bring the new panel's first field back under the tabs.
+        const top = byId('fields').getBoundingClientRect().top;
+        const edge = byId('mosaic-tabs').getBoundingClientRect().bottom;
+        if (top < edge) window.scrollBy(0, top - edge - 1);
     }
 
-    function updateWall() {
+    function updateWall(source?: string) {
         const design = getDesign();
         const key = backgroundFor(design);
         const { title, photo } = backgrounds[key];
+        // A wall may serve several stops. Its edited lettering can name
+        // an unrelated place or point to a different station entirely.
+        const platforms = index[key]?.platforms ?? [];
+        const stop = platforms.length === 1 ? platforms[0] : platforms.find(p => p.gtfs === source);
+        const name = stop?.name ?? title;
+        if (map.dataset.stop !== stop?.gtfs || station.textContent !== name) {
+            station.textContent = name;
+            map.querySelector('.route-bullets')?.remove();
+            if (stop?.routes.length) map.prepend(bullets(stop.routes));
+            if (stop) map.dataset.stop = stop.gtfs;
+            else delete map.dataset.stop;
+            map.title = stop ? 'Show ' + name + ' on the NYC map' : 'Open NYC map';
+        }
         const platform = hasFullPlatform(key);
         byId('platform-picker').hidden = !platform;
         byId<HTMLInputElement>('full-platform').checked = !!design.fullPlatform;
@@ -129,10 +171,10 @@ export function setupPickers(getDesign: () => Design, change: (wall: Background)
         byId('plaque-limit').textContent = String(field.maxLength);
         field.placeholder = badge ?? '';
         if (field.value !== (design.badge ?? '')) field.value = design.badge ?? '';
-        selectWall?.(key);
+        walls?.selectWall(key);
         const link = byId<HTMLAnchorElement>('wall-photo');
         link.hidden = !photo;
         link.href = photo;
-        link.textContent = title + ' photo ↗';
+        link.title = title + ' photo';
     }
 }

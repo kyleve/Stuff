@@ -1,21 +1,6 @@
 ---
 import { finishKeys, overheadLevel, initial, styles, maxLength, motifs, tileColors, arrows } from '../mosaic/design.ts';
-import { stops, works } from '../archive/index.ts';
-import { stationAlias, stationWords } from '../archive/search.ts';
-
-// Resolve both the older mapped examples and the newer studies at
-// build time. The browser still loads the full archive on demand.
-const stopNames = new Map(stops.map(stop => [stop.gtfs, stop.name]));
-const wallNames = new Map<string, Set<string>>();
-for (const { entry, code } of works) {
-    const { design } = entry;
-    if ('kind' in design || !design.background) continue;
-    const terms = wallNames.get(design.background) ?? new Set<string>();
-    for (const word of stationWords([stopNames.get(code), stationAlias(entry)].join(' '))) terms.add(word);
-    wallNames.set(design.background, terms);
-}
-
-const aliases = Object.fromEntries(Array.from(wallNames, ([id, words]) => [id, Array.from(words).join(' ')]));
+import { wallIndex } from '../archive/walls.ts';
 
 const finishLabels = { gloss: 'Gloss', light: 'Brightness', overhead: 'Overhead light' };
 const tabs = [
@@ -47,39 +32,46 @@ const tabs = [
 <p role="alert" id="validation"></p>
 <div id="mosaic-controls">
 <section id="design" role="tabpanel" aria-labelledby="design-tab" class="controls">
-    <div class="text-controls" id="lettering">
+    <div class="text-controls">
         <div class="caption">
             <label id="name-label" for="name">Station name</label>
+            <span id="panel-label" hidden>Decorative panel</span>
+            <button id="undo-switch" hidden title="Restore your previous mosaic">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m8 4-6 6 6 6M2 10h12a7 7 0 0 1 7 7v3"/></svg>
+                Undo switch
+            </button>
             <span id="length"></span>
         </div>
-        <div class="input-wrap">
-            <input id="name" maxlength={maxLength * 2} value={initial.text} autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Enter a name" aria-describedby="validation" />
-            <button id="shuffle" title="Try another station" aria-label="Try another station">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h2c5 0 7 12 12 12h3m-3-3 3 3-3 3M4 18h2c2 0 3-1 5-3m2-6c2-2 3-3 5-3h3m-3-3 3 3-3 3"/></svg>
-            </button>
-        </div>
-        <div id="second-wrap" hidden>
-            <div class="caption" id="second-caption" hidden>
-                <label for="second">Right caption</label>
-                <small id="second-length"></small>
-            </div>
+        <div id="lettering">
             <div class="input-wrap">
-                <input id="second" maxlength={maxLength} autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Second line" placeholder="Second line" aria-describedby="validation" />
-                <button id="remove-line" title="Remove second line" aria-label="Remove second line">×</button>
+                <input id="name" maxlength={maxLength * 2} value={initial.text} autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Enter a name" aria-describedby="validation" />
+                <button id="shuffle" title="Try another station" aria-label="Try another station">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h2c5 0 7 12 12 12h3m-3-3 3 3-3 3M4 18h2c2 0 3-1 5-3m2-6c2-2 3-3 5-3h3m-3-3 3 3-3 3"/></svg>
+                </button>
+            </div>
+            <div id="second-wrap" hidden>
+                <div class="caption" id="second-caption" hidden>
+                    <label for="second">Right caption</label>
+                    <small id="second-length"></small>
+                </div>
+                <div class="input-wrap">
+                    <input id="second" maxlength={maxLength} autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Second line" placeholder="Second line" aria-describedby="validation" />
+                    <button id="remove-line" title="Remove second line" aria-label="Remove second line">×</button>
+                </div>
+            </div>
+            <div class="line-options">
+                <button id="add-line">+ Add a line</button>
+                <select id="layout" aria-label="Line layout" hidden>
+                    <option value="equal">Equal lines</option>
+                    <option value="subtitle">Subtitle</option>
+                </select>
+                <button id="balance" title="Balance lines by letter width">Balance lines</button>
             </div>
         </div>
-        <div class="line-options">
-            <button id="add-line">+ Add a line</button>
-            <select id="layout" aria-label="Line layout" hidden>
-                <option value="equal">Equal lines</option>
-                <option value="subtitle">Subtitle</option>
-            </select>
-            <button id="balance" title="Balance lines by letter width">Balance lines</button>
+        <div id="panel-note" hidden>
+            <p>The 72 St wall on the 1, 2 and 3 has decorative panels without lettering. Add a name to make your own version.</p>
+            <button id="add-name" class="primary">Add lettering</button>
         </div>
-    </div>
-    <div id="panel-note" hidden>
-        <p>The 72 St wall on the 1, 2 and 3 has decorative panels without lettering. Add a name to make your own version.</p>
-        <button id="add-name" class="primary">Add lettering</button>
     </div>
     <fieldset id="era">
         <legend>Station style</legend>
@@ -123,27 +115,22 @@ const tabs = [
 <section id="walls" role="tabpanel" aria-labelledby="walls-tab" hidden>
     <fieldset>
         <legend>Station wall</legend>
-        <div class="wall-note">
-            <p>Switching walls keeps your lettering and artwork.</p>
-            <a id="wall-photo" target="_blank" rel="noreferrer" hidden></a>
-        </div>
-        <label id="platform-picker" hidden>
-            <input id="full-platform" type="checkbox" /> Full platform view
-        </label>
+        <a id="wall-photo" target="_blank" rel="noreferrer" hidden>View photo ↗</a>
+        <p class="wall-note">Changing walls keeps your lettering and artwork.</p>
         <div id="plaque-tools" hidden>
             <label for="plaque">Plaque lettering</label>
             <input id="plaque" autocomplete="off" autocapitalize="characters" spellcheck="false"
                 aria-describedby="plaque-help" />
             <span id="plaque-help">
-                <span id="plaque-platform" hidden>If the plaque is out of frame, choose Full platform view. </span>
-                Up to <span id="plaque-limit"></span> letters or numbers. Clear to restore the station plaque.
+                <span id="plaque-platform" hidden>Try Full platform view to see the plaque. </span>
+                Up to <span id="plaque-limit"></span> letters or numbers. Clear to reset.
             </span>
         </div>
         <div class="wall-search">
             <input id="wall-search" type="search" aria-label="Find a wall" placeholder="Find a station wall" autocomplete="off" />
             <span id="wall-count" role="status"></span>
         </div>
-        <div class="choices" data-stations={JSON.stringify(aliases)}></div>
+        <div class="choices" data-stations={JSON.stringify(wallIndex())}></div>
         <template id="wall-choice">
             <label>
                 <input type="radio" name="background" />

@@ -25,7 +25,8 @@ export async function prepareWebGL(page: Page, slowFrames = 3) {
     if (tags.includes('@finish')) return interactionPreview(page, { finish: true });
     if (!desktopCI()) return;
 
-    // Keep the seam test wide enough to require a second WebGL capture.
+    // Use the 1600px minimum for two worker columns. The seam test
+    // widens the window when it needs a second WebGL capture.
     if (tags.includes('@tiled')) {
         await page.setViewportSize({ width: 1024, height: 850 });
         return;

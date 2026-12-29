@@ -12,12 +12,13 @@ function paintField({ tablet, motif }: Design) {
     return recut ? 'paint2' : 'paint';
 }
 
-export function editableLink(design: Design, address: string) {
+export function editableLink(design: Design, address: string, stop?: string) {
     const url = new URL(address);
     const fields = new URLSearchParams({
         v: '1', name: design.text, style: design.style, palette: String(design.palette), wear: String(design.wear),
     });
     if (design.background) fields.set('background', design.background);
+    if (stop) fields.set('stop', stop);
     if (design.fullPlatform) fields.set('platform', '1');
     if (design.ordinals) fields.set('ordinals', '1');
     if (design.badge) fields.set('badge', design.badge);
@@ -70,6 +71,7 @@ export function readMosaicLink(hash: string) {
     if (!fields.get('palette') || !Number.isInteger(palette) || !styles[style].palettes[palette]) return;
     if (!fields.get('wear') || !(wear >= 0 && wear <= 1)) return;
     const design: Design = { text, style, palette, wear };
+    const stop = fields.getAll('stop').length === 1 ? fields.get('stop')! : undefined;
     if (fields.has('look')) {
         const look = fields.get('look');
         if (fields.getAll('look').length !== 1 || !member(mosaicLooks, look)) return;
@@ -159,9 +161,9 @@ export function readMosaicLink(hash: string) {
         }
         if (!fields.has(paintField(design))) {
             if (fields.has('paint2')) return;
-            return { design, paintReset: true };
+            return { design, stop, paintReset: true };
         }
         design.paint = paint;
     }
-    return { design, paintReset: false };
+    return { design, stop, paintReset: false };
 }

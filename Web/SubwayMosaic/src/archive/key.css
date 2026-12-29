@@ -1,0 +1,123 @@
+.open-key {
+    padding-inline: 7px;
+    font-weight: 700;
+    font-size: 14px;
+    min-height: 38px;
+    text-decoration: underline;
+}
+
+#map-key {
+    width: min(350px, 95vw);
+    max-height: 94dvh;
+    padding: 0;
+    margin: auto;
+    border: 2px solid #161616;
+    color: #161616;
+    background: white;
+    box-shadow: 0 10px 36px #0003;
+    overscroll-behavior: contain;
+}
+
+#map-key::backdrop {
+    background: #10101055;
+}
+
+.key-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: #fff;
+    background: #161616;
+    padding-left: 16px;
+}
+
+#map-key h3 {
+    margin: 0;
+    font-size: 21px;
+}
+
+.key-title button {
+    font-size: 24px;
+}
+
+.key-title button:hover {
+    color: var(--yellow);
+    background: transparent;
+}
+
+#map-key ul {
+    margin: 14px 16px;
+    padding: 0;
+}
+
+#map-key li, #map-key li > span {
+    display: flex;
+    align-items: center;
+    font-size: 15px;
+}
+
+#map-key li {
+    gap: 12px;
+    min-height: 35px;
+}
+
+#map-key li > span {
+    width: 42px;
+    justify-content: center;
+    font-size: 21px;
+}
+
+#map-key b {
+    width: 18px;
+    line-height: 18px;
+    font-size: 14px;
+    border-radius: 12px;
+    background: #171717;
+    color: white;
+    text-align: center;
+}
+
+#map-key .terminal {
+    width: 24px;
+    line-height: 24px;
+    font-size: 18px;
+    background: #e70b41;
+}
+
+#map-key svg {
+    stroke: white;
+    stroke-width: 3px;
+}
+
+#map-key .blue {
+    fill: #0075bd;
+    stroke: none;
+}
+
+#map-key .transfer {
+    width: 34px;
+    box-shadow: 0 0 0 2px white, 0 0 0 3px black;
+}
+
+#map-key .rush {
+    background: repeating-linear-gradient(45deg, #af378b 0 2px, #fff 2px 4px);
+}
+
+#map-key .other-rail {
+    height: 6px;
+    border-block: 2px solid #999;
+}
+
+#map-key .former {
+    height: 18px;
+    background: white;
+    border: 2px solid black;
+}
+
+#map-key .selected {
+    box-shadow: 0 0 0 4px var(--yellow), 0 0 0 6px black;
+}
+
+#map-key p {
+    margin: 12px 16px;
+}

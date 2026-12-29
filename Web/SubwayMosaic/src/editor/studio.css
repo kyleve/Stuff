@@ -412,6 +412,22 @@ small {
     letter-spacing: 0;
 }
 
+#undo-switch {
+    background: var(--soft);
+    color: #174b80;
+    font-weight: 600;
+    font-size: 14px;
+    gap: 5px;
+    padding-inline: 8px;
+    min-height: 32px;
+    margin-block: -5px;
+}
+
+#undo-switch:hover { background: var(--yellow); }
+
+#undo-switch:not([hidden]) ~ #length,
+#panel-label:not([hidden]) ~ #length { display: none; }
+
 .input-wrap {
     display: flex;
     align-items: center;
@@ -587,6 +603,7 @@ input[type='range'] {
     stroke-width: 1;
 }
 
+#undo-switch svg,
 #reset svg {
     width: 16px;
     height: 16px;
@@ -726,7 +743,16 @@ a {
         padding: 6px 9px;
         font-size: 13px;
     }
+}
 
+#editor-panel {
+    container: tools / inline-size;
+    min-width: 0;
+}
+
+/* The desktop inspector and the phone have the same space for controls.
+   Full screen can give them the width of the floating panel instead. */
+@container tools (width <= 660px) {
     #reset {
         min-width: 44px;
         padding: 0;
@@ -734,6 +760,16 @@ a {
     }
 
     #reset span { display: none; }
+
+    [role='tab'] svg { display: none; }
+    #reset[data-recover] svg { display: none; }
+
+    #reset[data-recover] span {
+        display: block;
+        font-size: 12px;
+        width: 42px;
+        line-height: 1.1;
+    }
 
     .controls {
         display: flex;
@@ -792,10 +828,10 @@ a {
         min-width: 36px;
         text-align: right;
     }
+}
 
-    dialog {
-        padding: 22px;
-    }
+@media (width <= 700px) {
+    dialog { padding: 22px; }
 }
 
 @media (371px <= width <= 700px) {
@@ -984,11 +1020,55 @@ select {
     max-width: 38ch;
 }
 
+#wall-context {
+    --disc: 18px;
+
+    container: location / inline-size;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    min-height: 50px;
+    border-top: 4px solid;
+}
+
+#wall-map {
+    flex: 1;
+    min-width: 0;
+    padding-inline: 0;
+    font-weight: bold;
+    justify-content: start;
+}
+
+#wall-map .route-bullets { flex: none; }
+
+#wall-station {
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+    font-size: 20px;
+    letter-spacing: -0.03em;
+}
+
+.map-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #174b80;
+    white-space: nowrap;
+    margin-left: auto;
+}
+
 #platform-picker {
-    margin: -4px 0 16px;
-    width: fit-content;
-    min-height: 36px;
+    margin: 0;
+    min-height: 44px;
     font-weight: 600;
+}
+
+#full-platform {
+    margin: 0;
+    width: 17px;
+    height: 17px;
 }
 
 #plaque-tools {
@@ -996,9 +1076,7 @@ select {
     align-items: center;
     flex-wrap: wrap;
     gap: 8px 15px;
-    border-top: 1px solid var(--line);
-    padding-top: 12px;
-    margin-bottom: 22px;
+    margin-bottom: 16px;
 }
 
 label[for="plaque"] {
@@ -1021,6 +1099,11 @@ label[for="plaque"] {
     font-size: 14px;
 }
 
+#plaque-platform {
+    position: absolute;
+    clip-path: inset(50%);
+}
+
 .wall-search {
     display: flex;
     flex-wrap: wrap;
@@ -1037,32 +1120,40 @@ label[for="plaque"] {
     border-radius: 3px;
     padding: 9px 12px;
     width: min(300px, 100%);
+    min-width: 0;
+    flex-shrink: 1;
 }
 
 #walls .choices {
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 22px 16px;
+    gap: 18px 16px;
+    position: relative;
+    max-height: clamp(164px, 100svh - 425px, 540px);
+    overflow: auto;
+    padding: 8px;
+    margin-inline: -8px;
+    scroll-padding: 8px;
 }
 
 #walls .sample {
     aspect-ratio: 2.5;
 }
 
+#walls fieldset { position: relative; }
+
 .wall-note {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 6px 16px;
     color: var(--quiet);
-    font-size: 15px;
-    margin: -6px 0 22px;
+    font-size: 14px;
+    margin: -4px 0 14px;
 }
 
-.wall-note a {
-    color: var(--ink);
+#wall-photo {
     font-weight: 600;
-    text-underline-offset: 3px;
+    position: absolute;
+    top: -38px;
+    right: 0;
+    font-size: 14px;
 }
 
 #art .choices {
@@ -1156,7 +1247,46 @@ label[for="plaque"] {
     }
 }
 
-@media (width <= 700px) and (orientation: portrait) {
+@media (width <= 700px) {
+    #wall-context {
+        min-height: 44px;
+        border-top: none;
+        gap: 14px;
+    }
+
+    :root:not(.immersive) main:has(#wall-context:not([hidden])) { padding-top: 3px; }
+}
+
+@container location (width < 470px) {
+    #wall-map {
+        --disc: 14px;
+
+        gap: 6px;
+        font-size: 14px;
+    }
+
+    #wall-station { font-size: 16px; }
+    #platform-picker { font-size: 14px; }
+    .map-label svg { display: none; }
+    #wall-map:has(+ #platform-picker:not([hidden])) .route-bullets:has(:nth-child(4)) { display: none; }
+}
+
+@container location (width < 322px) {
+    #wall-map:has(+ #platform-picker:not([hidden])) .route-bullets { display: none; }
+}
+
+:root:not(.immersive):has(#wall-context:not([hidden])) {
+    scroll-padding-top: calc(var(--pinned-preview, 0px) + 62px);
+
+    .toolbar {
+        position: sticky;
+        top: var(--pinned-preview, 0);
+        z-index: 1;
+        background: var(--paper);
+    }
+}
+
+@media (width < 960px) and (orientation: portrait) {
     .stage {
         position: sticky;
         top: 0;
@@ -1165,12 +1295,18 @@ label[for="plaque"] {
         box-shadow: 0 -10px var(--paper), 0 6px var(--paper);
     }
 
-    :root {
-        scroll-padding-top: calc(52vw + 56px);
+    :root:not(.immersive) { --pinned-preview: var(--stage-height); }
+
+    :root:not(.immersive):has(#wall-context[hidden]) {
+        scroll-padding-top: calc(var(--pinned-preview) + 8px);
+    }
+
+    :root:not(.immersive) #walls .choices {
+        max-height: clamp(142px, 100svh - var(--stage-height) - 166px, 540px);
     }
 }
 
-@media (width <= 700px) {
+@container tools (width <= 660px) {
     .toolbar {
         gap: 5px;
         margin-top: 0;
@@ -1189,6 +1325,10 @@ label[for="plaque"] {
         letter-spacing: -0.02em;
     }
 
+    .colors {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
     #directions,
     #materials {
         grid-template-columns: 1fr;
@@ -1196,8 +1336,30 @@ label[for="plaque"] {
         padding-block: 22px;
     }
 
+    #walls { padding-block: 14px; }
+    #wall-photo { top: -33px; }
+
     #walls .choices {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .wall-search {
+        flex-wrap: nowrap;
+        gap: 10px;
+        margin-bottom: 6px;
+    }
+
+    #wall-search { flex: 1; }
+    #wall-count { font-size: 14px; }
+
+    @media (width < 960px) and (orientation: portrait) {
+        :root:not(.immersive) #walls .choices {
+            max-height: clamp(142px, 100svh - var(--stage-height) - 142px, 540px);
+        }
+    }
+
+    .wall-note, #plaque-tools {
+        margin-bottom: 12px;
     }
 
     #art .choices {
@@ -1210,10 +1372,6 @@ label[for="plaque"] {
         aspect-ratio: 1;
     }
 
-    .colors {
-        grid-template-columns: repeat(2, 1fr);
-    }
-
     #guide-button {
         top: -41px;
     }
@@ -1223,13 +1381,13 @@ label[for="plaque"] {
     }
 }
 
-@media (width <= 420px) {
+@container tools (width <= 384px) {
     [role='tablist'] {
         gap: 2px;
     }
 
     [role='tab'] {
-        font-size: clamp(12px, 3.45vw, 14px);
+        font-size: clamp(12px, 3.85cqw, 14px);
     }
 }
 
@@ -1273,4 +1431,39 @@ label[for="plaque"] {
 
 main:has(#editor-panel:not([hidden]) #mosaic-controls:not([hidden]) #materials:not([hidden]) #paint:checked) #sign {
     cursor: crosshair;
+}
+
+@media (width >= 960px), (width >= 800px) and (orientation: landscape) {
+    .signboard,
+    header nav,
+    :root:not(.immersive) main:has(#mosaic-controls:not([hidden])) {
+        max-width: 1740px;
+        padding-inline: min(3vw, 52px);
+    }
+
+    :root:not(.immersive) main:has(#mosaic-controls:not([hidden])) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) clamp(340px, 29vw, 432px);
+        gap: min(3vw, 52px);
+        align-items: start;
+
+        .stage {
+            position: sticky;
+            top: 12px;
+        }
+
+        #wall { aspect-ratio: 2.1; }
+
+        .toolbar {
+            border-top: 4px solid;
+            margin-top: 0;
+        }
+
+        [role='tab'], #wall-context { min-height: 54px; }
+
+        .controls {
+            gap: 20px;
+            padding-top: 16px;
+        }
+    }
 }

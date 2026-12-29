@@ -165,10 +165,10 @@ void test('all crops include the sign, arrows and artwork even when directions o
         assert.deepEqual(ordinary.tiles.filter(t => t.material !== 'wall'), phone.tiles.filter(t => t.material !== 'wall'));
         fits(ordinary, framing(ordinary, false));
         fits(ordinary, framing(ordinary, true));
-        for (const preview of ['compact', 'wide'] as const) {
+        for (const [preview, ratio] of [['compact', 1.8], ['studio', 2.1], ['wide', 2.9]] as const) {
             const frame = framing(ordinary, true, preview);
             fits(ordinary, frame);
-            assert.ok(Math.abs(frame.width / frame.height - (preview === 'compact' ? 1.8 : 2.9)) < 1e-8);
+            assert.ok(Math.abs(frame.width / frame.height - ratio) < 1e-8);
         }
         const viewport = compose(design, { exact: { width: 390, height: 428 } });
         const full = framing(viewport, true, 'compact');

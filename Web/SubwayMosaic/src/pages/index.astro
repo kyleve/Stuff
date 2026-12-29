@@ -94,6 +94,19 @@ const previewAlt = 'STATION TYPE in cream mosaic letters on blue tiles with a go
         </header>
         <main>
             <section aria-label="Design preview" class="stage">
+                <div id="wall-context">
+                    <button id="wall-map" aria-haspopup="dialog">
+                        <strong id="wall-station"></strong>
+                        <span class="map-label">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17"/></svg>
+                            NYC map
+                        </span>
+                    </button>
+                    <label id="platform-picker" hidden>
+                        <input id="full-platform" type="checkbox" aria-label="Full platform view" />
+                        Full platform
+                    </label>
+                </div>
                 <div id="preview" aria-busy="true">
                     <canvas id="ambient" width="48" height="12" aria-hidden="true"></canvas>
                     <div id="wall">

@@ -52,7 +52,7 @@ test('a legacy MTA sign opens in 3D and keeps its lettering through Flat and cop
     await page.locator('#library-button').click();
     await expect(page.locator('#library-view option')).toHaveText(['3D', 'Flat']);
     await expect(page.locator('#library-view')).toHaveValue('3d');
-    await page.getByRole('button', { name: 'Close library' }).click();
+    await page.getByRole('button', { name: 'Back to editor' }).click();
     await page.locator('#flat-mode').check();
     await name.fill('Franklin Av');
     await page.locator('#mode-3d').check();
@@ -146,9 +146,10 @@ test('switching mosaic looks preserves unfinished fields and shared paint', { ta
     await page.locator('#directions-tab').click();
     await expect(page.locator('#direction-0')).toHaveValue('');
     await expect(page.locator('#direction-1')).toHaveValue('EXIT');
-    // Reopen with one worker. The brush must hit the same tile and the
-    // wide frame now spans two 2,048 px WebGL captures.
+    // Reopen with one worker. Give the preview room beside the editing
+    // panel to span two 2,048 px WebGL captures on desktop.
     await page.goto('about:blank');
+    if (project.name === 'desktop') await page.setViewportSize({ width: 1480, height: 850 });
     await page.goto(url);
     await ready(page);
     expect(page.workers()).toHaveLength(1);

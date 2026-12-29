@@ -43,6 +43,7 @@ export function setupFullscreen(reframe: () => void) {
     }
 
     const fields = byId('fields');
+    const context = byId('wall-context');
     const observer = new ResizeObserver(() => {
         reframe();
         // A software keyboard can shrink the panel after the browser has
@@ -63,6 +64,7 @@ export function setupFullscreen(reframe: () => void) {
         root.style.removeProperty('--screen-height');
         root.style.removeProperty('--screen-top');
         root.classList.remove('immersive');
+        byId('preview').before(context);
         expand(true);
         window.scrollTo(0, scroll);
         enter.focus({ preventScroll: true });
@@ -72,6 +74,9 @@ export function setupFullscreen(reframe: () => void) {
     enter.onclick = () => {
         scroll = window.scrollY;
         root.classList.add('immersive');
+        // Keep the artwork clear. Its station shortcuts travel with the
+        // wall tools while the floating editor is in use.
+        byId('walls').prepend(context);
         expand(window.innerHeight > 500);
         fitKeyboard();
         viewport?.addEventListener('resize', fitKeyboard);

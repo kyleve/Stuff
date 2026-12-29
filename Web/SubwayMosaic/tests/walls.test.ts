@@ -30,14 +30,14 @@ void test('every photo-based mosaic opens with a matching wall', () => {
     }
 });
 
-void test('station examples cover every wall and keep the full composition in both previews and wallpaper', () => {
+void test('station examples cover every wall and keep the full composition in every preview and wallpaper', () => {
     for (const id of choices) {
         const preset = stations.find(({ design }) => backgroundFor(design) === id && design.tablet !== 'panel');
         assert.ok(preset, id);
         if (id !== 'plain') assert.match(backgrounds[id].photo, /^https:\/\//);
         const mosaic = compose(preset.design, { wallpaper: devices.phone });
         assert.ok(surrounds(mosaic.wallArea, mosaic.bounds), id);
-        for (const mode of ['wide', 'compact', undefined] as const) {
+        for (const mode of ['wide', 'studio', 'compact', undefined] as const) {
             assert.ok(surrounds(framing(mosaic, true, mode), mosaic.wallArea), id);
         }
         const wall = mosaic.tiles.filter(t => t.material === 'wall');
@@ -246,7 +246,7 @@ void test('full platforms keep the wall in view and preserve isolated artwork an
         const full = compose(saved, { margin: 0 });
         const frame = framing(full, true);
         assert.ok(surrounds(frame, normal.wallArea) && frame.height > normal.wallArea.height, background);
-        for (const mode of ['wide', 'compact'] as const) assert.ok(surrounds(framing(full, true, mode), frame), background);
+        for (const mode of ['wide', 'studio', 'compact'] as const) assert.ok(surrounds(framing(full, true, mode), frame), background);
         const isolated = compose(saved, { margin: 0 }, false);
         assert.deepEqual(isolated.tiles, full.tiles.filter(t => t.material !== 'wall'), background);
         assert.equal(svg(normal, framing(normal, false), false), svg(isolated, framing(isolated, false), false), background);

@@ -10,6 +10,17 @@ function line(routes: string, waypoints: string) {
     return { routes: [...routes], stops: waypoints.split(' ') };
 }
 
+// Where the PDF separates rush-hour expresses, keep the local path
+// under every skipped stop. The pair converges at the last waypoint.
+function expressPair(route: string, waypoints: string) {
+    return { routes: [route, route + 'X'], stops: waypoints.split(' ') };
+}
+
+// Stops served by 6X and 7X on weekdays within those parallel runs.
+// A station appears once in the archive even where both symbols appear.
+export const expressStops = new Set(('601 602 603 604 606 607 608 613 619 ' +
+    '701 702 707 710 711 712 713 714 715 716 718').split(' '));
+
 export const lines = [
     line('1', '101 103 104 106 107 108 109 110 111 112 113 114 115 116 117 118 119 120'),
     line('123', '120 121 122 123 124 125 126 127 128 129 130 131 132 133 134 135 136 137'),
@@ -30,9 +41,10 @@ export const lines = [
     line('3', '250 251 252 253 254 255 256 257'),
     line('4', '401 402 405 406 407 408 409 410 411 412 413 414 415 416'),
     line('45', '416 621'),
-    line('6', '601 602 603 604 606 607 608 609 610 611 612 613 614 615 616 617 618 619 621'),
+    expressPair('6', '601 602 603 604 606 607 608 609 610 611 612 613 614 615 616 617 618 619 621'),
     line('456', '621 622 623 624 625 626 627 628 629 630 631 632 633 634 635 636 637 638 639 640'),
-    line('7', '701 702 705 706 707 708 709 710 711 712 713 714 715 716 718 719 720 721 723 724 725 726'),
+    expressPair('7', '701 702 705 706 707 708 709 710 711 712 713 714 715 716 718 719'),
+    line('7', '719 720 721 723 724 725 726'),
     line('S', '901 902'),
     line('A', 'A02 A03 A05 A06 A07 A09'),
     line('AC', 'A09 A10 A11 A12 A14'),

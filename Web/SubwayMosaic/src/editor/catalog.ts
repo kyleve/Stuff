@@ -1,12 +1,13 @@
 import { streetEras, validateStreet } from '../streets/street.ts';
-import { backgroundFor, plaqueText } from '../mosaic/walls/catalog.ts';
+import { backgroundFor, hasFullPlatform, plaqueText } from '../mosaic/walls/catalog.ts';
+import { isMuseumWall } from '../mosaic/walls/museum-catalog.ts';
 import { nameMatch, searchTerms } from '../archive/search.ts';
 import { exampleStops } from '../archive/mappings.ts';
 import { routes } from '../mosaic/stations.ts';
 import { histories, lostCollections } from '../mosaic/history.ts';
 import { openingStops } from '../mosaic/opening.ts';
-import { independentExits, indFrame } from '../mosaic/ind/frames.ts';
-import { isHistoricTablet, trackPanelFrame, lettering, maxLength, styles, type Design } from '../mosaic/design.ts';
+import { independentExits, indFrame, pairedCaptions } from '../mosaic/ind/frames.ts';
+import { canarsieArrow, isHistoricTablet, trackPanelFrame, lettering, maxLength, styles, type Design } from '../mosaic/design.ts';
 import { balanceLines } from '../mosaic/lines.ts';
 import { systems, systemFor, allFamilies, bayStyle, examplesFor, familyKeys } from '../signs/agencies.ts';
 import { validateBay } from '../signs/bay/bay-links.ts';
@@ -283,17 +284,42 @@ export const catalog = entries.map(entry => {
     return { ...entry, terms, topics };
 });
 
-export function matches(entry: Entry, terms: string[]) {
+export function matches(entry: Entry, terms: string[], platform?: { name: string; borough: string }) {
+    if (!terms[0]) return true;
     // A theme can contain a number without naming that street. Allow
     // "Original 28" to find the route and "28" to find the single stop.
     const query = terms.join(' ');
-    const text = [entry.terms, ...entry.topics.filter(topic => query.includes(topic))].join(' ');
+    const text = [entry.terms, platform && searchTerms(platform.name),
+        ...entry.topics.filter(topic => query.includes(topic))].join(' ');
     // Keep High St visible while typing High Str. Expand street
     // abbreviations only within the name, so Avenue M cannot match
     // the Av in Cypress Av together with the M in MTA.
     return terms.every(term => /^\d+$/.test(term)
-        ? text.split(' ').includes(term) : text.includes(term) || entry.topics.some(topic => topic.includes(term)))
-        || !!nameMatch(entry.name, terms);
+        ? text.split(' ').includes(term) : text.includes(term) || entry.topics.some(topic => topic.includes(term))
+            || term.length >= 3 && platform?.borough.toLowerCase().startsWith(term))
+        || !!nameMatch(entry.name, terms) || !!platform && !!nameMatch(platform.name, terms);
+}
+
+export function hasFeature({ design }: Entry, feature: string) {
+    if (!feature) return true;
+    if ('kind' in design) return false;
+    switch (feature) {
+        case 'wide': return hasFullPlatform(backgroundFor(design));
+        case 'plaque': return !!plaqueText(backgroundFor(design));
+        case 'paired': return !!design.line2 && !pairedCaptions(indFrame(design.tablet));
+        case 'art': {
+            // For Want of a Nail, Carrying On and Oculus are part of the
+            // wall itself, independent of the editable Artwork layer.
+            const wall = backgroundFor(design);
+            return !!design.motif || isMuseumWall(wall) || wall === 'princeBench' || wall === 'churchEyes';
+        }
+        case 'arrows': {
+            const frame = indFrame(design.tablet);
+            return !!design.directions?.length || canarsieArrow(design.tablet) || !!frame && 'arrow' in frame
+                || design.tablet === 'inlaidArrow' || design.tablet === 'inlaidSerif';
+        }
+        default: return false;
+    }
 }
 
 // Only the primary label changes. Keep station-specific hardware, arrows,

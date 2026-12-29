@@ -2,52 +2,96 @@
 import { systems, systemFor, allFamilies, familyKeys } from '../signs/agencies.ts';
 import { collections, series } from './catalog.ts';
 import './library.css';
+import '../archive/routes.css';
 import Archive from '../archive/Archive.astro';
 ---
-<dialog id="library" aria-labelledby="library-title">
+<dialog id="library" aria-labelledby="library-title" autofocus>
     <div class="library-heading">
         <div>
             <h2 id="library-title">Station library</h2>
-            <button id="archive-toggle" aria-controls="archive" aria-expanded="false">NYC archive</button>
-            <button id="library-saved" aria-pressed="false">
-                <span aria-hidden="true" class="saved-icon">★</span> Favorites
+            <div class="library-views" role="group" aria-label="Browse">
+                <button id="designs-toggle" aria-controls="gallery" aria-pressed="true">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>
+                    Designs
+                </button>
+                <button id="archive-toggle" aria-controls="archive" aria-pressed="false">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5l6-3 6 3 6-3v17l-6 3-6-3-6 3zM9 2v17m6-14v17"/></svg>
+                    NYC map
+                </button>
+            </div>
+            <button id="library-saved" aria-label="Favorites" aria-pressed="false" hidden>
+                <span aria-hidden="true" class="saved-icon">★</span><span>Favorites</span>
             </button>
-            <form method="dialog"><button aria-label="Close library">×</button></form>
+            <form method="dialog">
+                <button title="Back to editor"><span>Back to editor</span>
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg>
+                </button>
+            </form>
         </div>
     </div>
-    <div class="library-filters">
-        <input id="library-query" type="search" aria-label="Search all designs" placeholder="Search all" autocomplete="off" />
-        <select id="library-family" aria-label="Browse by agency or sign type">
-            <option value="all">All designs</option>
-            {Object.entries(systems).map(([key, title]) => (
-                <optgroup label={title}>
-                    <option value={key}>All {title}</option>
-                    {familyKeys.filter(family => systemFor(family) === key).map(family => (
-                        <option value={family}>{allFamilies[family]}</option>
+    <p id="library-note" role="status"></p>
+    <div id="gallery" hidden>
+        <div class="library-filters">
+            <label class="finder">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>
+                <input id="library-query" type="search" aria-label="Search designs" placeholder="Search designs" autocomplete="off" />
+            </label>
+            <label class="library-filter">
+                <span>Design type</span>
+                <select id="library-family" aria-label="Browse by agency or sign type">
+                    <option value="all">All designs</option>
+                    {Object.entries(systems).map(([key, title]) => (
+                        <optgroup label={title}>
+                            <option value={key}>All {title}</option>
+                            {familyKeys.filter(family => systemFor(family) === key).map(family => (
+                                <option value={family}>{allFamilies[family]}</option>
+                            ))}
+                        </optgroup>
                     ))}
-                </optgroup>
-            ))}
-        </select>
-        <select id="library-collection" aria-label="Browse a collection">
-            <option value="">Collections</option>
-            <optgroup label="Stations">
-                {collections.map(group => <option>{group.name}</option>)}
-            </optgroup>
-            <optgroup label="Themes">
-                {series.map(group => <option>{group.name}</option>)}
-            </optgroup>
-        </select>
-        <label class="library-try"><input id="library-try" type="checkbox" /> Try my text</label>
-        <select id="library-view" aria-label="Preview rendering">
-            <option value="3d">3D</option>
-            <option value="flat">Flat</option>
-        </select>
-        <input id="library-text" type="search" hidden aria-label="Your lettering" placeholder="Enter your lettering" autocomplete="off" />
-    </div>
-    <p id="library-count" role="status"></p>
-    <div id="library-results" tabindex="0" role="region" aria-label="Designs">
-        <div class="library-grid" id="library-grid"></div>
-        <div id="library-empty" hidden><p></p><button class="primary">Show all designs</button></div>
+                </select>
+            </label>
+            <label class="library-filter">
+                <span>Stations & themes</span>
+                <select id="library-collection" aria-label="Browse a collection">
+                    <option value="">Collection</option>
+                    <optgroup label="Stations">
+                        {collections.map(group => <option>{group.name}</option>)}
+                    </optgroup>
+                    <optgroup label="Themes">
+                        {series.map(group => <option>{group.name}</option>)}
+                    </optgroup>
+                </select>
+            </label>
+            <label class="library-filter">
+                <span>Mosaic feature</span>
+                <select id="library-feature" aria-label="Mosaic feature">
+                    <option value="">Any feature</option>
+                    <option value="wide">Full platform view</option>
+                    <option value="plaque">Plaque lettering</option>
+                    <option value="paired">Two lines</option>
+                    <option value="arrows">Arrows and exits</option>
+                    <option value="art">Wall artwork</option>
+                </select>
+            </label>
+            <label class="library-filter" hidden>
+                <span>Rendering</span>
+                <select id="library-view" aria-label="Preview rendering">
+                    <option value="3d">3D</option>
+                    <option value="flat">Flat</option>
+                </select>
+            </label>
+            <div id="library-routes" role="group" aria-label="Filter by trains serving the platform"></div>
+            <button id="library-reset">Clear filters</button>
+        </div>
+        <div class="library-summary">
+            <p id="library-count" role="status"></p>
+            <label class="library-try"><input id="library-try" type="checkbox" /> Try my text</label>
+            <input id="library-text" type="search" hidden aria-label="Your lettering" placeholder="Enter your lettering" autocomplete="off" />
+        </div>
+        <div id="library-results" tabindex="0" role="region" aria-label="Designs">
+            <div class="library-grid" id="library-grid"></div>
+            <div id="library-empty" hidden><p></p><button class="primary">Show all designs</button></div>
+        </div>
     </div>
     <Archive />
     <template id="library-card">
@@ -55,7 +99,7 @@ import Archive from '../archive/Archive.astro';
             <button class="station-choice"><canvas aria-hidden="true"></canvas><span></span></button>
             <button class="station-star"><span aria-hidden="true">★</span></button>
             <div class="station-meta">
-                <b></b><span></span><a target="_blank" rel="noreferrer">Photo ↗</a>
+                <b></b><span class="station-detail"></span><a target="_blank" rel="noreferrer">Photo ↗</a>
             </div>
         </div>
     </template>
