@@ -11,7 +11,7 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-**December 29, 2026.** The owner requested a plan and implementation of [all four cleanups](#q-96) from [08.3](08.3-repository-structure.md) in [#878](https://github.com/kyleve/Stuff/pull/878). [08.4](08.4-test-inputs-and-commands.md) is [reviewed](#reviewing-the-four-cleanup-steps) and ready. Start with [InstallerKit discovery](08.4-test-inputs-and-commands.md#1-let-test-discovery-survive-a-bad-registration). [08](08-affected-checks.md) remains an outline. Full validation continues.
+**December 29, 2026.** The owner requested [four cleanups](#q-96) in [#878](https://github.com/kyleve/Stuff/pull/878). During step 1 a second look at the publisher exposed an unrelated app lookup. The owner asked for [a wider audit](08.3-repository-structure.md#follow-up--what-do-the-tests-read-before-they-need-it). The [revision review](#reviewing-the-wider-test-audit) cleared the [four steps for execution](08.4-test-inputs-and-commands.md#resume-point). [Q-97](#q-97) affects only the additional test proposals. [08](08-affected-checks.md) remains an outline. Full validation continues.
 
 The [rollout checklist](#post-merge-cleanup-and-verification) still needs a real stack promotion and the first automatic Where publication after [the recovery](https://github.com/kyleve/Stuff/actions/runs/52500906306).
 
@@ -1345,7 +1345,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 | [08.1 · Estimate savings](08.1-estimate-savings.md) | [The estimates](08.1-estimate-savings.md#3-stop-for-discussion) leave the benefit of a smaller run unresolved. |
 | [08.2 · InstallerKit configuration and examples](08.2-installer-configuration.md) | [Complete](08.2-installer-configuration.md#outcome). Every enrolled app has independent validation. Moving the settings preserved all 28 files in the three-app comparison. |
 | [08.3 · Repository structure](08.3-repository-structure.md) | [Complete](#reviewing-the-repository-layout-results). The owner selected [all four cleanups](#q-96). |
-| [08.4 · Test inputs and commands](08.4-test-inputs-and-commands.md) | Ready. Implement the four steps in [#878](https://github.com/kyleve/Stuff/pull/878). |
+| [08.4 · Test inputs and commands](08.4-test-inputs-and-commands.md) | Executing the four steps in [#878](https://github.com/kyleve/Stuff/pull/878). |
 | [08 · Affected checks](08-affected-checks.md) | Outline. If requested, compare predictions with forced results for one family and measure [the cost of root command changes](08-affected-checks.md#what-if-a-root-command-changes). Keep all required checks running. |
 
 [04](04-tools-and-delivery.md) needs 03. [04.1](04.1-python-boundaries.md) builds on 04. Its findings guide [04.2](04.2-python-fixtures.md), which supplies the fixture layout and lint checks for [04a](04a-signing-and-publication.md). The inserted numbers keep 04a’s reviewed filename and links stable.
@@ -1594,6 +1594,12 @@ This updates the order in [07.3](07.3-ci-layouts.md#outcome), [the trial results
 #### Which findings should we address before predicting tests?
 
 **Closed.** R-12, R-23, R-24. After reviewing [the results](08.3-repository-structure.md#what-would-justify-more-prework) on December 29, the owner requested all four cleanups in 08.4 on [#878](https://github.com/kyleve/Stuff/pull/878). Isolate InstallerKit discovery and Flyover file tests, unify the Mr Review host decision and share Flyover’s local default before [refining 08](08-affected-checks.md#refinement-trigger-and-resume-point). [Review](#reviewing-the-four-cleanup-steps) confirmed [08.4](08.4-test-inputs-and-commands.md) covers all four. [Timing and prediction](#q-89) remain separate decisions.
+
+### Q-97
+
+#### How much of the additional test setup should change in this PR?
+
+**Open.** R-12, R-23, R-24. On December 29 the owner asked for a deeper investigation after the initial InstallerKit finding. [08.3](08.3-repository-structure.md#which-inputs-belong-in-narrower-checks) records the evidence. The [additional test changes](08.4-test-inputs-and-commands.md#what-else-did-the-deeper-audit-find) need a scope decision. [Q-96](#q-96) already authorizes the four original cleanups, including the direct archive fixtures.
 
 ## Plan review
 
@@ -2188,6 +2194,14 @@ December 29, 2026. Reviewed [08.4](08.4-test-inputs-and-commands.md) and the [08
 
 The [reproduced discovery failure](#can-bad-settings-prevent-discovery), runner checks and workspace commands supply the evidence needed to start. Verified links, 96 question IDs and 67 dependencies across 32 plans. The owner requested execution in the same PR.
 
+### Reviewing the wider test audit
+
+December 29, 2026. The [follow-up](08.3-repository-structure.md#follow-up--what-do-the-tests-read-before-they-need-it) and [08.4](08.4-test-inputs-and-commands.md) use [`6e303e469`](https://github.com/kyleve/Stuff/tree/6e303e469dd0a1e0bb71e5a9e293c94b6cd6b2ee).
+
+* An independent architecture reviewer traced a Where rename, an invalid web URL and a missing workflow. Those examples clarify which integration checks to retain.
+* A fresh reader needed the scope decision and the difference between an empty report and a missing one. The [opening](08.4-test-inputs-and-commands.md#summary) and [comparison](08.4-test-inputs-and-commands.md#what-else-did-the-deeper-audit-find) now make both clear. On recheck we clarified that only the registration changed in the Swift trial.
+* A separate technical reviewer confirmed the counts and limits from the five logs. Hiding files alone can let a directory copy pass. The revised proposals observe copies while inputs are present and disable snapshot recording explicitly. Checked source order again. A missing app source stops the request before the signing descriptor is read. This review covers the design. [Q-97](#q-97) gates only the extra groups.
+
 ## Review and delivery
 
 Revision `6f1f72e0-a81f-455c-9fd7-27ae8f5392a9` began in [the reviewed plan](https://github.com/kyleve/Stuff/commit/fcc478d6ba4799ba765a4ef4c7d57801a4627b0d). [PR #819](https://github.com/kyleve/Stuff/pull/819) delivers 01 and 02. The [first verified head](https://github.com/kyleve/Stuff/tree/95005b342c42ccafa4a69abc844c18e290f707e8) contains the reset and proposal. The PR stays open as a base for further work. [STU-407](https://linear.app/kve/issue/STU-407) remains In Review because selective execution is still an open problem.
@@ -2286,4 +2300,6 @@ Revision `4b118795-37f2-4729-bd91-be9ece8590d4` in [#862](https://github.com/kyl
 
 Revision `e9aa269a-0afa-4ed4-aa09-c30d1ea4e222` in [#878](https://github.com/kyleve/Stuff/pull/878) follows [#862](https://github.com/kyleve/Stuff/pull/862) and [#876](https://github.com/kyleve/Stuff/pull/876). It proposed [08.3](https://github.com/kyleve/Stuff/blob/ae7a9bdbf286dd3938389486619b97447673c60d/Plans/2026-12-23-repository-boundaries/08.3-repository-structure.md) and recorded the [test data rule](#q-95). The owner then requested execution. The same PR delivers [the findings](08.3-repository-structure.md#what-would-justify-more-prework) and [the inventory](inventory.md#december-29-inventory). [Q-96](#q-96) records the follow-up decision.
 
-Revision `695bdd8d-2ba3-44b0-9908-ff17df44282f` in [#878](https://github.com/kyleve/Stuff/pull/878) covers [08.4](08.4-test-inputs-and-commands.md) following [the 08.3 report](https://github.com/kyleve/Stuff/blob/c5e7c12fcd331cfc99dfa5191a694028d946f6e3/Plans/2026-12-23-repository-boundaries/08.3-repository-structure.md). The owner requested all four changes in this PR. [08](08-affected-checks.md) remains an outline.
+Revision `695bdd8d-2ba3-44b0-9908-ff17df44282f` in [#878](https://github.com/kyleve/Stuff/pull/878) guides [08.4](https://github.com/kyleve/Stuff/blob/0f9a05c5578a5449979a68be712d73b2f607fcff/Plans/2026-12-23-repository-boundaries/08.4-test-inputs-and-commands.md) following [the 08.3 report](https://github.com/kyleve/Stuff/blob/c5e7c12fcd331cfc99dfa5191a694028d946f6e3/Plans/2026-12-23-repository-boundaries/08.3-repository-structure.md). The owner requested all four changes in this PR. [08](08-affected-checks.md) remains an outline.
+
+Revision `2f5e45b5-a303-4aa2-99cf-ef4006400929` in [#878](https://github.com/kyleve/Stuff/pull/878) adds the [audit](08.3-repository-structure.md#follow-up--what-do-the-tests-read-before-they-need-it) and refines the [archive cases](08.4-test-inputs-and-commands.md#1-let-test-discovery-survive-a-bad-registration). The [earlier plan](https://github.com/kyleve/Stuff/blob/0f9a05c5578a5449979a68be712d73b2f607fcff/Plans/2026-12-23-repository-boundaries/08.4-test-inputs-and-commands.md) and its four selected responsibilities still apply.
