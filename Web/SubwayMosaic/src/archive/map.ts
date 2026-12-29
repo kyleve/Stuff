@@ -85,7 +85,9 @@ export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (st
     }
 
     function pan() {
-        framing = follow(view, nearCenter(), mix, city);
+        const next = follow(view, nearCenter(), mix, city);
+        if (next === 'city') fit(next);
+        else framing = next;
     }
 
     function selectedInView() {
@@ -114,9 +116,6 @@ export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (st
         if (at.x < 0 || at.x > width || at.y < 0 || at.y > height) at = { x: width / 2, y: height / 2 };
         const next = clamp(view.scale * factor, Math.min(view.scale, minimum()), maxScale(mix));
         if (next === view.scale) return;
-        // At the widest zoom fit each layout to its own coast. Pinning a
-        // distant stop like Far Rockaway here would push the Bronx offscreen.
-        if (next === minimum()) return fit('city');
         view.center.x += (at.x - width / 2) * (1 / view.scale - 1 / next);
         view.center.y += (at.y - height / 2) * (1 / view.scale - 1 / next);
         view.scale = next;
@@ -267,8 +266,7 @@ export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (st
         if (typeof framing === 'string') fit(framing);
         else {
             const next = clamp(view.scale, minimum(), maxScale(mix));
-            if (next === minimum()) fit('city');
-            else if (view.scale !== next) {
+            if (view.scale !== next || next === minimum()) {
                 view.scale = next;
                 pan();
             }
@@ -282,7 +280,10 @@ export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (st
     return {
         get moving() { return !!frame || pointers.size > 0; },
         update(rows: SubwayStation[], station: SubwayStation | undefined, action: MapAction, train = '') {
-            if (action === 'keep' && framing === 'results' && width && visible.length !== rows.length) pan();
+            // Explore nearby keeps the two fitted views while the list grows.
+            if (action === 'keep' && framing === 'results' && width && visible.length !== rows.length) {
+                framing = fitted === city ? 'city' : fitted;
+            }
             route = train;
             matches = new Set(rows.map(s => s.gtfs));
             visible = dots.filter(p => matches.has(p.station.gtfs));

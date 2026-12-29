@@ -56,8 +56,13 @@ export function maxScale(t: number) {
     return 60 / (neighborhood.geographic / neighborhood.diagram * (1 - t) + t);
 }
 
-export function follow(view: View, anchor: Position, mix: number, city: Views): Views {
-    const wide = 1 / blend(city, mix).scale;
+export function follow(view: View, anchor: Position, mix: number, city: Views): 'city' | Views {
+    // A finger can still move after a pinch reaches the widest view.
+    // Keep both layouts fitted to their own coast. Following a station
+    // like Far Rockaway here would push the Bronx offscreen.
+    const minimum = blend(city, mix).scale;
+    if (view.scale <= minimum) return 'city';
+    const wide = 1 / minimum;
     const close = (1 - mix) / neighborhood.diagram + mix / neighborhood.geographic;
     const span = 1 / view.scale;
     const fraction = clamp((span - close) / (wide - close), 0, 1);

@@ -98,10 +98,10 @@ function landmarksInView(ctx: CanvasRenderingContext2D, frame: Frame, pitch: num
     }
 }
 
-function accessibility(ctx: CanvasRenderingContext2D, box: Box, note: string) {
+function accessibility(ctx: CanvasRenderingContext2D, box: Box, note: string, active: boolean) {
     ctx.save();
     ctx.translate(box.x - box.w / 2, box.y);
-    ctx.fillStyle = '#0075bd';
+    ctx.fillStyle = active ? '#0075bd' : '#757575';
     if (note) {
         ctx.textAlign = 'left';
         ctx.fillText(note, 0, box.h * .34);
@@ -270,7 +270,7 @@ export function captions(ctx: CanvasRenderingContext2D, network: Network) {
                 ctx.translate(pos.x, pos.y);
                 ctx.scale(size * stretch / 100, size / 100);
                 ctx.textAlign = pos.align as CanvasTextAlign;
-                ctx.fillStyle = active || !frame.route && matches.size <= 8 ? ink : '#555';
+                ctx.fillStyle = active ? ink : '#666';
                 const offset = pos.align === 'center' ? 0 : (pos.align === 'left' ? -1 : 1) * (w / 2 - 1);
                 parts.forEach((text, i) => ctx.fillText(text, offset * 100 / (size * stretch), (i - (parts.length - 1) / 2) * 103.5 + 35));
                 ctx.restore();
@@ -290,8 +290,9 @@ export function captions(ctx: CanvasRenderingContext2D, network: Network) {
                 const badge = { ...p, w, h: icon };
                 if (!fits(badge, false)) continue;
                 occupied.push(badge);
-                if (matches.has(stop.station.gtfs)) hits.push({ ...badge, stop });
-                accessibility(ctx, badge, note);
+                const active = matches.has(stop.station.gtfs);
+                if (active) hits.push({ ...badge, stop });
+                accessibility(ctx, badge, note, active);
                 break;
             }
         }

@@ -211,7 +211,7 @@ function terminals(ctx: CanvasRenderingContext2D, network: Network, frame: Frame
         const box = { x, y, w: 2.1 * ratio, h: 2.1 * ratio };
         reserved.push(box);
         if (active) hits.push({ ...box, stop });
-        ctx.globalAlpha = !active && (frame.route || frame.matches.size > 8) ? opacity * .35 : opacity;
+        ctx.globalAlpha = active ? opacity : opacity * .35;
         disc(ctx, route, point, width * 1.069, '#fff');
         disc(ctx, route, point, width * .986, palette.get(route[0])!);
         if (ratio >= 4.2) letter(ctx, route, point, width * 1.56, 'NQRW'.includes(route) ? ink : '#fff');
@@ -225,7 +225,6 @@ function symbols(ctx: CanvasRenderingContext2D, network: Network, frame: Frame, 
     const hits: Hit[] = [];
     const rows: Platform[] = [];
     const filtered = matches.size !== network.platforms.size;
-    const subdued = frame.route || matches.size > 8;
     const ratio = width * scale;
     const radius = Math.max(.95 / scale, width * .476);
     const margin = Math.max(12, ratio * 3);
@@ -246,7 +245,7 @@ function symbols(ctx: CanvasRenderingContext2D, network: Network, frame: Frame, 
                     ctx.moveTo(a.x, a.y);
                     ctx.lineTo(b.x, b.y);
                 }
-                ctx.strokeStyle = !subdued || group.some(p => matches.has(p.station.gtfs)) ? ink : '#999';
+                ctx.strokeStyle = group.some(p => matches.has(p.station.gtfs)) ? ink : '#999';
                 ctx.lineWidth = width * (thin ? .14 : 1.28);
                 ctx.stroke();
                 if (!thin) {
@@ -266,7 +265,7 @@ function symbols(ctx: CanvasRenderingContext2D, network: Network, frame: Frame, 
             if (closed && (!active || !filtered && ratio <= 5 && stop !== selected)) continue;
             if (!active && ratio < 2) continue;
             rows.push(stop);
-            const color = active || !subdued ? ink : '#939393';
+            const color = active ? ink : '#939393';
             const symbols = closed || ratio < 3
                 ? [{ key: '', point: positionAt(stop, mix) }]
                 : routes.map(key => ({ key, point: positionAt(stop.tracks[key], mix) }));

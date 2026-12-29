@@ -105,8 +105,19 @@ void test('switching layouts holds the station under the same pixel even after a
     const view = { center: { x: point.x - 5, y: point.y + 2 }, scale: 9 };
     const target = toScreen(point, { ...size, ...view });
     const views = follow(view, anchor, .32, city);
+    assert.ok(views !== 'city');
     for (const mix of [.32, .8, 1, .4, 0]) {
         const p = toScreen(positionAt(anchor, mix), { ...size, ...blend(views, mix) });
         assert.ok(distance(p, target) < .001, String(mix));
+    }
+});
+
+void test('a drag at minimum zoom keeps the whole city in both layouts', () => {
+    const city = fitViews([...platforms.values()], 390, 240);
+    const terminus = platforms.get('H11')!;
+    for (const mix of [0, .32, 1]) {
+        const { center, scale } = blend(city, mix);
+        const moved = { center: { x: center.x - 14, y: center.y + 20 }, scale };
+        assert.equal(follow(moved, terminus, mix, city), 'city');
     }
 });
