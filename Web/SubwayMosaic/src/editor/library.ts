@@ -42,7 +42,9 @@ export function setupLibrary(
     window.addEventListener('storage', event => {
         if (event.key !== storageKey && event.key !== null) return;
         stars = favorites();
-        if (dialog.open && archive.hidden) browse();
+        if (!dialog.open || !archive.hidden) return;
+        if (onlySaved()) browse();
+        else for (const [entry, { star }] of visible) star.setAttribute('aria-pressed', String(stars.has(entry.id)));
     });
     const groups = [...collections, ...series];
     const onlySaved = () => saved.getAttribute('aria-pressed') === 'true';
@@ -135,7 +137,6 @@ export function setupLibrary(
             // A failed thumbnail was replaced with a message. Give it
             // another chance instead of keeping the error across searches.
             if (existing?.canvas.isConnected) {
-                existing.star.setAttribute('aria-pressed', String(stars.has(entry.id)));
                 cards.set(entry, existing);
                 continue;
             }
