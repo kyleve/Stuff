@@ -1,14 +1,197 @@
-import type { Mosaic } from '../layout.ts';
-import { backgroundFor } from './catalog.ts';
+import type { LightPool, Overhang } from './geometry.ts';
+import type { Design } from '../design.ts';
+import type { Mosaic, Origin } from '../layout.ts';
+import { wallInfo, type WallInfo } from './catalog.ts';
 
-// The trains and the Woodside skyline sit behind the sharp plane of the
-// pillar. Stairs are in between. Only distant scenery falls out of focus.
-export function platformDepth(mosaic: Mosaic) {
-    switch (backgroundFor(mosaic.design)) {
-        case 'woodside': return .5;
-        case 'bergen': case 'continental': case 'westFourth': case 'lexington59': return .8;
-        default: return 0;
+export function reflectsTube(design: Design) {
+    return wallInfo(design).tubeHeight !== false;
+}
+
+// Most walls catch the tube just above the frame. On track walls
+// it crosses the color band several courses above the small plate.
+export function stripHeight({ wallTile }: Mosaic, { tubeHeight }: WallInfo) {
+    if (tubeHeight === false) return;
+    return tubeHeight === undefined ? 1.8 : tubeHeight * wallTile.width;
+}
+
+// Locate the pools in the full frame, before the WebGL exporter
+// divides it into sections. Keep a long custom name in the lit area.
+export function wallLighting(mosaic: Mosaic, view: Origin, { illumination }: WallInfo) {
+    if (!illumination || (mosaic.design.lighting ?? 'station') !== 'station') return;
+    const w = Math.max(mosaic.wallTile.width, mosaic.bounds.width / 20);
+    const h = Math.max(mosaic.wallTile.height, mosaic.bounds.height / 10);
+    const project = (light: LightPool) => ({
+        x: mosaic.width / 2 - view.x + light.x * w,
+        y: mosaic.height / 2 - view.y + light.y * h,
+        spreadX: light.spreadX * w, spreadY: light.spreadY * h, color: light.color,
+    });
+    return {
+        ambient: illumination.ambient, key: project(illumination.key), fill: project(illumination.fill),
+        bounce: illumination.bounce && project(illumination.bounce),
+    };
+}
+
+// A tilted plate can move farther across the wall than the length
+// of its shadow. Find its outer edge where this scanline crosses it.
+// Extend the endpoints just far enough for the soft falloff at each end.
+function uprightEdge(shape: Overhang['shape'], row: number, direction: number) {
+    let side = -Infinity;
+    for (let i = 0; i < shape.length; i++) {
+        const [x, y] = shape[i], [u, v] = shape[(i + 1) % shape.length];
+        if (y === v || row < Math.min(y, v) || row > Math.max(y, v)) continue;
+        const at = x + (u - x) * ((row - y) / (v - y));
+        side = Math.max(side, at * direction);
     }
+    return side;
+}
+
+export function overheadShade({ overhangs }: Pick<Mosaic, 'overhangs'>, left: number, width: number, pitch: number) {
+    if (!overhangs.length) return;
+    // A seat and its back cast shadows at different heights in
+    // the same column. Preserve both edges, even in a narrow crop.
+    const edges = overhangs.flatMap(({ shape, shadow }) => {
+        if (shadow.kind !== 'ledge' && shadow.kind !== 'upright') return [];
+        // Rotate the coordinates for an upright. Its left edge
+        // projects across the wall just as a shelf casts down it.
+        const upright = shadow.kind === 'upright';
+        const direction = upright && shadow.side === 'right' ? 1 : -1;
+        const across = shape.map(([x, y]) => upright ? y : x);
+        const low = Math.min(...across), high = Math.max(...across);
+        const bottom = Math.max(...shape.map(([x, y]) => upright ? direction * x : y));
+        return [{
+            center: (low + high) / 2, half: (high - low) / 2, reach: shadow.reach,
+            bottom, upright, direction, shape, low, high, floor: upright ? undefined : shadow.floor, diffuse: !upright && shadow.light === 'diffuse',
+        }];
+    });
+    const shade = projectedShade(overhangs.filter(o => o.shadow.kind === 'soffit' || o.shadow.kind === 'rail'), left, width, pitch);
+    if (!edges.length) return shade;
+    const uprights = edges.filter(edge => edge.upright);
+    let lastRow: number;
+    return (col: number, y: number) => {
+        if (uprights.length && lastRow !== y) {
+            for (const edge of uprights) {
+                const row = Math.max(edge.low, Math.min(y, edge.high));
+                edge.bottom = uprightEdge(edge.shape, row, edge.direction);
+            }
+            lastRow = y;
+        }
+        let light = shade?.(col, y) ?? 1;
+        const x = left + (col + .5) / pitch;
+        for (const { center, half, reach, bottom, upright, direction, floor, diffuse } of edges) {
+            // Beneath a deep seat the wall stays in shadow down
+            // to the paving. The penumbra falls across the floor.
+            const down = upright ? direction * x : y;
+            const distance = Math.max(0, down - (floor ?? bottom));
+            if (down < bottom || distance > reach) continue;
+            const side = Math.abs((upright ? y : x) - center) - half;
+            // A long fluorescent tube softens the shadow at both
+            // ends of the seat. Across its width the source is
+            // much narrower, leaving a crisp line on the floor.
+            const spread = floor === undefined ? .24 * reach + .27 * distance : 2.8 * reach;
+            const u = Math.max(0, Math.min(1, .6 - side / spread));
+            const v = distance / reach;
+            // With light arriving from across the tracks, the darkest
+            // part is at the foot of the wall. The floor brightens
+            // well before the front edge of the bench.
+            const falloff = diffuse ? (1 - v) ** 4 :
+                floor === undefined ? (1 - v * v) ** 2 : Math.min(1, (1 - v) * 19);
+            const opacity = upright ? .34 : diffuse ? .59 : .67;
+            light *= 1 - opacity * (u * u * (3 - 2 * u)) * falloff;
+        }
+        return light;
+    };
+}
+
+// Project the lower silhouette once per column, including beams that
+// sit outside the visible crop. A wide stair soffit cuts off more of
+// the ambient light than a shallow pipe against the same wall.
+function projectedShade(overhangs: Overhang[], left: number, width: number, pitch: number) {
+    if (!overhangs.length) return;
+    let span = 0;
+    for (const { shadow } of overhangs) {
+        span = Math.max(span, shadow.kind === 'rail' ? 1.5 * shadow.drop : shadow.reach);
+    }
+    const margin = Math.ceil(span * pitch);
+    const count = width + 2 * margin;
+    const startX = left - margin / pitch;
+    const silhouette = () => ({
+        edge: new Float32Array(count).fill(-Infinity),
+        depth: new Float32Array(count),
+    });
+    const ceiling = silhouette();
+    // A handrail needs a separate silhouette. Its low edge must
+    // never extend the shadow of the ceiling down to waist height.
+    let rail: ReturnType<typeof silhouette> | undefined;
+    let penumbra: Float32Array | undefined;
+    for (const { shape, shadow } of overhangs) {
+        const profile = shadow.kind === 'rail' ? rail ??= silhouette() : ceiling;
+        const depth = shadow.kind === 'rail' ? shadow.drop : shadow.reach;
+        const blur = shadow.kind === 'rail' ? shadow.penumbra : undefined;
+        if (blur) penumbra ??= new Float32Array(count);
+        for (let i = 0; i < shape.length; i++) {
+            const [x, y] = shape[i], [u, v] = shape[(i + 1) % shape.length];
+            if (x === u) continue;
+            const start = Math.max(0, Math.ceil((Math.min(x, u) - startX) * pitch - .5));
+            const stop = Math.min(count, Math.ceil((Math.max(x, u) - startX) * pitch - .5));
+            for (let col = start; col < stop; col++) {
+                const t = (startX + (col + .5) / pitch - x) / (u - x);
+                const bottom = y + t * (v - y);
+                if (bottom > profile.edge[col]) {
+                    profile.edge[col] = bottom;
+                    profile.depth[col] = depth;
+                    if (penumbra && profile === rail) penumbra[col] = blur ?? 0;
+                }
+            }
+        }
+    }
+    const { edge, depth: reach } = ceiling;
+    const opacity = rail && new Float32Array(count).fill(1);
+    // A projecting corner also blocks light from the side. Sweep out
+    // from the silhouette in both directions so a vertical support
+    // doesn't cast a vertical stripe all the way down the wall.
+    for (const step of [-1, 1]) {
+        let distance = Infinity;
+        for (let i = step > 0 ? 1 : count - 2; i >= 0 && i < count; i += step) {
+            // The bar curves back toward its socket. Light reaches
+            // around the end, softening the shadow on the last tile.
+            if (rail && opacity) {
+                const drop = rail.depth[i];
+                distance = drop ? distance + 1 / pitch : 0;
+                if (drop) opacity[i] = Math.min(opacity[i], distance / (1.5 * drop));
+            }
+            const side = i - step;
+            if (edge[side] - 1.5 / pitch > edge[i]) {
+                edge[i] = edge[side] - 1.5 / pitch;
+                reach[i] = reach[side];
+            }
+        }
+    }
+    return (x: number, y: number) => {
+        const col = x + margin;
+        // A suspended channel and the vault behind it can both
+        // shade the same tile. Keep the ceiling through the penumbra.
+        let transmission = 1;
+        if (rail?.depth[col] && opacity) {
+            const d = rail.depth[col];
+            const distance = Math.abs(y - rail.edge[col] - d);
+            // At the landing the reflected source is broader than
+            // the shaft. Light reaches it from both sides, even in
+            // the middle of the shadow.
+            const softness = Math.max(.5 / pitch, penumbra?.[col] || d * .09);
+            const t = Math.max(0, Math.min(1, .5 + (.41 * d - distance) / (2 * softness)));
+            const opposite = penumbra?.[col] ? Math.max(0, .5 - (.41 * d + distance) / (2 * softness)) : 0;
+            if (t) transmission -= .36 * (t * t * (3 - 2 * t) - opposite * opposite * (3 - 2 * opposite)) * opacity[col];
+        }
+        const gap = Math.max(0, y - edge[col]);
+        // A short penumbra outside the lip, fading toward the floor.
+        if (gap > 3 * reach[col]) return transmission;
+        const t = gap / reach[col];
+        return transmission * (1 - .32 * ((1 - t / 3) ** 2 / (1 + .36 * t * t)));
+    };
+}
+
+export function blurRadius({ blur }: WallInfo, pitch: number) {
+    return Math.round(pitch * (blur?.radius ?? 0));
 }
 
 // Blur one scanline at a time. Restrict each average to an uninterrupted
@@ -17,11 +200,11 @@ export function platformDepth(mosaic: Mosaic) {
 export function softenDistance(
     mosaic: Mosaic, ids: Uint32Array, pixels: Uint8ClampedArray, width: number, height: number, pitch: number,
 ) {
-    const depth = platformDepth(mosaic);
-    if (!depth) return;
-    const radius = Math.round(pitch * .38);
-    if (!radius) return;
-    const far = mosaic.tiles.map(tile => tile.material === 'wall' && tile.elevation < depth);
+    const wall = wallInfo(mosaic.design);
+    const radius = blurRadius(wall, pitch);
+    if (!wall.blur || !radius) return;
+    const { below } = wall.blur;
+    const far = mosaic.tiles.map(tile => tile.material === 'wall' && tile.elevation < below);
     const sums = new Uint32Array((Math.max(width, height) + 1) * 3);
     function line(start: number, count: number, step: number) {
         let i = 0;

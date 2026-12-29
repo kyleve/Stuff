@@ -56,7 +56,7 @@ test('quick edits, style, palette, weathering, zoom and reset', async ({ page })
     await zoom.press('Escape');
     await page.getByLabel('IND', { exact: true }).check();
     await ready(page);
-    await expect(sign).toHaveAttribute('aria-label', '3D scene, WASHINGTON HEIGHTS in the IND style');
+    await expect(sign).toHaveAttribute('aria-label', '3D scene, WASHINGTON HEIGHTS, IND · Name tablet');
     await page.getByRole('button', { name: 'Try another station' }).click();
     await expect(name).not.toHaveValue('Washington Heights');
     await page.getByRole('button', { name: 'Reset', exact: true }).click();
@@ -172,8 +172,13 @@ test('switching to Flat before the mosaic worker returns skips the superseded GP
     await render.evaluate(r => r.started);
     await page.locator('[data-family=station]').click();
     await page.locator('#flat-mode').check();
+    // The previous mosaic stays zoomable while the replacement is pending.
+    // Its wall coordinates have no meaning on the station sign.
+    await page.locator('#sign').click();
+    await expect(page.locator('#zoom')).toHaveAttribute('aria-pressed', 'true');
     await render.evaluate(r => r.release());
     await ready(page);
+    await expect(page.locator('#zoom')).toHaveAttribute('aria-pressed', 'false');
     await expect(page.locator('body')).not.toHaveAttribute('data-captured', 'yes');
     await expect(page.locator('#flat-mode')).toBeChecked();
     await expect(page.locator('#notice')).toBeEmpty();
@@ -215,20 +220,32 @@ test('closing Export before the worker responds skips PNG encoding', { tag: '@pn
 });
 
 test('a pending render preserves the last sign and clears on invalid input or completion', async ({ page }) => {
+    // Even the 522px draft needs filtering in this narrow split view.
+    await page.setViewportSize({ width: 280, height: 844 });
+    const sign = page.locator('#sign');
+    await expect.poll(() => sign.evaluate((canvas: HTMLCanvasElement) => canvas.width)).toBeLessThan(522);
     const pending = await holdRender(page);
     const name = page.getByLabel('Station name');
     const status = page.locator('#progress');
-    const sign = page.locator('#sign');
     const bounds = await sign.boundingBox();
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await name.fill('Broadway');
+    await pending.evaluate(r => r.started);
     await expect(status).toHaveText('Updating mosaic…');
     await expect(status).toBeVisible();
+    await sign.click();
+    await expect(sign).toHaveAttribute('width', '522');
     await expect(page.locator('#export-button')).toBeDisabled();
     await expect(sign).toHaveAttribute('aria-label', '3D scene, PRINCE ST in the Dual Contracts style');
     expect(await status.evaluate((node) => getComputedStyle(node, '::before').animationName)).toBe('spin');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     expect(await status.evaluate((node) => getComputedStyle(node, '::before').animationName)).toBe('none');
+    // The old PRINCE ST tile is visible but cannot be painted onto BROADWAY.
+    await page.locator('#materials-tab').click();
+    await page.locator('#paint').check();
+    await sign.click();
+    await expect(page.locator('#undo')).toBeDisabled();
+    await page.locator('#design-tab').click();
     await name.fill('Bowery');
     await expect(status).toBeVisible();
     await name.clear();

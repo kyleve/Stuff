@@ -6,6 +6,7 @@ import { rectangle } from '../src/rendering/geometry.ts';
 import { compose, framing } from '../src/mosaic/layout.ts';
 import { editableLink, readDesign } from '../src/mosaic/links.ts';
 import { panelCamera } from '../src/rendering/scene-camera.ts';
+import { pixelGrid } from '../src/mosaic/raster.ts';
 import { render, renderProof } from '../src/mosaic/render.ts';
 import { readSign, signLink } from '../src/signs/sign-links.ts';
 import { signImage } from '../src/signs/sign-render.ts';
@@ -49,7 +50,7 @@ void test('the proof and 3D surface share tile IDs and preserve transparency out
     const mosaic = compose({ ...design, view: 'model' });
     const view = framing(mosaic, false, 'wide');
     const model = render(mosaic, view, 1160, false, 400);
-    const proof = renderProof(mosaic, view, 1160, false, 400);
+    const proof = renderProof(mosaic, pixelGrid(view, 1160, 400), false);
     assert.deepEqual(model.ids, proof.ids);
     assert.ok(model.relief.data.some((value, i) => i % 2 === 0 && value > 200));
     assert.equal(model.relief.data[0], 0);

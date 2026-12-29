@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { initial, tablets, type Design } from '../src/mosaic/design.ts';
+import { historicTablets, initial, isHistoricTablet, type Design } from '../src/mosaic/design.ts';
 import { compose, framing } from '../src/mosaic/layout.ts';
 import { editableLink, readDesign } from '../src/mosaic/links.ts';
 import { render } from '../src/mosaic/render.ts';
@@ -8,7 +8,7 @@ import { stations } from '../src/mosaic/stations.ts';
 import { svg } from '../src/mosaic/svg.ts';
 
 void test('historic frames fit long and short inscriptions, with a separate unlettered Broadway panel', () => {
-    for (const [key, label] of Object.entries(tablets)) {
+    for (const [key, label] of Object.entries(historicTablets)) {
         const template = stations.find(s => s.design.tablet === key)!.design;
         for (const text of ['I', 'BROADWAY', 'W'.repeat(24)]) {
             const design: Design = { ...template, text, line2: text === 'I' ? undefined : 'SECOND LINE' };
@@ -26,7 +26,7 @@ void test('historic frames fit long and short inscriptions, with a separate unle
 });
 
 void test('raised letters and plaques keep the same painted pieces in a new crop and in SVG', () => {
-    const examples = stations.filter(s => s.design.tablet);
+    const examples = stations.filter(s => isHistoricTablet(s.design.tablet));
     // These plaques also appear in the new walls. Exercise their separate,
     // paintable Artwork versions even if a library template omits them.
     for (const motif of ['beaver', 'stockade'] as const) {

@@ -1,17 +1,5 @@
 import { typeset } from './lines.ts';
-import type { Point, Polygon } from '../rendering/geometry.ts';
-
-// Both edges of a brush stroke are drawn independently. The diagonal cuts
-// at the tips and the changing weight around a bend survive at any zoom.
-function curve(x: number, y: number, a: number, b: number, c: number, d: number, u: number, v: number): Polygon {
-    return Array.from({ length: 17 }, (_, i): Point => {
-        const t = i / 16, s = 1 - t;
-        return [
-            s ** 3 * x + 3 * s * t * (s * a + t * c) + t ** 3 * u,
-            s ** 3 * y + 3 * s * t * (s * b + t * d) + t ** 3 * v,
-        ];
-    });
-}
+import { curve, type Polygon } from '../rendering/geometry.ts';
 
 // The two blocks at 23 St have a shared joint. Both figures lean toward
 // that joint. Keep the same paintable hook, foot, bowls and bar as the IRT

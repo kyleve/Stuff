@@ -1,11 +1,10 @@
-import { histories } from '../mosaic/history.ts';
 import { previews } from '../editor/previews.ts';
 import { byId } from '../rendering/painting.ts';
 import { renderExample, type Rendering } from '../signs/agencies.ts';
 import { routeColor, type Artwork } from '../signs/signs.ts';
 import { atStop, coverage, covered, featured, findStops, stops, works, type Filters, type Stop, type Work } from './index.ts';
 import { stationMap } from './map.ts';
-import { photos } from './photos.ts';
+import { comparisonPhoto } from './photos.ts';
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', style = '') {
     const el = document.createElement(tag);
@@ -25,7 +24,7 @@ function bullets(stop: Stop) {
     return group;
 }
 
-function reference(source: string, name: string) {
+function reference(source: string, name: string, url?: string) {
     const link = element('a', 'Source ↗');
     link.href = source;
     link.rel = 'noreferrer';
@@ -33,7 +32,6 @@ function reference(source: string, name: string) {
     link.setAttribute('aria-label', 'Source for ' + name);
     const actions = element('div', '', 'archive-source');
     actions.append(link);
-    const url = photos[source];
     if (!url) return actions;
     const button = element('button', 'Compare photo');
     button.setAttribute('aria-expanded', 'false');
@@ -89,10 +87,8 @@ export function openArchive(load: (design: Artwork) => void, mode: Rendering) {
         images.watch(canvas, design);
         button.append(canvas, element('span', entry.name), element('strong', 'Edit ↗'));
         article.append(button, element('p', era + ' · ' + designer));
-        if (entry.family === 'mosaic' && histories[entry.name]) {
-            article.append(element('p', histories[entry.name], 'station-history'));
-        }
-        if (entry.source) article.append(reference(entry.source, entry.name));
+        if (entry.note) article.append(element('p', entry.note, 'station-history'));
+        if (entry.source) article.append(reference(entry.source, entry.name, comparisonPhoto(entry)));
         else article.append(element('p', 'Illustrative design'));
         return article;
     }
@@ -224,7 +220,12 @@ export function openArchive(load: (design: Artwork) => void, mode: Rendering) {
         showList(false);
         update();
     }
-    query.oninput = update;
+    query.oninput = () => {
+        // A previous selection can still match through a note or alias.
+        // Follow the new first result only when entering a search.
+        if (query.value.trim()) selected = undefined;
+        update();
+    };
     list.onkeydown = event => {
         if (!selected) return;
         const index = visible.indexOf(selected);

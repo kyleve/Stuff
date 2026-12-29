@@ -1,11 +1,26 @@
 import { rectangle, type PlaceTile } from '../../rendering/geometry.ts';
 import { broadway, courses } from '../broadway.ts';
 import { broadway as broadwayDesign, colorsFor, type Design } from '../design.ts';
-import type { View } from '../layout.ts';
-import { backgroundFor } from './catalog.ts';
+import { backgroundFor, isExpressWall, wallInfo } from './catalog.ts';
+import { isCanarsieWall, isTrackWall } from './canarsie-catalog.ts';
+import { canarsieWall, trackWall } from './canarsie.ts';
+import { pierWall } from './bushwick.ts';
 import { dualArea, dualWall } from './dual.ts';
-import type { WallContext, WallSubject } from './geometry.ts';
-import { indArea, indWall } from './ind.ts';
+import { concourseBrick, indSquare, passagePitch, columnOrigin, wallTile, type Wall, type WallContext, type WallSubject } from './geometry.ts';
+import { isMidtownWall } from './midtown-catalog.ts';
+import { midtownWall } from './midtown.ts';
+import { lowerLevel } from './lower-level.ts';
+import { expressWall } from './express.ts';
+import { fifthAvenue } from './fifth.ts';
+import { isEighthWall } from './eighth-catalog.ts';
+import { eighthWall, localPlatform } from './eighth.ts';
+import { isMuseumWall } from './museum-catalog.ts';
+import { museumWall } from './museum.ts';
+import { jamaica } from './jamaica.ts';
+import { trackside } from './trackside.ts';
+import { isLandingWall } from './landing-catalog.ts';
+import { landingWall } from './landing.ts';
+import { indWall } from './ind.ts';
 import { originalArea, originalWall } from './original.ts';
 import { vintageArea, vintageWall } from './vintage.ts';
 import { vintageWalls, type VintageWall } from './vintage-catalog.ts';
@@ -14,15 +29,9 @@ import { lostWalls, type LostWall } from './lost-catalog.ts';
 import { platformArea, platformWall } from './platforms.ts';
 import { platformWalls, type PlatformWall } from './platform-catalog.ts';
 import { originalWalls, type OriginalWall } from './original-catalog.ts';
+import { ventilation } from './ventilation.ts';
 import { viaductArea, viaductWall } from './viaduct.ts';
 import { irtArea, irtWall } from './irt.ts';
-
-interface Wall {
-    area: View;
-    pitch: number;
-    square: boolean;
-    draw?: (context: WallContext) => void;
-}
 
 function isVintage(id: string): id is VintageWall {
     return Object.hasOwn(vintageWalls, id);
@@ -43,36 +52,53 @@ function isOriginal(id: string): id is OriginalWall {
 export function stationWall(design: Design, subject: WallSubject): Wall {
     const id = backgroundFor(design);
     const { bounds } = subject;
+    if (isExpressWall(id)) return expressWall(id, design, subject);
+    if (isMidtownWall(id)) return midtownWall(id, design, subject);
+    if (isEighthWall(id)) return eighthWall(id, subject);
+    if (isLandingWall(id)) return landingWall(id, subject);
+    if (isMuseumWall(id)) return museumWall(id, subject);
+    if (isTrackWall(id)) return trackWall(id, subject);
+    if (isCanarsieWall(id)) return canarsieWall(id, subject);
     if (isOriginal(id)) {
-        return { area: originalArea(id, subject), square: false, pitch: 4.5, draw: context => originalWall(id, context) };
+        return { area: originalArea(id, subject), grid: 'brick', pitch: 4.5, draw: context => originalWall(id, context) };
     }
     if (isVintage(id)) {
-        return { area: vintageArea(id, subject), square: false, pitch: 4.5, draw: context => vintageWall(id, context) };
+        return { area: vintageArea(id, subject), grid: 'brick', pitch: 4.5, draw: context => vintageWall(id, context) };
     }
     if (isLost(id)) {
-        const { square, pitch } = lostWalls[id];
-        return { area: lostArea(id, subject), square, pitch, draw: context => lostWall(id, context) };
+        const { grid, pitch } = lostWalls[id];
+        return { area: lostArea(id, subject), grid, pitch, draw: context => lostWall(id, context) };
     }
     if (isPlatform(id)) {
         const ind = id === 'chelsea' || id === 'eighth50';
         const irt = id === 'bridge181' || id === 'ferry';
         return {
-            area: platformArea(id, subject), square: !irt, pitch: irt ? 4.5 : ind ? 5.8 : 9,
+            area: platformArea(id, subject), grid: irt ? 'brick' : 'square', pitch: irt ? 4.5 : ind ? indSquare : 9,
             draw: context => platformWall(id, context),
         };
     }
     switch (id) {
+        case 'lower42': case 'lowerTrack42': return lowerLevel(id, subject);
+        case 'heightsGrilles': return ventilation(subject);
+        case 'sugarHill': case 'parkWest': return localPlatform(subject);
+        case 'uptownBrick': return { area: bounds, grid: 'longBrick', pitch: passagePitch / 1.2 };
+        case 'inwood': case 'bridge175': return trackside(id, subject);
+        case 'fifthLower': case 'fifthUpper': return fifthAvenue(design, subject);
+        case 'jamaicaPlatform': return jamaica(subject);
+        case 'stairHall': return { area: bounds, grid: 'square', pitch: passagePitch };
+        case 'jamaicaPassage': return { area: bounds, grid: 'upright', pitch: passagePitch };
+        case 'bushwickPier': return pierWall(subject);
         case 'caravels':
             return {
-                area: originalArea('columbus', subject), square: false, pitch: 4.5,
+                area: originalArea('columbus', subject), grid: 'brick', pitch: 4.5,
                 draw: context => originalWall('columbus', context, true),
             };
         case 'viaduct':
-            return { area: viaductArea(subject), square: false, pitch: 4.5, draw: viaductWall };
+            return { area: viaductArea(subject), grid: 'brick', pitch: 4.5, draw: viaductWall };
         case 'plain':
-            return { area: bounds, square: design.style === 'ind', pitch: design.style === 'ind' ? 5.8 : 4.5 };
+            return { area: bounds, grid: design.style === 'ind' ? 'square' : 'brick', pitch: design.style === 'ind' ? indSquare : 4.5 };
         case 'broadway': {
-            if (design.tablet === 'panel') return { area: bounds, square: false, pitch: 4.5 };
+            if (design.tablet === 'panel') return { area: bounds, grid: 'brick', pitch: 4.5 };
             // Fit both ornaments and the original 14- and 9-course bands.
             const height = Math.max(116, bounds.height + 40);
             const scale = height / 116;
@@ -80,18 +106,18 @@ export function stationWall(design: Design, subject: WallSubject): Wall {
                 x: bounds.x - 80 * scale, y: bounds.y + (bounds.height - height) / 2 - 2.5 * scale,
                 width: bounds.width + 160 * scale, height,
             };
-            return { area, square: false, pitch: 4.5, draw: broadwayWall };
+            return { area, grid: 'brick', pitch: 4.5, draw: broadwayWall };
         }
         case 'astor': case 'bleecker': case 'stockade': case 'city':
-            return { area: irtArea(id, subject), square: false, pitch: 4.5, draw: context => irtWall(id, context) };
-        case 'prince': case 'canal': case 'montrose': case 'cypress':
+            return { area: irtArea(id, subject), grid: 'brick', pitch: 4.5, draw: context => irtWall(id, context) };
+        case 'prince': case 'canal': case 'cypress':
             return {
-                area: dualArea(id, subject), square: id !== 'prince',
-                pitch: id === 'prince' ? 4.5 : id === 'montrose' ? 7.2 : 9,
+                area: dualArea(id, subject), grid: id === 'prince' ? 'brick' : 'square',
+                pitch: id === 'prince' ? 4.5 : 9,
                 draw: context => dualWall(id, context),
             };
         default:
-            return { area: indArea(id, subject), square: true, pitch: 5.8, draw: context => indWall(id, context) };
+            return indWall(id, subject);
     }
 }
 
@@ -110,32 +136,71 @@ function broadwayWall({ area, crop, tile, white }: WallContext) {
     }
 }
 
+// Above the amber stripe smaller bricks run vertically into the
+// vault at 170 St, horizontally at 167 St. At a step the higher
+// part of the stripe covers the short ends of the extra course.
+// https://www.nycsubway.org/perl/show?90168
+// https://commons.wikimedia.org/wiki/File:Reopening_of_167_St_on_the_B,_D_lines_(46701858951).jpg
+function upperBricks({ crop, sign, tile, white }: WallContext, { bottom, bond, course: side }: NonNullable<Wall['upperBrick']>) {
+    const span = Math.ceil((bottom - crop.y) / side);
+    const first = Math.floor((crop.x - sign.x) / side);
+    const last = Math.ceil((crop.x + crop.width - sign.x) / side);
+    const brick = (col: number, row: number, w: number, h: number) =>
+        tile(rectangle(sign.x + col * side, bottom - (row + h) * side, w * side, h * side), white);
+    if (bond === 'upright') {
+        for (let col = first; col < last; col++) {
+            if (col % 2) brick(col, 0, 1, 1);
+            for (let row = col & 1; row < span; row += 2) brick(col, row, 1, 2);
+        }
+    } else {
+        for (let row = 0; row < span; row++) {
+            for (let col = first - ((first + row) & 1); col < last; col += 2) brick(col, row, 2, 1);
+        }
+    }
+}
+
 export function layWall(wall: Wall, design: Design, context: WallContext, place: PlaceTile) {
-    const { sign, crop, tile, white } = context;
-    const { pitch: h, square } = wall;
-    const w = square ? h : 2 * h;
+    const surfaceContext = wall.tiledFace?.(context) ?? context;
+    const { sign, crop, tile, white } = surfaceContext;
+    // The first white course below the name starts with a half
+    // brick on the Concourse. The other bonds start with a full one.
+    const stagger = wall.grid === 'concourseBrick' ? 0 : wall.grid === 'brick' || wall.grid === 'longBrick' ? 1 : undefined;
+    const { width: w, height: h } = wallTile(wall);
     const bottom = crop.y + crop.height;
     const right = crop.x + crop.width;
     const id = backgroundFor(design);
+    const { surface } = wallInfo(design);
+    const replacement = context.customWall ? undefined : wall.replacement;
     const extend = id === 'broadway' && design.tablet === 'panel';
     // The Roman brick vault, elevated platform and period scenes each
     // draw their own surface to the edge of the crop.
-    if (id !== 'city' && id !== 'viaduct' && !isVintage(id)) {
-        for (let row = Math.floor((crop.y - sign.y) / h); row * h + sign.y < bottom; row++) {
-            const start = sign.x - (square ? 0 : ((row & 1) * w) / 2);
-            const y = row * h + sign.y;
+    if (id !== 'city' && id !== 'viaduct' && id !== 'bushwickPier' && !isVintage(id)) {
+        // The stripe beside Penn starts halfway down a wall square.
+        // The white courses and the little 34s meet at its lower edge.
+        const left = columnOrigin(sign.x, wall);
+        const origin = sign.y + (wall.grid === 'halfRow' ? h / 2 : 0);
+        const top = Math.max(wall.upperBrick?.bottom ?? crop.y, crop.y);
+        for (let row = Math.floor((top - origin) / h); row * h + origin < bottom; row++) {
+            const start = left - ((row & 1) === stagger ? w / 2 : 0);
+            const y = row * h + origin;
             const behind = y >= sign.y && y + h <= sign.y + sign.height;
             if (extend && behind) continue;
             for (let col = Math.floor((crop.x - start) / w); col * w + start < right; col++) {
                 const x = col * w + start;
-                if (design.tablet !== 'stepped' && behind && x >= sign.x && x + w <= sign.x + sign.width) continue;
-                tile(rectangle(x, y, w, h), white);
+                if (context.solid && behind && x >= sign.x && x + w <= sign.x + sign.width) continue;
+                const face = rectangle(x, y, w, h);
+                if (wall.grid === 'concourseBrick') place(face, 'wall', 0, concourseBrick);
+                else {
+                    const stock = replacement?.(col, row);
+                    tile(face, stock?.color ?? white, 0, stock?.surface ?? surface);
+                }
             }
         }
     }
+    if (wall.upperBrick && crop.y < wall.upperBrick.bottom) upperBricks(context, wall.upperBrick);
     if (extend) {
         courses(4 * Math.floor(crop.x / 4), 0, sign.height, place);
         courses(sign.width, 4 * Math.ceil(right / 4), sign.height, place);
     }
-    wall.draw?.(context);
+    wall.draw?.(context, surfaceContext);
 }

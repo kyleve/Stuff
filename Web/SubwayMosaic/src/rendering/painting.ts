@@ -1,7 +1,7 @@
 import { paintSign } from '../signs/sign-render.ts';
 import { modelSurface } from './context.ts';
 import { isFlat, type Artwork } from '../signs/signs.ts';
-import type { Painting, PaintRequest, PaintResult } from './paint.worker.ts';
+import type { Painting, PaintRequest, WorkerRequest, WorkerResult } from './paint.worker.ts';
 
 export function byId<T extends HTMLElement = HTMLElement>(id: string) {
     const node = document.getElementById(id);
@@ -30,8 +30,8 @@ export function progressIndicator(status: HTMLElement, label: string | (() => st
 // queue. Resolve its callers together and start fresh on the next request.
 function startArtist() {
     const worker = new Worker(new URL('./paint.worker.ts', import.meta.url), { type: 'module' });
-    const replies: ((result: PaintResult) => void)[] = [];
-    worker.onmessage = ({ data }: MessageEvent<PaintResult>) => replies.shift()?.(data);
+    const replies: ((result: WorkerResult) => void)[] = [];
+    worker.onmessage = ({ data }: MessageEvent<WorkerResult>) => replies.shift()?.(data);
     worker.onerror = worker.onmessageerror = () => {
         worker.terminate();
         if (artist?.worker === worker) artist = undefined;
@@ -43,8 +43,8 @@ function startArtist() {
 let artist: ReturnType<typeof startArtist> | undefined;
 export type StudioRequest = Omit<PaintRequest, 'design'> & { design: Artwork };
 
-function submit(job: PaintRequest) {
-    return new Promise<PaintResult>(resolve => {
+function submit(job: WorkerRequest) {
+    return new Promise<WorkerResult>(resolve => {
         try {
             const { worker, replies } = artist ??= startArtist();
             worker.postMessage(job);
@@ -58,7 +58,10 @@ function submit(job: PaintRequest) {
 
 export async function request(job: StudioRequest, obsolete?: () => boolean) {
     // Flat artwork, SVG proofs and picker samples never need a GPU.
-    if (job.format === 'raster' && !job.vectorProof && !isFlat(job.design) && !modelSurface()) return null;
+    const { vectorProof, ...settings } = job;
+    const needsModel = job.format === 'raster' && !vectorProof && !isFlat(job.design);
+    const surface = needsModel ? modelSurface() : undefined;
+    if (surface === null) return null;
     if ('kind' in job.design) {
         try {
             if (job.design.kind === 'street') {
@@ -72,14 +75,17 @@ export async function request(job: StudioRequest, obsolete?: () => boolean) {
             return null;
         }
     }
-    const result = await submit({ ...job, design: job.design });
+    const fields = { ...settings, design: job.design };
+    const result = await submit(surface
+        ? { ...fields, format: 'raster', textureLimit: surface.textureLimit }
+        : { ...fields, format: job.format === 'svg' ? 'svg' : 'proof' });
     // An edit or a closed dialog can make the worker's result obsolete.
     // Drop it before importing Three.js or starting a synchronous GPU pass.
     if (obsolete?.()) return null;
-    if (!result || typeof result === 'string' || !result.relief) return result;
+    if (!result || typeof result === 'string' || !('parts' in result)) return result;
     try {
         const { photographTiles } = await import('../mosaic/mosaic-scene.ts');
-        return obsolete?.() ? null : photographTiles(result, result.relief, job.design);
+        return obsolete?.() ? null : photographTiles(result, job.design);
     } catch (error) {
         console.error(error);
         return null;

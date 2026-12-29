@@ -5,25 +5,28 @@ import { systems, systemFor, allFamilies, bayExample, bayStyle, examplesFor, fam
 import type { BaySign } from '../signs/bay/bay-art.ts';
 import { setupBayControls, visibleBay } from './bay-controls.ts';
 import { bayLink, readBay, validateBay } from '../signs/bay/bay-links.ts';
-import { colorsFor, groutColor, initial, princeStreet, lettering, maxLength, maxPaint, panelName, styles, tablets, type Design, type Direction, type Motif, type Style, type Tablet, type TileColor } from '../mosaic/design.ts';
-import type { Painting } from '../rendering/paint.worker.ts';
+import { reflectsTube } from '../mosaic/walls/platform-depth.ts';
+import { exitChoices, exitTilesFor } from '../mosaic/ind/exit-tiles.ts';
+import { hasRim, independentExits, indFrame, pairedCaptions } from '../mosaic/ind/frames.ts';
+import { borderless, canarsieArrow, colorsFor, finishKeys, groutColor, overheadLevel, initial, printed, isHistoricTablet, princeStreet, lettering, maxLength, maxPaint, panelName, styles, tablets, tabletStyle, type Design, type Direction, type Motif, type Style, type Tablet, type TileColor } from '../mosaic/design.ts';
+import { mosaicDisplay } from './mosaic-display.ts';
 import { fullscreenFrame, setupFullscreen, shadePanel } from './fullscreen.ts';
 import { setupExport } from './export.ts';
 import { isLighting } from '../rendering/lighting.ts';
 import { balanceLines } from '../mosaic/lines.ts';
 import { editableLink, readDesign } from '../mosaic/links.ts';
-import { byId, draw, drawSample, progressIndicator, raster, retrySamples } from '../rendering/painting.ts';
+import { byId, drawSample, progressIndicator, raster, retrySamples } from '../rendering/painting.ts';
 import { setupSignControls } from './sign-controls.ts';
 import { readSign, signLink, validateSign } from '../signs/sign-links.ts';
 import { families, isFlat, placements, type Artwork, type TransitSign } from '../signs/signs.ts';
 import { draftPreview, previewLimit } from './previews.ts';
 import { setupLibrary } from './library.ts';
-import { stations } from '../mosaic/stations.ts';
-import { backgroundFor, backgrounds, plaqueText, type Background } from '../mosaic/walls/catalog.ts';
+import { backgroundFor, backgrounds, historicWalls, plaqueText, type Background } from '../mosaic/walls/catalog.ts';
 import { selectPanel, setupPickers, updateWall } from './pickers.ts';
 
 const second = byId<HTMLInputElement>('second');
 const layout = byId<HTMLSelectElement>('layout');
+const secondWrap = byId('second-wrap');
 const labels = [0, 1].map(i => ({
     field: byId<HTMLInputElement>('direction-' + i),
     arrow: byId<HTMLSelectElement>('arrow-' + i),
@@ -37,10 +40,8 @@ const paint = byId<HTMLInputElement>('paint');
 const tip = byId('paint-tip');
 const undo = byId<HTMLButtonElement>('undo');
 const clear = byId<HTMLButtonElement>('clear-paint');
-let pieces: Painting['pieces'];
 const colors = document.querySelectorAll<HTMLInputElement>('[data-color]');
 const artwork = document.querySelectorAll<HTMLInputElement>('[name="motif"]');
-const finish = ['gloss', 'light'] as const;
 const name = byId<HTMLInputElement>('name');
 const mode = byId<HTMLFieldSetElement>('sign-mode');
 const modelMode = byId<HTMLInputElement>('mode-3d');
@@ -57,6 +58,8 @@ const exportButton = byId<HTMLButtonElement>('export-button');
 const guide = byId<HTMLDialogElement>('guide');
 const ordinals = byId<HTMLInputElement>('ordinals');
 const tablet = byId<HTMLSelectElement>('tablet');
+const exitTiles = byId<HTMLSelectElement>('exit-tiles');
+let frameStyle: Style | undefined;
 const swatches = document.querySelectorAll<HTMLInputElement>('input[name="palette"]');
 const eras = document.querySelectorAll<HTMLInputElement>('input[name="style"]');
 let design = { ...princeStreet };
@@ -85,7 +88,8 @@ function describe(current: Artwork) {
         const description = frame && frame !== 'panel' ? name + ', ' + tablets[frame]
             : name + ' in the ' + styles[current.style].title + ' style';
         const arrow = frame === 'inlaidArrow' || frame === 'inlaidSerif' ? 'arrow pointing left' : '';
-        return [description, arrow, ...signs, current.motif].filter(Boolean).join(', ');
+        const exit = exitTilesFor(current, current.exitTiles);
+        return [description, arrow, ...signs, exit?.title, current.motif].filter(Boolean).join(', ');
     }
     if (current.kind === 'street') {
         return ['San Francisco', streetEras[current.era], current.name, current.block && current.block + ' ' + current.arrow]
@@ -117,7 +121,15 @@ function describe(current: Artwork) {
 
 function updatePalette() {
     updateWall(design);
-    byId('tablet-picker').hidden = design.style !== 'irt';
+    if (frameStyle !== design.style) {
+        const options = (Object.keys(tablets) as Tablet[])
+            .filter(key => tabletStyle(key) === design.style)
+            .map(key => new Option(tablets[key], key));
+        if (design.style === 'ind') tablet.replaceChildren(...options, new Option('IND · Wide spacing', ''));
+        else tablet.replaceChildren(new Option(design.style === 'irt' ? 'Woven border' : 'Standard border', ''), ...options);
+        frameStyle = design.style;
+        byId('tablet-picker').hidden = !options.length;
+    }
     tablet.value = design.tablet ?? '';
     ordinals.checked = !!design.ordinals;
     byId('ordinal-picker').hidden = design.style !== 'irt' || design.tablet === 'panel';
@@ -130,58 +142,36 @@ function updatePalette() {
         input.setAttribute('aria-label', p.name);
         const label = input.labels![0];
         label.title = p.name;
-        label.style.setProperty('--base', p.field);
+        label.style.setProperty('--base', borderless(design.tablet) ? p.outer : p.field);
         label.style.setProperty('--stripe', design.style === 'ind' ? p.outer : p.trim);
         label.style.setProperty('--end', design.style === 'ind' ? p.letter : p.accent);
     });
     byId('palette-name').textContent = design.colors ? 'Custom colors' : palettes[design.palette].name;
     const palette = colorsFor(design);
+    const frame = indFrame(design.tablet);
+    const mixed = frame?.form === 'name' && frame.grid.mixed;
+    const rim = hasRim(frame);
     for (const input of colors) {
         const key = input.dataset.color as TileColor | 'grout';
-        input.parentElement!.hidden = design.style === 'ind' && ['trim', 'rim', 'accent'].includes(key);
+        input.parentElement!.hidden = key === 'outer'
+            ? borderless(design.tablet) || canarsieArrow(design.tablet)
+            : design.style === 'ind' && (key === 'trim' || key === 'rim' && !rim || key === 'accent' && !mixed);
         input.value = key === 'grout' ? groutColor(design) : palette[key];
     }
-    for (const key of finish) {
+    for (const key of finishKeys) {
         const range = byId<HTMLInputElement>(key);
-        range.value = String(Math.round(100 * (design[key] ?? 0.5)));
+        if (key === 'overhead') range.parentElement!.hidden = !reflectsTube(design);
+        const value = key === 'overhead' ? overheadLevel(design) : design[key] ?? .5;
+        range.value = String(Math.round(100 * value));
         byId('materials').querySelector('output[for="' + key + '"]')!.textContent = range.value + '%';
     }
 }
 
-const clamp = (value: number) => Math.min(1, Math.max(0, value));
-let enlarged = false;
-let focusX = 0.5,
-    focusY = 0.5;
-function position(x: number, y: number) {
-    focusX = clamp(x);
-    focusY = clamp(y);
-    sign.style.transformOrigin = 100 * focusX + '% ' + 100 * focusY + '%';
-    sign.style.transform = enlarged ? 'scale(3)' : '';
-}
-
-function setZoom(value: boolean, x = 0.5, y = 0.5) {
-    enlarged = value;
-    stage.classList.toggle('zoomed', value);
-    zoom.title = value ? 'Zoom out' : 'Zoom in';
-    zoom.setAttribute('aria-label', zoom.title);
-    zoom.querySelector('span')!.textContent = value ? 'Zoom out' : 'Zoom';
-    zoom.setAttribute('aria-pressed', String(value));
-    position(x, y);
-}
-
-zoom.onclick = () => setZoom(!enlarged);
-zoom.onkeydown = (event) => {
-    if (!enlarged) return;
-    const key = event.key;
-    if (key === 'Escape') setZoom(false);
-    if (!key.startsWith('Arrow')) return;
-    event.preventDefault();
-    position(
-        focusX + (key === 'ArrowRight' ? 0.1 : key === 'ArrowLeft' ? -0.1 : 0),
-        focusY + (key === 'ArrowDown' ? 0.1 : key === 'ArrowUp' ? -0.1 : 0),
-    );
-};
-let drag: { id: number; x: number; y: number; originX: number; originY: number } | undefined;
+const display = mosaicDisplay(sign, wall, (x, y) => {
+    if ('kind' in active || !paint.checked || byId('materials').hidden || byId('editor-panel').hidden) return false;
+    paintTile(x, y);
+    return true;
+});
 
 function paintTip() {
     const count = design.paint?.length ?? 0;
@@ -193,50 +183,25 @@ function paintTip() {
 }
 
 function paintTile(x: number, y: number) {
-    if (!pieces || (design.paint?.length ?? 0) >= maxPaint) return;
-    const rect = sign.getBoundingClientRect();
-    const column = Math.floor((x - rect.left) * sign.width / rect.width);
-    const row = Math.floor((y - rect.top) * sign.height / rect.height);
-    const id = pieces.ids[row * sign.width + column];
-    if (id === undefined || id === 0xffffffff || id < pieces.first) {
+    const frame = display.current;
+    if (!frame?.tileMap || (design.paint?.length ?? 0) >= maxPaint) return;
+    const { width, height } = frame;
+    const { ids, first } = frame.tileMap;
+    const column = Math.floor(x * width);
+    const row = Math.floor(y * height);
+    if (column < 0 || column >= width || row < 0 || row >= height) return;
+    const id = ids[row * width + column];
+    if (id === undefined || id === 0xffffffff || id < first) {
         tip.textContent = 'Choose a tile on the sign or artwork. Use Wall to change the surrounding tiles.';
         return;
     }
-    const stroke = { tile: id - pieces.first, color: byId<HTMLInputElement>('brush').value };
+    const stroke = { tile: id - first, color: byId<HTMLInputElement>('brush').value };
     edit({ paint: [...(design.paint ?? []), stroke] });
 }
 
 paint.onchange = paintTip;
 undo.onclick = () => edit({ paint: design.paint?.slice(0, -1) });
 clear.onclick = () => edit({ paint: undefined });
-sign.onpointerdown = (event) => {
-    if (!event.isPrimary || event.button !== 0) return;
-    sign.setPointerCapture(event.pointerId);
-    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, originX: focusX, originY: focusY };
-};
-sign.onpointermove = (event) => {
-    if (!enlarged || !drag || drag.id !== event.pointerId) return;
-    position(
-        drag.originX - (event.clientX - drag.x) / (2 * wall.clientWidth),
-        drag.originY - (event.clientY - drag.y) / (2 * wall.clientHeight),
-    );
-};
-sign.onpointerup = (event) => {
-    if (!drag || drag.id !== event.pointerId) return;
-    if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 5) {
-        if (!('kind' in active) && paint.checked && !byId('materials').hidden && !byId('editor-panel').hidden) {
-            drag = undefined;
-            paintTile(event.clientX, event.clientY);
-            return;
-        }
-        const rect = wall.getBoundingClientRect();
-        setZoom(!enlarged, (event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height);
-    }
-    drag = undefined;
-};
-sign.onlostpointercapture = () => {
-    drag = undefined;
-};
 
 let samplesStarted = false;
 // Leave the shared worker free for direct sign links. Submit the style
@@ -245,7 +210,7 @@ let samplesStarted = false;
 function startSamples() {
     if (samplesStarted) return;
     samplesStarted = true;
-    for (const sample of document.querySelectorAll<HTMLCanvasElement>('[data-style]')) {
+    for (const sample of document.querySelectorAll<HTMLCanvasElement>('canvas[data-style]')) {
         const style = sample.dataset.style as Style;
         void drawSample(sample, { design: { ...initial, text: 'NY', style }, width: 390, wall: false });
     }
@@ -276,8 +241,7 @@ async function refresh() {
             if (obsolete()) continue;
             if (!image) {
                 const unavailable = current.view && !draftPreview && !modelSurface();
-                setZoom(false);
-                pieces = undefined;
+                display.clear();
                 sign.hidden = true;
                 zoom.disabled = true;
                 exportButton.disabled = copy.disabled = !unavailable;
@@ -288,11 +252,10 @@ async function refresh() {
                     : 'Could not render this design. Edit it to try again.';
                 break;
             }
-            draw(sign, image);
+            display.show(image);
             shadePanel(sign);
             retrySamples();
             wall.classList.toggle('flat', isFlat(current));
-            pieces = image.pieces;
             message.textContent = '';
             sign.hidden = false;
             if ('kind' in current) sign.removeAttribute('aria-description');
@@ -300,7 +263,8 @@ async function refresh() {
                 const id = backgroundFor(current);
                 const badge = current.badge ?? plaqueText(id);
                 const detail = badge ? ', plaque ' + badge : '';
-                sign.setAttribute('aria-description', 'Station wall, ' + backgrounds[id].title + detail);
+                const description = current.fullPlatform ? 'Full platform view, ' : 'Station wall, ';
+                sign.setAttribute('aria-description', description + backgrounds[id].title + detail);
             }
             sign.setAttribute('aria-label', (current.view === 'model' ? '3D scene, ' : '') + describe(current));
             exportButton.disabled = zoom.disabled = copy.disabled = false;
@@ -314,25 +278,52 @@ async function refresh() {
 }
 
 function lines(enabled: boolean) {
-    byId('second-wrap').hidden = layout.hidden = !enabled;
+    secondWrap.hidden = !enabled;
     byId('add-line').hidden = enabled;
     name.maxLength = enabled ? maxLength : 2 * maxLength;
     if (!enabled) second.value = '';
 }
 
+function captionLabels(paired: boolean) {
+    const label = paired ? 'Right caption' : 'Second line';
+    const pair = paired && !secondWrap.hidden;
+    byId('name-label').textContent = pair ? 'Left caption' : paired ? 'Caption' : 'Station name';
+    byId('second-caption').hidden = !pair;
+    if (pair) byId('second-length').textContent = second.value.length + ' / ' + second.maxLength;
+    if (second.placeholder !== label) {
+        second.placeholder = label;
+        second.setAttribute('aria-label', label);
+        const remove = byId('remove-line');
+        remove.title = paired ? 'Remove right caption' : 'Remove second line';
+        remove.setAttribute('aria-label', remove.title);
+        byId('add-line').textContent = paired ? '+ Add caption' : '+ Add a line';
+        const balance = byId('balance');
+        balance.textContent = paired ? 'Split text' : 'Balance lines';
+        balance.title = paired ? 'Split text between captions' : 'Balance lines by letter width';
+    }
+    return label;
+}
+
 function edit(changes: Partial<Design> = {}) {
     const next: Design = { ...design, ...changes, view: 'model' };
-    if (backgroundFor(next) !== backgroundFor(design)) next.badge = undefined;
+    if (backgroundFor(next) !== backgroundFor(design)) {
+        next.badge = undefined;
+        next.fullPlatform = undefined;
+    }
     // Keep unpublished lettering in the controls so Add lettering can restore
     // it. The plain panel's links, initials and exports only use its own name.
     const panel = next.tablet === 'panel';
     const input = lettering(panel ? panelName : name.value, name.maxLength);
-    const auto = layout.hidden && input.text.length > maxLength;
-    const [text, last] = auto ? balanceLines(input.text, next.style, next.ordinals) : [input.text, panel ? '' : second.value];
+    const frame = indFrame(next.tablet);
+    const paired = pairedCaptions(frame);
+    const secondLabel = captionLabels(paired);
+    layout.hidden = secondWrap.hidden || paired || printed(next.tablet);
+    const auto = secondWrap.hidden && input.text.length > maxLength;
+    const [text, last] = auto ? balanceLines(input.text, next) : [input.text, panel ? '' : second.value];
     const { error } = input;
     const extra = last.trim() ? lettering(last) : undefined;
     let problem = name.value.trim() ? error : '';
-    if (extra?.error) problem = 'Second line. ' + extra.error;
+    if (extra?.error) problem = secondLabel + '. ' + extra.error;
     const directions: Direction[] = [];
     labels.forEach(({ field, arrow }, index) => {
         const label = field.value.trim() ? lettering(field.value, field.maxLength) : undefined;
@@ -342,10 +333,20 @@ function edit(changes: Partial<Design> = {}) {
     });
     design = {
         ...next, text: problem ? '' : text, line2: extra?.text,
-        layout: auto || layout.value !== 'subtitle' ? 'equal' : 'subtitle',
+        layout: layout.hidden || layout.value !== 'subtitle' ? 'equal' : 'subtitle',
         directions, wear: slider.valueAsNumber / 100,
     };
-    byId('length').textContent = auto ? 'Auto · 2 lines' : name.value.length + ' / ' + name.maxLength;
+    const options = exitChoices(design);
+    byId('exit-picker').hidden = !options.length;
+    if (options.length) {
+        const complete = options.some(o => 'omitTip' in o) ? 'Complete arrow' : 'Centered';
+        exitTiles.replaceChildren(new Option(complete, ''), ...options.map(o => new Option(o.title, o.id)));
+    }
+    // An edit can take the strip to a different exit. It must never
+    // carry missing squares over to the new lettering or a shared link.
+    design.exitTiles = exitTilesFor(design, next.exitTiles)?.id;
+    exitTiles.value = design.exitTiles ?? '';
+    byId('length').textContent = auto ? paired ? 'Auto · 2 captions' : 'Auto · 2 lines' : name.value.length + ' / ' + name.maxLength;
     byId('wear-value').textContent = slider.value + '%';
     name.setAttribute('aria-invalid', String(!!error && !!name.value.trim() || auto && !!extra?.error));
     second.setAttribute('aria-invalid', String(!auto && !!extra?.error));
@@ -353,10 +354,9 @@ function edit(changes: Partial<Design> = {}) {
     byId<HTMLButtonElement>('add-line').disabled = !!error && name.value.length > maxLength;
     byId('directions-tab').classList.toggle('used', !!directions.length);
     byId('art-tab').classList.toggle('used', !!design.motif);
-    byId('materials-tab').classList.toggle('used', !!design.colors || !!design.grout || design.light !== undefined || design.gloss !== undefined || !!design.paint?.length);
+    byId('materials-tab').classList.toggle('used', !!design.colors || !!design.grout || finishKeys.some(key => design[key] !== undefined) || !!design.paint?.length);
     paintTip();
     updatePalette();
-    if (changes.background || changes.style || document.activeElement === name || !design.text) setZoom(false);
     queue(design, design.text ? undefined : problem || '');
 }
 
@@ -372,7 +372,7 @@ function queue(next: Artwork, problem?: string) {
     stage.setAttribute('aria-busy', String(!!pending));
     previewProgress(!!pending);
     if (!pending) {
-        setZoom(false);
+        display.clear();
         sign.hidden = true;
         message.textContent = !problem ? 'Type a name to begin' : 'Check the text below';
         return;
@@ -500,8 +500,7 @@ function show(next: Artwork) {
     byId('bay-controls').hidden = !isBay(family);
     if (family !== 'mosaic') byId('sign-heading').textContent = street ? 'Street names' : isBay(family)
         ? systems[agency] + ' · ' + allFamilies[family] : headings[family];
-    setZoom(false);
-    pieces = undefined;
+    display.invalidate('layout');
 }
 
 function selectFamily(family: DesignFamily) {
@@ -539,6 +538,10 @@ function customName() {
     // Use the validated draft even if the worker hasn't painted it yet.
     if (!('kind' in active)) {
         if (active.tablet === 'panel' || !active.text) return '';
+        if (independentExits(indFrame(active.tablet))) {
+            // Only an automatic split puts both destinations in the same input.
+            return secondWrap.hidden && active.line2 ? balanceLines(name.value, active)[0] : name.value.trim();
+        }
         return [name.value, second.value].join(' ').trim();
     }
     if (active.kind === 'street') return validateStreet(active) ? '' : active.name;
@@ -628,18 +631,19 @@ function load(next: Artwork) {
 // Changing the geometry can give a tile's index to an entirely different
 // piece. Finish-only edits leave both the cut map and the paint intact.
 function recut(changes: Partial<Design> = {}) {
-    pieces = undefined;
+    display.invalidate('layout');
     edit({ ...changes, paint: undefined });
 }
 for (const field of [name, second, layout, ...labels.flatMap(d => [d.field, d.arrow])]) {
     field.oninput = () => recut();
 }
+exitTiles.onchange = () => recut({ exitTiles: exitTilesFor(design, exitTiles.value)?.id });
 slider.oninput = () => edit();
 function reframe() {
     // A different crop is still the same draft, including its validation
     // and any pending opportunity to undo a reset.
     if (!validDraft) return;
-    pieces = undefined;
+    display.invalidate('crop');
     pending = active;
     stage.setAttribute('aria-busy', 'true');
     previewProgress(true);
@@ -649,25 +653,36 @@ compact.onchange = reframe;
 setupFullscreen(reframe);
 
 for (const input of eras) input.onchange = () => recut({
-    style: input.value as Style, palette: 0, colors: undefined, tablet: undefined, ordinals: undefined,
+    style: input.value as Style, palette: 0, colors: undefined, ordinals: undefined,
+    tablet: input.value === 'ind' ? 'indName' : undefined,
 });
 for (const input of document.querySelectorAll<HTMLInputElement>('[name="background"]')) {
     input.onchange = () => {
-        pieces = undefined;
+        display.invalidate('layout');
         edit({ background: input.value as Background });
     };
 }
 ordinals.onchange = () => recut({ ordinals: ordinals.checked || undefined });
+const fullPlatform = byId<HTMLInputElement>('full-platform');
+fullPlatform.onchange = () => {
+    display.invalidate('layout');
+    edit({ fullPlatform: fullPlatform.checked || undefined });
+};
 const plaque = byId<HTMLInputElement>('plaque');
 plaque.oninput = () => {
-    const text = plaque.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+    const text = plaque.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, plaque.maxLength);
     if (text !== plaque.value) plaque.value = text;
+    // The neighboring tablet at Spring St grows with its plaque. Keep the
+    // painted cuts but wait for the new crop before accepting another tap.
+    display.invalidate('crop');
     edit({ badge: text || undefined });
 };
 tablet.onchange = () => {
     const frame = tablet.value as Tablet | '';
-    const match = stations.find(s => s.design.tablet === frame);
-    recut({ tablet: frame || undefined, background: match?.design.background ?? design.background });
+    // A named plaque has a matching setting. Glass cuts shared by
+    // several stations keep the wall currently selected in the editor.
+    const background = frame && isHistoricTablet(frame) ? historicWalls[frame] : design.background;
+    recut({ tablet: frame || undefined, background });
 };
 byId('add-name').onclick = () => {
     recut({ tablet: 'broadway' });
@@ -682,13 +697,13 @@ for (const input of colors) {
         edit(key === 'grout' ? { grout: input.value } : { colors: { ...design.colors, [key]: input.value } });
     };
 }
-for (const key of finish) {
+for (const key of finishKeys) {
     const range = byId<HTMLInputElement>(key);
     range.oninput = () => edit({ [key]: range.valueAsNumber / 100 });
 }
 byId('restore').onclick = () => {
     tileLight.value = 'station';
-    edit({ colors: undefined, grout: undefined, gloss: undefined, light: undefined, lighting: undefined });
+    edit({ colors: undefined, grout: undefined, gloss: undefined, light: undefined, overhead: undefined, lighting: undefined });
 };
 byId('remove-line').onclick = () => {
     lines(false);
@@ -696,11 +711,10 @@ byId('remove-line').onclick = () => {
     recut();
 };
 function balance() {
-    const parts = balanceLines([name.value, second.value].join(' '), design.style, design.ordinals);
+    const parts = balanceLines([name.value, second.value].join(' '), design);
     lines(true);
     [name.value, second.value] = parts;
     layout.value = 'equal';
-    setZoom(false);
     recut();
 }
 byId('balance').onclick = balance;
@@ -717,7 +731,6 @@ byId('shuffle').onclick = () => {
     const examples = ['ASTOR PLACE', '23RD ST.', 'BROOKLYN', 'UNION SQ', 'CANAL ST', 'BOWERY', 'GRAND ST', 'BROADWAY', 'CITY HALL'];
     const options = examples.filter(s => s !== design.text);
     name.value = options[Math.floor(Math.random() * options.length)];
-    setZoom(false);
     recut();
 };
 function offerUndo(restore: (() => void) | undefined) {
@@ -736,7 +749,7 @@ function beforeReset() {
     const wasEdited = changed.has(family);
     const address = location.href;
     const draft = drafts.get(family) ?? {
-        ...design, text: name.value, line2: layout.hidden ? undefined : second.value,
+        ...design, text: name.value, line2: secondWrap.hidden ? undefined : second.value,
         directions: labels.map(({ field, arrow }) => ({ text: field.value, arrow: arrow.value as Direction['arrow'] })),
     };
     const panel = document.querySelector('[role="tab"][aria-selected="true"]')!.getAttribute('aria-controls')!;

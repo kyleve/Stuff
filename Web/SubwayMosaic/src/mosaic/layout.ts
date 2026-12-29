@@ -1,13 +1,20 @@
+import { mountFixture, wallInfo } from './walls/catalog.ts';
+import { plastered, wallTile, type MountedFixture, type Overhang, type PaintCoat, type WallSurface } from './walls/geometry.ts';
 import { layWall, stationWall } from './walls/wall.ts';
-import { stepInset } from './tablets.ts';
 import { historicTablet } from './heritage.ts';
-import { random, rectangle, type Material, type PlaceTile, type Point, type Polygon } from '../rendering/geometry.ts';
-import { colorsFor, paintFinish, type Design, type Palette } from './design.ts';
+import {
+    glassTile, random, rectangle, type Glass, type Material, type PlaceTile, type Point, type Polygon, type TileFace,
+} from '../rendering/geometry.ts';
+import { indFrame } from './ind/frames.ts';
+import { colorsFor, isCanarsie, isHistoricTablet, paintFinish, type Design, type Palette } from './design.ts';
 import { noise } from '../rendering/noise.ts';
 import { indPitch } from './ind.ts';
+import { indTablet } from './ind-tablet.ts';
+import { surround } from './surround.ts';
+import { canarsieTablet, mixedGlass } from './canarsie.ts';
 import { irtFrame, irtInset } from './irt-frame.ts';
-import { placeLine, typeset } from './lines.ts';
-import { diamond, placeExtras } from './directions.ts';
+import { nameLine, placeLine } from './lines.ts';
+import { diamond, placeExtras, type TabletLayout } from './directions.ts';
 import type { Size } from '../rendering/size.ts';
 
 export { balanceLines } from './lines.ts';
@@ -15,6 +22,14 @@ export { balanceLines } from './lines.ts';
 export interface Tile {
     shape: Polygon;
     material: Material;
+    stencil?: true;
+    wallSurface?: WallSurface;
+    paintEdge?: PaintCoat['edge'];
+    glass?: Glass;
+    ceramicJoint?: number;
+    grout?: Readonly<Tile['rgb']>;
+    cast?: true;
+    troweled?: true;
     x: number;
     y: number;
     rgb: [number, number, number];
@@ -31,12 +46,17 @@ export interface Mosaic {
     inset: number;
     bounds: View;
     wallArea: View;
-    wallPitch: number;
+    horizon?: number;
+    platformArea?: View;
+    wallTile: Size;
+    fixture?: MountedFixture;
+    overhangs: Overhang[];
     backing: View[];
     frame: ExportFrame;
 }
 
-export type View = { x: number; y: number; width: number; height: number };
+export type Origin = { x: number; y: number };
+export type View = Origin & Size;
 
 // All measurements are relative to the upper-left corner of the colored field.
 export type Preview = 'compact' | 'wide';
@@ -48,17 +68,22 @@ export interface ExportFrame {
 }
 
 export function framing(mosaic: Mosaic, wall: boolean, preview?: Preview): View {
-    const box = wall ? mosaic.wallArea : mosaic.bounds;
+    // Only the crop changes. Use the original wall area for
+    // illumination and the positions of the wall's fixtures.
+    const box = wall ? mosaic.platformArea ?? mosaic.wallArea : mosaic.bounds;
     const cx = box.x + box.width / 2;
     const cy = box.y + box.height / 2;
     if (preview && !mosaic.frame.exact) {
         const compact = preview === 'compact';
         const aspect = compact ? 1.8 : 2.9;
-        const width = Math.max(compact ? 112 : 145, box.width + 12, (box.height + 10) * aspect);
+        // Single-course number tiles can occupy just two squares.
+        // Fit the caption and its surroundings to the available preview.
+        const minimum = indFrame(mosaic.design.tablet)?.form === 'squares' ? 0 : compact ? 112 : 145;
+        const width = Math.max(minimum, box.width + 12, (box.height + 10) * aspect);
         const height = width / aspect;
         return { x: cx - width / 2, y: cy - height / 2, width, height };
     }
-    return exportFrame(box, wall, mosaic.frame, mosaic.wallPitch);
+    return exportFrame(box, wall, mosaic.frame, mosaic.wallTile.height);
 }
 
 export function exportFrame(box: View, wall: boolean, frame: ExportFrame, pitch: number): View {
@@ -88,32 +113,6 @@ export function exportFrame(box: View, wall: boolean, frame: ExportFrame, pitch:
     return { x: cx - width / 2, y: cy - height * center, width, height };
 }
 
-function surround(
-    width: number,
-    height: number,
-    inset: number,
-    thickness: number,
-    pitch: number,
-    material: Material,
-    tile: PlaceTile,
-) {
-    const edge = inset + thickness;
-    const total = width + 2 * edge;
-    const across = Math.round(total / pitch);
-    const side = height + 2 * inset;
-    const down = Math.round(side / pitch);
-    for (const y of [-edge, height + inset]) {
-        for (let i = 0; i < across; i++) {
-            tile(rectangle(-edge + (i * total) / across, y, total / across, thickness), material);
-        }
-    }
-    for (const x of [-edge, width + inset]) {
-        for (let i = 0; i < down; i++) {
-            tile(rectangle(x, -inset + (i * side) / down, thickness, side / down), material);
-        }
-    }
-}
-
 function dualFrame(width: number, height: number, tile: PlaceTile) {
     surround(width, height, 0, 1, 1, 'accent', tile);
     surround(width, height, 1, 1, 1, 'trim', tile);
@@ -124,10 +123,13 @@ function dualFrame(width: number, height: number, tile: PlaceTile) {
 
 function wallCrop(mosaic: Mosaic): View {
     const frames = [framing(mosaic, true), framing(mosaic, true, 'wide'), framing(mosaic, true, 'compact')];
-    const top = Math.min(...frames.map(view => view.y)) - 1;
-    const bottom = Math.max(...frames.map(view => view.y + view.height)) + 1;
-    const left = Math.min(...frames.map(view => view.x)) - 1;
-    const right = Math.max(...frames.map(view => view.x + view.width)) + 1;
+    // Keep the cut edges outside the frame, including the strip of
+    // out-of-focus wall that contributes to the last visible pixels.
+    const pad = 1 + (wallInfo(mosaic.design).blur?.radius ?? 0);
+    const top = Math.min(...frames.map(view => view.y)) - pad;
+    const bottom = Math.max(...frames.map(view => view.y + view.height)) + pad;
+    const left = Math.min(...frames.map(view => view.x)) - pad;
+    const right = Math.max(...frames.map(view => view.x + view.width)) + pad;
     return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
@@ -153,16 +155,26 @@ function groutBed({ x, y, width, height }: View): View {
     return { x: x + inset, y: y + inset, width: width - 2 * inset, height: height - 2 * inset };
 }
 
-function placer(tiles: Tile[], colors: Palette, ind: boolean, layer: 'tile' | 'paint' | 'wall') {
+function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 'paint' | 'wall') {
     const backdrop = layer === 'wall';
     const finish = random(156);
-    const irregularity = ind ? 0.42 : 1;
-    return (points: Polygon, material: Material, elevation = 0, color = colors[material]) => {
-        // Distorting shared corners in world space keeps adjacent pieces together.
-        const shape = points.map(([x, y]): Point => [
-            x + irregularity * (0.16 * noise(0.36 * x, 0.27 * y) + 0.078 * noise(2 * x, 1.4 * y)),
-            y + irregularity * (0.11 * noise(0.24 * x + 87, 0.41 * y) + 0.067 * noise(1.75 * x + 55, 1.3 * y)),
-        ]);
+    const frame = indFrame(design.tablet);
+    const fieldTint = frame?.fieldFinish === 'matte' ? .19 : frame?.form === 'guide' ? .42 : frame?.finish ? .58 : 1;
+    const captionTint = frame?.form === 'squares' && frame.finish === 'uniform' ? .19 : 1;
+    const satin = frame?.rimFinish === 'satin';
+    const irregularity = design.style === 'ind' ? 0.42 : 1;
+    const batch = !backdrop && isCanarsie(design.tablet) ? mixedGlass(colors, design.tablet) : undefined;
+    // Distorting shared corners in world space keeps adjacent pieces together.
+    const cut = (points: Polygon) => points.map(([x, y]): Point => [
+        x + irregularity * (0.16 * noise(0.36 * x, 0.27 * y) + 0.078 * noise(2 * x, 1.4 * y)),
+        y + irregularity * (0.11 * noise(0.24 * x + 87, 0.41 * y) + 0.067 * noise(1.75 * x + 55, 1.3 * y)),
+    ]);
+    return (
+        points: Polygon, material: Material, elevation = 0, face?: TileFace,
+        wall?: { color: string; surface?: WallSurface },
+    ) => {
+        const color = wall?.color ?? batch?.(material) ?? colors[material];
+        const shape = cut(points);
         const x = shape.reduce((sum, p) => sum + p[0], 0) / shape.length;
         const y = shape.reduce((sum, p) => sum + p[1], 0) / shape.length;
         // Wallpaper adds rows above the sign. Seed the wall by location so
@@ -171,13 +183,63 @@ function placer(tiles: Tile[], colors: Palette, ind: boolean, layer: 'tile' | 'p
         // Painted curves are made of several selectable strokes. Avoid
         // tinting each segment independently where two curves meet.
         const ink = layer === 'paint' && material === 'letter' && elevation > 0;
-        const tint = ink ? 0 : material === 'letter' || material === 'wall' || material === 'porcelain' ? 0.52 : 1;
+        // A single coat of paint spans many piers. Its texture comes
+        // from the plaster beneath, without tile-by-tile tint changes.
+        const satinRim = satin && material === 'outer';
+        const tint = ink || material === 'mortar' || plastered(wall?.surface) ? 0 : satinRim || wall?.surface === 'satin' ? .16 :
+            wall?.surface === 'streaked' ? .31 : material === 'field' ? fieldTint : material === 'caption' ? captionTint :
+            material === 'letter' || material === 'wall' || material === 'porcelain' ? .52 : 1;
         const shade = (dice() + dice() - 1) * 19 * tint;
         const hue = (dice() - 0.5) * 13 * tint;
         const hex = parseInt(color.slice(1), 16);
         const rgb: Tile['rgb'] = [(hex >> 16) + shade + hue, ((hex >> 8) & 255) + shade, (hex & 255) + shade - hue];
-        tiles.push({ shape, material: backdrop ? 'wall' : material, x, y, rgb, elevation, tiltX: dice() - 0.5, tiltY: dice() - 0.5, gloss: dice() });
+        const tile: Tile = { shape, material: backdrop ? 'wall' : material, x, y, rgb, elevation,
+            tiltX: dice() - 0.5, tiltY: dice() - 0.5, gloss: dice() };
+        // On the Steinway frame the reflected tubes vary slightly
+        // across the border, even where they break up on the glass.
+        if (satinRim) {
+            tile.gloss = .33 + .42 * tile.gloss;
+            tile.tiltY *= .6;
+        }
+        // The navy glass at Spring Street catches a pair of tubes
+        // continuously across several pieces. The white strokes reflect
+        // only a few patches, even when the whole row faces the light.
+        if (material === 'field' && frame?.fieldFinish === 'smooth') {
+            tile.gloss = .29 + .63 * tile.gloss;
+            tile.tiltY *= .76;
+        }
+        // The fired squares have a continuous gloss even where the
+        // vertical streaks make one face duller than the next.
+        if (wall?.surface === 'streaked') tile.gloss = .36 + .52 * tile.gloss;
+        if (wall?.surface) tile.wallSurface = wall.surface;
+        if (backdrop && material === 'print') tile.stencil = true;
+        tiles.push(tile);
+        if (face) {
+            if ('print' in face) fire(tiles, tile, face.print, colors.print);
+            else if ('glass' in face) tile.glass = face.glass;
+            else if ('ceramicJoint' in face) tile.ceramicJoint = face.ceramicJoint;
+            else if ('troweled' in face) tile.troweled = true;
+            else tile.cast = true;
+        }
+        return tile;
     };
+}
+
+// Keep the marks immediately after their face so overlapping colors
+// share its tilt and gloss. Foreground strokes keep individual brush
+// IDs. Both halves of an arrow meet at the same irregular joint.
+function fire(tiles: Tile[], tile: Tile, marks: Polygon[], color: string) {
+    const wall = tile.material === 'wall';
+    const dye = parseInt(color.slice(1), 16);
+    const [a, b, c, d] = tile.shape;
+    const onTile = ([u, v]: Point): Point => {
+        const at = (i: number) => (1 - v) * (a[i] * (1 - u) + b[i] * u) + v * (d[i] * (1 - u) + c[i] * u);
+        return [at(0), at(1)];
+    };
+    for (const mark of marks) {
+        tiles.push({ ...tile, shape: mark.map(onTile), material: wall ? 'wall' : 'print',
+            wallSurface: wall ? 'ink' : undefined, rgb: [dye >> 16, (dye >> 8) & 255, dye & 255] });
+    }
 }
 
 // One unit is one ordinary Prince Street tessera. The IND grid is 15 rows
@@ -188,8 +250,8 @@ function nameTablet(design: Design, place: PlaceTile) {
     const early = style === 'irt';
     const pitch = ind ? indPitch : 1;
     const inset = ind ? 4 * pitch : early ? irtInset : 8;
-    const first = typeset(design.text, style, false, design.ordinals);
-    const second = design.line2 ? typeset(design.line2, style, false, design.ordinals) : undefined;
+    const first = nameLine(design.text, design);
+    const second = design.line2 ? nameLine(design.line2, design) : undefined;
     const subtitle = second && design.layout === 'subtitle';
     const scale = subtitle ? 10 * pitch / 16 : 1;
     const run = Math.max(first.width, (second?.width ?? 0) * scale);
@@ -231,46 +293,105 @@ function nameTablet(design: Design, place: PlaceTile) {
         }
         placeLine(second, center(second.width * scale), cy, scale, place);
     }
-    return { width, height, inset };
+    return { width, height, inset, glass: ind ? { pitch } : undefined };
 }
 
-export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
-    const ind = design.style === 'ind';
+function placeTablet(design: Design, place: PlaceTile): TabletLayout {
+    if (!design.tablet) return nameTablet(design, place);
+    if (isHistoricTablet(design.tablet)) return historicTablet(design.tablet, design, place);
+    if (isCanarsie(design.tablet)) {
+        return { ...canarsieTablet(design.tablet, design, place), captionGrid: { width: 7, height: 7 } };
+    }
+    return indTablet(design.tablet, design, place);
+}
+
+export function compose(design: Design, frame: ExportFrame = {}, includeWall = true): Mosaic {
+    const { foreground, withWall } = prepareMosaic(design, frame);
+    return includeWall ? withWall(wallCrop(foreground)) : foreground;
+}
+
+// The name and surrounding architecture determine the framing. Once
+// the caller knows the pixel grid it can request just the visible wall
+// and its lighting margin, without placing the foreground twice.
+export function prepareMosaic(design: Design, frame: ExportFrame = {}) {
     const colors = colorsFor(design);
     const tiles: Tile[] = [];
-    const place = placer(tiles, colors, ind, paintFinish(design.tablet) ? 'paint' : 'tile');
+    const place = placer(tiles, colors, design, paintFinish(design.tablet) ? 'paint' : 'tile');
 
-    const tablet: Pick<Mosaic, 'width' | 'height' | 'inset'> & { directionWidth?: number } = design.tablet
-        ? historicTablet(design.tablet, design, place) : nameTablet(design, place);
-    const { width, height, inset, directionWidth = width + 2 * inset } = tablet;
-    const strip = placeExtras(design, width / 2, height + inset, directionWidth, place);
+    const tablet = placeTablet(design, place);
+    const { width, height, inset } = tablet;
+    // The tablet can have much coarser glass than the artwork below it.
+    // Set the finish before appending those pieces or applying hand paint.
+    if (tablet.glass) {
+        const { pitch, variation, joints } = tablet.glass;
+        const glass = (layer: 'field' | 'letter') =>
+            glassTile(typeof pitch === 'number' ? pitch : pitch[layer], joints?.[layer]);
+        const letters = glass('letter'), field = glass('field');
+        const dice = random(285);
+        for (const tile of tiles) {
+            // Ely Avenue scatters a second glass color through the field.
+            if (tile.material !== 'field' && tile.material !== 'letter' && tile.material !== 'accent') continue;
+            tile.glass = tile.material === 'letter' ? letters : field;
+            if (!variation || tile.material !== 'field') continue;
+            const batch = noise(.081 * tile.x, .11 * tile.y);
+            const shade = (94 * batch + 32 * (dice() + dice() - 1)) * variation;
+            const [r, g, b] = tile.rgb;
+            tile.rgb = [r + shade, g + shade, b + shade];
+        }
+    }
+    const strip = placeExtras(design, tablet, place);
     // Indices count only the foreground. Wider wallpaper crops prepend
     // more wall tiles, but the same stroke must still land on the same cut.
     for (const { tile, color } of design.paint ?? []) {
         const piece = tiles[tile];
-        if (!piece) continue;
+        if (!piece || piece.material === 'mortar') continue;
         const hex = parseInt(color.slice(1), 16);
         piece.rgb = [hex >> 16, (hex >> 8) & 255, hex & 255];
     }
     const sign = { x: -inset, y: -inset, width: width + 2 * inset, height: height + 2 * inset };
-    // Leave the four corner notches open to the wall or transparency.
-    const backing = design.tablet === 'stepped' ? [
-        groutBed({ ...sign, x: stepInset, width: width - 2 * stepInset }),
-        groutBed({ ...sign, y: stepInset, height: height - 2 * stepInset }),
-    ] : [groutBed(sign)];
+    // The midpoint of a pair can be bare wall. Aim at the first name
+    // before adding an exit strip or allowing for the surrounding wall.
+    const primary = tablet.beds?.[0] ?? sign;
+    const focus = { x: primary.x + primary.width / 2, y: primary.y + primary.height / 2 };
+    const backing = (tablet.beds ?? [sign]).map(groutBed);
     if (strip) backing.push(groutBed(strip));
-    const subject = { sign, bounds: bounds(tiles), text: design.text, badge: design.badge };
-    const pattern = stationWall(design, subject);
-    const mosaic = {
-        design, tiles, width, height, inset, bounds: subject.bounds, backing, frame,
-        wallArea: pattern.area, wallPitch: pattern.pitch,
+    const subject = {
+        sign, bounds: bounds(tiles), text: design.text, line2: design.line2, badge: design.badge,
+        caption: tablet.caption && { ...tablet.caption, field: colors.caption, ink: colors.print },
     };
-    const wall: Tile[] = [];
-    const backdrop = placer(wall, colors, ind, 'wall');
-    layWall(pattern, design, {
-        ...subject, area: pattern.area, crop: wallCrop(mosaic), white: colors.wall,
-        tile: (shape, color, elevation) => backdrop(shape, 'wall', elevation, color),
-    }, backdrop);
-    mosaic.tiles = wall.concat(tiles);
-    return mosaic;
+    const pattern = stationWall(design, subject);
+    const fixture = mountFixture(design, width / 2, pattern.tubeMask);
+    const foreground: Mosaic = {
+        overhangs: [], fixture, design, tiles, width, height, inset, bounds: subject.bounds, backing, frame,
+        wallArea: pattern.area, wallTile: wallTile(pattern), horizon: pattern.horizon,
+        platformArea: design.fullPlatform ? pattern.platform : undefined,
+    };
+    function withWall(crop: View): Mosaic {
+        const overhangs: Overhang[] = [];
+        const wall: Tile[] = [];
+        const backdrop = placer(wall, colors, design, 'wall');
+        layWall(pattern, design, {
+            ...subject, fixture, solid: !tablet.beds, area: pattern.area, crop,
+            white: colors.wall, customWall: design.colors?.wall,
+            tile(shape, color, elevation, finish) {
+                const surface = typeof finish === 'object' ? finish.surface : finish;
+                const piece = backdrop(shape, 'wall', elevation, undefined, { color, surface });
+                if (typeof finish === 'object') {
+                    if ('grout' in finish) piece.grout = finish.grout;
+                    else piece.paintEdge = finish.edge;
+                }
+            },
+            overhang(shape, color, elevation, shadow) {
+                const piece = backdrop(shape, 'wall', elevation, undefined, { color, surface: 'plaster' });
+                overhangs.push({ shape: piece.shape, shadow });
+            },
+            fired(shape, color, layers, level) {
+                const face = backdrop(shape, 'wall', level, undefined, { color });
+                for (const layer of layers) fire(wall, face, layer.marks, layer.color);
+            },
+            stencil: (shape, color) => backdrop(shape, 'print', 0, undefined, { color }),
+        }, backdrop);
+        return { ...foreground, tiles: wall.concat(tiles), overhangs };
+    }
+    return { foreground, withWall, focus };
 }

@@ -1,10 +1,6 @@
-import type { RailSign, StationSign, TransitSign, WayRow } from '../signs.ts';
+import type { ArtworkExample, RailSign, StationSign, TransitSign, WayRow } from '../signs.ts';
 
-interface Example {
-    name: string;
-    design: TransitSign;
-    source?: string;
-}
+type Example = ArtworkExample<TransitSign>;
 
 const commons = 'https://commons.wikimedia.org/wiki/File:';
 

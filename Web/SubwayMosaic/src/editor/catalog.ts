@@ -1,8 +1,12 @@
 import { streetEras, validateStreet } from '../streets/street.ts';
 import { backgroundFor, plaqueText } from '../mosaic/walls/catalog.ts';
-import { lostCollections } from '../mosaic/history.ts';
+import { nameMatch, searchTerms } from '../archive/search.ts';
+import { exampleStops } from '../archive/mappings.ts';
+import { routes } from '../mosaic/stations.ts';
+import { histories, lostCollections } from '../mosaic/history.ts';
 import { openingStops } from '../mosaic/opening.ts';
-import { lettering, maxLength, styles } from '../mosaic/design.ts';
+import { independentExits, indFrame } from '../mosaic/ind/frames.ts';
+import { isHistoricTablet, trackPanelFrame, lettering, maxLength, styles, type Design } from '../mosaic/design.ts';
 import { balanceLines } from '../mosaic/lines.ts';
 import { systems, systemFor, allFamilies, bayStyle, examplesFor, familyKeys } from '../signs/agencies.ts';
 import { validateBay } from '../signs/bay/bay-links.ts';
@@ -17,6 +21,27 @@ function platformSign(tablet: string | undefined) {
 function description(design: Artwork) {
     if (!('kind' in design)) {
         if (design.tablet === 'pillar') return 'Stacked enamel plate';
+        const frame = indFrame(design.tablet);
+        switch (frame?.form) {
+            case 'guide': return 'Concourse arrow';
+            case 'passage': return 'Platform arrow';
+            case 'penn': return 'Penn Station tablet';
+            case 'crosstown': return 'Crosstown tablet';
+            case 'museum': return 'Museum tablet';
+            case 'downtown': return 'Lower Manhattan tablet';
+            case 'transfer':
+                if (independentExits(frame)) return design.line2 ? 'Paired street exits' : 'Street exit';
+                if (frame.setting === 'underpass') return 'Underpass arrow';
+                if (frame.setting === 'inline') return 'Inline arrow';
+                return frame.setting === 'street' ? 'Street exit' : 'Mezzanine arrow';
+            case 'stair': return 'Stairway arrow';
+            case 'ribbon': return 'Mixed-case ribbon';
+            case 'lower': return 'Lower level tablet';
+            case 'band': return 'Inlaid band';
+            case 'marker': return 'Trackside plaque';
+            case 'squares': return 'IND tile caption';
+        }
+        if (trackPanelFrame(design.tablet)) return 'Trackside frieze';
         if (design.tablet === 'enamel' || design.tablet === 'serifEnamel') return 'Enamel plate';
         if (design.tablet === 'stencil') return 'Stencil';
         if (design.tablet === 'painted') return 'Painted pier';
@@ -41,19 +66,15 @@ function wording(design: Artwork) {
     }
 }
 
-export function searchTerms(text: string) {
-    return text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
-        .replace(/(\d+)(?:st|nd|rd|th)\b/g, '$1').replace(/\bstreet\b/g, 'st')
-        .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-}
-
 const entries = familyKeys.flatMap(family => examplesFor(family).map(example => {
     const { name, design } = example;
     const system = systemFor(family);
     const detail = description(design);
     const terms = searchTerms([name, systems[system], allFamilies[family], detail, ...wording(design)].join(' '));
     // Adding an example or rearranging the collection must not shift a saved favorite.
-    return { ...example, family, system, detail, terms, id: family + '/' + name };
+    const note = example.note ?? (family === 'mosaic' ? histories[name] : undefined);
+    const stop = example.stop ?? exampleStops[family]?.[name];
+    return { ...example, stop, note, family, system, detail, terms, id: family + '/' + name };
 }));
 
 type Example = (typeof entries)[number];
@@ -81,7 +102,7 @@ export const collections: Collection[] = [
     {
         name: '72 St · Broadway',
         note: 'Upper West Side · 1 2 3 · The historic wall had no name tablet. The lettering is an adaptation.',
-        includes: item => /^72\b/.test(searchTerms(item.name)),
+        includes: item => item.stop === '123',
     },
     {
         name: 'Bleecker Street',
@@ -99,9 +120,64 @@ export const collections: Collection[] = [
         includes: item => item.name.startsWith('Times Sq'),
     },
     {
+        name: 'West 4 St · Washington Square',
+        note: 'Compare the green bands on the two levels and the enamel number between the tracks.',
+        history: true,
+        includes: item => item.stop === 'A32' || item.stop === 'D20',
+    },
+    {
+        name: 'Spring St · Sixth Avenue',
+        note: 'C E · Compare the name tablets at both ends and the arrows above the underpass.',
+        history: true,
+        includes: item => item.stop === 'A33',
+    },
+    {
+        name: 'Canal St · Sixth Avenue',
+        note: 'A C E · Look for the blue frame on white tile and the black frame between the express tracks.',
+        history: true,
+        includes: item => item.stop === 'A34',
+    },
+    {
+        name: 'Chambers St · World Trade Center',
+        note: 'A C E · Compare the CHAMBERS lettering with the old H and M signs on the E platform.',
+        history: true,
+        includes: item => item.stop === 'A36' || item.stop === 'E01',
+    },
+    {
+        name: 'Fulton St · Broadway–Nassau',
+        note: 'A C · Compare the original pair of names with FULTON ST and FULTON on the Manhattan platform.',
+        history: true,
+        includes: item => item.stop === 'A38',
+    },
+    {
+        name: 'Fulton St · Crosstown',
+        note: 'G · Compare the green name tablets, exit arrows and short captions at Fulton St in Brooklyn.',
+        history: true,
+        includes: item => item.stop === 'G36',
+    },
+    {
+        name: 'High St · Brooklyn Bridge',
+        note: 'A C · Compare HIGH on the track wall with the blue arrows to Fulton and Adams Streets in the mezzanine.',
+        history: true,
+        includes: item => item.stop === 'A40',
+    },
+    {
+        name: 'Jay St · MetroTech',
+        note: 'A C F · Compare the old blue band and shutter with the rebuilt track walls.',
+        history: true,
+        includes: item => item.stop === 'A41' && !('kind' in item.design),
+    },
+    {
+        name: '34 St · Penn Station',
+        note: 'Eighth Avenue · Compare the two name tablets, the little 34s and the arrows to Madison Square Garden.',
+        history: true,
+        includes: item => item.stop === 'A28',
+    },
+    {
         name: '81 St · Natural History',
-        note: 'Upper West Side · Follow the museum name from street level to the tiled wall.',
-        includes: item => /^(81 St|Museum of Natural History|Museum transfer)/.test(item.name),
+        note: 'Follow the name from street level to the upper and lower platforms.',
+        history: true,
+        includes: item => item.stop === 'A21',
     },
     {
         name: '137 St · Broadway',
@@ -120,12 +196,29 @@ export const collections: Collection[] = [
     },
 ];
 
+// The same pass through the mezzanines appears in the library
+// and on the map, including both walls of a single passage.
+function mezzanine({ design }: Example) {
+    const frame = !('kind' in design) && indFrame(design.tablet);
+    return !!frame && frame.form === 'transfer' && frame.setting !== 'underpass';
+}
+
 export const series: Collection[] = [
     {
         name: 'Original 28',
         note: '1904 IRT · City Hall to 145 St in route order. The designs interpret photos from different decades.',
         sequence: openingStops,
         includes: item => item.family === 'mosaic' && openingStops.includes(item.name),
+    },
+    ...routes.map(({ name, note, entries }) => ({
+        name, note, sequence: entries.map(entry => entry.name), history: true,
+        includes: (item: Example) => item.family === 'mosaic' && entries.some(entry => entry.name === item.name),
+    })),
+    {
+        name: 'IND mezzanines',
+        note: 'Follow the arrows to the platforms and street exits in Queens and Brooklyn. Compare the two walls on the Court Square ramp.',
+        history: true, sequence: entries.filter(mezzanine).map(entry => entry.name),
+        includes: mezzanine,
     },
     ...lostCollections.map(({ name, note, names }) => ({
         name, note, sequence: names, history: true,
@@ -134,7 +227,7 @@ export const series: Collection[] = [
     {
         name: 'Historic tilework',
         note: 'New York · Explore the original 72 St panel, an editable adaptation and the raised ceramics of the early IRT.',
-        includes: ({ design }) => !('kind' in design) && (!!design.tablet || design.background === 'stockade')
+        includes: ({ design }) => !('kind' in design) && (isHistoricTablet(design.tablet) || design.background === 'stockade')
             && !platformSign(design.tablet),
     },
     {
@@ -183,35 +276,56 @@ export function matches(entry: Entry, terms: string[]) {
     // "Original 28" to find the route and "28" to find the single stop.
     const query = terms.join(' ');
     const text = [entry.terms, ...entry.topics.filter(topic => query.includes(topic))].join(' ');
+    // Keep High St visible while typing High Str. Expand street
+    // abbreviations only within the name, so Avenue M cannot match
+    // the Av in Cypress Av together with the M in MTA.
     return terms.every(term => /^\d+$/.test(term)
-        ? text.split(' ').includes(term) : text.includes(term) || entry.topics.some(topic => topic.includes(term)));
+        ? text.split(' ').includes(term) : text.includes(term) || entry.topics.some(topic => topic.includes(term)))
+        || !!nameMatch(entry.name, terms);
 }
 
 // Only the primary label changes. Keep station-specific hardware, arrows,
 // route discs and finishes, and never truncate a name to force a fit.
-export function tryText(design: Artwork, text: string): Artwork | undefined {
+export function previewLettering(text: string) {
     const name = text.trim();
-    if (!name) return design;
-    if (!('kind' in design)) {
-        const input = lettering(name, maxLength * 2);
-        if (input.error) return;
-        const wrap = input.text.length > maxLength || (design.line2 && input.text.includes(' '));
-        const [first, second] = wrap ? balanceLines(input.text, design.style, design.ordinals) : [input.text, ''];
-        return {
-            ...design, tablet: design.tablet === 'panel' ? 'broadway' : design.tablet,
-            text: first, line2: second || undefined, layout: second ? design.layout ?? 'equal' : undefined,
-        };
+    const input = lettering(name, maxLength * 2);
+    // One keystroke can update hundreds of cards. Measure a given frame
+    // once for this name, without sharing the stations' colors or exits.
+    const splits = new Map<string, [string, string]>();
+    function split(design: Design) {
+        const key = [design.style, design.tablet, design.ordinals, design.layout].join('/');
+        let lines = splits.get(key);
+        if (!lines) {
+            lines = balanceLines(input.text, design, design.layout);
+            splits.set(key, lines);
+        }
+        return lines;
     }
-    if (design.kind === 'street') {
-        const sample = { ...design, name };
-        return validateStreet(sample) ? undefined : sample;
-    }
-    if (design.kind === 'bay') {
-        const sample = { ...design, name };
-        return validateBay(sample) ? undefined : sample;
-    }
-    const sample = design.kind === 'wayfinding'
-        ? { ...design, rows: design.rows.map((row, i) => i === 0 ? { ...row, text: name } : row) }
-        : { ...design, name };
-    return validateSign(sample) ? undefined : sample;
+    return function preview(design: Artwork): Artwork | undefined {
+        if (!name) return design;
+        if (!('kind' in design)) {
+            if (input.error) return;
+            if (independentExits(indFrame(design.tablet))) {
+                return input.text.length <= maxLength ? { ...design, text: input.text } : undefined;
+            }
+            const wrap = input.text.length > maxLength || (design.line2 && input.text.includes(' '));
+            const [first, second] = wrap ? split(design) : [input.text, ''];
+            return {
+                ...design, tablet: design.tablet === 'panel' ? 'broadway' : design.tablet,
+                text: first, line2: second || undefined, layout: second ? design.layout ?? 'equal' : undefined,
+            };
+        }
+        if (design.kind === 'street') {
+            const sample = { ...design, name };
+            return validateStreet(sample) ? undefined : sample;
+        }
+        if (design.kind === 'bay') {
+            const sample = { ...design, name };
+            return validateBay(sample) ? undefined : sample;
+        }
+        const sample = design.kind === 'wayfinding'
+            ? { ...design, rows: design.rows.map((row, i) => i === 0 ? { ...row, text: name } : row) }
+            : { ...design, name };
+        return validateSign(sample) ? undefined : sample;
+    };
 }

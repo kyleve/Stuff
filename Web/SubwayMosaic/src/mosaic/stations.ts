@@ -1,22 +1,54 @@
+import { canarsie } from './canarsie-stations.ts';
+import { eighthAvenue } from './studies/eighth-avenue.ts';
+import { lowerWestFourth } from './studies/west-fourth.ts';
+import { crosstown } from './studies/crosstown.ts';
+import { concourseLine } from './studies/concourse.ts';
+import { queensBoulevard } from './studies/queens-boulevard.ts';
 import { vintageExamples } from './vintage-stations.ts';
 import { lostExamples } from './lost-stations.ts';
 import { openingExamples } from './opening.ts';
 import { broadway, princeStreet, type Design } from './design.ts';
+import type { ArtworkExample } from '../signs/signs.ts';
 
-export interface Station {
-    name: string;
-    source?: string;
-    design: Design;
-}
+export type Station = ArtworkExample<Design>;
 
 // Each photograph anchors the spelling, colors and arrow direction to one
 // platform. The opposite platform may point to a different exit.
 const commons = 'https://commons.wikimedia.org/wiki/File:';
 
+export const routes = [
+    {
+        name: 'Canarsie Line',
+        note: 'Follow the L from Eighth Avenue to Bushwick. Compare the name tablets, exit arrows and pillar lettering.',
+        entries: canarsie,
+    },
+    {
+        name: 'Queens Boulevard',
+        note: 'Follow the colors from 53 Street to Jamaica. Look below the tablets for earlier street names and alternate exits.',
+        entries: queensBoulevard,
+    },
+    {
+        name: 'Concourse Line',
+        note: 'From the lower level at 145 St to Norwood, compare stairways, exits and trackside captions.',
+        entries: concourseLine,
+    },
+    {
+        name: 'Eighth Avenue',
+        note: 'On the original IND line, compare the numbers under the arches with the full street names.',
+        entries: eighthAvenue,
+    },
+    {
+        name: 'Crosstown Line',
+        note: 'From Court Square to Fulton Street, compare the mezzanine arrows, glass tablets and small names below the green bands.',
+        entries: crosstown,
+    },
+];
+
 export const stations: Station[] = [
     {
         name: '81 St – Museum of Natural History',
         source: commons + '81_Street_wall_vc.jpg',
+        note: 'This interpretation brings the monarch and the fossil reliefs together. Compare the two exits for views of individual walls.',
         design: {
             background: 'museum',
             style: 'ind', palette: 0, wear: 0.4,
@@ -92,42 +124,12 @@ export const stations: Station[] = [
         },
     },
     {
-        name: 'Grand Av – Newtown',
-        source: commons + 'IND_Queens_Boulevard_Grand_Avenue-Newton_Mosaic.jpg',
-        design: {
-            background: 'blue',
-            style: 'ind', palette: 1, wear: 0.25,
-            text: 'GRAND AVE.', line2: 'NEWTOWN', layout: 'subtitle',
-            directions: [{ text: '54TH AVE', arrow: 'left' }],
-            colors: { outer: '#427fb0' },
-        },
-    },
-    {
         name: 'Wall St',
         source: commons + 'Wall_Street_Mosaic_Tile.jpg',
         design: {
             background: 'stockade',
             style: 'irt', palette: 0, wear: 0.25, text: 'WALL ST',
             colors: { field: '#19152f', outer: '#9ea685', rim: '#8a9677', trim: '#354843', accent: '#d8ad63' },
-        },
-    },
-    {
-        name: 'Montrose Av',
-        source: commons + 'Montrose_Avenue_Mosaic_Tile_005.jpg',
-        design: {
-            background: 'montrose',
-            style: 'dual', palette: 4, wear: 0.55, text: 'MONTROSE AVE',
-            colors: { field: '#3a3355', outer: '#9f8860', rim: '#413f73', trim: '#d6a448', accent: '#383462' },
-        },
-    },
-    {
-        name: '46 St',
-        source: commons + 'IND_Queens_Boulevard_46th_Street_Mosaic.jpg',
-        design: {
-            background: 'purple',
-            style: 'ind', palette: 0, wear: 0.3, text: '46TH ST.',
-            directions: [{ text: '48TH ST', arrow: 'left' }],
-            colors: { outer: '#49436c' },
         },
     },
     {
@@ -142,6 +144,7 @@ export const stations: Station[] = [
     },
     {
         name: 'Spring St',
+        note: 'The 6 stops under Lafayette Street. The blue tablets on the C and E are at a separate Spring Street station on Sixth Avenue.',
         source: commons + 'Spring_Street_Station_Mosaic_Tile_007.jpg',
         design: {
             background: 'spring1904',
@@ -266,25 +269,6 @@ export const stations: Station[] = [
         },
     },
     {
-        name: 'Bushwick Av – Aberdeen St',
-        source: commons + 'Bushwick_Avenue_Aberdeen_Street_Station_Mosaic_Tile.jpg',
-        design: {
-            background: 'bushwick',
-            style: 'dual', palette: 2, wear: 0.5,
-            text: 'BUSHWICK AVE.', line2: 'ABERDEEN ST.', layout: 'equal',
-            colors: { field: '#4d3733', outer: '#84674c', rim: '#382b24', trim: '#ccad44', accent: '#57432d' },
-        },
-    },
-    {
-        name: 'DeKalb Av',
-        source: commons + 'DeKalb_Avenue_Mosaic_Tile.jpg',
-        design: {
-            background: 'dekalb',
-            style: 'dual', palette: 0, wear: 0.4, text: 'DEKALB AVE.',
-            colors: { field: '#2b3262', outer: '#1f2e53', rim: '#d3b770', trim: '#507e71', accent: '#e2d7bc' },
-        },
-    },
-    {
         name: 'Vernon Blvd – Jackson Av',
         source: commons + 'Vernon_Jackson_Mosaic_Tile.jpg',
         design: {
@@ -303,16 +287,6 @@ export const stations: Station[] = [
         },
     },
     {
-        name: '34 St – Penn Station',
-        source: commons + '34th_Street_Penn_Station_Mosaic_Tile.jpg',
-        design: {
-            background: 'penn',
-            style: 'ind', palette: 3, wear: 0.3,
-            text: '34TH STREET', line2: 'PENN. STATION', layout: 'equal',
-            colors: { field: '#78282c', outer: '#17171a', letter: '#f5edda' },
-        },
-    },
-    {
         name: '50 St – Eighth Av',
         source: commons + '50th_Street_Station_Mosaic_Tile.jpg',
         design: {
@@ -320,26 +294,6 @@ export const stations: Station[] = [
             style: 'ind', palette: 0, wear: 0.2, text: '50TH ST.',
             directions: [{ text: '49', arrow: 'right' }],
             colors: { field: '#40295c', outer: '#121118' },
-        },
-    },
-    {
-        name: 'Steinway St',
-        source: commons + 'IND_Queens_Boulevard_Steinway_Street_Mosaic.jpg',
-        design: {
-            background: 'purple',
-            style: 'ind', palette: 0, wear: 0.25, text: 'STEINWAY ST.',
-            directions: [{ text: 'BROADWAY', arrow: 'left' }],
-            colors: { outer: '#38345d' },
-        },
-    },
-    {
-        name: 'Woodhaven Blvd – Slattery Plaza',
-        source: commons + 'Woodhaven_Blvd_Mosaic_Tile.jpg',
-        design: {
-            background: 'woodhaven',
-            style: 'ind', palette: 1, wear: 0.2,
-            text: 'WOODHAVEN BLVD.', line2: 'SLATTERY PLAZA', layout: 'subtitle',
-            colors: { outer: '#89acc4' },
         },
     },
     {
@@ -361,19 +315,11 @@ export const stations: Station[] = [
             colors: { field: '#874123', outer: '#d99220' },
         },
     },
-    {
-        name: '182–183 Sts',
-        source: commons + 'IND_Concourse_182nd-183rd_Streets_Mosaic_Name_Tablet.jpg',
-        design: {
-            background: 'claret',
-            style: 'ind', palette: 3, wear: 0.25, text: '182ND-183RD ST.',
-            directions: [{ text: '182ND ST', arrow: 'right' }],
-            colors: { outer: '#822533' },
-        },
-    },
     ...openingExamples,
     ...lostExamples,
     ...vintageExamples,
+    ...routes.flatMap(route => route.entries),
+    ...lowerWestFourth,
     {
         name: 'Coney Island (concept)',
         design: {

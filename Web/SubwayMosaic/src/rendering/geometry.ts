@@ -2,8 +2,17 @@ export type Point = [number, number];
 export type Polygon = Point[];
 export type Material =
     | 'wall' | 'outer' | 'rim' | 'trim' | 'accent' | 'field' | 'letter'
-    | 'ink' | 'ivory' | 'orange' | 'gold' | 'ocean' | 'sky' | 'leaf' | 'coral' | 'ochre' | 'umber' | 'porcelain';
-export type PlaceTile = (shape: Polygon, material: Material, elevation?: number) => void;
+    | 'ink' | 'mortar' | 'caption' | 'print' | 'ivory' | 'orange' | 'gold' | 'ocean' | 'sky' | 'leaf' | 'coral' | 'ochre' | 'umber' | 'porcelain';
+
+// Each glass joint spans a fraction of the distance between pieces.
+export type Glass = { pitch: number; joint: number };
+export function glassTile(pitch: number, joint = .088): Glass {
+    return { pitch, joint };
+}
+
+// Printed polygons use local coordinates from 0 to 1 on a four-corner face.
+export type TileFace = { print: Polygon[] } | { glass: Glass } | { cast: true } | { ceramicJoint: number } | { troweled: true };
+export type PlaceTile = (shape: Polygon, material: Material, elevation?: number, face?: TileFace) => void;
 
 export interface Glyph {
     width: number;
@@ -26,4 +35,16 @@ export function random(seed: number): () => number {
         seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
         return seed / 4294967296;
     };
+}
+
+// Both edges of a stroke are drawn independently. The diagonal cuts
+// at the tips and the changing weight around a bend survive at any zoom.
+export function curve(x: number, y: number, a: number, b: number, c: number, d: number, u: number, v: number): Polygon {
+    return Array.from({ length: 17 }, (_, i): Point => {
+        const t = i / 16, s = 1 - t;
+        return [
+            s ** 3 * x + 3 * s * t * (s * a + t * c) + t ** 3 * u,
+            s ** 3 * y + 3 * s * t * (s * b + t * d) + t ** 3 * v,
+        ];
+    });
 }

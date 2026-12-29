@@ -4,7 +4,7 @@ import { requireWebGL, webGLTimeout } from './webgl.ts';
 import { draftExportProof, interactionPreview } from './preview.ts';
 import { editableLink } from '../../src/mosaic/links.ts';
 import { initial } from '../../src/mosaic/design.ts';
-import type { PaintRequest } from '../../src/rendering/paint.worker.ts';
+import type { WorkerRequest } from '../../src/rendering/paint.worker.ts';
 
 async function openExport(page: Page, { hash = '', draft = false } = {}) {
     await page.goto('./' + hash);
@@ -24,8 +24,8 @@ async function downloadFile(page: Page, format: 'PNG' | 'SVG' = 'PNG') {
 function recordPaints(page: Page) {
     return page.workers()[0].evaluateHandle(() => {
         const jobs: { width: number; draft: boolean }[] = [];
-        self.addEventListener('message', ({ data }: MessageEvent<PaintRequest>) => {
-            jobs.push({ width: data.width, draft: !!data.vectorProof });
+        self.addEventListener('message', ({ data }: MessageEvent<WorkerRequest>) => {
+            jobs.push({ width: data.width, draft: data.format === 'proof' });
         });
         return jobs;
     });

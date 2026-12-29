@@ -1,6 +1,22 @@
 ---
-import { initial, styles, tablets, maxLength, motifs, tileColors, arrows } from '../mosaic/design.ts';
+import { finishKeys, overheadLevel, initial, styles, maxLength, motifs, tileColors, arrows } from '../mosaic/design.ts';
 import { backgrounds } from '../mosaic/walls/catalog.ts';
+import { stops, works } from '../archive/index.ts';
+import { stationAlias, stationWords } from '../archive/search.ts';
+
+// Resolve both the older mapped examples and the newer studies at
+// build time. The browser still loads the full archive on demand.
+const stopNames = new Map(stops.map(stop => [stop.gtfs, stop.name]));
+const wallNames = new Map<string, Set<string>>();
+for (const { entry, code } of works) {
+    const { design } = entry;
+    if ('kind' in design || !design.background) continue;
+    const terms = wallNames.get(design.background) ?? new Set<string>();
+    for (const word of stationWords([stopNames.get(code), stationAlias(entry)].join(' '))) terms.add(word);
+    wallNames.set(design.background, terms);
+}
+
+const finishLabels = { gloss: 'Gloss', light: 'Brightness', overhead: 'Overhead light' };
 const tabs = [
     ['design', 'Design', 'M4 6V4h16v2M12 4v16M8 20h8'],
     ['walls', 'Wall', 'M2 3h20v18H2zM2 9h20M2 15h20M12 3v6M7 9v6M17 9v6M12 15v6'],
@@ -32,7 +48,7 @@ const tabs = [
 <section id="design" role="tabpanel" aria-labelledby="design-tab" class="controls">
     <div class="text-controls" id="lettering">
         <div class="caption">
-            <label for="name">Station name</label>
+            <label id="name-label" for="name">Station name</label>
             <span id="length"></span>
         </div>
         <div class="input-wrap">
@@ -41,9 +57,15 @@ const tabs = [
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h2c5 0 7 12 12 12h3m-3-3 3 3-3 3M4 18h2c2 0 3-1 5-3m2-6c2-2 3-3 5-3h3m-3-3 3 3-3 3"/></svg>
             </button>
         </div>
-        <div class="input-wrap" id="second-wrap" hidden>
-            <input id="second" maxlength={maxLength} autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Second line" placeholder="Second line" aria-describedby="validation" />
-            <button id="remove-line" title="Remove second line" aria-label="Remove second line">×</button>
+        <div id="second-wrap" hidden>
+            <div class="caption" id="second-caption" hidden>
+                <label for="second">Right caption</label>
+                <small id="second-length"></small>
+            </div>
+            <div class="input-wrap">
+                <input id="second" maxlength={maxLength} autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Second line" placeholder="Second line" aria-describedby="validation" />
+                <button id="remove-line" title="Remove second line" aria-label="Remove second line">×</button>
+            </div>
         </div>
         <div class="line-options">
             <button id="add-line">+ Add a line</button>
@@ -71,10 +93,7 @@ const tabs = [
             ))}
         </div>
         <label id="tablet-picker" hidden>Frame
-            <select id="tablet">
-                <option value="">Woven border</option>
-                {Object.entries(tablets).map(([key, label]) => <option value={key}>{label}</option>)}
-            </select>
+            <select id="tablet"></select>
         </label>
         <label id="ordinal-picker" hidden>
             <input id="ordinals" type="checkbox" /> Raise street suffixes
@@ -105,11 +124,14 @@ const tabs = [
             <p>Switching walls keeps your lettering and artwork.</p>
             <a id="wall-photo" target="_blank" rel="noreferrer" hidden></a>
         </div>
+        <label id="platform-picker" hidden>
+            <input id="full-platform" type="checkbox" /> Full platform view
+        </label>
         <div id="plaque-tools" hidden>
             <label for="plaque">Plaque lettering</label>
-            <input id="plaque" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false"
+            <input id="plaque" autocomplete="off" autocapitalize="characters" spellcheck="false"
                 aria-describedby="plaque-help" />
-            <span id="plaque-help">Up to four letters or numbers. Clear to restore the station plaque.</span>
+            <span id="plaque-help">Up to <span id="plaque-limit"></span> letters or numbers. Clear to restore the station plaque.</span>
         </div>
         <div class="wall-search">
             <input id="wall-search" type="search" aria-label="Find a wall" placeholder="Find a station wall" autocomplete="off" />
@@ -119,7 +141,7 @@ const tabs = [
             {Object.entries(backgrounds).map(([key, { title }]) => (
                 <label>
                     <input type="radio" name="background" value={key}/>
-                    <span class="sample"><canvas aria-hidden="true" data-wall={key} width="400" height="160"></canvas></span>
+                    <span class="sample"><canvas aria-hidden="true" data-wall={key} data-stations={Array.from(wallNames.get(key) ?? []).join(' ')} width="400" height="160"></canvas></span>
                     <span>{title}</span>
                 </label>
             ))}
@@ -130,12 +152,16 @@ const tabs = [
     <div class="intro">
         <h3>Directional sign</h3>
         <p>Add up to two destinations below the name. Clear both to remove the sign.</p>
+        <label id="exit-picker" hidden>
+            Exit tiles
+            <select id="exit-tiles"></select>
+        </label>
     </div>
     {[0, 1].map(i => (
         <div class="destination">
             <label class="caption" for={'direction-' + i}>Destination {i + 1}</label>
             <div class="input-wrap">
-                <input id={'direction-' + i} maxlength="16" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder={i ? 'e.g. Trains' : 'e.g. Museum'} aria-describedby="validation"/>
+                <input id={'direction-' + i} maxlength={maxLength} autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder={i ? 'e.g. Trains' : 'e.g. Museum'} aria-describedby="validation"/>
                 <select aria-label={'Arrow ' + (i + 1)} id={'arrow-' + i}>
                     {Object.entries(arrows).map(([key, title]) => (
                         <option value={key} selected={key === (i ? 'right' : 'left')}>{title}</option>
@@ -174,12 +200,13 @@ const tabs = [
         </div>
     </fieldset>
     <div class="finish">
-        {['Gloss', 'Lighting'].map((label,i) => (
-            <div>
-                <div class="caption"><label for={i ? 'light':'gloss'}>{label}</label><output for={i ? 'light':'gloss'}>50%</output></div>
-                <input id={i ? 'light':'gloss'} type="range" value="50" min="0" max="100"/>
-            </div>
-        ))}
+        {finishKeys.map(key => {
+            const level = key === 'overhead' ? Math.round(100 * overheadLevel(initial)) : 50;
+            return <div>
+                <div class="caption"><label for={key}>{finishLabels[key]}</label><output for={key}>{level}%</output></div>
+                <input id={key} type="range" value={level} min="0" max="100"/>
+            </div>;
+        })}
         <button id="restore">Restore palette and finish</button>
     </div>
     <div class="paint-tools">
