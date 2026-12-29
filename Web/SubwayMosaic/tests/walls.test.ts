@@ -1021,12 +1021,19 @@ void test('a stenciled wall retains the relief of the tiles under the lettering'
 });
 
 void test('residue on installed glass leaves the painted pieces selectable and the cutout clean', () => {
-    const mosaic = compose(stations.find(s => s.design.background === 'blue')!.design);
+    const mosaic = compose({ ...stations.find(s => s.design.background === 'blue')!.design, wear: 0 });
     const clean = { ...mosaic, tiles: mosaic.tiles.filter(t => typeof t.stencil !== 'object') };
     const view = framing(mosaic, true);
     assert.ok(clean.tiles.length < mosaic.tiles.length);
     assert.deepEqual(render(mosaic, view, 460).ids, render(clean, view, 460).ids);
     assert.equal(svg(mosaic, view, false), svg(clean, view, false));
+    // With no wear the SVG must preserve the deposit's opacity.
+    // Multiplying by a pale deposit would leave black lettering black.
+    const installed = svg(mosaic, view, true);
+    const mark = mosaic.tiles.find(tile => typeof tile.stencil === 'object')!.stencil;
+    assert.ok(typeof mark === 'object');
+    assert.ok(installed.includes(`fill-opacity="${mark.deposit}"`));
+    assert.doesNotMatch(installed, /mix-blend-mode:multiply/);
 });
 
 void test('the Concourse exit stays in two complete courses when the main lettering wraps', () => {
