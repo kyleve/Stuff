@@ -298,6 +298,7 @@ renderings('Early IRT glass', {
     wallGreen: 'mosaic/Wall St',
     wallStockade: { id: 'mosaic/Wall St · Stockade', fullPlatform: true },
     circleGlass: 'mosaic/Columbus Circle',
+    circlePier: { id: 'mosaic/Columbus Circle · Number pier', fullPlatform: true },
     circleBeam: { id: 'mosaic/Columbus Circle', fullPlatform: true },
 });
 

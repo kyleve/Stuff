@@ -54,7 +54,7 @@ const canal: Design = {
 };
 
 const columbus: Design = {
-    background: 'columbus', tablet: 'columbusVine',
+    background: 'circleBeam', tablet: 'columbusVine',
     style: 'irt', palette: 0, wear: .18, text: 'COLUMBUS CIRCLE', grout: '#625345',
     colors: { field: '#143015', outer: '#716f63', rim: '#f7e5c8', trim: '#424736', accent: '#d59965', letter: '#f9efd6' },
 };
@@ -109,6 +109,10 @@ export const stations: Station[] = [
     },
     study('125', 'Columbus Circle', ['1f', '2026-11-18_10_57_06_The_tile_sign_next_to_the_platform_of_the_59th_Street_-_Columbus_Circle_stop_on_the_IRT_Broadway_-_Seventh_Avenue_Line_in_Manhattan,_New_York_City,_New_York.jpg'], columbus,
         'Two four-petal rosettes flank the vine. Full platform view shows the beam that shades the green glass.'),
+    study('125', 'Columbus Circle · Number pier', ['ab', 'Columbus_Circle_IRT_004.JPG'], {
+        ...columbus, background: 'columbus', wear: .13, grout: '#857f73',
+        colors: { field: '#10210b', outer: '#7a7868', trim: '#494b3c', rim: '#d7c7aa', accent: '#b59255', letter: '#d6cdba' },
+    }, 'A white 59 projects from the olive cornice. Change Plaque lettering to give the yellow brick pier your own number.'),
     study('125', 'Columbus Circle · Vine cornice', ['13', 'Columbus_Circle_Mosaic_Tile.jpg'], {
         ...columbus, background: 'caravels',
     }, 'The green glass interrupts a continuous band. The carved cornice above it has urns and coiling vines.'),

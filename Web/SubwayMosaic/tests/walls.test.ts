@@ -521,7 +521,7 @@ void test('a one-row HIGH caption leaves both neighboring signs above the High S
 void test('extending the wall leaves the shaded edges of arches and steelwork in place', () => {
     // A long beam crosses the whole picture. Cutting its ends at
     // the crop moves the highlights even in the middle of the wall.
-    const walls = ['overlookArch', 'fiftyJunction', 'fiftyTrack', 'columbus', 'grandStep', 'sheridan'] as const;
+    const walls = ['overlookArch', 'fiftyJunction', 'fiftyTrack', 'circleBeam', 'grandStep', 'sheridan'] as const;
     for (const background of walls) {
         const { design: preset } = stations.find(s => s.design.background === background)!;
         const design = hasFullPlatform(background) ? { ...preset, fullPlatform: true as const } : preset;

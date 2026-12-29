@@ -197,7 +197,7 @@ export const collections: Collection[] = [
     },
     {
         name: 'Columbus Circle',
-        note: 'Manhattan · Compare the single-line mosaic, two rows of raised ceramic letters and modern entrance sign.',
+        note: 'Manhattan · Follow the glass lettering from the green 59 plaque to the ship reliefs. Compare the cast tablet and modern entrance sign.',
         includes: item => item.name.includes('Columbus Circle'),
     },
     {

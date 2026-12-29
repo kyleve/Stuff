@@ -622,6 +622,8 @@ Each photo-based mosaic starts on its station wall. For **South Ferry (loop)** t
 
 In **Collections → Columbus Circle**, compare the green mosaic under a beam with the [same lettering below a carved cornice](https://commons.wikimedia.org/wiki/File:Columbus_Circle_Mosaic_Tile.jpg). The latter runs into a horizontal band between ship plaques. Look for the [rope, flowers and fruit garland](https://www.nycsubway.org/perl/show?7871) around each ship.
 
+**Columbus Circle · Number pier** keeps the [white 59 over yellow brick](https://commons.wikimedia.org/wiki/File:Columbus_Circle_IRT_004.JPG) editable under **Wall → Plaque lettering**. The [straight view](https://commons.wikimedia.org/wiki/File:Columbus_Circle_IRT_003.JPG) shows half a course between the glass and the green molding and six courses above the marble.
+
 The [two-line ceramic tablet](https://forgotten-ny.com/wp-content/gallery/original-28-2-columbus-tablets/columbusterracotta.jpg) has semicircular fans and larger slabs. Its green glaze follows the [restoration photographs](https://bostonvalley.com/custom-glaze-59th-street-columbus-circle-station-nyc-looking-great/). Turn on **Full platform view** for a reconstruction of the setting in the [early station drawing](https://images.cf.nycsubway.org/images/articles/subwaystations-2.jpg).
 
 **137 St · Broadway** pairs the earlier shield with the later [City College relief](https://commons.wikimedia.org/wiki/File:137th_Street_City_College_Mosaic_Tile.jpg).

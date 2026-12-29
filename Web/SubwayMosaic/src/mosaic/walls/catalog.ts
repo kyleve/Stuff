@@ -189,6 +189,21 @@ export const backgrounds = {
         },
     },
     columbus: {
+        title: 'Columbus Circle · Number pier', badge: '59', photo: commons + 'Columbus_Circle_IRT_004.JPG',
+        glaze: '#ecebeb', surface: 'satin', base: { kind: 'platform', frame: 'caption' },
+        reflection: {
+            target: 'platform', tint: [.95, .97, 1], nearTubeSeparation: .18,
+            main: { course: 3.62, power: 1.1, slope: -.017, span: { center: -.08, radius: 16.1 } },
+            second: { course: 4.09, power: .684, slope: -.012, span: { center: -2.98, radius: 14.4 } },
+        },
+        illumination: {
+            ambient: .315,
+            key: { x: -6.19, y: 1.8, spreadX: 12.41, spreadY: 6.3, color: [.257, .257, .272] },
+            fill: { x: 6.87, y: 2.67, spreadX: 9.34, spreadY: 6.2, color: [.249, .244, .251] },
+            bounce: { x: -1.21, y: 9.42, spreadX: 14.51, spreadY: 7.49, color: [.236, .23, .215] },
+        },
+    },
+    circleBeam: {
         title: 'Columbus Circle', glaze: '#fff5eb', surface: 'satin', base: { kind: 'platform', frame: 'caption' },
         photo: commons + '2026-11-18_10_57_06_The_tile_sign_next_to_the_platform_of_the_59th_Street_-_Columbus_Circle_stop_on_the_IRT_Broadway_-_Seventh_Avenue_Line_in_Manhattan,_New_York_City,_New_York.jpg',
         reflection: {

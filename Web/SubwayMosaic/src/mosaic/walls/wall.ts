@@ -10,6 +10,7 @@ import { wallStreet } from './wall-street.ts';
 import { columbiaWall } from './columbia.ts';
 import { gruebyWall } from './grueby.ts';
 import { columbusWall } from './columbus.ts';
+import { circlePier } from './circle-pier.ts';
 import { canalWall } from './canal.ts';
 import { pierWall } from './bushwick.ts';
 import { dualArea, dualWall } from './dual.ts';
@@ -107,7 +108,8 @@ export function stationWall(design: Design, subject: WallSubject): Wall {
         case 'spring1904': return springStreet(subject);
         case 'springExit': return springExit(subject);
         case 'columbia': case 'columbiaExit': return columbiaWall(id, subject);
-        case 'columbus': return columbusWall(subject);
+        case 'columbus': return circlePier(subject);
+        case 'circleBeam': return columbusWall(subject);
         case 'sheridan': return sheridanWall(subject);
         case 'canal': case 'canalBridge': return canalWall(id, subject);
         case 'prince': case 'cypress':
