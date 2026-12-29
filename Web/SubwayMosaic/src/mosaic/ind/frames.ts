@@ -33,7 +33,7 @@ export type Frame = {
     title: string;
     finish?: 'polished' | 'fine' | 'uniform' | 'convex';
     fieldFinish?: 'matte' | 'smooth';
-    rimFinish?: 'satin';
+    rimFinish?: 'satin' | 'cushioned';
     captionColors?: { field: string; ink: string };
     captionFace?: 'eighth' | 'chelsea' | 'museum' | 'penn' | 'crosstown' | 'street' | 'canal' | 'chambers' | 'hudson' | 'nassau' | 'fulton' | 'highStreet' | 'jay' | 'jayRebuilt';
     exit?: 'double' | 'spaced' | 'smallC' | 'glass' | 'long' | 'low';
@@ -84,7 +84,7 @@ const lower = { ...polished, form: 'lower', face: 'eighth', spacing: 'lower' } a
 const frames = {
     indName: { ...standard, title: 'Name tablet' },
     indQueens: {
-        ...queens, title: 'Queens Boulevard', face: 'queens', exitPlacement: 'rightOnTie',
+        ...queens, title: 'Queens Boulevard', face: 'queens', rimFinish: 'cushioned', exitPlacement: 'rightOnTie',
         grid: { ...standard.grid, alignment: 'left' },
     },
     indSteinway: {

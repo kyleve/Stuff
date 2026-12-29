@@ -202,8 +202,9 @@ function placer(
         // A single coat of paint spans many piers. Its texture comes
         // from the plaster beneath, without tile-by-tile tint changes.
         const satinRim = satin && material === 'outer';
+        const cushioned = frame?.rimFinish === 'cushioned' && material === 'outer';
         const tint = ink || material === 'mortar' || plastered(wall?.surface) ? 0 : satinRim || wall?.surface === 'satin' ? .16 :
-            wall?.surface === 'streaked' ? .31 : material === 'field' ? fieldTint : material === 'caption' ? captionTint :
+            wall?.surface === 'streaked' ? .31 : cushioned ? .44 : material === 'field' ? fieldTint : material === 'caption' ? captionTint :
             material === 'letter' || material === 'wall' || material === 'porcelain' ? .52 : 1;
         const shade = (dice() + dice() - 1) * 19 * tint;
         const hue = (dice() - 0.5) * 13 * tint;
@@ -222,6 +223,14 @@ function placer(
         if (satinRim) {
             tile.gloss = .33 + .42 * tile.gloss;
             tile.tiltY *= .6;
+        }
+        // On the border at 46 St, light catches a rolled edge even
+        // where the glaze at the center of the square is in shadow.
+        // https://commons.wikimedia.org/wiki/File:IND_Queens_Boulevard_46th_Street_Mosaic.jpg
+        if (cushioned) {
+            tile.ceramicJoint = .164 + .065 * tile.tiltX;
+            tile.gloss = .27 + .52 * tile.gloss;
+            tile.tiltY *= .72;
         }
         // The navy glass at Spring Street catches a pair of tubes
         // continuously across several pieces. The white strokes reflect

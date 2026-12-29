@@ -258,14 +258,15 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
         const polishedWood = tile.wallSurface === 'varnishedWood';
         const clay = faience(tile);
         const continuous = seamless(tile);
-        const bevelWidth = clay ? .78 : cast ? 0.25 : large ? 0.125 : fine ? .045 : 0.065;
+        const cushioned = profile?.rimFinish === 'cushioned' && tile.material === 'outer';
+        const bevelWidth = clay ? .78 : cast ? 0.25 : cushioned ? .26 : large ? 0.125 : fine ? .045 : 0.065;
         const span = cast ? 24 : large ? 6 : unit;
         const dy = (y - tile.y) / (cast ? 16 : large ? 4 : unit);
         const v = cast || smalti ? clamp(dy + .5) - .5 : dy;
         // Anchor the bed to the piece, even when a different
         // wallpaper crop adds tiles before it.
         const bed = noise(tile.x * 3.1, tile.y * 3.1);
-        const lipWidth = (large ? .16 : fine ? .043 : glass ? .058 : .095) * (1 + .65 * bed);
+        const lipWidth = (cushioned ? .28 : large ? .16 : fine ? .043 : glass ? .058 : .095) * (1 + .65 * bed);
         // The white squares at the back of a track recess keep their
         // ceramic bevel even below the wall plane.
         const level = (cast ? 158 : wall || flush ? 159 : 206) + 44 * tile.elevation + (cast ? 12 : 44) * bed;
@@ -480,7 +481,12 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
                 bevel *= .25;
                 face *= .56;
             } else if (fine) bevel *= .54;
-            if (satin) {
+            if (cushioned) {
+                // A pale lip rolls into the darker face. Round the
+                // reflection across it instead of a sharp white trim.
+                face += 17 * edge + 7 * cloud;
+                bevel *= .42;
+            } else if (satin) {
                 if (rolled) glaze = 0;
                 // The newer satin squares sit almost flush with their
                 // pale joints and have little color variation across a face.

@@ -129,37 +129,40 @@ export const queensWalls = {
         },
     }),
     fortySixExit: band('46 St · 48 St exit', 'IND_Queens_Boulevard_46th_Street_Mosaic.jpg', '#322c4a', 0, {
-        glaze: '#eae3db', edge: '#100f15', tubeHeight: 4.5,
+        glaze: '#eae3db', edge: '#100f15', above: 5.14, tubeHeight: 4.79,
+        aboveBand: { bond: 'running', gap: 1 },
         reflection: {
             target: 'platform', nearTubeSeparation: .303, tint: [.94, 1.02, 1.22],
-            main: { course: 1.47, power: 2.88, slope: -.009 },
-            second: { course: .68, power: 1.99, span: { center: .6, radius: 10 } },
+            main: { course: 1.42, power: 2.58, heightScale: 1.03, slope: -.014 },
+            second: { course: .59, power: 1.98, heightScale: .95, span: { center: .6, radius: 10.98 } },
         },
         illumination: {
             ambient: .54,
-            key: { x: -1.6, y: -1.1, spreadX: 12, spreadY: 4, color: [.379, .366, .414] },
+            key: { x: -1.6, y: -1.1, spreadX: 12, spreadY: 4, color: [.357, .327, .342] },
             fill: { x: 4, y: 5.5, spreadX: 20, spreadY: 3.1, color: [.45, .43, .412] },
         },
     }),
     fortySixPaired: band('46 St · Paired tubes', 'https://www.nycsubway.org/perl/show?130052', '#37313c', 0, {
         glaze: '#e6dcd1', edge: '#131214', tubeHeight: 4.25, sides: 3, below: 1,
+        aboveBand: { bond: 'running', gap: 1 }, above: 5.82,
         reflection: {
             target: 'platform', nearTubeSeparation: .225, tint: [1.02, 1, .97],
-            main: { course: 2.36, power: 2.87, slope: -.006 },
+            main: { course: 2.36, power: 2.39, slope: -.006 },
             second: { course: 3.67, power: .5, span: { center: -.5, radius: 7.6 } },
         },
         illumination: {
             ambient: .45,
-            key: { x: -1.2, y: 2.22, spreadX: 10.36, spreadY: 4.76, color: [.271, .274, .321] },
+            key: { x: -1.2, y: 2.22, spreadX: 10.36, spreadY: 4.76, color: [.306, .311, .35] },
             fill: { x: 1.16, y: 5.49, spreadX: 9.7, spreadY: 4.89, color: [.279, .295, .275] },
         },
     }),
     fortySixRight: band('46 St · 46 St exit', '46th_Street_Station_Mosaic_Tile.jpg', '#453b53', 0, {
         glaze: '#ebe1d2', edge: '#181519', tubeHeight: 4.5,
+        aboveBand: { bond: 'running', gap: 1 },
         reflection: {
             target: 'platform', nearTubeSeparation: .265, tint: [1.01, .99, 1.04],
-            main: { course: 1.37, power: 2.78, slope: -.024 },
-            second: { course: 1.91, power: 1.86, span: { center: 3.7, radius: 5.5 } },
+            main: { course: 1.38, power: 2.32, slope: -.024 },
+            second: { course: 1.91, power: 1.56, span: { center: 3.7, radius: 5.5 } },
         },
         illumination: {
             ambient: .595,
@@ -169,10 +172,11 @@ export const queensWalls = {
     }),
     fortySixHigh: band('46 St · Upper reflection', '46th_Street_Station_Mosaic_Tile_003.jpg', '#4a4958', 0, {
         glaze: '#e5dfd6', edge: '#131218', tubeHeight: 4.2, sides: { left: 1, right: 4 }, below: 1,
+        aboveBand: { bond: 'running', gap: 1 },
         reflection: {
             target: 'platform', nearTubeSeparation: .255, tint: [.96, 1, 1.05],
-            main: { course: .41, power: 3.48, slope: -.006, span: { center: -3.58, radius: 6.22 } },
-            second: { course: -.04, power: 1.97, span: { center: -.96, radius: 5.1, separation: 12.3 } },
+            main: { course: .31, power: 2.02, heightScale: 1.3, slope: -.006, span: { center: -4.22, radius: 7.41 } },
+            second: { course: -.14, power: 2.4, heightScale: 1.32, span: { center: -.06, radius: 5.62, separation: 11.63 } },
         },
         illumination: {
             ambient: .52,
@@ -180,8 +184,25 @@ export const queensWalls = {
             fill: { x: 4.91, y: 9.43, spreadX: 10.2, spreadY: 6, color: [.267, .273, .26] },
         },
     }),
+    fortySixName: band('46 St · Name tablet', '46th_Street_Station_Mosaic_Tile_001.jpg', '#433b4d', 0, {
+        glaze: '#f1e6d2', edge: '#101116', tubeHeight: 6.48, sides: 3, above: 6.77, below: 1.72,
+        aboveBand: { bond: 'running', gap: 1 },
+        vault: { height: 6.67, span: 14, offset: 2.47, finish: 'cream', rib: 'flush' },
+        reflection: {
+            target: 'platform', nearTubeSeparation: .29, tint: [1, .97, 1.09],
+            main: { course: 2.28, power: 2.38, slope: -.012, heightScale: .93 },
+            second: { course: 1.95, power: .62, span: { center: -.75, radius: 8.76 } },
+        },
+        illumination: {
+            ambient: .46,
+            key: { x: -5.26, y: 2.86, spreadX: 9.85, spreadY: 5.33, color: [.39, .4, .333] },
+            fill: { x: 7.65, y: 2.86, spreadX: 9.94, spreadY: 4.64, color: [.35, .352, .331] },
+        },
+    }),
     fortySixEarly: band('46 St · 2003', 'https://www.nycsubway.org/perl/show?27769', '#504964', 0, {
-        glaze: '#e3deda', edge: '#211c1c', tubeHeight: 4.1, sides: 6, below: 2,
+        glaze: '#e3deda', edge: '#211c1c', tubeHeight: 7.26, sides: 6, above: 7.18, below: 4,
+        aboveBand: { bond: 'running', gap: 1 },
+        vault: { height: 6.22, span: 13.85, offset: -.52, finish: 'whitewash', rib: 'flush' },
         reflection: {
             target: 'platform', tint: [1, 1.07, 1.36],
             spot: { center: -.68, course: 4.55, spreadX: 1.42, spreadY: 1.8, power: 2.64 },
@@ -195,6 +216,7 @@ export const queensWalls = {
     fortySixBench: band('46 St · Bench', '46th_St_IND_td_(2022-10-03)_07.jpg', '#393853', 0, {
         glaze: '#e8e4d7', edge: '#121214', tubeHeight: 4.35,
         sides: { left: 10, right: 16 }, step: { after: 10, direction: 'down', stagger: 3 },
+        aboveBand: { bond: 'running', gap: 1 },
         vault: { height: 5.43, span: 14, offset: -2, finish: 'concrete', rib: 'flush' },
         repeat: { nameAfter: 10, spacing: 14, pipe: 'iron' },
         base: {
@@ -204,7 +226,7 @@ export const queensWalls = {
         },
         reflection: {
             target: 'platform', nearTubeSeparation: .265, tint: [.99, 1.04, 1.14],
-            main: { course: 2.89, power: 3.64, slope: .012 },
+            main: { course: 2.89, power: 2.95, slope: .012 },
             second: { course: 4.66, power: .63, span: { center: 1, radius: 9.6 } },
         },
         illumination: {
@@ -216,6 +238,7 @@ export const queensWalls = {
     fortySixOpen: band('46 St · Bench in 2007', '46th_Street_Station_by_David_Shankbone.jpg', '#3e3647', 0, {
         glaze: '#e5e2cc', edge: '#131318', tubeHeight: 4.9,
         sides: { left: 9, right: 17 }, step: { after: 10, direction: 'down', stagger: 3 },
+        aboveBand: { bond: 'running', gap: 1 },
         vault: { height: 5.43, span: 14, offset: -2, finish: 'concrete', rib: 'flush' },
         repeat: { nameAfter: 10, spacing: 14, pipe: 'ivory' },
         base: {

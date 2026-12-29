@@ -13,6 +13,7 @@ import { canalPartition } from './canal-partition.ts';
 import { captionBays } from './caption-bays.ts';
 import { springGate } from './spring-gate.ts';
 import { springConduit, springNeighbor, springPoster, vandamRepairs } from './spring-street.ts';
+import { fortySixth } from './forty-sixth.ts';
 import { broadwayExits, newtownPatch, newtownTraces, steppedBand } from './newtown.ts';
 import { steinwayExit } from './steinway.ts';
 import { directory } from './directory.ts';
@@ -139,6 +140,7 @@ function drawWall(id: IndWall, context: WallContext, top: number, horizon?: numb
     if (id === 'inwoodBand') trackOpening(context, false);
     if (id === 'circle59' || id === 'orchid42') trackOpening(context, true);
     if (id === 'elmhurstHospital') hospital(context);
+    fortySixth[id]?.(context);
     if (id === 'grand54') newtownTraces(context);
     if (id === 'grandBench' || id === 'grandBroadway') broadwayExits(context, id);
     if (id === 'grandStep') steppedBand(context);
