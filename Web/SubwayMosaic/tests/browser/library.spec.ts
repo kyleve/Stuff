@@ -1,5 +1,5 @@
 import { AxeBuilder } from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { catalog } from '../../src/editor/catalog.ts';
 import { interactionPreview } from './preview.ts';
 
@@ -163,6 +163,23 @@ test('the last chosen design stays in view after the gallery changes column coun
     await expect(card).toBeInViewport();
 });
 
+// The selected dot has a yellow ring. Its top edge must be tappable
+// even when a fitted result is close to the floating map controls.
+function selectionOnMap(page: Page) {
+    return page.locator('#archive-map canvas').evaluate((canvas: HTMLCanvasElement) => {
+        const { width, height } = canvas;
+        const box = canvas.getBoundingClientRect();
+        const pixels = canvas.getContext('2d')!.getImageData(0, 0, width, height).data;
+        for (let i = 0; i < pixels.length; i += 4) {
+            if (pixels[i] !== 252 || pixels[i + 1] !== 204 || pixels[i + 2] !== 10) continue;
+            const target = document.elementFromPoint(box.x + (i / 4 % width) * box.width / width,
+                box.y + Math.floor(i / 4 / width) * box.height / height);
+            return target === canvas ? 'tappable' : 'covered';
+        }
+        return 'absent';
+    });
+}
+
 test('browse the subway by line and date, inspect a source on demand and edit a tablet', async ({ page }) => {
     let photos = 0;
     await page.route('https://**/*', route => {
@@ -179,20 +196,7 @@ test('browse the subway by line and date, inspect a source on demand and edit a 
     await page.selectOption('#archive-borough', 'Queens');
     await page.locator('#archive-filters').click();
     await page.locator('#archive-map').getByRole('button', { name: 'Fit stations' }).click();
-    const map = page.locator('#archive-map canvas');
-    // The selected dot has a yellow ring. Its top edge must be
-    // clickable even when the fitted markers crowd the zoom controls.
-    await expect.poll(() => map.evaluate((canvas: HTMLCanvasElement) => {
-        const { width, height } = canvas;
-        const box = canvas.getBoundingClientRect();
-        const pixels = canvas.getContext('2d')!.getImageData(0, 0, width, height).data;
-        for (let i = 0; i < pixels.length; i += 4) {
-            if (pixels[i] !== 252 || pixels[i + 1] !== 204 || pixels[i + 2] !== 10) continue;
-            return document.elementFromPoint(box.x + (i / 4 % width) * box.width / width,
-                box.y + Math.floor(i / 4 / width) * box.height / height) === canvas;
-        }
-        return false;
-    })).toBe(true);
+    await expect.poll(() => selectionOnMap(page)).toBe('tappable');
     await page.locator('#archive-filters').click();
     await page.selectOption('#archive-borough', '');
     await page.locator('#archive-routes').getByRole('radio', { name: 'Route 1', exact: true }).check();
@@ -425,14 +429,19 @@ test('subway history follows a former branch in either layout and restores today
     await year.press('ArrowRight');
     await expect(year).toHaveAttribute('aria-valuetext', /Dec 1904/);
     await year.fill(String(1939 - 1904 + 1));
+    await page.fill('#station-query', 'Pelham');
+    await expect(page.locator('#archive-name')).toHaveText('Pelham Bay Park');
+    await expect.poll(() => selectionOnMap(page)).toBe('tappable');
     await page.fill('#station-query', 'Worlds Fair');
     await expect(rows).toHaveCount(1);
     await expect(page.locator('#archive-name')).toHaveText('World’s Fair');
     await page.getByRole('button', { name: 'Geographic' }).click();
     await year.press('ArrowRight');
     await expect(rows).toHaveCount(0);
+    await expect.poll(() => selectionOnMap(page)).toBe('absent');
     await page.click('#history-previous');
     await expect(page.locator('#archive-name')).toHaveText('World’s Fair');
+    await expect.poll(() => selectionOnMap(page)).toBe('tappable');
     await page.click('#archive-nearby');
     await year.press('ArrowRight');
     await expect(page.locator('#archive-name')).not.toHaveText('World’s Fair');
@@ -456,6 +465,7 @@ test('subway history follows a former branch in either layout and restores today
 });
 
 test('dragging by a door keeps the date under the car and leaving the map pauses playback', async ({ page }) => {
+    await page.clock.install();
     await page.goto('./');
     await page.click('#library-button');
     await page.click('#archive-toggle');
@@ -482,11 +492,15 @@ test('dragging by a door keeps the date under the car and leaving the map pauses
     await expect(year).toHaveAttribute('aria-valuetext', /^1940,/);
     const play = page.getByRole('button', { name: 'Play subway history' });
     await play.click();
+    await page.clock.fastForward(1000);
     await expect(year).not.toHaveAttribute('aria-valuetext', /^1940,/);
     await page.click('#designs-toggle');
+    await expect(page.locator('#history-play')).toHaveAttribute('aria-label', 'Play subway history');
+    const paused = await page.locator('#history-range').inputValue();
+    await page.clock.fastForward(1000);
     await page.click('#archive-toggle');
     await expect(play).toBeVisible();
-    await expect(year).not.toHaveAttribute('aria-valuetext', /^1940,/);
+    await expect(year).toHaveValue(paused);
     await year.press('Home');
     await expect(page.locator('#archive-list button')).toHaveCount(28);
 });

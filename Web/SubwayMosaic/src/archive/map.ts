@@ -77,7 +77,7 @@ export function stationMap(select: (station: SubwayStation) => void, present: Ne
         fitting = undefined;
         if (!width || !height) return;
         const target = scope === 'city' || !visible.length || visible.length === dots.length
-            ? city : fitViews(visible, width, height, selected);
+            ? city : fitViews(visible, width, height, selected, corner);
         if (animate && change) fitting = refit(fitted, target);
         else {
             fitted = target;
@@ -285,7 +285,11 @@ export function stationMap(select: (station: SubwayStation) => void, present: Ne
         const action = nearby.getBoundingClientRect();
         const area = canvas.getBoundingClientRect();
         corner = action.width && action.top < area.bottom ? area.right - action.left + 6 : 60;
-        if (!entries.some(entry => entry.target === canvas)) return refresh();
+        if (!entries.some(entry => entry.target === canvas)) {
+            if (framing === 'results' && visible.length) fit('results', !!fitting);
+            else refresh();
+            return;
+        }
         width = canvas.clientWidth;
         height = canvas.clientHeight;
         const ratio = Math.min(window.devicePixelRatio, 3);
