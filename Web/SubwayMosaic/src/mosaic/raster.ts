@@ -120,7 +120,7 @@ export function rasterize(mosaic: Mosaic, view: PixelGrid, wall: boolean) {
     return { field, pixels, d, stencil, shadow };
 }
 
-interface PieceMap {
+export interface PieceMap {
     ids: Uint32Array<ArrayBuffer>;
     stride: number;
     first: number;

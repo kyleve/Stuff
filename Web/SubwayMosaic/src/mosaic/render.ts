@@ -55,7 +55,8 @@ export function render(
     mosaic: Mosaic, view: View, width: number, wallVisible = true,
     height = Math.round(view.height * width / view.width),
 ) {
-    return renderSurface(mosaic, pixelGrid(view, width, height), wallVisible ? wallInfo(mosaic.design) : null);
+    const { field, ...image } = renderSurface(mosaic, pixelGrid(view, width, height), wallVisible ? wallInfo(mosaic.design) : null);
+    return { ...image, ids: packIDs(field, width, height) };
 }
 
 export function renderSurface(mosaic: Mosaic, view: PixelGrid, wall: WallInfo | null) {
@@ -64,7 +65,8 @@ export function renderSurface(mosaic: Mosaic, view: PixelGrid, wall: WallInfo | 
 }
 
 export function renderProof(mosaic: Mosaic, view: PixelGrid, wallVisible: boolean) {
-    return paintTiles(mosaic, view, wallVisible ? wallInfo(mosaic.design) : null, undefined);
+    const { field, ...image } = paintTiles(mosaic, view, wallVisible ? wallInfo(mosaic.design) : null, undefined);
+    return { ...image, ids: packIDs(field, image.width, image.height) };
 }
 
 function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, relief: TileRelief | undefined) {
@@ -191,9 +193,8 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
             }
         }
     }
-    const ids = packIDs(field, width, height);
-    if (realistic && paintPeriod && wallVisible) softenDistance(mosaic, ids, pixels, width, height, pitch);
-    return { pixels, width, height, ids };
+    if (realistic && paintPeriod && wallVisible) softenDistance(mosaic, field, pixels, width, height, pitch);
+    return { pixels, width, height, field };
 
     // Keep the fine grain on the wall when a crop adds rows above
     // it. Rotate the noise about 22° off the courses and restore

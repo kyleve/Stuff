@@ -492,9 +492,14 @@ void test('distant colors soften within each gap between posts, in either direct
     for (const width of [1, ids.length]) {
         const pixels = new Uint8ClampedArray([0, 80, 10, 220, 200, 70, 160].flatMap(v => [v, v, v, 255]));
         const expected = new Uint8ClampedArray([40, 40, 10, 210, 210, 70, 160].flatMap(v => [v, v, v, 255]));
-        softenDistance(scene, ids, pixels, width, ids.length / width, 6);
+        const height = ids.length / width;
+        const stride = width + 2, first = stride + 1;
+        const padded = new Uint32Array(stride * (height + 2)).fill(post);
+        for (let y = 0; y < height; y++) padded.set(ids.subarray(y * width, (y + 1) * width), first + y * stride);
+        const original = padded.slice();
+        softenDistance(scene, { ids: padded, first, stride }, pixels, width, height, 6);
         assert.deepEqual(pixels, expected);
-        assert.deepEqual(ids, Uint32Array.of(far, far, post, far, far, letter, far));
+        assert.deepEqual(padded, original);
     }
 });
 

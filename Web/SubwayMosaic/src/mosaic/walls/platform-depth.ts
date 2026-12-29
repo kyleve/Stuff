@@ -1,7 +1,7 @@
 import type { LightPool, Overhang, PlatformLight, WallLighting } from './geometry.ts';
 import { mosaicLook, type Design } from '../design.ts';
 import type { Mosaic, Origin } from '../layout.ts';
-import type { PixelGrid } from '../raster.ts';
+import type { PieceMap, PixelGrid } from '../raster.ts';
 import { wallInfo, type WallInfo } from './catalog.ts';
 
 export function reflectsTube(design: Design) {
@@ -267,7 +267,7 @@ export function blurRadius({ blur }: WallInfo, pitch: number) {
 // run of distant pixels so lettering never bleeds onto the car behind it.
 // The picking map, foreground cuts and transparency remain untouched.
 export function softenDistance(
-    mosaic: Mosaic, ids: Uint32Array, pixels: Uint8ClampedArray, width: number, height: number, pitch: number,
+    mosaic: Mosaic, field: PieceMap, pixels: Uint8ClampedArray, width: number, height: number, pitch: number,
 ) {
     const wall = wallInfo(mosaic.design);
     const radius = blurRadius(wall, pitch);
@@ -275,15 +275,17 @@ export function softenDistance(
     const { below } = wall.blur;
     const far = mosaic.tiles.map(tile => tile.material === 'wall' && tile.elevation < below);
     const sums = new Uint32Array((Math.max(width, height) + 1) * 3);
-    function line(start: number, count: number, step: number) {
+    // The camera colors are tightly packed. IDs still have the padding
+    // that the distance field needs on both sides of each row.
+    function line(start: number, count: number, step: number, startID: number, idStep: number) {
         let i = 0;
         while (i < count) {
-            if (!far[ids[start + i * step]]) {
+            if (!far[field.ids[startID + i * idStep]]) {
                 i++;
                 continue;
             }
             const first = i;
-            while (i < count && far[ids[start + i * step]]) {
+            while (i < count && far[field.ids[startID + i * idStep]]) {
                 const at = (i - first) * 3, pixel = (start + i * step) * 4;
                 sums[at + 3] = sums[at] + pixels[pixel];
                 sums[at + 4] = sums[at + 1] + pixels[pixel + 1];
@@ -298,6 +300,6 @@ export function softenDistance(
             }
         }
     }
-    for (let y = 0; y < height; y++) line(y * width, width, 1);
-    for (let x = 0; x < width; x++) line(x, height, width);
+    for (let y = 0; y < height; y++) line(y * width, width, 1, field.first + y * field.stride, 1);
+    for (let x = 0; x < width; x++) line(x, height, width, field.first + x, field.stride);
 }

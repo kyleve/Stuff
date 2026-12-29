@@ -71,14 +71,15 @@ export function renderForCamera(mosaic: Mosaic, view: PixelGrid, wallVisible: bo
             x: view.x + (col.offset - margin) / pitch, y: view.y + (row.offset - margin) / pitch,
             columns: col.length + 2 * margin, rows: row.length + 2 * margin, pitch,
         };
-        const { ids: tiles, ...maps } = renderSurface(mosaic, grid, wall);
+        const { field, ...maps } = renderSurface(mosaic, grid, wall);
         const target = { x: col.offset, y: row.offset, width: col.length, height: row.length };
-        // The paintbrush reads the visible pixels, never the margins
-        // on the GPU. Downloads need no picking buffer.
+        // Copy visible IDs straight from the padded raster. Packing it
+        // first would copy the visible pixels twice and move margins
+        // the camera discards. A download needs no copy at all.
         if (ids) {
             for (let y = 0; y < target.height; y++) {
-                const start = (y + margin) * grid.columns + margin;
-                ids.set(tiles.subarray(start, start + target.width), (target.y + y) * width + target.x);
+                const start = field.first + (y + margin) * field.stride + margin;
+                ids.set(field.ids.subarray(start, start + target.width), (target.y + y) * width + target.x);
             }
         }
         return { ...maps, target, margin };
