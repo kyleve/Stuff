@@ -16,7 +16,8 @@ export function toScreen(point: Point, frame: View & { width: number; height: nu
 
 export const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(n, high));
 
-export const coveredByControl = (p: Point, width: number) => p.x < 64 && p.y < 193 || p.x > width - 64 && p.y < 64;
+export const coveredByControl = (p: Point, width: number, corner = 60) =>
+    p.x < 64 && p.y < 193 || p.x > width - corner - 4 && p.y < 64;
 
 function framing(points: Platform[], layout: Layout, width: number, height: number, selected?: Platform): View {
     const xs = points.map(p => p[layout].x), ys = points.map(p => p[layout].y);

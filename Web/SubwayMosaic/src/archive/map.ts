@@ -1,3 +1,4 @@
+import { byId } from '../rendering/painting.ts';
 import type { SubwayStation } from './inventory.ts';
 import type { Point } from './diagram.ts';
 import { positionAt, type Position } from './landscape.ts';
@@ -9,8 +10,10 @@ import { transition } from './history/transition.ts';
 
 export type MapAction = 'fit' | 'reveal' | 'center' | 'keep' | 'date';
 
-export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (station: SubwayStation) => void,
-    present: Network, camera?: Camera) {
+export function stationMap(select: (station: SubwayStation) => void, present: Network, camera?: Camera) {
+    const root = byId('archive-map');
+    const switcher = byId('archive-projection');
+    const nearby = byId('archive-nearby');
     const canvas = document.createElement('canvas');
     canvas.className = 'station-map';
     canvas.setAttribute('aria-hidden', 'true');
@@ -43,6 +46,7 @@ export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (st
     const geographic = button('Geographic', 'Geographic', () => choose('geographic'), switcher);
 
     let width = 0, height = 0, frame = 0;
+    let corner = 60;
     let layout = camera?.layout ?? 'diagram';
     let phase = layout === 'diagram' ? 0 : 1;
     let mix = phase;
@@ -106,7 +110,7 @@ export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (st
     function selectedInView() {
         if (!selected || !width || !height) return false;
         const p = screen(selected);
-        return p.x >= 12 && p.y >= 12 && p.x <= width - 12 && p.y <= height - 12 && !coveredByControl(p, width);
+        return p.x >= 12 && p.y >= 12 && p.x <= width - 12 && p.y <= height - 12 && !coveredByControl(p, width, corner);
     }
 
     function reveal(action: 'reveal' | 'center') {
@@ -178,7 +182,7 @@ export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (st
         const current = { ...view, width, height, selected, matches, mix, route, hover, network: data, opacity };
         ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
         ctx.clearRect(0, 0, width, height);
-        hits = label(current, paint(current));
+        hits = label(current, paint(current), corner);
         locate.disabled = !selected;
         zoomIn.disabled = view.scale >= maxScale(mix);
         zoomOut.disabled = view.scale <= bounds.scale;
@@ -264,7 +268,7 @@ export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (st
         zoom(2, { x: event.offsetX, y: event.offsetY });
     });
 
-    const observer = new ResizeObserver(() => {
+    const observer = new ResizeObserver(entries => {
         // The phone list temporarily covers the map. Do not let its zero
         // size erase a user's viewport when switching back.
         hidden = !canvas.clientWidth || !canvas.clientHeight;
@@ -272,10 +276,16 @@ export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (st
             cancelAnimationFrame(frame);
             frame = 0;
             change = undefined;
-                fitting = undefined;
+            fitting = undefined;
             return;
         }
         const keepVisible = selectedInView();
+        // On narrow maps Explore nearby moves out of the key and into
+        // the upper corner. Measure it only when the layout changes.
+        const action = nearby.getBoundingClientRect();
+        const area = canvas.getBoundingClientRect();
+        corner = action.width && action.top < area.bottom ? area.right - action.left + 6 : 60;
+        if (!entries.some(entry => entry.target === canvas)) return refresh();
         width = canvas.clientWidth;
         height = canvas.clientHeight;
         const ratio = Math.min(window.devicePixelRatio, 3);
@@ -305,6 +315,7 @@ export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (st
         pending = undefined;
     });
     observer.observe(canvas);
+    observer.observe(nearby);
     return {
         get moving() { return phase !== (layout === 'diagram' ? 0 : 1) && !hidden || pointers.size > 0; },
         update(scene: Network, rows: SubwayStation[], station: SubwayStation | undefined, action: MapAction, train = '') {

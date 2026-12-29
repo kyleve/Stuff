@@ -203,7 +203,7 @@ export function captions(ctx: CanvasRenderingContext2D) {
         if (!widths.has(text)) widths.set(text, ctx.measureText(text).width);
         return widths.get(text)!;
     }
-    return (frame: Frame, { pitch, rows, hits, reserved, marks, highlightDiameter }: Symbols) => {
+    return (frame: Frame, { pitch, rows, hits, reserved, marks, highlightDiameter }: Symbols, corner: number) => {
         const { mix, width, height, selected, hover, matches, network } = frame;
         const terminals = new Set(network.bullets.map(bullet => bullet.stop));
         const screen = (p: Position) => toScreen(positionAt(p, mix), frame);
@@ -212,14 +212,15 @@ export function captions(ctx: CanvasRenderingContext2D) {
         ctx.save();
         ctx.globalAlpha = opacity;
         ctx.textBaseline = 'alphabetic';
-        const occupied: Box[] = [...reserved, { x: 30, y: 93, w: 60, h: 186 }, { x: width - 30, y: 30, w: 60, h: 60 }];
+        const buttons = { x: width - corner / 2, y: 30, w: corner, h: 60 };
+        const occupied: Box[] = [...reserved, { x: 30, y: 93, w: 60, h: 186 }, buttons];
         // Keep the selected name in the same place when the pointer
         // enlarges a neighboring train. Place the hover label last.
         const highlight = (stop: Platform) => marks.filter(m => m.stop === stop)
             .map(m => ({ x: m.x, y: m.y, w: highlightDiameter, h: highlightDiameter }));
         const selection = selected ? highlight(selected) : [];
         occupied.push(...selection);
-        const card = pitch < 6.5 || mix > .5 && matches.size < 20 ? selected : undefined;
+        const card = pitch < 6.5 || (mix > .5 || network.historical) && matches.size < 20 ? selected : undefined;
         function callout(stop: Platform) {
             const point = screen(stop);
             if (outside(point, frame)) return false;
@@ -228,7 +229,7 @@ export function captions(ctx: CanvasRenderingContext2D) {
             const row = stop === selected ? selection : highlight(stop);
             const options = calloutBoxes(frame, point, row, ctx.measureText(name).width + 22);
             const clear = options.find(b => !marks.some(m => intersects(b, m)) && !occupied.some(o => intersects(b, o)));
-            const box = clear ?? (pitch < 6.5 ? options[0] : undefined);
+            const box = clear ?? (pitch < 6.5 ? options.find(b => !intersects(b, buttons)) : undefined);
             if (!box) return false;
             const { x, y, w } = box;
             occupied.push(box);

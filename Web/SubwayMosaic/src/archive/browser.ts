@@ -472,7 +472,7 @@ export function setupArchive({ load, render }: LibraryActions) {
     return {
         show(code?: string) {
             root.hidden = false;
-            map = stationMap(byId('archive-map'), byId('archive-projection'), select, data, camera);
+            map = stationMap(select, data, camera);
             const target = code && stopByCode.get(code);
             if (target) {
                 history.close();
