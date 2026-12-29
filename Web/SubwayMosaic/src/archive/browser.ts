@@ -309,13 +309,12 @@ export function setupArchive({ load, render }: LibraryActions) {
         row.tabIndex = -1;
         const n = atStop(stop, filters).length;
         const title = element('strong', stop.name, 'archive-row-title');
-        const service = element('span', '', 'archive-service');
-        if (history.scene.historical) service.append(stop.division + ' · ' + stop.line);
-        else {
-            if (stop.routes.length) service.append(bullets(stop.routes));
-            service.append(stop.closed ? 'Closed · ' + stop.closed : stop.division + ' · ' + stop.year);
-        }
-        row.append(title, service);
+        // Crossing Today changes the legend on every row. Keep both
+        // captions so a reversal reuses the same buttons and train discs.
+        const service = element('span', '', 'archive-service service-info');
+        if (stop.routes.length) service.append(bullets(stop.routes));
+        service.append(stop.closed ? 'Closed · ' + stop.closed : stop.division + ' · ' + stop.year);
+        row.append(title, service, element('span', stop.division + ' · ' + stop.line, 'archive-service history-info'));
         if (n) row.append(designCount(n, 'archive-total'));
         row.onclick = () => {
             select(stop);
@@ -358,7 +357,6 @@ export function setupArchive({ load, render }: LibraryActions) {
         if (shown.historical !== historical) {
             trains.historical = historical;
             closed.text = historical ? 'Closed today' : 'Closed';
-            clearRows();
         }
         shown = history.scene;
         const visibleBefore = visible;

@@ -81,6 +81,7 @@ export function fits(work: Work, f: Filters) {
 }
 
 export function stationIndex(rows: Stop[]) {
+    const { compare } = new Intl.Collator('en', { numeric: true });
     const index = rows.map(stop => {
         const examples = byStop.get(stop.gtfs) ?? [];
         const terms = stationTerms([stop.name, stop.borough, stop.division, stop.line,
@@ -89,7 +90,7 @@ export function stationIndex(rows: Stop[]) {
     }).sort((a, b) => {
         // A prefix like “Jay St” can match two platforms with the same
         // name. Open the one with designs even before the whole name is typed.
-        return a.stop.name.localeCompare(b.stop.name, 'en', { numeric: true }) ||
+        return compare(a.stop.name, b.stop.name) ||
             Number(b.examples.length > 0) - Number(a.examples.length > 0);
     });
 
