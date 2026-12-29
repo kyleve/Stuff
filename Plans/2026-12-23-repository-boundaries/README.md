@@ -11,13 +11,15 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-**December 28, 2026.** The owner requested two outlines before [08](08-affected-checks.md) in [#862](https://github.com/kyleve/Stuff/pull/862). [08.2](08.2-installer-configuration.md) separates app configuration from InstallerKit and gives the web examples their own apps. [08.3](08.3-repository-structure.md) reviews the repository for similar dependencies. The [input comparison](#which-icons-do-the-installer-examples-check) and [outline reviews](#reviewing-installerkit-and-repository-ownership) are complete. Next, [refine 08.2](08.2-installer-configuration.md#refinement-trigger-and-resume-point) on request, starting with [registration discovery](#q-92). Implementation awaits a separate request. Full validation continues.
+**December 28, 2026.** At the owner’s request, [08.2](08.2-installer-configuration.md) is ready in [#862](https://github.com/kyleve/Stuff/pull/862) with a [short enrollment list](#q-92) and per-product settings. The [disposable trials](#can-the-installer-examples-stand-alone) and [reviews](#reviewing-the-installerkit-configuration-plan) are complete. Wait for an implementation request before [step 1](08.2-installer-configuration.md#1-check-the-real-products-and-pin-the-historical-feed). [08.3](08.3-repository-structure.md) and [08](08-affected-checks.md) remain outlines. Full validation continues.
 
 The [reviewed results](#reviewing-the-savings-results) leave the time for a smaller run unknown. The owner will decide whether to [time WebKit and feed tests together versus all four InstallerKit bundles](08.1-estimate-savings.md#3-stop-for-discussion) and whether to try predicting checks.
 
 The [rollout checklist](#post-merge-cleanup-and-verification) still needs a real stack promotion and the first scheduled Where capture.
 
 ### Earlier checkpoints
+
+**December 28, 2026.** The owner requested two outlines before [08](08-affected-checks.md) in [#862](https://github.com/kyleve/Stuff/pull/862). [08.2](08.2-installer-configuration.md) separates app configuration from InstallerKit and gives the web examples their own apps. [08.3](08.3-repository-structure.md) reviews the repository for similar dependencies. The [input comparison](#which-icons-do-the-installer-examples-check) and [outline reviews](#reviewing-installerkit-and-repository-ownership) are complete. The outlines left [registration discovery](#q-92) for refinement.
 
 **December 28, 2026.** The owner requested the [offline estimate](08.1-estimate-savings.md#execution-record) after reviewing [#862](https://github.com/kyleve/Stuff/pull/862). 08.1 is complete. At the owner’s request, [08 now distinguishes dependencies, file matches and checks that always run](08-affected-checks.md#what-can-invalidate-a-check). It remains an outline. Full validation continues.
 
@@ -179,6 +181,8 @@ Before [06](06-region-release.md#why-change-the-whole-command), a North American
 
 Before [06a.2](06a.2-signing-operations.md#why-did-setup-enter-the-command-twice), `./signing setup` called a Python helper that started `./signing refresh`. No Ruby or Python import cycle identified this. Setup and refresh now call the same [private launcher](../../Tools/InstallerKit/signing_lane.py). The [Fastlane trial](#what-did-the-fastlane-gem-prove) tested the narrower package boundary.
 
+[PR #725](https://github.com/kyleve/Stuff/pull/725) put Mr Review’s images in the installer tool. [The web examples](#which-icons-do-the-installer-examples-check) still missed a broken Mr Review icon because none of them showed that app. [08.2](08.2-installer-configuration.md) checks every registered app directly and gives the shared examples their own data.
+
 ### When does a green PR describe the wrong work?
 
 [07](07-circleci-macos.md#where-does-each-required-check-go) proposed replacing six results with one. Suppose a contributor runs the full suite manually on an upper PR. It passes. The PR then moves down the stack. If both routes share a workflow name, GitHub can show the manual pass on the PR head although it never tested the proposed merge. [07a](07a-ci-migration.md#what-happens-when-a-pr-moves-down-the-stack) separates the results while sharing the actual jobs.
@@ -189,7 +193,7 @@ Before [06a.2](06a.2-signing-operations.md#why-did-setup-enter-the-command-twice
 
 ### Who owns a tool’s inputs?
 
-**The tool owns the format and behavior. Each caller owns its choices. Tests own the examples they can vary independently.** For [InstallerKit](08.2-installer-configuration.md), that puts shared repository settings at the root and an app’s branding beside the app. Use fictional app data to exercise the real renderer. Keep a separate check for the actual registrations. [Review other tools](08.3-repository-structure.md) against the same principle.
+**The tool owns the format and behavior. Each caller owns its choices. Tests own the examples they can vary independently.** For [InstallerKit](08.2-installer-configuration.md), the root lists the [enrolled product directories](#q-92). Each product owns its identity, branding and signing settings. Use fictional app data to exercise the real renderer. Keep a separate check for the actual registrations. [Review other tools](08.3-repository-structure.md) against the same principle.
 
 ### Does this dependency need to exist?
 
@@ -358,6 +362,29 @@ For each row, change only the named app’s light icon path to a missing PNG in 
 | Mr Review | 0 of 9 | 1 of 1 rejected |
 
 The producer reads artwork for apps in the catalog. The other examples returned unchanged site data and installation files. The unmodified `full` feed matched the [reviewed Swift fixture](../../Apple/Shared/InstallerKit/Tests/Fixtures/installer-catalog-v3.json) byte for byte. This comparison exercised Python only. It measured neither rendered pixels nor CI savings. [08.2](08.2-installer-configuration.md) needs both stable examples and a check that visits every registration.
+
+### Can the installer examples stand alone?
+
+On December 28 at [`fff57e09c`](https://github.com/kyleve/Stuff/commit/fff57e09c7e5bf3fc18ba759308b61a5cdcd7ac3) we tried the [08.2 inputs](08.2-installer-configuration.md#what-does-a-fictional-app-test) in temporary directories on a Mac. These checks used existing code. They did not run a new discovery command, record WebKit images or sign an app.
+
+**A fourth app exposed two gaps.** With all four enable variables set in the trial, [the local](../../Tools/InstallerKit/signing_project.py#L82-L94) and [remote](../../Tools/InstallerKit/distribution_checks.py) source checks both treated `Apple/Apps/Orchard` as present once we put `.installerkit` there. Requiring `Apple/Apps/Orchard/App` left only Where present. The unsigned checker then skipped a blank Orchard scheme. Parsing the signing record before filtering caught it. Python 3.9.6 and 3.12.16 agreed using synthetic trees and a substitute for Xcode inspection.
+
+**Setup needs to preserve JSON types.** On both interpreters we added a nested test field to one [selected signing entry](../../Tools/InstallerKit/installer_setup.py#L41-L49). The current comparison accepted `true` changing to `1`. Re-encoding the selected records with sorted keys detected that edit. Both comparisons detected a changed scheme and ignored key order, whitespace and an unrelated valid edit. This exercised the comparison in isolation.
+
+**The real registrations need no releases to check their icons.** We used the [installed CLI](../../Tools/InstallerKit/catalog_project.py) with three real identities and Orchard, each with empty channels. It returned all four identities and the four expected images. Replacing each image path in turn with a missing file failed all four runs without partial output. A duplicate ID and a duplicate bundle identifier also failed.
+
+**An exact copy can still be a broken image.** The [artwork reader](../../Tools/InstallerKit/Catalog/src/installer_catalog/website.py#L10-L30) returned identical bytes for Mr Review’s 711,578-byte light icon and, separately, for a copy truncated to the first 33 bytes. Both retained the PNG signature. [`Tools.png`](../../Tools/png.py) rejected the truncated copy and accepted all four originals at their own dimensions. Where uses 1024 × 1024 pixels and Mr Review uses 512 × 512. Use this existing check in the registration test.
+
+**The examples need no real app files.** With no registrations and an empty artwork directory, the original `full` catalog reproduced the 6,678-byte Swift feed. A duplicate commit in the second app’s older release prevented either output. We then replaced Where in all nine visual scenarios with a fictional brand in memory. The proposal calls it Lantern to distinguish it from the fourth registration, which the examples never read. With two temporary images the real Astro renderer and offline adapter produced all twelve pages, both images on the index and the monogram for missing details. Retiring that fictional app’s PR 42 channel left Example’s link active. All four Node tests passed on the generated data without display registrations.
+
+**The proposed move preserved the assembled files.** For both layouts we used the same catalog with two builds each on main and PR 42 for each real app. We read the temporary root list and app files into today’s entry format, resolved icon paths, then used the checkout catalog functions, Astro and [site assembly](../../Tools/InstallerKit/installer_files.py). Orchard had no entry in that release catalog.
+
+| Configuration | Output files | Manifests | Images | Total bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Two current lists | 28 | 12 | 4 | 3,016,213 |
+| Temporary root list and product settings | 28 | 12 | 4 | 3,016,213 |
+
+Every path and byte matched. The three project descriptions agreed after allowing for the artwork locations. Repeat the comparison through the new reader during implementation. No live setup, preview server, deployment or timing trial was involved.
 
 ### What does one InstallerKit page require in CI?
 
@@ -1296,7 +1323,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 | [07 · Owner decision](07-circleci-macos.md) | Use [Fast on CircleCI](07-circleci-macos.md#where-does-each-required-check-go) with [bottom-up merging](07-circleci-macos.md#why-does-promotion-need-a-rehearsal). |
 | [07a · Migrate CI](07a-ci-migration.md) | [Verify the first real promotion](#post-merge-cleanup-and-verification) after the switch. Other PRs update before merging. |
 | [08.1 · Estimate savings](08.1-estimate-savings.md) | [The estimates](08.1-estimate-savings.md#3-stop-for-discussion) leave the benefit of a smaller run unresolved. |
-| [08.2 · InstallerKit configuration and examples](08.2-installer-configuration.md) | Outline. Separate the app settings and example artwork. Verify the real registrations independently. |
+| [08.2 · InstallerKit configuration and examples](08.2-installer-configuration.md) | Ready. Check every real registration, isolate the web examples, then move the settings and readers together. |
 | [08.3 · Repository structure](08.3-repository-structure.md) | Outline. Apply the same ownership questions across the repository. Review findings before selecting further work. |
 | [08 · Affected checks](08-affected-checks.md) | Outline. If requested, compare predictions with forced results for one family and measure [the cost of root command changes](08-affected-checks.md#what-if-a-root-command-changes). Keep all required checks running. |
 
@@ -1312,7 +1339,7 @@ We originally expected [06b](06b-web-tooling.md) to need only 06a. [The late wri
 
 The [original estimate proposal](https://github.com/kyleve/Stuff/blob/f35431217f57b6ec4519486c2644e25d4ead6818/Plans/2026-12-23-repository-boundaries/README.md#L1278) called for revisiting any early estimate after the migration. [07a](07a-ci-migration.md#after-the-switch) has now landed. [08.1](08.1-estimate-savings.md) used that layout. Neither [open rollout observation](#post-merge-cleanup-and-verification) changes the recorded runs. Keep [01](01-run-every-test.md) and [02](02-boundary-trials.md) as history.
 
-Next, [08.2](08.2-installer-configuration.md) uses the real consumers from 08.1 and the [earlier installer work](#what-remains-for-installerkit). [08.3](08.3-repository-structure.md) compares that result with [02a](02a-normalize-layout.md). Revisit [08](08-affected-checks.md#refinement-trigger-and-resume-point) with the remaining dependencies. No timing run, selector prototype or skip is authorized.
+Next, [08.2](08.2-installer-configuration.md) uses the real consumers from 08.1 and preserves [the setup checks from 06a.2](06a.2-signing-operations.md#who-can-enable-distribution) alongside the [earlier installer work](#what-remains-for-installerkit). [08.3](08.3-repository-structure.md) compares that result with [02a](02a-normalize-layout.md). Revisit [08](08-affected-checks.md#refinement-trigger-and-resume-point) with the remaining dependencies. No timing run, selector prototype or skip is authorized.
 
 ## Questions and resolutions
 
@@ -1521,7 +1548,7 @@ This updates the order in [07.3](07.3-ci-layouts.md#outcome), [the trial results
 
 #### How should InstallerKit find registrations without granting permission to sign?
 
-**Deferred.** R-03, R-22. On December 28 we left the discovery rule and exact shared settings for [08.2 refinement](08.2-installer-configuration.md#refinement-trigger-and-resume-point). Trace the trusted and proposed readers with a new app and one registered ahead of its source. Decide what belongs at the root without duplicating any app facts. This blocks 08.2 readiness. It does not block reviewing the outlines.
+**Closed.** R-03, R-22. The outline left discovery open. On December 28 the owner chose [a list of product directories](08.2-installer-configuration.md#where-should-an-app-maintainer-work) in `.installerkit/apps.json`. One enrollment edit makes an accidental deletion detectable. Each app keeps its ID and all other details. [The fourth-app trial](#can-the-installer-examples-stand-alone) and [review](#reviewing-the-installerkit-configuration-plan) confirmed why [source and permission](08.2-installer-configuration.md#what-keeps-a-new-registration-from-enabling-signing) need separate checks.
 
 ## Plan review
 
@@ -2064,7 +2091,17 @@ December 28, 2026. Reviewed [08.2](08.2-installer-configuration.md), [08.3](08.3
 - **Readability.** An independent reader initially attributed the missing icon to absent source. The revised example explains which apps a catalog includes. The reader rechecked that explanation, the signing example and the separate decisions about timing and predictions.
 - **Technical review.** A separate reviewer reproduced the [icon comparison](#which-icons-do-the-installer-examples-check) and checked the Swift fixture bytes. We clarified which retirement operation covers removed registrations and separated the feed comparison from visual inputs in the proposed checks. The reviewer rechecked those changes and the native and web test callers.
 
-Checked the changed links, 92 question IDs and 64 dependencies across 31 plans. [Q-92](#q-92) blocks 08.2 readiness. No configuration moved and no new screenshots, signing, deployment or timing trials were requested.
+Checked the changed links, 92 question IDs and 64 dependencies across 31 plans. [Q-92](#q-92) remained open at the outline review. No configuration moved and no new screenshots, signing, deployment or timing trials were requested.
+
+### Reviewing the InstallerKit configuration plan
+
+December 28, 2026. Reviewed [08.2](08.2-installer-configuration.md) and its handoffs in [#862 at `fff57e09c`](https://github.com/kyleve/Stuff/tree/fff57e09c7e5bf3fc18ba759308b61a5cdcd7ac3) with the proposed plan changes. No GitHub comments, reviews or threads were pending on December 29 at 01:38 UTC.
+
+- **Discovery.** Independent architecture and test reviewers traced a fourth app and the [#725](https://github.com/kyleve/Stuff/pull/725) branding change. Their findings informed the separate source check, the real registration test and the independent Swift example.
+- **Readability.** An independent reader initially thought the site had rendered an app with a missing image. The revised opening says which examples included each app. The reader rechecked that explanation, the PR-only registration case and the distinct fictional apps.
+- **Technical review.** A separate reviewer identified the [truncated image and JSON type cases](#can-the-installer-examples-stand-alone). We reproduced both and revised the checks. The reviewer rechecked those changes, safe product names, both unsigned controllers, retirement and the feed test without example artwork.
+
+[Q-92](#q-92) is resolved. All five prerequisites are complete. Checked the changed links, 92 question IDs and 65 dependencies across 31 plans. No new ordering or retry guarantee needs a protocol model. The trials leave the actual migration, setup workflow and pixel review for implementation.
 
 ## Review and delivery
 
@@ -2158,4 +2195,6 @@ The owner requested [the cleanup](https://github.com/kyleve/Stuff/commit/4842d12
 
 Revision `fb6de50f-1fd8-47f4-85d7-8225de9d7968` follows [#820](https://github.com/kyleve/Stuff/pull/820) and [#860](https://github.com/kyleve/Stuff/pull/860). [#862](https://github.com/kyleve/Stuff/pull/862) contains [the original proposal](https://github.com/kyleve/Stuff/blob/31c7ca6e091be140a1f7545eac295eb26cbc18ff/Plans/2026-12-23-repository-boundaries/08.1-estimate-savings.md), the [requested offline estimate](08.1-estimate-savings.md#execution-record) and the [08 outline](https://github.com/kyleve/Stuff/blob/2238276dc491f62c0b600954c530a86c6b9ba704/Plans/2026-12-23-repository-boundaries/08-affected-checks.md). The owner reserved the choice about the trial.
 
-Revision `e631263c-ace4-4f0c-bbc9-9b4d6fb2184b` in [#862](https://github.com/kyleve/Stuff/pull/862) adds [08.2](08.2-installer-configuration.md) and [08.3](08.3-repository-structure.md) before [08](08-affected-checks.md). All three remain outlines. The completed estimate retains its revision.
+Revision `e631263c-ace4-4f0c-bbc9-9b4d6fb2184b` in [#862](https://github.com/kyleve/Stuff/pull/862) adds [08.2](https://github.com/kyleve/Stuff/blob/fff57e09c7e5bf3fc18ba759308b61a5cdcd7ac3/Plans/2026-12-23-repository-boundaries/08.2-installer-configuration.md) and [08.3](08.3-repository-structure.md) before [08](08-affected-checks.md). All three were outlines at that revision. The completed estimate retains its revision.
+
+Revision `4b118795-37f2-4729-bd91-be9ece8590d4` in [#862](https://github.com/kyleve/Stuff/pull/862) refines [08.2](08.2-installer-configuration.md) after [Q-92](#q-92). The [three steps](08.2-installer-configuration.md#steps) await implementation. The estimate and later outlines are unchanged.
