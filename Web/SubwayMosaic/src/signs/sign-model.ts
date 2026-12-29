@@ -39,7 +39,7 @@ type ModelPanel = Panel | (View & (BayPanel | BredaLayout));
 
 // Keep the lettering in panel coordinates. The renderer supplies the
 // housing, highlights, shadows and background separately in world space.
-async function face(panel: ModelPanel, design: SignRequest['design'], resolution: number): Promise<ScenePlate> {
+async function face(panel: ModelPanel, { design, obsolete }: SignRequest, resolution: number): Promise<ScenePlate> {
     const { x, y, width, height } = panel;
     const canvas = document.createElement('canvas');
     Object.assign(canvas, dimensions(panel, resolution));
@@ -59,7 +59,9 @@ async function face(panel: ModelPanel, design: SignRequest['design'], resolution
         ${base}${illuminated || panel.face + scuffs(panel, design.wear, pale)}
     </svg>`;
     await drawSvg(ctx, svg);
-    if (design.kind === 'bay' && 'background' in panel) {
+    // The destination can change while the SVG decodes. Skip the display
+    // texture and its light map if a newer edit is waiting.
+    if (design.kind === 'bay' && 'background' in panel && !obsolete?.()) {
         ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
         const emission = display(ctx, design, panel);
         return { canvas, x, y, width, height, emission };
@@ -96,16 +98,19 @@ export async function renderModel(canvas: HTMLCanvasElement, job: SignRequest, m
     const size = dimensions(aspect, preview ? Math.min(job.width, 1600) : job.width);
     const thumbnail = !!preview && job.width <= 480;
     const resolution = thumbnail ? 1024 : Math.min(4096, Math.max(2048, job.width));
-    const plates = await Promise.all(boards.map(board => face(board, design, resolution)));
-    const skin = wall && design.kind === 'bay' && hasFrontSkin(design)
-        ? await cabFinish(plates[0], design.style === 'boeing', resolution) : undefined;
     const ratio = size.width / size.height;
     const reserveClock = !!frame.wallpaper && aspect.width < aspect.height;
     const bounds = wall && design.kind === 'bay' ? framedPanel(design, boards[0]) : undefined;
     const camera = panelCamera(bounds ? { width: bounds.width / 100, height: bounds.height / 100 }
         : { width: span, height: rise }, ratio, wall, frame.margin ?? 1, reserveClock);
+    const plates = await Promise.all(boards.map(board => face(board, job, resolution)));
+    let skin: HTMLCanvasElement | undefined;
     try {
         if (job.obsolete?.()) return null;
+        if (wall && design.kind === 'bay' && hasFrontSkin(design)) {
+            skin = await cabFinish(plates[0], design.style === 'boeing', resolution);
+            if (job.obsolete?.()) return null;
+        }
         Object.assign(canvas, size);
         const rendered = capture(canvas.getContext('2d')!, camera, reserveClock, scene => {
             if (design.kind !== 'bay') return buildMta(scene, design, plates, wall, thumbnail);

@@ -133,6 +133,7 @@ async function photographSign(canvas: HTMLCanvasElement, job: SignRequest, measu
             face.width = plate.width;
             face.height = plate.height;
             await drawSvg(face.getContext('2d')!, plate.svg);
+            if (job.obsolete?.()) return null;
         }
         const { photograph } = await import('./bart/lightbox-camera.ts');
         if (job.obsolete?.()) return null;
