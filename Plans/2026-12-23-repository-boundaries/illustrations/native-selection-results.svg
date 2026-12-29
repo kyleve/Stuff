@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="612" height="405" viewBox="0 0 612 405" role="img" aria-labelledby="title description">
+<svg xmlns="http://www.w3.org/2000/svg" width="612" height="429" viewBox="0 0 612 429" role="img" aria-labelledby="title description">
   <title id="title">The same 529 Mr Review tests on CircleCI</title>
   <desc id="description">A. Full build on 6 Macs took 10:05 and cost $2.23. B. Focused build on 6 Macs took 8:49 and cost $1.79. C. Focused build on 1 Mac took 8:27 and cost $0.97. Both scales start at zero. Times cover dispatch through verification. Costs cover compute.</desc>
-  <rect width="612" height="405" rx="14" fill="#f6f9fc"/>
+  <rect width="612" height="429" rx="14" fill="#f6f9fc"/>
   <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" fill="#132f47" font-size="17">
     <text x="21" y="36" font-size="25" fill="#132f47" font-weight="bold">529 Mr Review cases, three layouts</text>
     <text x="21" y="64" font-size="17" fill="#486077">One verified run per layout on CircleCI, including queues.</text>
@@ -39,11 +39,12 @@
     <rect x="427" y="270" width="165" height="13" rx="3" fill="#dbe5ed"/>
     <rect x="427" y="270" width="63.84" height="13" rx="3" fill="#116858"/>
     <path d="M21 307H591" stroke="#c8d7e2"/>
-    <text x="21" y="339" font-size="17" fill="#132f47" font-weight="bold">A to B · Fewer apps</text>
+    <text x="21" y="339" font-size="17" fill="#132f47" font-weight="bold">A to B · Smaller build</text>
     <text x="231" y="339" font-size="17" fill="#235d89" font-weight="bold">1:17 faster</text>
     <text x="427" y="339" font-size="17" fill="#116858" font-weight="bold">$0.45 less</text>
     <text x="21" y="372" font-size="17" fill="#132f47" font-weight="bold">B to C · One Mac</text>
     <text x="231" y="372" font-size="17" fill="#235d89" font-weight="bold">0:22 faster</text>
     <text x="427" y="372" font-size="17" fill="#116858" font-weight="bold">$0.82 less</text>
+    <text x="21" y="408" font-size="16" fill="#486077">Differences use unrounded times and costs.</text>
   </g>
 </svg>

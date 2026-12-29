@@ -11,7 +11,7 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-**December 29, 2026.** The owner requested [08.5](#reviewing-the-native-selection-plan) in [#883](https://github.com/kyleve/Stuff/pull/883). The [native comparison](08.5-native-selection.md#5-what-did-each-schedule-cost) reproduced all 529 cases. The [one-Mac result](#q-100) supports a recommendation for small requests. Finish the evidence review and dispose of the trial. [08](08-affected-checks.md#refinement-trigger-and-resume-point) remains an outline. Full validation continues.
+**December 29, 2026.** The owner requested execution of [08.5](08.5-native-selection.md#execution-record) after reviewing [#883](https://github.com/kyleve/Stuff/pull/883). [Review](#reviewing-the-native-results) confirmed the results and [cleanup](08.5-native-selection.md#cleanup) is complete. Publish the [recommendation for small runs](#q-100). [08](08-affected-checks.md#refinement-trigger-and-resume-point) remains an outline. Full validation continues.
 
 The [rollout checklist](#post-merge-cleanup-and-verification) still needs a real stack promotion and the first automatic Where publication after [the recovery](https://github.com/kyleve/Stuff/actions/runs/52500906306).
 
@@ -1638,7 +1638,7 @@ During execution the owner accepted a monitored limit and asked us to cancel ear
 
 #### Can a private app edit avoid unrelated builds? How do build scope and scheduling each affect cost and wait?
 
-**Answered.** R-12, R-21, R-25. [08.5](08.5-native-selection.md#outcome) left Where out of a private Mr Review edit and confirmed the reverse direction. Keeping six Macs and narrowing the build saved 77 seconds and $0.45. [Running that smaller request on one medium Mac](08.5-native-selection.md#5-what-did-each-schedule-cost) saved a further $0.82. The timing difference depends on queues. Prefer one Mac for similar small requests. Keep [adoption](#q-89) and [the cross-language comparison](08-affected-checks.md#refinement-trigger-and-resume-point) for discussion.
+**Closed.** R-12, R-21, R-25. [08.5](08.5-native-selection.md#outcome) left Where out of a private Mr Review edit and confirmed the reverse direction. Keeping six Macs and narrowing the build saved 77 seconds and $0.45. [Running that smaller request on one medium Mac](08.5-native-selection.md#5-what-did-each-schedule-cost) saved a further $0.82. The timing difference depends on queues. Prefer one Mac for similar small requests. [Review](#reviewing-the-native-results) confirmed the comparison. Keep [adoption](#q-89) and [the cross-language comparison](08-affected-checks.md#refinement-trigger-and-resume-point) for discussion.
 
 On December 29 the owner clarified that a minute or two of extra wait matters little for a small run if it is meaningfully cheaper. Apply this preference to the [same selected tests](08.5-native-selection.md#4-compare-the-same-tests-three-ways). Keep the [speed goals](#how-should-we-group-ci-checks) for full PRs.
 
@@ -2276,6 +2276,15 @@ December 29. Reviewed [08.5](08.5-native-selection.md) and its place before [08]
 * Independent architecture and performance reviewers separated app builds from test requests and build scope from scheduling. A fresh readability reviewer found that the local reference and A sounded identical. The reviewer rechecked the [four rows](08.5-native-selection.md#4-compare-the-same-tests-three-ways), [drawing](08.5-native-selection.md#why-can-where-stay-out-of-a-mr-review-build) and revised controls.
 * Independent technical and test reviewers found that a merge-only prediction could pass and a green test report could hide missing argument runs or images. They rechecked [the controls](08.5-native-selection.md#3-try-to-break-the-prediction), [worker setup](08.5-native-selection.md#can-a-clean-worker-reproduce-the-run) and [comparison evidence](08.5-native-selection.md#how-will-we-detect-missing-work). Performance review confirmed the [budget calculation](08.5-native-selection.md#5-price-only-locally-verified-work).
 * Checked the plan links, dependency order, command options and figure at narrow and wide sizes. Source review leaves the actual builds, coverage and costs open under [Q-100](#q-100).
+
+### Reviewing the native results
+
+December 29. Compared the [frozen inputs](08.5-native-selection.md#1-which-edit-did-we-test) with the [reviewed revision](https://github.com/kyleve/Stuff/blob/41674bc41938203c88346731e500f775e3dc1dd8/Plans/2026-12-23-repository-boundaries/08.5-native-selection.md). [#883](https://github.com/kyleve/Stuff/pull/883) merged during the trial. We replayed the five report commits on `62bb8cd7d` after [#884](https://github.com/kyleve/Stuff/pull/884) changed only Station Type. The plan files were identical after replay.
+
+* **Architecture.** A test host could appear among both prerequisites and omissions. We separated hosts from affected apps and replayed the [new-reader control](08.5-native-selection.md#3-which-mistakes-did-the-controls-expose). The reviewer checked the live revision and SwiftPM guards and found that [local Mr Review requests](08.5-native-selection.md#outcome) still require the two named schemes. Keep them until the local runner changes.
+* **Coverage.** The runner summarized five expected failures as passes. The test reviewer checked the XML breakdown, child results, assignments, references and hosted job identities against the [local comparison](08.5-native-selection.md#local-comparison). Every accepted layout matched. We retained the unexplained [failed attempt](08.5-native-selection.md#which-run-did-we-exclude) in the bill only.
+* **Performance.** Independent review of the job records confirmed the four charges, queue calculation, figure and [whole-PR illustration](08.5-native-selection.md#what-might-a-whole-pr-cost). We distinguished GitHub completion from workflow stop and clarified rounding on the chart.
+* **Delivery.** Reviewed `62bb8cd7d..e520df0ea` and the corrections. Checked the figure at 352 and 1,224 pixels, the prediction excerpt, local links, 100 questions and 70 dependency links across 34 plans. `./sync-agents --check` and `git diff --check` passed. Only the plans and figure changed. No production coordination changed.
 
 ## Review and delivery
 
