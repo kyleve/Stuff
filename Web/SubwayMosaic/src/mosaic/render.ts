@@ -14,7 +14,7 @@ import { grain, oakGrain, rubbedVarnish, scuffedTimber, varnish } from './walls/
 import { platformGlint, reflectionMap } from './walls/platform-light.ts';
 import { bandLight, reflectedStrip } from './walls/band-light.ts';
 import { periodFinish } from './walls/period-finish.ts';
-import { noise } from '../rendering/noise.ts';
+import { noise, noiseRow } from '../rendering/noise.ts';
 
 const { abs, min, max } = Math;
 const ordinary = glassTile(1);
@@ -130,8 +130,22 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
     const rowLight = rail ? energy / (.49 + energy) * Math.sqrt(rail.falloff / .33) : 0;
     const reflectionCenter = rowLight ? .16 : mosaic.design.line2 ? .47 : .26;
     const borderLight = energy * (ind ? .36 : .16);
+
+    // These five textures run parallel to the courses, even when a
+    // fine cut changes the strength of the grain partway along a row.
+    const xAt = (column: number) => view.x + (column + .5) * scale;
+    const clouds = noiseRow(width, col => xAt(col) * .83);
+    const texture = noiseRow(width, col => xAt(col) * grainRate);
+    const pits = noiseRow(width, col => xAt(col) * poreRate + 19);
+    const diffusion = noiseRow(width, col => xAt(col) * .078);
+    const stains = noiseRow(width, col => xAt(col) * .22 - 21);
     for (let row = 0; row < height; row++) {
         const y = view.y + (row + 0.5) * scale;
+        clouds.sample(y * .83);
+        texture.sample(y * grainRate);
+        pits.sample(y * poreRate + 73);
+        diffusion.sample(y * .089);
+        stains.sample(y * .21);
         const overhead = 1.01 - 0.0033 * min(25, max(-25, y - mosaic.height / 2));
         const offset = origin + row * stride;
         // Only group adjacent samples. A later piece can interrupt
@@ -187,7 +201,7 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
         let k = origin + row * stride + first;
         let i = row * width + first;
         for (let col = first; col < end; col++, i++, k++) {
-            const x = view.x + (col + 0.5) * scale;
+            const x = xAt(col);
             const dust = dustAt(x, y);
             // Uneven cuts can leave a gap between courses. No tile, including
             // the first wall tile, should contribute its glaze to that gap.
@@ -280,11 +294,11 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
         let k = origin + row * stride + first;
         let i = row * width + first;
         for (let col = first; col < end; col++, i++, k++) {
-            const x = view.x + (col + 0.5) * scale;
+            const x = xAt(col);
             const dust = dustAt(x, y);
-            const cloud = noise(x * 0.83, y * 0.83);
-            const rough = noise(x * grainRate, y * grainRate) * grainScale;
-            const fleck = noise(x * poreRate + 19, y * poreRate + 73) * pores;
+            const cloud = clouds.values[col];
+            const rough = texture.values[col] * grainScale;
+            const fleck = pits.values[col] * pores;
             const offCenter = min(1.8, abs((x - lightCenter) * falloff));
             const chip = wear * max(0, rough + fleck - 0.39) * 0.29;
             const variation = rough * .028 + fleck * .016 + cloud * .012 + chip;
@@ -304,10 +318,10 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
             if (finish?.(tile, i, x, y, edge, bevel, cloud, rough, fleck, dust, offCenter)) continue;
             const dx = (x - tile.x) / span;
             const u = cast || smalti ? clamp(dx + .5) - .5 : dx;
-            const light = (overhead - .06 * offCenter ** 2 + (satin ? .036 : .071) * noise(x * 0.078, y * 0.089))
+            const light = (overhead - .06 * offCenter ** 2 + (satin ? .036 : .071) * diffusion.values[col])
                 * (shade && !plaster && !wood ? shade(col, y) : 1);
             const edgeDistance = max(-x, x - mosaic.width, -y, y - mosaic.height);
-            const patina = clamp((noise(x * 0.22 - 21, y * 0.21) + 0.03) * 2) * wear;
+            const patina = clamp((stains.values[col] + 0.03) * 2) * wear;
             let face = (u * tile.tiltX + v * tile.tiltY) * 12 + cloud * 6 + rough * 3;
             let glaze = (1 - 0.65 * v + 0.2 * u) * (glass ? .08 : .2) * reflectionScale;
             if (flush) {
