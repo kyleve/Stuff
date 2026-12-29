@@ -41,17 +41,21 @@ function shapes(rings: Position[][], t: number) {
     return path;
 }
 
+interface Ribbon { line: Path2D; limited?: Path2D }
+
 function artwork(network: Network, t: number) {
-    const routes = new Map<string, Path2D>();
-    for (const { route, path } of network.tracks) {
-        const line = routes.get(route) ?? new Path2D();
+    const routes = new Map<string, Ribbon>();
+    for (const { route, path, limited } of network.tracks) {
+        const key = route[0];
+        const ribbon = routes.get(key) ?? { line: new Path2D() };
+        const line = limited ? ribbon.limited ??= new Path2D() : ribbon.line;
         const start = positionAt(path[0], t);
         line.moveTo(start.x, start.y);
         for (let i = 1; i < path.length; i++) {
             const point = positionAt(path[i], t);
             line.lineTo(point.x, point.y);
         }
-        routes.set(route, line);
+        routes.set(key, ribbon);
     }
     return { land: shapes(coast, t), parks: shapes(parks, t), beaches: shapes(beaches, t), routes };
 }
@@ -94,16 +98,42 @@ function landscape(ctx: CanvasRenderingContext2D, data: ReturnType<typeof artwor
     ctx.restore();
 }
 
-function rails(ctx: CanvasRenderingContext2D, paths: Map<string, Path2D>, width: number, filter: string, scale: number) {
+function hatch(ctx: CanvasRenderingContext2D) {
+    const tile = document.createElement('canvas');
+    tile.width = tile.height = 16;
+    const surface = tile.getContext('2d')!;
+    surface.lineWidth = 5.6;
+    surface.strokeStyle = '#fff';
+    for (const x of [-16, 0, 16]) {
+        surface.moveTo(x - 2, -2);
+        surface.lineTo(x + 18, 18);
+    }
+    surface.stroke();
+    return ctx.createPattern(tile, 'repeat')!;
+}
+
+function rails(ctx: CanvasRenderingContext2D, paths: Map<string, Ribbon>, width: number,
+    filter: string, scale: number, stripes: CanvasPattern) {
     ctx.lineJoin = ctx.lineCap = 'round';
+    // At small scales a subpixel pattern aliases into solid dark bands.
+    const detail = width * scale > 6;
+    if (detail) stripes.setTransform(new DOMMatrix().scale(Math.max(3 / scale, width * .33) / 16));
     const draw = (key: string) => {
-        const path = paths.get(key)!;
+        const { line, limited } = paths.get(key)!;
         ctx.strokeStyle = '#fff';
         ctx.lineWidth = Math.max(2 / scale, width * 1.08);
-        ctx.stroke(path);
+        if (limited) ctx.stroke(limited);
+        ctx.stroke(line);
         ctx.strokeStyle = palette.get(key) ?? ink;
         ctx.lineWidth = Math.max(1.72 / scale, width * .91);
-        ctx.stroke(path);
+        ctx.stroke(line);
+        if (limited) {
+            ctx.stroke(limited);
+            if (detail) {
+                ctx.strokeStyle = stripes;
+                ctx.stroke(limited);
+            }
+        }
     };
     // Draw continuous ribbons in order, including the white separation
     // where one service passes over another.
@@ -122,6 +152,19 @@ function circle(ctx: CanvasRenderingContext2D, p: Point, radius: number, fill: s
     ctx.fill();
 }
 
+function disc(ctx: CanvasRenderingContext2D, key: string, p: Point, r: number, color: string) {
+    if (!key.endsWith('X')) return circle(ctx, p, r, color);
+    const tip = r * 1.12;
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y - tip);
+    ctx.lineTo(p.x + tip, p.y);
+    ctx.lineTo(p.x, p.y + tip);
+    ctx.lineTo(p.x - tip, p.y);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+}
+
 // Keep route letters and station names upright. Offsets designed for one
 // layout can cross other tracks in transit, so annotations fade together.
 export function annotationOpacity(mix: number) {
@@ -135,7 +178,7 @@ function letter(ctx: CanvasRenderingContext2D, key: string, point: Point, size: 
     ctx.translate(point.x, point.y);
     ctx.scale(size / 16, size / 16);
     ctx.fillStyle = color;
-    ctx.fillText(key, 0, 5.5);
+    ctx.fillText(key[0], 0, 5.5);
     ctx.restore();
 }
 
@@ -149,13 +192,13 @@ function terminals(ctx: CanvasRenderingContext2D, network: Network, frame: Frame
         const point = positionAt(bullet, frame.mix);
         const { x, y } = toScreen(point, frame);
         if (x < -ratio || y < -ratio || x > frame.width + ratio || y > frame.height + ratio) continue;
-        const active = frame.matches.has(stop.station.gtfs) && (!frame.route || frame.route === route);
+        const active = frame.matches.has(stop.station.gtfs) && (!frame.route || frame.route === route[0]);
         const box = { x, y, w: 2.1 * ratio, h: 2.1 * ratio };
         reserved.push(box);
         if (active) hits.push({ ...box, stop });
         ctx.globalAlpha = !active && (frame.route || frame.matches.size > 8) ? opacity * .35 : opacity;
-        circle(ctx, point, width * 1.069, '#fff');
-        circle(ctx, point, width * .986, palette.get(route)!);
+        disc(ctx, route, point, width * 1.069, '#fff');
+        disc(ctx, route, point, width * .986, palette.get(route[0])!);
         if (ratio >= 4.2) letter(ctx, route, point, width * 1.56, 'NQRW'.includes(route) ? ink : '#fff');
     }
     ctx.globalAlpha = 1;
@@ -203,7 +246,7 @@ function symbols(ctx: CanvasRenderingContext2D, network: Network, frame: Frame, 
         const markers = [];
         for (const stop of group) {
             const active = matches.has(stop.station.gtfs);
-            const routes = stop.station.routes;
+            const routes = stop.stopping;
             const closed = !routes.length;
             if (closed && (!active || !filtered && ratio <= 5 && stop !== selected)) continue;
             if (!active && ratio < 2) continue;
@@ -240,7 +283,7 @@ function symbols(ctx: CanvasRenderingContext2D, network: Network, frame: Frame, 
             for (const { key, point } of symbols) {
                 const min = stop === selected ? 3.5 : filtered ? 2.3 : 1.22;
                 const size = key ? radius : Math.max(radius, min / scale);
-                circle(ctx, point, size, color);
+                disc(ctx, key, point, size, color);
                 if (closed) circle(ctx, point, size * .74, '#fff');
                 if (key && ratio >= 6.5) letter(ctx, key, point, width * .735, '#fff');
             }
@@ -251,6 +294,7 @@ function symbols(ctx: CanvasRenderingContext2D, network: Network, frame: Frame, 
 
 export function cartography(ctx: CanvasRenderingContext2D, network: Network) {
     const endpoints = new Map<number, ReturnType<typeof artwork>>();
+    const stripes = hatch(ctx);
     return (frame: Frame) => {
         const { width, height, center, scale, mix, route } = frame;
         const data = endpoints.get(mix) ?? artwork(network, mix);
@@ -261,7 +305,7 @@ export function cartography(ctx: CanvasRenderingContext2D, network: Network) {
         ctx.scale(scale, scale);
         ctx.translate(-center.x, -center.y);
         landscape(ctx, data, frame);
-        rails(ctx, data.routes, lane, route, scale);
+        rails(ctx, data.routes, lane, route, scale, stripes);
         const markers = symbols(ctx, network, frame, lane);
         ctx.restore();
         return markers;

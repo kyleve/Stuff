@@ -23,7 +23,8 @@ const names: Record<string, string> = {
     D21: 'Broadway-Lafayette St', '635': '14 St-Union Sq', '126': '50|St',
     E01: 'World Trade|Center', A36: 'Chambers|St', '228': 'Park Pl', '639': 'Canal St', '630': '51 St', R11: 'Lexington Av/59 St', D14: '7 Av', B08: 'Lexington Av/63 St', '125': '59 St-Columbus|Circle',
     '628': '68 St|Hunter|College', '133': 'Christopher St-Stonewall', '142': 'South Ferry', '419': 'Wall|St',
-    '724': '5 Av', R27: 'Whitehall St|South Ferry', R21: '8 St|NYU', D43: 'Coney Island|Stillwell Av',
+    '724': '5 Av', R27: 'Whitehall St|South Ferry', '701': 'Flushing-Main St', '702': 'Mets-Willets Point',
+    '706': '103 St-Corona Plaza', '716': '33 St|Rawson|St', '715': '40 St|Lowery|St', '714': '46 St|Bliss St', G21: 'Queens|Plaza', R21: '8 St|NYU', D43: 'Coney Island|Stillwell Av',
     G05: 'Jamaica Center-Parsons/Archer', A33: 'Spring|St', R22: 'Prince|St',
 };
 const right = new Set(('A14 A15 A16 A17 A18 A19 A20 A21 A22 A25 A30 ' +
@@ -39,16 +40,25 @@ const callouts: Record<string, [number, number, CanvasTextAlign, number?]> = {
     D17: [163, 320, 'left'], '631': [207, 301, 'left'], '629': [193, 261.9, 'right'],
     R11: [211, 261.9, 'left'], R13: [176, 245, 'center'], R15: [135, 279, 'left'],
     R14: [135, 261.9, 'left'], F11: [211, 266, 'left'], B08: [181, 232, 'right'], '724': [174, 299.5, 'left'],
-    D14: [110, 262, 'center'], D18: [145, 351, 'right'], '630': [211, 282, 'left'], F12: [191, 266, 'right'],
+    D14: [110, 262, 'center'], D18: [145, 351, 'right'], '630': [211, 282, 'left'], F12: [191, 266, 'right'], B10: [159, 262, 'left'],
     '132': [119, 366, 'left'], R20: [207, 358, 'left'], D19: [145, 366, 'right'],
     A32: [133, 385, 'right', .88], D21: [211, 383.5, 'left'], '637': [207, 380, 'left'],
     A34: [133, 422, 'right'], R23: [172, 422, 'right'], A36: [133, 444, 'right', .8],
     '635': [207, 357.5, 'left'], R24: [173, 448, 'right'], '640': [193.4, 444.25, 'right', .91], M21: [227, 439, 'left'],
     '228': [150, 450, 'left'], E01: [150.6, 465.2, 'left'],
     R25: [173, 482, 'right'], M23: [217.9, 484, 'right'], '229': [235, 468, 'left'],
-    R26: [173, 492, 'right'], R27: [179, 504, 'right', .875], '230': [235, 480, 'left'], '419': [193, 482.7, 'right'], '420': [203, 498, 'left'],
+    R26: [173, 492, 'right'], R27: [179, 504.7, 'right', .875], '230': [235, 480, 'left'], '419': [193, 482.7, 'right'], '420': [203, 498, 'left'],
     D43: [486, 789, 'left'], D40: [548, 709, 'left'], G05: [611, 258, 'left'], R01: [305, 170, 'right'],
     '101': [65, 23, 'left'], '201': [275, 5, 'left'], '401': [175, 23, 'right'], '501': [309, 20, 'left'],
+    '701': [473, 133, 'right'], '702': [462, 144, 'right'], '705': [451, 155, 'right'],
+    '706': [440, 166, 'right'], '707': [429, 177, 'right'], '708': [428, 195, 'left'],
+    '709': [417, 206, 'left'], '710': [391, 210, 'right'], '711': [384, 239, 'left'],
+    '712': [363.5, 241.5, 'right', .73], '713': [368, 255, 'left'], '714': [347.5, 273, 'left'],
+    '715': [340, 274.5, 'center', .83], '716': [327, 274.5, 'center', .83],
+    G16: [365, 213, 'right'], G15: [367, 213, 'left'], G21: [318, 280.5, 'right', .94], G14: [396, 209, 'right'],
+    '601': [384, 53, 'left'], '602': [377, 60, 'left'], '603': [370, 67, 'left'],
+    '604': [363, 74, 'left'], '606': [356, 81, 'left'], '607': [349, 88, 'left'],
+    '608': [342, 95, 'left'], '609': [335, 102, 'left'], '610': [328, 109, 'left'],
 };
 
 function outside(p: Point, frame: Frame) {

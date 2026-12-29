@@ -1,13 +1,14 @@
 import type { SubwayStation } from './inventory.ts';
-import { corners, diagram, terminals, type Point } from './diagram.ts';
+import { corners, diagram, lane, terminals, type Point } from './diagram.ts';
 import { onDiagram, type Position } from './landscape.ts';
-import { lines } from './paths.ts';
+import { expressStops, lines } from './paths.ts';
 import { distance, normal, pairBends } from './geometry.ts';
 import { traces } from './traces.ts';
 
 export interface Platform extends Position {
     station: SubwayStation;
     covered: boolean;
+    stopping: string[];
     tracks: Record<string, Position>;
 }
 
@@ -23,13 +24,14 @@ const project = (p: Point) => onDiagram(p.x, p.y);
 
 function platform(station: SubwayStation, covered: boolean): Platform {
     const lanes = diagram.get(station.gtfs)!;
-    const routes = station.routes.length ? station.routes : ['closed'];
+    const stopping = expressStops.has(station.gtfs) ? [station.routes[0] + 'X', ...station.routes] : station.routes;
+    const routes = stopping.length ? stopping : ['closed'];
     // Local projection in thousandths of a degree of latitude. Longitude
     // degrees are narrower at New York's latitude.
     const geographic = { x: (station.lon + 74.28) * 760, y: (40.95 - station.lat) * 1000 };
     const tracks: Record<string, Position> = {};
     for (const [key, p] of Object.entries(lanes)) tracks[key] = { diagram: project(p), geographic };
-    return { station, covered, tracks, geographic, diagram: mean(routes.map(key => tracks[key].diagram)) };
+    return { station, stopping, covered, tracks, geographic, diagram: mean(routes.map(key => tracks[key].diagram)) };
 }
 
 // Rotate a platform's row of symbols with the line on the geographic
@@ -51,7 +53,7 @@ function spread(stops: Platform[], i: number) {
 // and tappable. Move a row as a unit to preserve the parallel tracks.
 function spacePlatforms(stops: Platform[]) {
     const rows = stops.map(p => ({
-        center: p.geographic, tracks: Object.values(p.tracks), markers: p.station.routes.map(r => p.tracks[r]),
+        center: p.geographic, tracks: Object.values(p.tracks), markers: p.stopping.map(r => p.tracks[r]),
     }));
     const neighbors = rows.flatMap((a, i) => rows.slice(i + 1)
         .filter(b => Math.abs(a.center.x - b.center.x) < 3 && Math.abs(a.center.y - b.center.y) < 3)
@@ -95,7 +97,7 @@ const curves: Record<string, string[]> = {
 };
 
 function bends(from: Platform, to: Platform, route: string): Position[] {
-    const a = from.tracks[route], b = to.tracks[route];
+    const a = lane(from.tracks, route), b = lane(to.tracks, route);
     const start = from.station.gtfs, end = to.station.gtfs;
     const id = start + '-' + end;
     const waypoints = corners(start, end, route).map(project);
@@ -156,7 +158,7 @@ function connect(from: SymbolPoint, to: SymbolPoint, thin: boolean): Link[] {
 // Connect the nearest symbols within each complex, keeping the same
 // connections as they move. Never join stations on the strength of a name.
 function connections(group: Platform[]) {
-    const remaining = group.flatMap(p => p.station.routes.map(key => ({
+    const remaining = group.flatMap(p => p.stopping.map(key => ({
         point: p.tracks[key], code: p.station.gtfs,
     })));
     if (remaining.length < 2) return [];
@@ -209,15 +211,16 @@ export function network(stations: SubwayStation[], covered: Set<string>) {
             const path: Position[] = [];
             for (const [i, stop] of stops.entries()) {
                 if (i) path.push(...bends(stops[i - 1], stop, route));
-                path.push(stop.tracks[route]);
+                path.push(lane(stop.tracks, route));
             }
-            return { route, path };
+            const limited = route === 'Z' || route.endsWith('X') || route === '5' && stops[0].station.gtfs === '204';
+            return { route, path, limited };
         });
     });
     // Anchor the camera to the services that actually stop. A local
     // platform can be a full lane away from the geographic centerline.
     for (const stop of aligned) {
-        stop.geographic = mean(stop.station.routes.map(key => stop.tracks[key].geographic));
+        stop.geographic = mean(stop.stopping.map(key => stop.tracks[key].geographic));
     }
 
     // At Fulton the transfer meets a T junction. At Herald Square it
@@ -246,7 +249,7 @@ export function network(stations: SubwayStation[], covered: Set<string>) {
     });
     const bullets = terminals.map(([code, route, x, y, u = x, v = y]) => {
         const stop = platforms.get(code)!;
-        const { diagram, geographic } = stop.tracks[route];
+        const { diagram, geographic } = lane(stop.tracks, route);
         return {
             stop, route,
             diagram: { x: diagram.x + x * pitch.diagram, y: diagram.y + y * pitch.diagram },

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { corners, diagram, type Point } from '../src/archive/diagram.ts';
+import { corners, diagram, lane, type Point } from '../src/archive/diagram.ts';
 import { covered, stops } from '../src/archive/index.ts';
 import { coast, positionAt } from '../src/archive/landscape.ts';
 import { distance } from '../src/archive/geometry.ts';
@@ -19,7 +19,7 @@ void test('each service stays on its own ribbon through both projections, includ
             const from = stops[i - 1], to = stops[i];
             edges.add(from + '-' + to);
             for (const route of routes) {
-                const a = diagram.get(from)![route], b = diagram.get(to)![route];
+                const a = lane(diagram.get(from)!, route), b = lane(diagram.get(to)!, route);
                 const points = [a, ...corners(from, to, route), b];
                 for (let j = 1; j < points.length; j++) {
                     const dx = Math.abs(points[j].x - points[j - 1].x), dy = Math.abs(points[j].y - points[j - 1].y);
@@ -35,8 +35,8 @@ void test('each service stays on its own ribbon through both projections, includ
         }
     }
     for (const { route, stop } of bullets) {
-        const point = stop.tracks[route];
-        const ends = tracks.filter(t => t.route === route && (t.path[0] === point || t.path.at(-1) === point));
+        const point = lane(stop.tracks, route);
+        const ends = tracks.filter(t => t.route[0] === route[0] && (t.path[0] === point || t.path.at(-1) === point));
         assert.equal(ends.length, 1, stop.station.name + ' · ' + route);
     }
     const canal = groups.find(({ group }) => group.includes(platforms.get('639')!))!;
@@ -70,7 +70,7 @@ void test('the paired shorelines keep stations on land as the boroughs change sh
 });
 
 void test('stacked platforms have distinct service symbols, with the camera centered on stopping trains', () => {
-    const markers = [...platforms.values()].flatMap(p => p.station.routes.map(route => p.tracks[route]));
+    const markers = [...platforms.values()].flatMap(p => p.stopping.map(route => p.tracks[route]));
     for (const layout of ['diagram', 'geographic'] as const) {
         let closest = Infinity;
         for (let i = 0; i < markers.length; i++) {

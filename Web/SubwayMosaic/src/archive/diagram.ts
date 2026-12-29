@@ -1,13 +1,13 @@
 // The schematic uses a four-unit pitch. Runs lay out parallel ribbons
 // from left to right (top to bottom across town). Include the expresses
-// that pass through. The inventory alone decides which services stop.
+// that pass through. The stopping pattern lives with the service data.
 export interface Point { x: number; y: number }
 
 export const diagram = new Map<string, Record<string, Point>>();
 const pitch = 4;
 const diagonal = Math.SQRT1_2 * pitch;
 
-function run(x: number, y: number, dx: number, dy: number, routes: string, codes: string) {
+function run(x: number, y: number, dx: number, dy: number, routes: string | string[], codes: string) {
     const u = dy ? dx ? diagonal : pitch : 0;
     const v = dx ? dy ? -Math.sign(dx * dy) * diagonal : pitch : 0;
     for (const [i, code] of codes.split(' ').entries()) {
@@ -19,11 +19,11 @@ function run(x: number, y: number, dx: number, dy: number, routes: string, codes
     }
 }
 
-function down(x: number, y: number, spacing: number, routes: string, codes: string) {
+function down(x: number, y: number, spacing: number, routes: string | string[], codes: string) {
     run(x, y, 0, spacing, routes, codes);
 }
 
-function across(x: number, y: number, spacing: number, routes: string, codes: string) {
+function across(x: number, y: number, spacing: number, routes: string | string[], codes: string) {
     run(x, y, spacing, 0, routes, codes);
 }
 
@@ -82,9 +82,10 @@ down(272, 20, 7.3, '25', '204 205 206 207 208 209 210 211 212 213 214 215 216 21
 across(264, 130, -20, '25', '219 220 221 222');
 down(306, 20, 11, '5', '501 502 503 504');
 run(294, 67.7, -1, 1, '5', '505');
-run(381, 49, -7, 7, '6', '601 602 603 604 606 607 608 609 610 611 612');
-down(306, 127, 7, '6', '613 614 615 616');
-across(278, 154, -25, '6', '617 618 619');
+const pelham = ['6X', '6'];
+run(381 - diagonal, 49 - diagonal, -7, 7, pelham, '601 602 603 604 606 607 608 609 610 611 612');
+down(302, 127, 7, pelham, '613 614 615 616');
+across(278, 150, -25, pelham, '617 618 619');
 
 // Lexington, Second Avenue and the closed IRT platforms
 down(196, 174, 8, '456', '621 622 623 624');
@@ -99,7 +100,7 @@ down(196, 468, 12, '45', '418 419 420');
 down(228, 200, 13, 'Q', 'Q05 Q04 Q03');
 for (const [name, x, y] of [
     ['91 St', 62, 218], ['18 St', 204, 354], ['Worth St', 204, 429],
-    ['Old City Hall', 213, 442], ['South Ferry (loop)', 172, 512],
+    ['Old City Hall', 213, 441], ['South Ferry (loop)', 172, 512],
 ] as const) diagram.set(name, { closed: { x, y } });
 
 // Broadway, Sixth Avenue, the 42nd Street shuttle, the Flushing and Canarsie lines
@@ -115,7 +116,7 @@ down(176, 480, 12, 'RW', 'R25 R26');
 across(182, 496, 1, 'WR', 'R27');
 across(110, 266, 1, 'DBE', 'D14');
 across(176, 270, 32, 'FE', 'F12 F11');
-down(156, 248, 1, 'M', 'B10');
+down(156, 262, 1, 'M', 'B10');
 down(148, 279, 15, 'BDMF', 'D15 D16');
 down(148, 320, 32, 'BDMF', 'D17 D18');
 down(148, 362, 22, 'BDMF', 'D19 D20');
@@ -138,21 +139,22 @@ across(192, 362, 20, 'L', 'L03 L05 L06');
 
 // Queens Boulevard, Astoria and Flushing
 down(310, 170, 12, 'WN', 'R01 R03 R04 R05 R06 R08');
-across(302, 256, 1, 'WN', 'R09');
+across(302, 253, 1, 'WN', 'R09');
 across(258, 294, 12, '7', '721 720');
 down(291, 282, 1, '7', '719');
-across(302, 264, 1, '7', '718');
-across(331, 264, 4, '7', '716 715 714');
-run(354, 250, 7, -7, '7', '713 712 711');
-run(399, 205, 11, -11, '7', '710 709 708 707 706 705 702 701');
+const flushing = ['7X', '7'];
+across(302, 261, 1, flushing, '718');
+across(333, 261, 6.5, flushing, '716 715 714');
+run(363 - diagonal, 253 - diagonal, 8, -8, flushing, '713 712 711');
+run(403 - diagonal, 213 - diagonal, 11, -11, flushing, '710 709 708 707 706 705 702 701');
 across(287, 270, 1, 'FE', 'F09');
-diagram.set('G21', { R: { x: 326, y: 248 }, F: { x: 331, y: 251 }, E: { x: 331 + diagonal, y: 251 + diagonal } });
+diagram.set('G21', { R: { x: 326, y: 249 }, F: { x: 331, y: 251 }, E: { x: 331 + diagonal, y: 251 + diagonal } });
 down(322, 240, -10, 'MR', 'G20 G19');
 for (const [code, x] of [['G20', 338], ['G19', 344], ['G18', 350]] as const) {
     diagram.set(code, { ...diagram.get(code), F: { x, y: 582 - x }, E: { x: x + diagonal, y: 582 - x + diagonal } });
 }
 Object.assign(diagram.get('G18')!, { R: { x: 343, y: 218 }, M: { x: 343, y: 222 } });
-across(365, 218, 27, 'RMFE', 'G16 G15');
+across(365, 218, 9, 'RMFE', 'G16 G15');
 across(403, 218, 16, 'RMFE', 'G14 G13 G12 G11 G10 G09 G08');
 across(515, 226, 10, 'FE', 'F07 F06 F05');
 run(562, 213, 12, -12, 'F', 'F04 F03 F02 F01');
@@ -242,14 +244,15 @@ export const terminals: [code: string, service: string, dx: number, dy: number, 
     ['101', '1', 0, -1.7], ['142', '1', 1.7, 0, 2.9, 0], ['201', '2', 0, -1.7],
     ['247', '2', 0, 2.25, -.23, 1.7], ['247', '5', 1.2, 1.2], ['301', '3', -1.7, 0], ['257', '3', 1.2, -1.2],
     ['401', '4', 0, -1.7], ['250', '4', .85, -1.47], ['204', '5', .65, -1.7, 1.35, -1.03], ['501', '5', 0, -1.7],
-    ['601', '6', 1.2, -1.2], ['640', '6', 1, 1.95, 1.15, 1.99], ['701', '7', 1.2, -1.2], ['726', '7', 0, 1.7],
+    ['601', '6', 1.2, -1.2], ['640', '6', .47, 1.56, 1.15, 1.99], ['701', '7', 1.2, -1.2], ['726', '7', 0, 1.7],
+    ['601', '6X', 3.56, -2.13, 3.81, -2.2], ['701', '7X', 3.56, -2.13], ['726', '7X', 0, 4.05], ['640', '6X', 2.49, 2.23, 1.15, 4.33],
     ['A02', 'A', 0, -1.7], ['A65', 'A', 1.2, -1.2], ['H11', 'A', 0, -1.7],
     ['H15', 'A', -.55, 1.6], ['H15', 'S', -1.5, .7], ['H04', 'S', -1.7, 1.6],
     ['D03', 'B', -.63, -1.7], ['D40', 'B', 1.35, 1.1],
     ['A09', 'C', -.85, -1.47, -2.3, -1.77], ['A55', 'C', .85, -1.47], ['D01', 'D', 1.7, 0],
     ['G05', 'E', -.8, -3.1], ['G05', 'J', .1, -2.2, .72, -2.59], ['G05', 'Z', 1, -1.3, 1.66, -1.12],
     ['E01', 'E', -4.65, 0, -4.34, -1.8], ['F01', 'F', 1.2, -1.2],
-    ['F27', 'G', 1.35, -1.03], ['G22', 'G', -2.1, -.25, -.52, 1.93],
+    ['F27', 'G', 1.35, -1.03], ['G22', 'G', -2, 0, -.52, 1.93],
     ['M23', 'J', -1.22, 1.65, -.75, 1.65], ['M23', 'Z', 0, 1.65, -.38, 2.88],
     ['L01', 'L', .85, -1.47, -2.3, 1.77], ['L29', 'L', 0, 1.7], ['M01', 'M', 0, -1.7],
     ['G08', 'M', 0, -2.65, 2, 0], ['G08', 'R', 0, -3.85, 0, -2.6],
@@ -264,7 +267,7 @@ export const terminals: [code: string, service: string, dx: number, dy: number, 
 // At a junction, turn into the next trunk on a right angle. On a ramp,
 // use the diagonal to meet the next platform on its own axis.
 const horizontal = new Set([
-    '228-229', '423-420', '222-224', '222-416', '415-416', '619-621', '718-719', '725-726',
+    '228-229', '423-420', '222-224', '222-416', '415-416', '718-719', '725-726',
     'D11-D10', 'A40-A41', 'G24-G22', 'B08-B10', 'B08-Q03', 'B08-R14', 'D01-D03',
     'D14-D15', 'G18-G19', 'R13-R14', 'M19-M20', 'A42-F20', 'N02-R41',
 ]);
@@ -284,8 +287,13 @@ function diagonalFirst(a: Point, b: Point) {
     return { x: a.x + Math.sign(x) * distance, y: a.y + Math.sign(y) * distance };
 }
 
+// A diamond 6 or 7 shares the local endpoint at the merge.
+export function lane<T>(lanes: Record<string, T>, route: string): T {
+    return lanes[route] ?? lanes[route[0]];
+}
+
 export function corners(from: string, to: string, route: string): Point[] {
-    const a = diagram.get(from)![route], b = diagram.get(to)![route];
+    const a = lane(diagram.get(from)!, route), b = lane(diagram.get(to)!, route);
     const edge = from + '-' + to;
     if (edge === '120-227' || edge === 'A31-A32' || edge === '230-231') {
         const y = edge === '120-227' ? 202 + a.x - 66 : edge === 'A31-A32' ? 378 - (a.x - 78) : 488 - (a.x - 228);
@@ -297,7 +305,7 @@ export function corners(from: string, to: string, route: string): Point[] {
         return [{ x, y: a.y }, end];
     }
     if (edge === 'D21-M18') return [{ x: 235, y: a.y }, { x: 253, y: b.y }];
-    if (edge === 'R30-R31' && route === 'R') return [{ x: b.x, y: a.y }];
+    if (edge === '619-621' || edge === 'R30-R31' && route === 'R') return [{ x: b.x, y: a.y }];
     if (edge === 'R26-R27') return [{ x: a.x, y: b.y }];
     if (edge === 'Q01-R30') {
         const y = route === 'Q' ? 428 : 432;
