@@ -99,8 +99,22 @@ export const backgrounds = {
     fifthUpper: { title: 'Fifth Avenue · Red tile', glaze: '#a6291f', photo: commons + '5_Av_53_St_camera_vc.jpg' },
     jamaicaPlatform: { title: '179 St · Platform', glaze: '#d1c2a7', tubeHeight: 3.4, photo: 'https://forgotten-ny.com/wp-content/gallery/179/P1310425.jpg' },
     jamaicaPassage: { title: '179 St · Concourse', glaze: '#d6c6b9', photo: 'https://forgotten-ny.com/wp-content/uploads/2025/07/monastery1.jpg' },
+    columbus: {
+        title: 'Columbus Circle', glaze: '#fff5eb', surface: 'satin', base: { kind: 'platform', frame: 'caption' },
+        photo: commons + '2026-11-18_10_57_06_The_tile_sign_next_to_the_platform_of_the_59th_Street_-_Columbus_Circle_stop_on_the_IRT_Broadway_-_Seventh_Avenue_Line_in_Manhattan,_New_York_City,_New_York.jpg',
+        reflection: {
+            target: 'platform', tint: [1.04, .98, .91], nearTubeSeparation: .165,
+            main: { course: 3.46, power: .89, slope: .023, span: { center: 1.03, radius: 3.83 } },
+            second: { course: 4.24, power: .54, slope: .029, span: { center: 1.42, radius: 3.14 } },
+        },
+        illumination: {
+            ambient: .225,
+            key: { x: -7.6, y: -2.4, spreadX: 4.1, spreadY: 5.16, color: [.88, .93, 1.06] },
+            fill: { x: -.31, y: 7.16, spreadX: 11.94, spreadY: 3.92, color: [.54, .49, .46] },
+            bounce: { x: 10.13, y: 1.61, spreadX: 3.37, spreadY: 4.87, color: [.74, .62, .51] },
+        },
+    },
     ...originalWalls,
-    caravels: { title: 'Columbus · Ships', photo: 'https://forgotten-ny.com/wp-content/gallery/original-28-2-columbus-tablets/columbusterracotta.jpg' },
     sheridan: {
         title: 'Christopher St', photo: commons + 'Christopher_Street_Sheridan_Square_Mosaic_Tile.jpg', glaze: '#f2eae2',
         surface: 'satin',

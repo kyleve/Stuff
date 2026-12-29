@@ -6,7 +6,7 @@ import {
     glassTile, random, rectangle, type Glass, type Material, type PlaceTile, type Point, type Polygon, type TileFace,
 } from '../rendering/geometry.ts';
 import { indFrame } from './ind/frames.ts';
-import { colorsFor, isCanal, isCanarsie, isHistoricTablet, paintFinish, type Design, type Palette } from './design.ts';
+import { colorsFor, isCanal, isCanarsie, isHistoricTablet, isVineTablet, paintFinish, type Design, type Palette } from './design.ts';
 import { noise } from '../rendering/noise.ts';
 import { indPitch } from './ind.ts';
 import { indTablet } from './ind-tablet.ts';
@@ -15,6 +15,7 @@ import { sheridanTablet } from './dual/sheridan.ts';
 import { canalTablet } from './dual/canal.ts';
 import { canarsieTablet } from './canarsie.ts';
 import { mixedGlass } from './glass-colors.ts';
+import { vineTablet } from './irt/tablet.ts';
 import { irtFrame, irtInset } from './irt-frame.ts';
 import { nameLine, placeLine } from './lines.ts';
 import { diamond, placeExtras, type TabletLayout } from './directions.ts';
@@ -163,12 +164,14 @@ function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 
     const finish = random(156);
     const frame = indFrame(design.tablet);
     const classic = design.style === 'dual' && !design.tablet;
-    const fieldTint = classic || design.tablet === 'sheridan' ? .53 : frame?.fieldFinish === 'matte' ? .19 : frame?.form === 'guide' ? .42 : frame?.finish ? .58 : 1;
+    const vine = isVineTablet(design.tablet);
+    const fieldTint = vine ? .34 : classic || design.tablet === 'sheridan' ? .53
+        : frame?.fieldFinish === 'matte' ? .19 : frame?.form === 'guide' ? .42 : frame?.finish ? .58 : 1;
     const captionTint = frame?.form === 'squares' && frame.finish === 'uniform' ? .19 : 1;
     const satin = classic || frame?.rimFinish === 'satin';
     const mix = classic ? 'dual' : isCanal(design.tablet) ? 'canal'
         : design.tablet === 'sheridan' || isCanarsie(design.tablet) ? design.tablet : undefined;
-    const irregularity = design.style === 'ind' ? .42 : design.style === 'dual' && !isCanarsie(design.tablet) ? .69 : 1;
+    const irregularity = design.style === 'ind' || vine ? .42 : design.style === 'dual' && !isCanarsie(design.tablet) ? .69 : 1;
     const batch = !backdrop && mix ? mixedGlass(colors, mix) : undefined;
     // Distorting shared corners in world space keeps adjacent pieces together.
     const cut = (points: Polygon) => points.map(([x, y]): Point => [
@@ -204,6 +207,9 @@ function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 
             // Give all three the same property layout as they are made.
             wallSurface: wall?.surface, glass: undefined, paintEdge: undefined,
             tiltX: dice() - 0.5, tiltY: dice() - 0.5, gloss: dice() };
+        // The polished field at Columbus Circle catches bright specks
+        // even where the small stone pieces around it stay dull.
+        if (vine && !backdrop && material !== 'field' && material !== 'letter') tile.gloss *= .19;
         // On the Steinway frame the reflected tubes vary slightly
         // across the border, even where they break up on the glass.
         if (satinRim) {
@@ -307,6 +313,7 @@ function nameTablet(design: Design, place: PlaceTile) {
 
 function placeTablet(design: Design, place: PlaceTile): TabletLayout {
     if (!design.tablet) return nameTablet(design, place);
+    if (isVineTablet(design.tablet)) return vineTablet(design, place);
     if (isHistoricTablet(design.tablet)) return historicTablet(design.tablet, design, place);
     if (design.tablet === 'sheridan') return sheridanTablet(design, place);
     if (isCanal(design.tablet)) return canalTablet(design.tablet, design, place);

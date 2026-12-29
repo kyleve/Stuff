@@ -42,7 +42,7 @@ const finishes: Record<OriginalWall, Finish> = {
     grand1904: finish('#b1aa91', '#9e3931', '#211e1b', cream, '#746e67'),
     times1904: finish('#b79c74', '#be8f88', blue, '#c3afa1', '#704e3b'),
     irt50: finish(green, '#5d7c9c', blue, '#acbda9'),
-    columbus: finish('#3c5541', '#698066', '#254d62', '#b98953'),
+    caravels: finish('#3c5541', '#698066', '#254d62', '#b98953'),
     irt66: finish('#c3a65f', buff, blue, '#e1c273'),
     irt79: finish('#305777', buff, '#d5af61', green),
     irt86: finish('#3e5677', '#ceae7a', '#d4a447', blue),
@@ -128,9 +128,9 @@ function cornice(tile: WallTile, w: number, f: Finish, meander: boolean) {
     }
 }
 
-export function originalWall(id: OriginalWall, context: WallContext, pairedShips = false) {
+export function originalWall(id: OriginalWall, context: WallContext) {
     const { area, crop, tile, white } = context;
-    const badge = context.badge || originalWalls[id].badge;
+    const badge = context.badge || (id === 'caravels' ? '' : originalWalls[id].badge);
     const f = finishes[id];
     const w = area.width - 50;
     const start = area.x + 25;
@@ -167,7 +167,7 @@ export function originalWall(id: OriginalWall, context: WallContext, pairedShips
         }
         cornice(cut, w, f, id === 'eagle' || id === 'cathedral' || id === 'columbia' || id === 'irt23');
         mosaic(cut, 0, 13.5, w, 3, f.band);
-        if (['eagle', 'bridge1904', 'columbus', 'irt28', 'irt96', 'irt103', 'cathedral', 'columbia', 'union1904', 'irt18'].includes(id)) {
+        if (['eagle', 'bridge1904', 'caravels', 'irt28', 'irt96', 'irt103', 'cathedral', 'columbia', 'union1904', 'irt18'].includes(id)) {
             panel(cut, 24, 20, w - 48, height - 24, 7, id === 'eagle' ? f.band : f.accent);
             if (id === 'irt96') {
                 for (const x of [24.5, w - 28]) {
@@ -178,7 +178,7 @@ export function originalWall(id: OriginalWall, context: WallContext, pairedShips
     }
     for (let i = Math.floor((crop.x - area.x) / w); area.x + i * w < end; i++) {
         const cut = shift(start + i * w);
-        pier(cut, id, f, badge, height, white, pairedShips ? 0 : i);
+        pier(cut, id, f, badge, height, white, i);
     }
 }
 
@@ -214,7 +214,7 @@ function pier(tile: WallTile, id: OriginalWall, f: Finish, badge: string, h: num
         pilaster(tile, f, badge, h);
         return;
     }
-    const wide = ['columbus', 'eagle', 'cathedral', 'columbia', 'irt96', 'irt28'].includes(id);
+    const wide = ['caravels', 'eagle', 'cathedral', 'columbia', 'irt96', 'irt28'].includes(id);
     if (wide) {
         for (const x of [-21, 14]) mosaic(tile, x, 12, 7, h - 12, f.band);
         for (const y of [14, h - 7]) mosaic(tile, -14, y, 28, 7, f.band);
@@ -230,9 +230,8 @@ function pier(tile: WallTile, id: OriginalWall, f: Finish, badge: string, h: num
         case 'union1904': case 'eagle':
             eagle(tile, f, badge);
             break;
-        case 'columbus':
-            if (index % 2 === 0) ship(tile, f);
-            else shield(tile, f, badge);
+        case 'caravels':
+            ship(tile, f);
             break;
         case 'columbia':
             if (index % 2 === 0) seal(tile, f);

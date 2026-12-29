@@ -1,0 +1,107 @@
+import { rectangle, type Material, type PlaceTile, type Point } from '../../rendering/geometry.ts';
+
+function bead(x: number, y: number, radius: number) {
+    return Array.from({ length: 10 }, (_, i): Point => [
+        x + radius * Math.cos(i * Math.PI / 5), y + radius * Math.sin(i * Math.PI / 5),
+    ]);
+}
+
+// The bells hang from an oval and a pair of beads. Fit whole
+// flowers after a second line or a smaller caption changes the height.
+export function bells(h: number, tile: PlaceTile) {
+    const count = Math.max(1, Math.round((h - 4) / 5.6));
+    const step = (h - 4) / count;
+    for (const sign of [-1, 1]) {
+        const tip: PlaceTile = (shape, color) => tile(shape.map(([x, y]) => [x * sign, y]), color);
+        tip([[0, .27], [.52, .36], [.81, .7], [.87, 1.12], [.87, 1.71], [0, 1.71]], 'trim');
+        tip([[0, 1.71], [.87, 1.71], [.87, 2.41], [.66, 2.92], [0, 3.16]], 'trim');
+    }
+    for (let i = 0; i <= count; i++) {
+        const y = 4 + i * step;
+        for (const d of [.23, .68]) tile(bead(0, y - d, .23), 'trim');
+        if (i === count) break;
+        for (const sign of [-1, 1]) {
+            const half: PlaceTile = (shape, color) => tile(shape.map(([x, v]) => [x * sign, y + v * step / 5.6]), color);
+            half([[0, 0], [.57, .27], [.85, .63], [.9, 1.19], [0, 1.19]], 'trim');
+            half(rectangle(0, 1.19, .9, 1.23), 'trim');
+            half([[0, 2.42], [.9, 2.42], [1.02, 3.28], [.71, 3.54], [0, 3.54]], 'trim');
+            half([[.71, 3.54], [1.02, 3.28], [1.61, 3.93], [.93, 4.13], [.49, 4.04]], 'trim');
+            half([[0, 3.54], [.71, 3.54], [.47, 4.16], [0, 4.68]], 'trim');
+        }
+    }
+}
+
+// Rest a curled leaf inside the crest of the stem. The small
+// fan opens the other way at each trough.
+function leaf(tile: PlaceTile) {
+    tile([[-2.31, 3.46], [-2.04, 2.78], [-1.29, 2.06], [-.58, 1.77], [-.22, 2.71], [-1.02, 2.9]], 'trim');
+    tile([[-.58, 1.77], [.39, 1.36], [1.59, 1.72], [.88, 2.21], [-.22, 2.71]], 'trim');
+    tile([[1.59, 1.72], [2.34, 2.16], [1.94, 2.21], [1.51, 2.69], [1.62, 3.03],
+        [1.95, 3.21], [1.16, 3.35], [.64, 3.01], [.88, 2.21]], 'trim');
+}
+
+function fan(tile: PlaceTile) {
+    tile([[-2, 1.62], [-1.6, 1.04], [-1.09, .94], [-.77, .36], [.2, .95], [.74, 2.64], [-.16, 2.45]], 'trim');
+    tile([[.2, .95], [.38, .54], [1.22, .98], [1.36, 1.53], [1.75, 1.74], [1.88, 2.2],
+        [1.28, 2.06], [1.15, 2.45], [.74, 2.64]], 'trim');
+    tile([[-2, 1.62], [-.16, 2.45], [-1.2, 2.45], [-1.65, 2.18], [-1.79, 1.94]], 'trim');
+}
+
+// The two stems turn back at the central joint of the wide tablet.
+export function vine(width: number, tile: PlaceTile) {
+    if (width >= 98) {
+        stem(width / 2, tile);
+        stem(width / 2, (shape, color) => tile(shape.map(([x, y]) => [width - x, y]), color));
+    } else stem(width, tile);
+}
+
+function stem(width: number, tile: PlaceTile) {
+    const peaks = Math.max(2, Math.round((width - 5) / 12));
+    const step = (width - 4.8) / peaks;
+    const at = (x: number): PlaceTile => (shape, color) =>
+        tile(shape.map(([u, v]) => [x + u * step / 12, v]), color);
+    const stem = (i: number, edge: number): Point => [
+        2.4 + i * step / 14, 1.76 + 1.22 * Math.cos(Math.PI * i / 7) + edge * .49,
+    ];
+    for (let i = 0; i < 14 * peaks; i++) {
+        tile([stem(i, 0), stem(i + 1, 0), stem(i + 1, 1), stem(i, 1)], 'trim');
+    }
+    for (let i = 0; i < peaks; i++) {
+        leaf(at(2.4 + step * (i + .5)));
+        if (i) fan(at(2.4 + step * i));
+    }
+    for (const side of [-1, 1]) {
+        const curl: PlaceTile = (shape, color) =>
+            tile(shape.map(([x, y]) => [side < 0 ? x : width - x, y]), color);
+        curl([[2.4, 3.47], [1.1, 3.33], [.25, 2.57], [.22, 1.47], [1.08, .73],
+            [1.54, 1.62], [.67, 2.07], [1.17, 2.91], [2.4, 2.98]], 'trim');
+        curl([[1.08, .73], [2.14, .71], [3.67, .97], [5.09, .56], [4.22, 1.56],
+            [3.23, 1.87], [2.35, 1.55], [1.54, 1.62]], 'trim');
+        curl([[1.54, 1.62], [2.35, 1.55], [2.47, 2.12], [2.06, 2.62], [1.26, 2.55], [1.64, 2.22]], 'trim');
+    }
+}
+
+// Each corner of the Columbus Circle panel has four pale bells
+// pointing outwards and a smaller green flower between each pair.
+// https://commons.wikimedia.org/wiki/File:Columbus_Circle_Mosaic_Tile.jpg
+export function rosette(tile: PlaceTile) {
+    for (const sx of [-1, 1]) {
+        for (const sy of [-1, 1]) {
+            function petals(shape: Point[], color: Material) {
+                tile(shape.map(([x, y]) => [x * sx, y * sy]), color);
+                tile(shape.map(([x, y]) => [y * sx, x * sy]), color);
+            }
+            petals([[0, .18], [1.24, .09], [2.17, .17], [2.66, .64], [1.77, 1.04], [1.26, 1.75]], 'trim');
+            petals([[2.27, 0], [3.46, 0], [2.91, .65], [2.43, .61]], 'trim');
+            petals([[.59, .59], [1.13, .36], [1.77, .65], [1.2, 1.2]], 'rim');
+            petals([[1.2, 1.2], [1.77, .65], [2.39, 1.29], [1.84, 1.84]], 'rim');
+            petals([[1.84, 1.84], [2.39, 1.29], [3.04, 1.84], [2.47, 2.47]], 'rim');
+            petals([[3.04, 1.84], [3.47, 1.73], [3.92, 1.92], [3.41, 2.63], [2.47, 2.47]], 'rim');
+            petals([[2.47, 2.47], [3.41, 2.63], [3.42, 3.42]], 'rim');
+            tile(bead(3.68 * sx, 3.68 * sy, .28), 'rim');
+        }
+        tile(bead(3.68 * sx, 0, .28), 'trim');
+        tile(bead(0, 3.68 * sx, .28), 'trim');
+    }
+    tile(bead(0, 0, .37), 'rim');
+}

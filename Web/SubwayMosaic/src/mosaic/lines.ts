@@ -2,6 +2,7 @@ import { indFrame, isIndTablet, type IndTablet, type Spacing } from './ind/frame
 import { pairedLetters } from './eighth-letters.ts';
 import { sheridanLine } from './dual/sheridan-letters.ts';
 import { canalLine } from './dual/canal-letters.ts';
+import { circleGlyph } from './irt/circle-letters.ts';
 import { classicGlyph } from './classic.ts';
 import { squareName } from './caption.ts';
 import { ribbonLine } from './ribbon-letters.ts';
@@ -16,8 +17,8 @@ import { stairLine } from './ind-stairs.ts';
 import { passageLine } from './ind/passage-letters.ts';
 import { guideLine } from './ind-guide.ts';
 import {
-    canarsieArrow, isCanal, isCanarsie, lettering, maxLength, ordinalKeys, trackPanelFrame,
-    type CanarsieTablet, type Design, type Style,
+    canarsieArrow, isCanal, isCanarsie, isVineTablet, lettering, maxLength, ordinalKeys, trackPanelFrame,
+    type CanarsieTablet, type Design, type Style, type VineTablet,
 } from './design.ts';
 import { rectangle, type Glyph, type PlaceTile, type Point, type Polygon } from '../rendering/geometry.ts';
 import { indGlyph, indPitch } from './ind.ts';
@@ -113,13 +114,14 @@ function stationGap(keys: string[], i: number, spacing: Spacing) {
     return 1;
 }
 
-export function typeset(text: string, style: Style | IndTablet, cast = false, ordinals: boolean | 'enamel' = false) {
-    const ind = style !== 'irt' && style !== 'dual';
+export function typeset(text: string, style: Style | IndTablet | VineTablet, cast = false, ordinals: boolean | 'enamel' = false) {
+    const vine = isVineTablet(style);
+    const ind = !vine && style !== 'irt' && style !== 'dual';
     const frame = indFrame(style);
     const name = frame?.form === 'name' || frame?.form === 'lower' ? frame : undefined;
     const cut = frame ? name?.face ?? 'tablet' : 'standard';
     const spacing = name?.spacing ?? name?.face ?? 'tablet';
-    const early = style === 'irt';
+    const early = style === 'irt' || vine;
     const gap = ind ? 2 * indPitch : early ? 2.15 : 2.86;
     const keys = ind || ordinals ? ordinalKeys(text) : Array.from(text);
     let width = 0;
@@ -127,14 +129,15 @@ export function typeset(text: string, style: Style | IndTablet, cast = false, or
         const seed = 7319 + 1337 * i + key.charCodeAt(0);
         let glyph = ind ? indGlyph(key, seed, cut)
             : key.length === 2 ? suffix(key, seed, cast, ordinals === 'enamel')
-            : classicGlyph(key, early, seed, cast);
+            : vine ? circleGlyph(key, seed) : classicGlyph(key, early, seed, cast);
         // The West End plate sets the period beside the raised suffix.
         if (ordinals === 'enamel' && key === '.' && keys[i - 1]?.length === 2) {
             const lift = (shapes: Polygon[]): Polygon[] => shapes.map(shape => shape.map(([x, y]) => [x, y - 8]));
             glyph = { width: glyph.width, face: lift(glyph.face), outline: lift(glyph.outline) };
         }
         if (i > 0) {
-            if (frame) width += stationGap(keys, i, spacing) * indPitch;
+            if (vine) width += key === ' ' || keys[i - 1] === ' ' ? 0 : 1.62;
+            else if (frame) width += stationGap(keys, i, spacing) * indPitch;
             else width += !ind && '.,'.includes(key) ? .85 : gap;
         }
         const x = width;
@@ -173,7 +176,7 @@ export function nameLine(text: string, { style, tablet, ordinals }: Lettering) {
     if (tablet === 'sheridan') return sheridanLine(text);
     if (isCanal(tablet)) return canalLine(text);
     if (isCanarsie(tablet) && !trackPanelFrame(tablet) && tablet !== 'mosaicPier') return canarsieLine(text, tablet);
-    const form = isIndTablet(tablet) ? tablet : style;
+    const form = isVineTablet(tablet) || isIndTablet(tablet) ? tablet : style;
     return typeset(text, form, false, ordinals);
 }
 

@@ -284,6 +284,11 @@ renderings('81 St Museum of Natural History', {
     coelophysis: 'mosaic/81 St · Coelophysis',
 });
 
+renderings('Early IRT glass', {
+    circleGlass: 'mosaic/Columbus Circle',
+    circleBeam: { id: 'mosaic/Columbus Circle', fullPlatform: true },
+});
+
 renderings('Platform tablet details', {
     canalBroadway: 'mosaic/Canal St',
     canalBridge: 'mosaic/Canal St · Manhattan Bridge',

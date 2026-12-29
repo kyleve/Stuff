@@ -5,6 +5,7 @@ import { backgroundFor, isExpressWall, wallInfo } from './catalog.ts';
 import { isCanarsieWall, isTrackWall } from './canarsie-catalog.ts';
 import { canarsieWall, trackWall } from './canarsie.ts';
 import { sheridanWall } from './sheridan.ts';
+import { columbusWall } from './columbus.ts';
 import { canalWall } from './canal.ts';
 import { pierWall } from './bushwick.ts';
 import { dualArea, dualWall } from './dual.ts';
@@ -90,11 +91,6 @@ export function stationWall(design: Design, subject: WallSubject): Wall {
         case 'stairHall': return { area: bounds, grid: 'square', pitch: passagePitch };
         case 'jamaicaPassage': return { area: bounds, grid: 'upright', pitch: passagePitch };
         case 'bushwickPier': return pierWall(subject);
-        case 'caravels':
-            return {
-                area: originalArea('columbus', subject), grid: 'brick', pitch: 4.5,
-                draw: context => originalWall('columbus', context, true),
-            };
         case 'viaduct':
             return { area: viaductArea(subject), grid: 'brick', pitch: 4.5, draw: viaductWall };
         case 'plain':
@@ -112,6 +108,7 @@ export function stationWall(design: Design, subject: WallSubject): Wall {
         }
         case 'astor': case 'bleecker': case 'stockade': case 'city':
             return { area: irtArea(id, subject), grid: 'brick', pitch: 4.5, draw: context => irtWall(id, context) };
+        case 'columbus': return columbusWall(subject);
         case 'sheridan': return sheridanWall(subject);
         case 'canal': case 'canalBridge': return canalWall(id, subject);
         case 'prince': case 'cypress':

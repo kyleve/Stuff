@@ -84,11 +84,12 @@ export const stations: Station[] = [
     },
     {
         name: 'Columbus Circle',
+        note: 'Two four-petal rosettes flank the vine. Full platform view shows the beam that shades the green glass.',
         source: commons + 'Columbus_Circle_Mosaic_Tile.jpg',
         design: {
-            background: 'columbus',
-            style: 'irt', palette: 0, wear: 0.3, text: 'COLUMBUS CIRCLE',
-            colors: { field: '#163621', outer: '#767766', rim: '#ebdbc1', trim: '#4c5d4c', accent: '#bd9067' },
+            background: 'columbus', tablet: 'columbusVine',
+            style: 'irt', palette: 0, wear: .18, text: 'COLUMBUS CIRCLE', grout: '#625345',
+            colors: { field: '#143015', outer: '#716f63', rim: '#f7e5c8', trim: '#424736', accent: '#d59965', letter: '#f9efd6' },
         },
     },
     {
