@@ -358,16 +358,19 @@ test('changing map layout and opening a modern station sign preserves the mosaic
     await page.fill('#library-query', 'Steinway');
     await page.click('#archive-toggle');
     await page.fill('#station-query', 'Columbus Circle');
-    const matchesDiagram = await page.locator('canvas.station-map').evaluateHandle(async (canvas: HTMLCanvasElement) => {
-        await new Promise(resolve => requestAnimationFrame(resolve));
-        const diagram = canvas.toDataURL();
-        return () => canvas.toDataURL() === diagram;
-    });
+    const map = page.locator('canvas.station-map');
+    const platforms = page.getByRole('group', { name: 'Platforms in this station' });
     await page.getByRole('button', { name: 'Geographic', exact: true }).click();
-    await expect.poll(() => matchesDiagram.evaluate(check => check())).toBe(false);
+    // The fitted geographic map centers the IND. Its A marker sits just
+    // above the 1 at Columbus Circle. In the diagram the 1 is farther west.
+    const center = await map.evaluate(el => ({ x: el.clientWidth / 2, y: el.clientHeight / 2 }));
+    await map.click({ position: { x: center.x - 17, y: center.y + 4 } });
+    await expect(platforms.getByRole('button', { name: /^1 / })).toHaveAttribute('aria-pressed', 'true');
     await page.getByRole('button', { name: 'Diagram', exact: true }).click();
-    await expect.poll(() => matchesDiagram.evaluate(check => check())).toBe(true);
-    await matchesDiagram.dispose();
+    // Switching back keeps the 1 pinned. The D is now on the far
+    // right of the transfer bar, well clear of its geographic position.
+    await map.click({ position: { x: center.x + 64, y: center.y + 4 } });
+    await expect(platforms.getByRole('button', { name: /^A C B D / })).toHaveAttribute('aria-pressed', 'true');
     await page.getByRole('button', { name: /59 St · Columbus Circle Edit/ }).click();
     await page.check('#flat-mode');
     await page.click('#library-button');
