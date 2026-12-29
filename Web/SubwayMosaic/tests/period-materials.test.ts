@@ -107,7 +107,7 @@ void test('visible light fixtures stay on their mounts across crops and disappea
 });
 
 void test('station lighting follows a crop and stays off the illustration', () => {
-    for (const background of ['courtRamp', 'steinwayStairwell'] as const) {
+    for (const background of ['courtRamp', 'steinwayStairwell', 'grandStep'] as const) {
         const design: Design = { ...initial, background, look: 'realistic' };
         const mosaic = compose(design);
         const view = framing(mosaic, true, 'wide');
@@ -121,6 +121,11 @@ void test('station lighting follows a crop and stays off the illustration', () =
             assert.ok(before && after);
             assert.ok(Math.abs(before.x - after.x - 11) < 1e-6);
             assert.ok(Math.abs(before.y - after.y + 7) < 1e-6);
+        }
+        if (background === 'grandStep') {
+            assert.ok(original.shade && crop.shade);
+            assert.ok(Math.abs(original.shade.y - crop.shade.y + 7) < 1e-6);
+            assert.equal(original.shade.radius, crop.shade.radius);
         }
         const grid = pixelGrid(view, 870, 300);
         const cutout = tileRelief(mosaic, grid, null);

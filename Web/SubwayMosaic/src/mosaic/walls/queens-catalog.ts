@@ -252,6 +252,16 @@ export const queensWalls = {
             fill: { x: 6.53, y: 5.24, spreadX: 8.34, spreadY: 5.17, color: [.42, .45, .46] },
         },
     }),
+    grandStep: band('Grand Av · Stepped band', 'Grand_Av_Newtown_td_(2019-11-02)_01.jpg', '#40587b', 1, {
+        step: { after: 1, direction: 'up', stagger: 3 }, above: 7.3, sides: 7, below: 6,
+        surface: 'satin', bandSurface: 'satin', edge: '#11121d', glaze: '#f4e8d3', tubeHeight: 6.25,
+        illumination: {
+            ambient: .165, shade: { y: -.68, radius: .99, transmission: [.254, .185, .115] },
+            key: { x: -3.9, y: .52, spreadX: 12.68, spreadY: 4.82, color: [.62, .6, .56] },
+            fill: { x: 14, y: .52, spreadX: 5.49, spreadY: 5.74, color: [.365, .41, .497] },
+            bounce: { x: -.52, y: 8.25, spreadX: 19, spreadY: 4.38, color: [.8, .831, .868] },
+        },
+    }),
     grandPearl: band('Grand Av · 54 Av right', 'Grand_Avenue_Newtown_Mosaic_Tile_002.jpg', '#596f87', 1, {
         surface: 'satin', edge: '#1c1921', bandSurface: 'satin', glaze: '#ede6de', tubeHeight: 4.4,
         reflection: {

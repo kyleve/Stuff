@@ -185,6 +185,11 @@ export const queensBoulevard = [
             colors: { field: '#2b292c', outer: '#60758f', letter: '#c6bfb5' },
         }),
         'A paler blue rim surrounds the second 54th Avenue exit. The right arrow starts a square to the left of its counterpart.'),
+    study('G12', 'Grand Av · Stepped band', ['ac', 'Grand_Av_Newtown_td_(2019-11-02)_01.jpg'],
+        ind('grandStep', 'GRAND AVE.', {
+            ...grand, grout: '#988565', gloss: .2, colors: { field: '#1f1b1b', letter: '#f5ead9', outer: '#718ca5' },
+        }),
+        'The top of the stripe steps up a tile. The lower edge follows three columns later. The letters catch the light halfway down GRAND.'),
     study('G12', 'Grand Av · Name tablet', ['f3', 'Grand_Avenue_Newtown_Mosaic_Tile.jpg'],
         ind('blue', 'GRAND AVE.', {
             ...grand, grout: '#847566', colors: { field: '#17131a', outer: '#596f82', letter: '#e1d5c8' },

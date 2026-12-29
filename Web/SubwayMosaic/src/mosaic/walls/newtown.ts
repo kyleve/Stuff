@@ -1,5 +1,5 @@
 import { random, rectangle, type Point } from '../../rendering/geometry.ts';
-import { indSquare as pitch, type WallContext } from './geometry.ts';
+import { disc, indSquare as pitch, type WallContext } from './geometry.ts';
 
 // This arrow sits beside a rectangular trace on the white tile.
 // Scrapes cut diagonally across its top, below the blue surround.
@@ -87,5 +87,69 @@ export function newtownPatch({ sign, stencil }: WallContext) {
         const v = height - .73;
         stencil([point(u, v), point(u + .09, v), point(u + .04, v + .37 + .33 * roll()),
             point(u, v + .33)], '#897b6c', { deposit: .74 });
+    }
+}
+
+// The steel crosses the wall just above the conduit. Look for a
+// gray pair of parallel marks inside the yellow loop to the right.
+// https://commons.wikimedia.org/wiki/File:Grand_Av_Newtown_td_(2019-11-02)_01.jpg
+export function steppedBand({ crop, sign, stencil, tile }: WallContext) {
+    const middle = sign.x + sign.width / 2;
+    const point = (u: number, v: number): Point => [middle + u * pitch, sign.y + v * pitch];
+    const left = (crop.x - middle) / pitch, right = left + crop.width / pitch;
+    if (crop.y < sign.y - 6.2 * pitch) {
+        // Continue the underside of the beams toward the viewer.
+        // The outer faces splay more than the pair over the name.
+        const slab = (x: number, v: number, width: number, elevation: number, color: string) => {
+            const far = -6.63;
+            const beam = (offset: number, row: number): Point => point(offset * (1 + (far - row) / 19), row);
+            tile([beam(x, far), beam(x + width, far), beam(x + width, v), beam(x, v)], color, elevation, 'plaster');
+        };
+        // Portrait wallpapers also show the ceiling beyond the beam.
+        const ceiling = sign.y - 9.36 * pitch;
+        if (crop.y < ceiling) {
+            tile(rectangle(crop.x - pitch, crop.y - pitch, crop.width + 2 * pitch, ceiling - crop.y + pitch), '#423531', 0, 'plaster');
+        }
+        const first = Math.floor(left / 14.32) - 1;
+        const last = Math.ceil(right / 14.32);
+        for (let i = first; i < last; i++) {
+            const x = 14.32 * (i + .5);
+            slab(x - 1.58, -9.4, 3.16, .28, '#3d2d24');
+            slab(x - 1.43, -9.41, 2.86, .41, '#826744');
+            slab(x - 1.42, -7.07, 2.83, .42, '#604d35');
+            slab(x - 1.41, -6.82, 2.82, .44, '#312723');
+        }
+        for (const [v, height, color, depth] of [
+            [-6.67, .45, '#372330', .5], [-6.72, .35, '#120f1b', .63], [-6.65, .07, '#372c2c', .72],
+        ] as const) {
+            tile(rectangle(...point(left - 1, v), (right - left + 2) * pitch, height * pitch), color, depth, 'steel');
+        }
+    }
+    const run = random(5423);
+    const end = sign.width / (2 * pitch);
+    const foot = sign.height / pitch;
+    stencil(disc(...point(-3.35, foot + 1.5), .066 * pitch), '#45312a');
+    for (let i = 0; i < 137; i++) {
+        const u = end * (run() * 2 - 1), v = foot + run() * 7;
+        const s = .008 + .033 * run();
+        stencil([point(u, v), point(u + s, v - s), point(u + 2 * s, v + .61 * s)], i % 3 ? '#b5aea0' : '#674c41');
+    }
+    const trace = (u: number, v: number) => point(end + u, foot + v);
+    for (const y of [-2.41, -.51]) {
+        stencil([trace(5.02, y - .16), trace(5.87, y - .46), trace(5.98, y + .02), trace(5.02, y + .41)], '#d2d0cc');
+    }
+    stencil(Array.from({ length: 20 }, (_, i) => trace(5.44 + .38 * Math.cos(i * Math.PI / 10),
+        -1.68 + .18 * Math.sin(i * Math.PI / 10))), '#cec5b7');
+    for (let i = 0; i < 156; i++) {
+        const a = i * Math.PI / 78;
+        if (run() < .18 + .45 * Math.cos(4 * a + .49)) continue;
+        const r = 3.59 + .23 * run();
+        const p = (d: number, t: number) => trace(5.51 + d * Math.cos(t), 1.29 + d * Math.sin(t));
+        const size = .02 + .076 * run();
+        stencil([p(r, a), p(r + size, a), p(r + size, a + .087), p(r + .016, a + .049)], i % 4 ? '#e1deb9' : '#e3e1d2');
+    }
+    for (const [u, v] of [[.39, -.68], [.58, -.86], [.95, -1.06], [2.49, -1.34], [3.51, -1.72], [4.12, -1.37]]) {
+        stencil([trace(u, v), trace(u + .038, v - .08), trace(u + .07, v + .08), trace(u + .21, v + .24),
+            trace(u + .027, v + .14)], '#6e6259');
     }
 }

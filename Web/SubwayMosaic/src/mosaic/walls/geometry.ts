@@ -79,6 +79,9 @@ export interface WallLighting {
     key: LightPool;
     fill: LightPool;
     bounce?: LightPool;
+    // A low beam can shade the upper half of the same tablet.
+    // Measure the center and half-width of the penumbra in courses.
+    shade?: { y: number; radius: number; transmission: LightPool['color'] };
 }
 
 // On glazed color bands, only part of the opposite platform's
