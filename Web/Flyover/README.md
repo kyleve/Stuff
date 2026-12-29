@@ -10,7 +10,7 @@ From the repository root:
 ```sh
 mise exec -- npm ci
 ./flyover export
-./flyover preview --lan
+./flyover preview
 ./flyover dev
 mise exec -- npm run check
 bash Apple/Shared/Flyover/Tools/Tests/flyover_test.sh
@@ -24,7 +24,7 @@ The preview command serves an existing `./flyover export`, including the viewer 
 The dev command uses current viewer source. Give `--output` the directory from either `./flyover capture` or `./flyover export`.
 Each server owns a [temporary copy](../../Tools/Web/astro_preview.py). Restart the server after a new export.
 If shutdown cannot be confirmed, the command fails and prints the retained path. Confirm the server and its children have stopped before removing that directory.
-Both commands accept `--output`, `--port`, and `--lan`. The default bind address is loopback.
+Both commands accept `--output`, `--port`, and `--lan`. Both serve [localhost and Tailscale when available](../../Tools/README.md#astro-development-previews). Only use `--lan` to also share screenshots on the local network.
 
 To work on the viewer with a saved capture, run `mise exec -- npm run dev -w Web/Flyover -- --output "Data É"`.
 For a complete export, use `mise exec -- npm run preview -w Web/Flyover -- --output "Data É"`.

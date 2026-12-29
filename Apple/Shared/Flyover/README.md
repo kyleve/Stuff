@@ -255,8 +255,8 @@ Serve the default export on this computer:
 ./flyover preview
 ```
 
-The command selects a free port and prints the local URL. Press Control-C to
-stop the server.
+The command selects a free port and prints the local URL and a [Tailscale link](../../../Tools/README.md#astro-development-previews) when available.
+Devices with access to the port can see the screenshots. Press Control-C to stop the server.
 
 Use `--lan` to open the preview to other devices on the local network:
 

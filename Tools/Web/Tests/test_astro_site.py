@@ -1,13 +1,31 @@
 import os
 from pathlib import Path
 import signal
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
 
 from Tools import process_group
 from Tools.Web.astro_preview import serve_astro
-from Tools.Web.astro_site import astro_command, resolve_mise, stage_workspace
+from Tools.Web.astro_site import (
+    astro_command,
+    node_command,
+    resolve_mise,
+    stage_workspace,
+)
+
+
+class PreviewNetworkTests(unittest.TestCase):
+    def test_address_selection_and_listener_lifecycle(self):
+        suite = Path(__file__).with_name("preview-network.test.mjs")
+        result = subprocess.run(
+            node_command("--test", str(suite)),
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
 class ForegroundPreviewTests(unittest.TestCase):

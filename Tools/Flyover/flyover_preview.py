@@ -31,7 +31,8 @@ def add_commands(commands):
         preview = commands.add_parser(
             name,
             allow_abbrev=False,
-            epilog="LAN preview has no authentication or TLS. Press Ctrl-C to stop.",
+            epilog="LAN preview has no authentication or TLS. "
+            "Defaults to localhost and Tailscale when available. Press Ctrl-C to stop.",
         )
         preview.add_argument(
             "--output",
@@ -41,7 +42,9 @@ def add_commands(commands):
             else "Existing export with its viewer (default: %(default)s)",
         )
         preview.add_argument("--port", type=port, default=0)
-        preview.add_argument("--lan", action="store_true")
+        preview.add_argument(
+            "--lan", action="store_true", help="listen on all IPv4 interfaces"
+        )
 
 
 def run(options):

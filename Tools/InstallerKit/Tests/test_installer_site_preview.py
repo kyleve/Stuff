@@ -61,6 +61,7 @@ source = Path(os.environ["INSTALLER_SITE_DATA"])
 data = json.loads(source.read_text())
 Path(log).write_text(json.dumps({
     "data": data, "arguments": sys.argv[1:], "workspace": str(source.parent),
+    "path": os.environ["STUFF_PREVIEW_PATH"],
     "public": (Path(os.environ["INSTALLER_SITE_PUBLIC"]) / "updates.json").is_file()
 }))
 sys.exit(17)
@@ -88,7 +89,8 @@ sys.exit(17)
             self.assertIn("dev", value["arguments"])
             self.assertIn("--ignore-lock", value["arguments"])
             self.assertIn("4444", value["arguments"])
-            self.assertIn("http://localhost:4444/Stuff/apps/", result.stdout)
+            self.assertEqual(value["path"], "/Stuff/apps/")
+            self.assertNotIn("http://localhost:", result.stdout)
             self.assertFalse(Path(value["workspace"]).exists())
 
     def test_dev_and_preview_serve_the_same_feed_and_exact_active_manifests(self):

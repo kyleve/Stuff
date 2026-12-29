@@ -32,7 +32,7 @@ def _preview_workspace(site, mode):
             shutil.rmtree(workspace)
 
 
-def serve_astro(site, mode, *, prepare, port, host=None):
+def serve_astro(site, mode, *, prepare, port, host="127.0.0.1", path="/"):
     """Prepare a private Astro root, serve it in the foreground, then clean up."""
     # Finish a short setup or cleanup before exiting. During the long-running
     # server, process_group.child takes over these signals and forwards them.
@@ -60,14 +60,16 @@ def serve_astro(site, mode, *, prepare, port, host=None):
             # There is no shared output for Astro to lock.
             arguments = [
                 mode,
-                "--ignore-lock",
+                "--host",
+                host,
                 "--port",
                 str(port),
                 "--outDir",
                 str(workspace / "site"),
             ]
-            if host is not None:
-                arguments += ["--host", host]
+            if mode == "dev":
+                arguments.append("--ignore-lock")
+            environment["STUFF_PREVIEW_PATH"] = path
             command = astro_command(site, workspace, *arguments)
             with process_group.child(command, cwd=site, env=environment) as server:
                 # Cancellation can arrive between the check and signal handoff.
