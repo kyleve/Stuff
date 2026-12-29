@@ -3,7 +3,7 @@ import { bandLine } from '../ind-band.ts';
 import { backgrounds } from './catalog.ts';
 import { brickwork } from './brickwork.ts';
 import { ceilingPanels } from './ceiling.ts';
-import type { Wall, WallContext, WallSubject } from './geometry.ts';
+import { jointOverlap, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 import { stoneTop } from './stone.ts';
 
 const course = 4.5;
@@ -38,7 +38,7 @@ export function circlePier(subject: WallSubject): Wall {
 function molding(context: WallContext, top: number) {
     const { crop, sign, tile } = context;
     if (crop.y > sign.y) return;
-    ceilingPanels(context, top, '#e0d7bd', .24);
+    ceilingPanels(context, top + jointOverlap, '#e0d7bd', .24);
     if (crop.y < top) {
         // The ends of two beams stand out from the ceiling over
         // the name. Their undersides narrow toward the wall.

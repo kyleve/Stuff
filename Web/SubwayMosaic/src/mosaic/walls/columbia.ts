@@ -1,7 +1,7 @@
 import { rectangle, type PlaceTile } from '../../rendering/geometry.ts';
 import { rosette, scroll } from '../bleecker.ts';
 import { universityPlaque } from './university-seal.ts';
-import type { Wall, WallContext, WallSubject, WallTile } from './geometry.ts';
+import { jointOverlap, type Wall, type WallContext, type WallSubject, type WallTile } from './geometry.ts';
 import { brickwork } from './brickwork.ts';
 import { ceilingPanels } from './ceiling.ts';
 import { stoneTop } from './stone.ts';
@@ -34,7 +34,7 @@ export function columbiaWall(id: 'columbia' | 'columbiaExit', subject: WallSubje
         pitch, grid: 'brick',
         draw(context) {
             const { crop, tile } = context;
-            ceilingPanels(context, ceiling, exit ? '#b4a17d' : '#766e5a', .43);
+            ceilingPanels(context, exit ? ceiling : ceiling + jointOverlap, exit ? '#b4a17d' : '#766e5a', .43);
             const end = crop.x + crop.width;
             if (exit) {
                 for (let i = Math.floor((crop.x - sign.x) / pitch); sign.x + i * pitch < end; i++) {

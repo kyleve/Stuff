@@ -1,4 +1,4 @@
-import type { Glass, Point, Polygon } from '../../rendering/geometry.ts';
+import { rectangle, type Glass, type Point, type Polygon } from '../../rendering/geometry.ts';
 import type { CaptionLine } from '../caption.ts';
 import type { Tile, View } from '../layout.ts';
 
@@ -301,9 +301,17 @@ export interface WallContext extends WallSubject {
     // Painted remnants continue over grout without a bevel of their own.
     stencil: (shape: Polygon, color: string, finish?: Stencil) => void;
     white: string;
+    mortar: string;
     // A swatch replaces every era of white tile, even when the
     // station photograph gives the new panels their own glaze.
     customWall?: string;
+}
+
+// The hand-cut pieces in neighboring rows of a frieze have different
+// lengths. A narrow gap between them should expose the grout beneath
+// the glass, even when the rest of the wall is white porcelain.
+export function glassBed({ tile, mortar }: WallContext, left: number, top: number, width: number, height: number) {
+    tile(rectangle(left, top + jointOverlap, width, height - 2 * jointOverlap), mortar, -.1, 'cement');
 }
 
 export function disc(x: number, y: number, r: number) {

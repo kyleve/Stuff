@@ -1,5 +1,5 @@
 import { glassTile, random, rectangle, type Point } from '../../rendering/geometry.ts';
-import type { Wall, WallContext, WallSubject, WallTile } from './geometry.ts';
+import { glassBed, type Wall, type WallContext, type WallSubject, type WallTile } from './geometry.ts';
 import { ceilingPanels } from './ceiling.ts';
 
 // The Broadway name interrupts the band. On the Manhattan Bridge
@@ -42,6 +42,7 @@ function install(bridge: boolean, context: WallContext) {
                 if (cut.every(([x]) => x < crop.x) || cut.every(([x]) => x > right)) return;
                 tile(cut, color, 0, glass);
             };
+            glassBed(context, left, band, span, rows * unit);
             frieze(put, n);
         };
         if (bridge) {

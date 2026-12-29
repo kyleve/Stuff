@@ -1,6 +1,6 @@
 import { glassTile, random, rectangle } from '../../rendering/geometry.ts';
 import type { View } from '../layout.ts';
-import { paintedWall, type WallContext, type WallSubject, type WallTile } from './geometry.ts';
+import { glassBed, paintedWall, type WallContext, type WallSubject, type WallTile } from './geometry.ts';
 
 // Each repeat is measured in that station's own frieze tesserae. Leave
 // enough white courses below the frieze for any pendant to clear the name.
@@ -29,7 +29,10 @@ export function dualWall(id: DualWall, context: WallContext) {
     // export only reveals more panels at the ends of the same wall.
     for (let i = Math.floor((crop.x - start) / span); start + i * span < crop.x + crop.width; i++) {
         const left = start + i * span;
-        if (id === 'prince' && crop.y < area.y) princeCeiling(tile, left, area.y, span, crop.y);
+        if (id === 'prince') {
+            if (crop.y < area.y) princeCeiling(tile, left, area.y, span, crop.y);
+            glassBed(context, left, area.y, span, bands.prince.rows * unit);
+        }
         draw((shape, color, level, finish) => {
             if (shape.every(([x]) => left + x * unit < crop.x) ||
                 shape.every(([x]) => left + x * unit > crop.x + crop.width)) return;

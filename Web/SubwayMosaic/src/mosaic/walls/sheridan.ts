@@ -1,6 +1,6 @@
 import { glassTile, random, rectangle, type Point } from '../../rendering/geometry.ts';
 import { backgrounds } from './catalog.ts';
-import type { Wall, WallContext, WallSubject, WallTile } from './geometry.ts';
+import { glassBed, jointOverlap, type Wall, type WallContext, type WallSubject, type WallTile } from './geometry.ts';
 import { ceilingPanels } from './ceiling.ts';
 import { closeBench } from './close-bench.ts';
 import { platformView } from './perspective.ts';
@@ -49,12 +49,14 @@ function hourglass(tile: WallTile, sample: (glazes: string[]) => string) {
     }
 }
 
-function frieze({ crop, sign, tile }: WallContext, top: number) {
+function frieze(context: WallContext, top: number) {
+    const { crop, sign, tile } = context;
     const span = 96 * unit;
     const axis = sign.x + sign.width / 2;
     const end = crop.x + crop.width;
     for (let i = Math.floor((crop.x - axis) / span); axis + i * span < end; i++) {
         const center = axis + (i + .5) * span;
+        glassBed(context, center - span / 2, top, span, 23 * unit);
         const roll = random(1918 + i);
         const sample = (glazes: string[]) => glazes[Math.floor(roll() * glazes.length)];
         const put: WallTile = (shape, color) => {
@@ -87,7 +89,7 @@ function frieze({ crop, sign, tile }: WallContext, top: number) {
 function ceiling(context: WallContext, top: number) {
     const { tile, crop, overhang, sign } = context;
     if (crop.y >= top) return;
-    ceilingPanels(context, top, '#a29989', .29, (x, width) => {
+    ceilingPanels(context, top + jointOverlap, '#a29989', .29, (x, width) => {
         overhang(rectangle(x, top - 3.22, width, 1.54), '#51463b', .6, { kind: 'ledge', reach: 2.5 });
         tile(rectangle(x, top - 3, width, .91), '#b5ab97', .85, 'plaster');
     });
@@ -122,8 +124,8 @@ export function sheridanWall(subject: WallSubject): Wall {
         },
         replacement: (_, row) => sign.y + row * pitch >= wainscot ? { color: '#cc8b6a', surface: 'glazed' } : undefined,
         draw(context) {
-            if (context.crop.y < sign.y - pitch) frieze(context, top);
             ceiling(context, top);
+            if (context.crop.y < sign.y - pitch) frieze(context, top);
             stoneBase(context, pitch, curb, stone, projection);
             if (context.crop.y + context.crop.height > wainscot) seat.draw(context);
         },

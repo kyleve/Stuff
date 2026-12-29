@@ -6,7 +6,7 @@ import {
     glassTile, random, rectangle, type Glass, type Material, type PlaceTile, type Point, type Polygon, type TileFace,
 } from '../rendering/geometry.ts';
 import { indFrame } from './ind/frames.ts';
-import { colorsFor, irtExit, isCanal, isCanarsie, isHistoricTablet, isIrtGlass, paintFinish, type Design, type Palette } from './design.ts';
+import { colorsFor, groutColor, irtExit, isCanal, isCanarsie, isHistoricTablet, isIrtGlass, paintFinish, type Design, type Palette } from './design.ts';
 import { noise } from '../rendering/noise.ts';
 import { indPitch } from './ind.ts';
 import { indTablet } from './ind-tablet.ts';
@@ -413,7 +413,7 @@ export function prepareMosaic(design: Design, frame: ExportFrame = {}) {
         function context(target: Tile[], place: ReturnType<typeof placer>): WallContext {
             return {
                 ...subject, fixture, solid: !tablet.beds, area: pattern.area, crop,
-                white: colors.wall, customWall: design.colors?.wall,
+                white: colors.wall, mortar: groutColor(design), customWall: design.colors?.wall,
                 tile(shape, color, elevation, finish) {
                     const surface = typeof finish === 'object' ? finish.surface : finish;
                     const piece = place(shape, 'wall', elevation, undefined, { color, surface });

@@ -3,7 +3,7 @@ import { shards } from '../canarsie-panel.ts';
 import { montroseLine } from '../dual/montrose-letters.ts';
 import { placeLine } from '../lines.ts';
 import { canarsieWalls } from './canarsie-catalog.ts';
-import { paintedWall, type Wall, type WallContext, type WallSubject } from './geometry.ts';
+import { glassBed, paintedWall, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 import { platformView } from './perspective.ts';
 import { stoneBase, stoneTop } from './stone.ts';
 
@@ -176,7 +176,11 @@ export function montroseWall(subject: WallSubject): Wall {
             const { crop, tile, badge } = context;
             const right = crop.x + crop.width;
             const first = Math.floor(((crop.x - center) / unit - 14) / span);
-            for (let i = first; center + (i * span - 14) * unit < right; i++) {
+            const last = Math.ceil(((right - center) / unit + 14) / span);
+            for (let i = first; i < last; i++) {
+                glassBed(context, center + (i * span - 14) * unit, y, span * unit, 24 * unit);
+            }
+            for (let i = first; i < last; i++) {
                 const x = center + i * span * unit;
                 if (crop.y < y) cornice(context, x, y);
                 if (crop.y >= y + unit * 24 || x + span * unit < crop.x) continue;

@@ -1,4 +1,4 @@
-import { glassTile, random, rectangle } from '../../rendering/geometry.ts';
+import { brick, glassTile, random } from '../../rendering/geometry.ts';
 import { paintedWall, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 import { brickwork } from './brickwork.ts';
 import { ceilingPanels } from './ceiling.ts';
@@ -44,9 +44,9 @@ export function wallStreet(id: 'stockade' | 'wallGreen', subject: WallSubject): 
 function course({ crop, sign, tile }: WallContext, top: number, rows: number) {
     const finish = { surface: 'smalti', glass: glassTile(.9, .059) } as const;
     for (let j = 0; j < rows; j++) {
-        const start = sign.x + (j % 2) * .46;
+        const start = sign.x + (j % 2) * .48;
         for (let i = Math.floor((crop.x - start) / .96); start + i * .96 < crop.x + crop.width; i++) {
-            tile(rectangle(start + i * .96, top + j * .9, .96, .9), '#818769', 0, finish);
+            tile(brick(start + i * .96, top + j * .9, .96, .9), '#818769', 0, finish);
         }
     }
 }
