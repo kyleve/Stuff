@@ -374,6 +374,10 @@ test('layout and accessible controls at narrow and wide sizes', async ({ page })
         await page.setViewportSize({ width, height: 800 });
         await ready(page);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        await expect.poll(() => page.locator('#sign').evaluate((canvas: HTMLCanvasElement) => {
+            const box = canvas.getBoundingClientRect();
+            return Math.abs(canvas.width / canvas.height - box.width / box.height);
+        })).toBeLessThan(.015);
         const title = page.getByRole('heading', { name: 'Station Type', exact: true });
         const discs = title.locator('.routes');
         expect((await title.boundingBox())!.height).toBeCloseTo((await discs.boundingBox())!.height, 0);

@@ -27,8 +27,10 @@ const renderTimeout = 60_000;
 // context, lighting environment and shader programs warm across groups.
 // The standalone lettering specimen still gets its own page.
 const test = base.extend<object, { editor: Page }>({
-    editor: [async ({ browser }, use, worker) => {
-        const page = await browser.newPage({ viewport: worker.project.use.viewport });
+    editor: [async ({ browser }, use) => {
+        // The portrait tablet still uses the wide crop that the 928 × 320
+        // references exercise. A desktop now fits tools beside the artwork.
+        const page = await browser.newPage({ viewport: { width: 820, height: 1180 } });
         await limitPreview(page, 928);
         await use(page);
         await page.close();
