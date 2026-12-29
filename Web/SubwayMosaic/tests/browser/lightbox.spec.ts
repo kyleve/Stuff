@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { disableWebGL, waitForPreview } from './preview.ts';
+import { disableWebGL, holdPreviewReply, waitForPreview } from './preview.ts';
 import { webGLTimeout, prepareWebGL } from './webgl.ts';
 
 const link = './#v=3&style=bart-lightbox&name=Powell&line=&detail=&option=Elevator+left&wear=0.1';
@@ -160,15 +160,29 @@ test('without WebGL mosaics show an error but export SVG and Flat signs export P
 });
 
 test('a direct sign link defers mosaic samples until the tile editor opens', { tag: '@draft' }, async ({ page }) => {
+    const requests: string[] = [];
+    page.on('request', request => {
+        if (request.url().includes('/styles/')) requests.push(request.url().split('/').at(-1)!);
+    });
     await page.goto(link);
     await ready(page);
-    const samples = page.locator('canvas[data-style][width="390"]');
-    await expect(samples).toHaveCount(0);
+    expect(requests).toEqual([]);
+    expect(page.workers()).toHaveLength(0);
     await page.locator('[data-agency=mta]').click();
     await expect(page.getByRole('radio', { name: '3D', exact: true })).toBeChecked();
+    // Clearing the first name before its preview finishes shouldn't
+    // leave the independent style images blank.
+    const lose = await holdPreviewReply(page, 0);
     await page.locator('[data-family=mosaic]').click();
-    await ready(page);
+    await page.locator('#name').fill('');
+    const samples = page.locator('#era img');
     await expect(samples).toHaveCount(3);
+    await expect(samples.first()).toBeVisible();
+    await samples.first().scrollIntoViewIfNeeded();
+    await expect.poll(() => samples.evaluateAll(images => images.map(image => (image as HTMLImageElement).naturalWidth)))
+        .toEqual([390, 390, 390]);
+    expect(requests.sort()).toEqual(['dual.avif', 'ind.avif', 'irt.avif']);
+    await lose();
     await page.locator('#shuffle').click();
     const name = await page.locator('#name').inputValue();
     await ready(page);

@@ -8,14 +8,14 @@ import { bayLink, readBay, validateBay } from '../signs/bay/bay-links.ts';
 import { reflectsTube } from '../mosaic/walls/platform-depth.ts';
 import { exitChoices, exitTilesFor } from '../mosaic/ind/exit-tiles.ts';
 import { hasRim, independentExits, indFrame, pairedCaptions } from '../mosaic/ind/frames.ts';
-import { borderless, canarsieArrow, colorsFor, finishKeys, groutColor, overheadLevel, initial, printed, isHistoricTablet, princeStreet, lettering, maxLength, maxPaint, mosaicLook, panelName, styles, tablets, tabletStyle, type Design, type Direction, type MosaicLook, type Motif, type Style, type Tablet, type TileColor } from '../mosaic/design.ts';
+import { borderless, canarsieArrow, colorsFor, finishKeys, groutColor, overheadLevel, printed, isHistoricTablet, princeStreet, lettering, maxLength, maxPaint, mosaicLook, panelName, styles, tablets, tabletStyle, type Design, type Direction, type MosaicLook, type Motif, type Style, type Tablet, type TileColor } from '../mosaic/design.ts';
 import { mosaicDisplay } from './mosaic-display.ts';
 import { fullscreenFrame, setupFullscreen, shadePanel } from './fullscreen.ts';
 import { setupExport } from './export.ts';
 import { isLighting } from '../rendering/lighting.ts';
 import { balanceLines } from '../mosaic/lines.ts';
 import { editableLink, readMosaicLink } from '../mosaic/links.ts';
-import { byId, drawSample, progressIndicator, retrySamples } from '../rendering/painting.ts';
+import { byId, progressIndicator, retrySamples } from '../rendering/painting.ts';
 import { setupSignControls } from './sign-controls.ts';
 import { readSign, signLink, validateSign } from '../signs/sign-links.ts';
 import { families, isFlat, placements, type Artwork, type TransitSign } from '../signs/signs.ts';
@@ -204,25 +204,23 @@ paint.onchange = paintTip;
 undo.onclick = () => edit({ paint: design.paint?.slice(0, -1) });
 clear.onclick = () => edit({ paint: undefined });
 
-let samplesStarted = false;
-// Leave the shared worker free for direct sign links. Submit the style
-// samples just behind the first mosaic, even if a sign is still finishing
-// when the user switches tabs.
-function startSamples() {
-    if (samplesStarted) return;
-    samplesStarted = true;
-    for (const sample of document.querySelectorAll<HTMLCanvasElement>('canvas[data-style]')) {
-        const style = sample.dataset.style as Style;
-        void drawSample(sample, { design: { ...initial, text: 'NY', style }, width: 390, wall: false });
-    }
-}
-
 const compact = matchMedia('(max-width: 700px)');
 // A flat sign can finish while a mosaic is still downloading the 3D
 // camera. Let each path run once and keep only the latest pending edit.
 const inFlight = new Set<'flat' | 'model'>();
 let validDraft = false;
 let pending: Artwork | undefined;
+
+function setPreviewBusy(busy: boolean) {
+    stage.setAttribute('aria-busy', String(busy));
+    previewProgress(busy);
+    // Give the first mosaic priority over its style samples. Clearing the
+    // name can also end the wait without a finished frame.
+    if (!busy && !('kind' in active)) {
+        for (const sample of document.querySelectorAll<HTMLImageElement>('#era img[hidden]')) sample.hidden = false;
+    }
+}
+
 async function refresh() {
     const current = pending;
     if (!current) return;
@@ -233,13 +231,11 @@ async function refresh() {
     const obsolete = () => current !== active || !!pending;
     try {
         const width = Math.min(previewLimit, Math.max(1600, Math.ceil(wall.clientWidth * 2.3)));
-        const frame = display.show({
+        const rendered = await display.show({
             design: current, width, frame: fullscreenFrame(width),
             wall: true, vectorProof: draftPreview,
             preview: compact.matches ? 'compact' : 'wide', pickTiles: true,
         }, obsolete);
-        if (!('kind' in current)) startSamples();
-        const rendered = await frame;
         if (obsolete()) return;
         if (!rendered) {
             const unavailable = current.view && !draftPreview && !modelSurface();
@@ -272,10 +268,7 @@ async function refresh() {
     } finally {
         inFlight.delete(path);
         if (pending) void refresh();
-        else if (current === active) {
-            previewProgress(false);
-            stage.setAttribute('aria-busy', 'false');
-        }
+        else if (current === active) setPreviewBusy(false);
     }
 }
 
@@ -375,8 +368,7 @@ function queue(next: Artwork, problem?: string) {
     notice.textContent = '';
     byId('validation').textContent = problem ?? '';
     exportButton.disabled = zoom.disabled = copy.disabled = true;
-    stage.setAttribute('aria-busy', String(!!pending));
-    previewProgress(!!pending);
+    setPreviewBusy(!!pending);
     if (!pending) {
         display.clear();
         sign.hidden = true;
@@ -653,8 +645,7 @@ function reframe() {
     if (!validDraft) return;
     display.invalidate('crop');
     pending = active;
-    stage.setAttribute('aria-busy', 'true');
-    previewProgress(true);
+    setPreviewBusy(true);
     void refresh();
 }
 compact.onchange = reframe;

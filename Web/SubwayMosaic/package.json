@@ -17,6 +17,7 @@
     "three": "0.187.0"
   },
   "devDependencies": {
-    "@types/three": "0.187.0"
+    "@types/three": "0.187.0",
+    "sharp": "0.35.5"
   }
 }
