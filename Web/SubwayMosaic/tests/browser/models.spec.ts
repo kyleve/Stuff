@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { webGLTimeout, prepareWebGL } from './webgl.ts';
-import { hasPinkTile, losePreviewReply, waitForPreview } from './preview.ts';
+import { hasPinkTile, holdPreviewReply, waitForPreview } from './preview.ts';
 
 const boeing = './#v=3&style=boeing&name=Ocean+Beach&line=N&detail=Judah&option=&wear=0.1';
 const stationLink = './#v=2&kind=station&wear=0.1&placement=platform&name=Prospect+Park&detail=&routes=&accessible=0&elevator=';
@@ -109,6 +109,7 @@ async function checkJoin(page: Page, boundary: 'columns' | 'capture') {
 
 test('switching mosaic looks preserves unfinished fields and shared paint', { tag: ['@mosaic', '@tiled'] }, async ({ page }, { project }) => {
     await expect(page.locator('#sign-mode')).toBeHidden();
+    const loseOld = await holdPreviewReply(page, 1);
     await page.locator('#add-line').click();
     await page.locator('#directions-tab').click();
     await page.locator('#direction-1').fill('A?');
@@ -119,10 +120,12 @@ test('switching mosaic looks preserves unfinished fields and shared paint', { ta
     await expect(page.locator('#direction-1')).toHaveValue('A?');
     await expect(page.locator('#export-button')).toBeDisabled();
     expect(page.workers()).toHaveLength(2);
-    // Lose the second worker's reply. The first worker must fill the
-    // missing column, with the brush tap right at the join.
-    await losePreviewReply(page, 1);
+    // The invalid destination retired the first edit. Only the valid
+    // replacement should retry a missing column on the surviving worker.
+    expect(await loseOld()).toBe(1);
+    const loseCurrent = await holdPreviewReply(page, 1);
     await page.locator('#direction-1').fill('EXIT');
+    expect(await loseCurrent()).toBe(2);
     await ready(page);
     await expect.poll(() => page.workers().length).toBe(1);
     if (project.name === 'desktop') await checkJoin(page, 'columns');

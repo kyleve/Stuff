@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { webGLTimeout, prepareWebGL, requireWebGL } from './webgl.ts';
 import { AxeBuilder } from '@axe-core/playwright';
-import { draftExportProof, interactionPreview, losePreviewReply, waitForPreview } from './preview.ts';
+import { draftExportProof, holdPreviewReply, interactionPreview, waitForPreview } from './preview.ts';
 
 async function ready(page: Page, timeout?: number) {
     await waitForPreview(page, timeout);
@@ -213,8 +213,9 @@ test('a failed first worker leaves the editor and style samples recoverable on t
 
 test('an unreadable reply clears the busy state and the next edit can paint', async ({ page }) => {
     await expect(page.locator('canvas[data-style][width="390"]')).toHaveCount(3);
-    await losePreviewReply(page, 0);
+    const lose = await holdPreviewReply(page, 0);
     await page.locator('#name').fill('Grand St');
+    expect(await lose()).toBe(1);
     await expect(page.locator('#message')).toContainText('Could not render');
     await expect(page.locator('#preview')).toHaveAttribute('aria-busy', 'false');
     await page.locator('#name').fill('Bowery');

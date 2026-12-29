@@ -22,20 +22,29 @@ export async function interactionPreview(target: Target, { finish = false, width
     await limitPreview(target, width, !finish);
 }
 
-// A reply that cannot be decoded fires messageerror instead of message.
-// Target the editor so a late style sample cannot consume the failure.
-export function losePreviewReply(page: Page, column: number) {
-    return page.evaluate(column => {
+// Hold one column until the test chooses whether its draft is still
+// current. Count any retry caused by the unreadable reply.
+export async function holdPreviewReply(page: Page, column: number) {
+    const failure = await page.evaluateHandle(column => {
         const send = Object.getOwnPropertyDescriptor(Worker.prototype, 'postMessage')!.value as typeof Worker.prototype.postMessage;
-        Worker.prototype.postMessage = function (job: WorkerRequest, options) {
-            if (job.pickTiles && (job.format === 'raster' ? job.column.index : 0) === column) {
-                Worker.prototype.postMessage = send;
-                queueMicrotask(() => this.dispatchEvent(new MessageEvent('messageerror')));
-                return;
-            }
-            send.call(this, job, Array.isArray(options) ? { transfer: options } : options);
+        let attempts = 0;
+        const held = new Promise<Worker>(resolve => {
+            Worker.prototype.postMessage = function (job: WorkerRequest, options) {
+                if (job.pickTiles && (job.format === 'raster' ? job.column.index : 0) === column) {
+                    attempts++;
+                    if (attempts === 1) return resolve(this);
+                }
+                send.call(this, job, Array.isArray(options) ? { transfer: options } : options);
+            };
+        });
+        return async () => {
+            const worker = await held;
+            worker.dispatchEvent(new MessageEvent('messageerror'));
+            Worker.prototype.postMessage = send;
+            return attempts;
         };
     }, column);
+    return () => failure.evaluate(lose => lose());
 }
 
 // A brush tap can straddle a joint. Look for the pink brush color
