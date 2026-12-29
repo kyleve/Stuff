@@ -53,7 +53,7 @@ export type Frame = {
     | { form: 'stair'; arrow: StairArrow }
     | { form: 'transfer'; setting: 'below' | 'street' | 'inline' | 'steinway' | 'underpass'; arrow: 'left' | 'right' }
     | { form: 'transfer'; setting: 'highExit'; variant: HighExit; arrow: 'left' | 'right' }
-    | { form: 'museum' | 'marker' | 'ribbon' }
+    | { form: 'museum' | 'marker' | 'ribbon' | 'newtown' }
 );
 
 const standard = { form: 'name', face: 'tablet', grid: { rows: 19, padding: 10, alignment: 'center' } } as const;
@@ -90,6 +90,10 @@ const frames = {
     indSteinway: {
         ...queens, title: 'Steinway Street', face: 'steinway', rimFinish: 'satin', exitPlacement: 'towardArrow',
         grid: { ...standard.grid, padding: 12, alignment: 'left', extraColumn: true },
+    },
+    indNewtown: {
+        title: 'Grand Av · Newtown', form: 'newtown', exit: 'spaced', captionFace: 'street',
+        finish: 'polished', rimFinish: 'satin', captionColors: { field: '#0e0c10', ink: '#e7e0d9' },
     },
     indEighth: { ...eighth, title: 'Eighth Avenue', paired: 'avenue' },
     indLower: { ...lower, title: 'Lower level, paired exits', stacked: false },

@@ -299,6 +299,11 @@ renderings('Early IRT glass', {
     circleBeam: { id: 'mosaic/Columbus Circle', fullPlatform: true },
 });
 
+renderings('Queens Boulevard · Grand Avenue', {
+    grand54: 'mosaic/Grand Av – Newtown',
+    grandRight: 'mosaic/Grand Av · 54 Av right',
+});
+
 renderings('Platform tablet details', {
     circleFans: 'mosaic/Columbus Circle · Faience',
     circleShips: 'mosaic/Columbus Circle · Vine cornice',

@@ -30,7 +30,10 @@ const jamaica = {
 
 const fortySix = { text: '46TH ST.', style: 'ind', tablet: 'indQueens', palette: 0, wear: .3 } as const;
 
-const grand = { line2: 'NEWTOWN', layout: 'subtitle', tablet: 'indOpen' } as const;
+const grand = {
+    line2: 'NEWTOWN', layout: 'subtitle', tablet: 'indNewtown', wear: .26, gloss: .48, grout: '#726865',
+    colors: { field: '#040305', outer: '#2c5c84', letter: '#cbc9c0' },
+} as const;
 
 export const queensBoulevard = [
     study('D14', '7 Av · 53 St', ['69', '7th_Avenue_53rd_Street_Station_001.jpg'],
@@ -174,13 +177,18 @@ export const queensBoulevard = [
         ind('elmhurst', 'ELMHURST', { tablet: 'indCaption' }),
         'Eight black squares spell the name between the larger mosaics. AVE. drops away.'),
     study('G12', 'Grand Av – Newtown', ['00', 'IND_Queens_Boulevard_Grand_Avenue-Newton_Mosaic.jpg'],
-        ind('blue', 'GRAND AVE.', { ...grand, ...exit('54TH AVE', 'left') }),
-        'The second line names Newtown. A blank black square divides the 54th Avenue caption below it.'),
+        ind('grand54', 'GRAND AVE.', { ...grand, ...exit('54TH AVE', 'left') }),
+        'Count twelve rows of glass in GRAND and ten in NEWTOWN. A blank black square separates TH from AVE below.'),
     study('G12', 'Grand Av · 54 Av right', ['af', 'Grand_Avenue_Newtown_Mosaic_Tile_002.jpg'],
-        ind('blue', 'GRAND AVE.', { ...grand, ...exit('54TH AVE', 'right') }),
-        'The same exit appears with an arrow pointing the opposite way under another two-line tablet.'),
+        ind('grandPearl', 'GRAND AVE.', {
+            ...grand, ...exit('54TH AVE', 'right'), grout: '#988c85', gloss: .39, wear: .2,
+            colors: { field: '#2b292c', outer: '#60758f', letter: '#c6bfb5' },
+        }),
+        'A paler blue rim surrounds the second 54th Avenue exit. The right arrow starts a square to the left of its counterpart.'),
     study('G12', 'Grand Av · Name tablet', ['f3', 'Grand_Avenue_Newtown_Mosaic_Tile.jpg'],
-        ind('blue', 'GRAND AVE.', grand),
+        ind('blue', 'GRAND AVE.', {
+            ...grand, grout: '#847566', colors: { field: '#17131a', outer: '#596f82', letter: '#e1d5c8' },
+        }),
         'The blue frame surrounds both lines, with NEWTOWN in slightly smaller capitals.'),
     study('G11', 'Woodhaven Blvd – Slattery Plaza', ['35', 'Woodhaven_Blvd_Mosaic_Tile.jpg'],
         ind('woodhaven', 'WOODHAVEN BLVD.', { line2: 'SLATTERY PLAZA', layout: 'subtitle' }),

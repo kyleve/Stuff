@@ -154,6 +154,8 @@ Compare the [Montrose lettering](https://commons.wikimedia.org/wiki/File:Montros
 
 ## Follow Queens Boulevard
 
+At Grand Av–Newtown, compare the [left arrow to 54th Avenue](https://commons.wikimedia.org/wiki/File:IND_Queens_Boulevard_Grand_Avenue-Newton_Mosaic.jpg) with the [right arrow](https://commons.wikimedia.org/wiki/File:Grand_Avenue_Newtown_Mosaic_Tile_002.jpg). Both tablets have a hundred columns of glass across the black field. The second line drops from twelve pieces to ten, but each stem is still two pieces wide.
+
 Choose **Queens Boulevard** in **Collections** or the NYC archive. At **46 St**, the [left arrow to 48th Street](https://commons.wikimedia.org/wiki/File:IND_Queens_Boulevard_46th_Street_Mosaic.jpg) and the [right arrow to the same street](https://www.nycsubway.org/perl/show?130052) share the same nine squares. Try the [name alone](https://commons.wikimedia.org/wiki/File:46th_Street_Station_Mosaic_Tile_001.jpg) to see the raised TH and the small step at the foot of the 4.
 
 Search for **46 St** in the station library to see all eight examples together. Use the same search in **Wall** to move a design to another part of the platform. A wall change keeps the exit lettering, arrow and any missing tiles.

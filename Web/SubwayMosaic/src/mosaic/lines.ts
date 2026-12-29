@@ -1,4 +1,5 @@
 import { indFrame, isIndTablet, type IndTablet, type Spacing } from './ind/frames.ts';
+import { newtownRows } from './ind/newtown.ts';
 import { pairedLetters } from './eighth-letters.ts';
 import { montroseLine } from './dual/montrose-letters.ts';
 import { sheridanLine } from './dual/sheridan-letters.ts';
@@ -231,6 +232,7 @@ function measureRows(text: string, design: Lettering, layout: Design['layout']):
         case 'marker': return { upper: markerLine(text) };
         case 'squares': return { upper: squareName(text, design.tablet) };
         case 'guide': return { upper: guideLine(text) };
+        case 'newtown': return newtownRows({ text, line2: text, layout });
         case 'museum': return { upper: museumLine(text) };
         case 'transfer': return transferRows(frame, { text, line2: text, layout });
         case 'downtown': return downtownRows({ text, line2: text, layout }, frame);

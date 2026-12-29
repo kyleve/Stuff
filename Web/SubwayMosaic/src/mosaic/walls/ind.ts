@@ -13,6 +13,7 @@ import { canalPartition } from './canal-partition.ts';
 import { captionBays } from './caption-bays.ts';
 import { springGate } from './spring-gate.ts';
 import { springConduit, springNeighbor, springPoster, vandamRepairs } from './spring-street.ts';
+import { newtownTraces } from './newtown.ts';
 import { steinwayExit } from './steinway.ts';
 import { directory } from './directory.ts';
 import { benchFrame, benchRise } from './bench.ts';
@@ -138,6 +139,7 @@ function drawWall(id: IndWall, context: WallContext, top: number, horizon?: numb
     if (id === 'inwoodBand') trackOpening(context, false);
     if (id === 'circle59' || id === 'orchid42') trackOpening(context, true);
     if (id === 'elmhurstHospital') hospital(context);
+    if (id === 'grand54') newtownTraces(context);
     if (id === 'flushingName') {
         // Two sets of mounting holes stay centered under the tablet,
         // even when the frame extends past the original 29 squares.

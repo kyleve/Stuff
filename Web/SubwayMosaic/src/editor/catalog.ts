@@ -35,6 +35,7 @@ function description(design: Artwork) {
         switch (frame?.form) {
             case 'guide': return 'Concourse arrow';
             case 'passage': return 'Platform arrow';
+            case 'newtown': return 'Newtown tablet';
             case 'penn': return 'Penn Station tablet';
             case 'crosstown': return 'Crosstown tablet';
             case 'museum': return 'Museum tablet';

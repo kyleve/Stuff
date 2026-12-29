@@ -239,7 +239,46 @@ export const queensWalls = {
     roosevelt: band('Roosevelt Av', 'Roosevelt-74th_Mosaic.jpg', '#19395d', 1, { rows: 3, gap: 2 }),
     elmhurst: band('Elmhurst Av', 'Elmhurst_Avenue_Station_Mosaic_Tile_003.jpg', '#3d7399', 1),
     elmhurstHospital: band('Elmhurst · City Hospital', 'Elmhurst_Avenue_-_City_Hospital_Mosaic-1.jpg', '#3d7399', 1),
-    blue: band('Grand Av', 'Grand_Av_wall_vc.jpg', '#427fb0', 1),
+    blue: band('Grand Av', 'Grand_Av_wall_vc.jpg', '#49677e', 1, {
+        surface: 'satin', edge: '#141018', bandSurface: 'satin', glaze: '#e4e2dc', tubeHeight: 4.16,
+        reflection: {
+            target: 'platform', tint: [.96, 1.03, 1.15], nearTubeSeparation: .216,
+            main: { course: 1.33, heightScale: .84, power: 2.07, slope: -.044 },
+            second: { course: 1.72, heightScale: .8, power: .91, slope: -.037 },
+        },
+        illumination: {
+            ambient: .29,
+            key: { x: -6.74, y: .93, spreadX: 7.32, spreadY: 6.33, color: [.4, .44, .5] },
+            fill: { x: 6.53, y: 5.24, spreadX: 8.34, spreadY: 5.17, color: [.42, .45, .46] },
+        },
+    }),
+    grandPearl: band('Grand Av · 54 Av right', 'Grand_Avenue_Newtown_Mosaic_Tile_002.jpg', '#596f87', 1, {
+        surface: 'satin', edge: '#1c1921', bandSurface: 'satin', glaze: '#ede6de', tubeHeight: 4.4,
+        reflection: {
+            target: 'platform', tint: [1, .96, .95], nearTubeSeparation: .315,
+            main: { course: 1.23, heightScale: .96, power: 1.81, slope: -.004 },
+            second: { course: .44, heightScale: .83, power: 2.67, slope: .009, span: { center: .2, separation: 24.14, radius: 2.7 } },
+        },
+        illumination: {
+            ambient: .51,
+            key: { x: -6.53, y: 1.44, spreadX: 9.62, spreadY: 6.82, color: [.32, .32, .34] },
+            fill: { x: 7.53, y: 4.34, spreadX: 9.34, spreadY: 6.27, color: [.32, .31, .31] },
+        },
+    }),
+    grand54: band('Grand Av · 54 Av left', 'IND_Queens_Boulevard_Grand_Avenue-Newton_Mosaic.jpg', '#487898', 1, {
+        glaze: '#e5dfd0', surface: 'satin', bandSurface: 'satin', edge: '#121017', tubeHeight: 4.15,
+        reflection: {
+            target: 'platform', nearTubeSeparation: .275, tint: [.98, 1, 1.16],
+            main: { course: 1.07, heightScale: .94, power: 3.24, slope: .004, span: { center: 0, radius: 8.44 } },
+            second: { course: .83, heightScale: .74, power: 1.03, span: { center: .27, separation: 11.12, radius: 3.2 } },
+        },
+        illumination: {
+            ambient: .39,
+            key: { x: -4.73, y: 1.45, spreadX: 7, spreadY: 3.71, color: [.56, .5, .59] },
+            fill: { x: 5.9, y: 3.74, spreadX: 7.82, spreadY: 5.16, color: [.49, .49, .6] },
+            bounce: { x: -7.63, y: 8, spreadX: 8.56, spreadY: 3.75, color: [.35, .3, .29] },
+        },
+    }),
     woodhaven: band('Woodhaven Blvd', 'Wood_haven_Blvd_Station_Mosaic_Tile.jpg', '#89acc4', 1, { gap: 2 }),
     rego: band('63 Dr · Rego Park', '63rd_Drive–Rego_Park_IND_4339900990_1316d075c1.jpg', '#5499b5', 1),
     forest: band('67 Av', '67th_Avenue_Station.JPG', '#45809d', 1),
