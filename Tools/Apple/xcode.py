@@ -82,8 +82,11 @@ def timing(phase: str, started: float, status: int, scheme: str = "") -> None:
     if scheme:
         payload["scheme"] = scheme
     if output := os.environ.get("TEST_PHASE_TIMINGS"):
-        with Path(output).open("a") as stream:
-            print(json.dumps(payload), file=stream)
+        try:
+            with Path(output).open("a") as stream:
+                print(json.dumps(payload), file=stream)
+        except OSError:
+            print("warning: could not record phase timing", file=sys.stderr)
     try:
         print("CI_TIMING " + json.dumps(payload, separators=(",", ":")), flush=True)
     except BrokenPipeError:

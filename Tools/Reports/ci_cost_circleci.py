@@ -13,9 +13,12 @@ from Tools.circleci_pipeline import uuid
 
 NATIVE = "iOS CI"
 FULL = "PR validation"
+PLANNER = "Plan iOS"
+PREPARE = "Prepare workflow"
 UPPER = "Upper lint"
 VALIDATION_EVENTS = {
     FULL: "pull_request",
+    PLANNER: "pull_request",
     UPPER: "pull_request",
     "Main validation": "push",
     "Manual validation": "api",
@@ -223,7 +226,9 @@ def _charges(attempts, prices):
 
 def _first_success(charges, started):
     required = {item["name"] for item, _, _ in charges}
-    if FULL not in required:
+    if PLANNER in required:
+        required.add(FULL)
+    elif FULL not in required:
         required.add(NATIVE)
     # A web retry may supersede a previous green job while native is still
     # running. Count only a set that was simultaneously successful.
@@ -238,9 +243,14 @@ def _first_success(charges, started):
     passed = set()
     for time, finished, name, begin, status in sorted(events):
         if not finished:
+            # A new setup attempt cannot inherit an earlier continuation,
+            # including one that is still finishing.
+            if name == PLANNER and current.get(FULL) != begin:
+                passed.discard(FULL)
+                current.pop(FULL, None)
             current[name] = begin
             passed.discard(name)
-        elif current[name] == begin and status == "success":
+        elif current.get(name) == begin and status == "success":
             passed.add(name)
             if required <= passed:
                 return (time - started).total_seconds()
@@ -308,13 +318,18 @@ def _pr_checks(start, pipelines, workflows):
         number = pr["number"]
         if type(number) is not int or number < 1:
             raise ValueError(f"Invalid PR for pipeline {run.id}")
-        unknown = names - HISTORICAL - {FULL, UPPER}
-        if unknown or (UPPER in names and len(names) > 1):
+        unknown = names - HISTORICAL - {FULL, UPPER, PLANNER, PREPARE}
+        upper = bool(names & {UPPER, PREPARE})
+        if (
+            unknown
+            or (upper and names - {UPPER, PREPARE})
+            or (PLANNER in names and names - {PLANNER, FULL})
+        ):
             raise ValueError(f"Unexpected PR workflows for {run.id}: {sorted(names)}")
         if not charges:
             # Run search gives a PR number but no historical title or base.
             yield OutsideFull(started.date(), number, "No workflow evidence", None)
-        elif UPPER in names:
+        elif upper:
             yield OutsideFull(
                 started.date(), number, UPPER, sum(c for _, c, _ in charges)
             )
@@ -324,7 +339,7 @@ def _pr_checks(start, pipelines, workflows):
                 trial = sum(c for item, c, _ in charges if item["name"] == FULL)
                 yield OutsideFull(started.date(), number, "Comparison", trial)
                 charges = [c for c in charges if c[0]["name"] != FULL]
-            elif FULL in names and len(names) != 1:
+            elif FULL in names and names - {PLANNER, FULL}:
                 raise ValueError(f"Missing comparison control for {run.id}")
             yield _check(started, number, charges)
 

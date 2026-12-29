@@ -14,7 +14,7 @@ import time
 
 from Tools import process_group
 from Tools.Apple import artifacts, ios_products, xcode
-from Tools.CI import ios, ios_coverage, ios_scope
+from Tools.CI import ios, ios_coverage, ios_scope, ios_timings
 from Tools.CI.ios_coverage import read
 from Tools.CI.ios_scope import names
 
@@ -25,9 +25,13 @@ def save(path, value):
 
 
 def phases(work):
-    return [
-        json.loads(line) for line in (work / "phases.jsonl").read_text().splitlines()
-    ]
+    try:
+        return [
+            json.loads(line)
+            for line in (work / "phases.jsonl").read_text().splitlines()
+        ]
+    except (OSError, ValueError):
+        return []
 
 
 def invoke(work, *args):
@@ -103,6 +107,11 @@ def build(directory, work, request, scope, layout):
         "layout": layout,
         "commit": request["merge"],
         "products": products,
+        "toolchain": ios_timings.toolchain(
+            artifacts.read_manifest(directory)
+            if scope.schemes
+            else artifacts.environment_metadata()
+        ),
         "fingerprint": ios_products.fingerprint(directory) if scope.schemes else None,
         "manifest": ios_coverage.manifest_id(directory) if scope.schemes else None,
         "swiftChecks": ["layout", "implicit"],
@@ -118,13 +127,15 @@ def build(directory, work, request, scope, layout):
 
 def enumerate_cases(work, scope, common):
     compiled = {}
+    timings = []
     for scheme in scope.schemes:
         flag = "--snapshots" if scheme == artifacts.SNAPSHOTS else "--all"
         folder = work / ("list-" + scheme)
         output = folder / "cases.json"
         invoke(folder, flag, *common, "--enumerate-cases", output)
         compiled[scheme] = read(output)
-    return compiled
+        timings.extend(phases(folder))
+    return compiled, timings
 
 
 def run_tests(directory, work, scheme, flags, common, output):
@@ -161,9 +172,10 @@ def execute(directory, work, scope, record, worker, assigned, *, full, shared):
     results.mkdir(exist_ok=True)
     evidence = results / (worker + ".xml")
     listing = {}
+    enumeration = []
     if units:
         # This worker always lists both schemes, including on images-only PRs.
-        listing = enumerate_cases(work, scope, common)
+        listing, enumeration = enumerate_cases(work, scope, common)
         scheme = scope.unit_scheme
         flags = ["--all"] if full else sorted(assigned)
     else:
@@ -205,6 +217,7 @@ def execute(directory, work, scope, record, worker, assigned, *, full, shared):
         "metrics": {
             "wall": time.monotonic() - started,
             "prepare": prepared - started,
+            "enumeration": enumeration,
             "phases": timings,
         },
     }

@@ -258,6 +258,59 @@ class PullRequestCostTests(unittest.TestCase):
             ],
         )
 
+    def test_planning_and_validation_share_elapsed_time_and_charge_every_attempt(self):
+        plan = self.workflow(99, name="Plan iOS", seconds=14)
+        first = dict(
+            self.workflow(20, name="PR validation", seconds=23, status="failed"),
+            created_at="2026-11-16T00:00:13Z",
+        )
+        retry = dict(
+            self.workflow(501, name="PR validation", seconds=42),
+            created_at="2026-11-16T00:00:26Z",
+        )
+        upper = self.run_record(
+            self.workflow(1, name="Prepare workflow"),
+            self.workflow(30, name="Upper lint"),
+        )
+        canceled = self.run_record(
+            self.workflow(14, name="Plan iOS", status="canceled", seconds=8)
+        )
+        interrupted = self.run_record(self.workflow(102, name="Plan iOS", seconds=16))
+        rows, _ = self.read(
+            {
+                "data": [
+                    self.run_record(plan, first, retry),
+                    upper,
+                    canceled,
+                    interrupted,
+                ]
+            }
+        )
+        self.assertEqual(
+            rows,
+            [
+                Check(self.start, 806, 620, 42, 42, failed=20),
+                OutsideFull(self.start, 806, "Upper lint", 31),
+                Check(self.start, 806, 14, 8, None, canceled=14),
+                Check(self.start, 806, 102, 16, None),
+            ],
+        )
+
+    def test_late_validation_cannot_pass_a_different_planner_attempt(self):
+        run = self.run_record(
+            self.workflow(5, name="Plan iOS", status="failed", seconds=10),
+            dict(
+                self.workflow(33, name="PR validation", seconds=30),
+                created_at="2026-11-16T00:00:09Z",
+            ),
+            dict(
+                self.workflow(7, name="Plan iOS", seconds=23),
+                created_at="2026-11-16T00:00:13Z",
+            ),
+        )
+        [row], _ = self.read({"data": [run]})
+        self.assertEqual(row, Check(self.start, 806, 45, 30, None, failed=5))
+
     def test_single_validation_workflow_counts_without_a_setup(self):
         run = self.run_record(self.workflow(17, seconds=50), self.workflow(5))
         rows, _ = self.read({"data": [run]})

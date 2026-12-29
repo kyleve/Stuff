@@ -18,6 +18,11 @@ SECONDS_PER_UNIT = {"ms": 0.001, "s": 1.0, "m": 60.0, "h": 3600.0}
 
 
 def test_duration(node: Mapping[str, object]) -> float:
+    """Local summaries tolerate a missing clock. Scheduling needs the distinction."""
+    return measured_duration(node) or 0.0
+
+
+def measured_duration(node: Mapping[str, object]) -> Optional[float]:
     """Sum executed arguments/repetitions; Xcode's parent duration is a mean.
 
     Keep one logical test identity for reports and reruns. Prefer precise
@@ -31,7 +36,13 @@ def test_duration(node: Mapping[str, object]) -> float:
         if child.get("nodeType") in ("Arguments", "Repetition")
     ]
     if executions:
-        return sum(test_duration(child) for child in executions)
+        total = 0.0
+        for child in executions:
+            duration = measured_duration(child)
+            if duration is None:
+                return None
+            total += duration
+        return total if math.isfinite(total) else None
     for key in ("durationInSeconds", "duration"):
         value = node.get(key)
         if value is None or isinstance(value, bool):
@@ -51,7 +62,7 @@ def test_duration(node: Mapping[str, object]) -> float:
             )
         if math.isfinite(seconds) and seconds >= 0:
             return seconds
-    return 0.0
+    return None
 
 
 def _children(node: Mapping[str, object]) -> Iterator[Mapping[str, object]]:
