@@ -9,7 +9,12 @@ import tempfile
 from typing import Optional
 
 from Tools.InstallerKit.catalog_project import installed_python
-from Tools.InstallerKit.installer_apps import REGISTRY
+from Tools.InstallerKit.installer_apps import (
+    artwork_paths,
+    checkout_file,
+    checkout_reader,
+    product_settings,
+)
 from Tools.repository import repository_root
 from Tools.Web.astro_site import build_environment
 
@@ -25,10 +30,6 @@ class SiteBranding:
     artwork_root: Path
 
 
-def registered_branding():
-    return SiteBranding(display_registrations(REGISTRY), SOURCE_ROOT)
-
-
 @dataclass(frozen=True)
 class PreparedSite:
     """Only web is an Astro input. Installation files are joined after rendering."""
@@ -37,25 +38,19 @@ class PreparedSite:
     install: Optional[Path]
 
 
-def display_registrations(path):
-    """Signing fields may change independently of what is shown on the site."""
-    values = json.loads(path.read_bytes())
-    if not isinstance(values, list) or not values:
-        raise ValueError("Expected installer app registrations")
-    registrations = []
-    for app in values:
+def registered_branding(root=SOURCE_ROOT):
+    """Give the installed producer only public fields and trusted artwork paths."""
+    display = []
+    for directory, app in product_settings(checkout_reader(root)).items():
         fields = {key: app[key] for key in ("id", "name", "bundleIdentifier")}
         if "site" in app:
             site = app["site"]
-            if not isinstance(site, dict):
-                raise ValueError("Expected app site presentation")
-            fields["site"] = {
-                key: site[key]
-                for key in ("subtitle", "icon", "darkIcon")
-                if key in site
-            }
-        registrations.append(fields)
-    return registrations
+            fields["site"] = {"subtitle": site["subtitle"]}
+            for key, path in artwork_paths(directory, app).items():
+                checkout_file(root, path)
+                fields["site"][key] = str(path)
+        display.append(fields)
+    return SiteBranding(display, root)
 
 
 @contextmanager

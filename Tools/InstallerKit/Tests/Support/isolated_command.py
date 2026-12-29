@@ -89,7 +89,7 @@ def main():
     def isolate(event, args):
         if event in {"socket.connect", "socket.getaddrinfo", "subprocess.Popen"}:
             raise AssertionError(f"Unexpected external operation: {event}")
-        if event == "open" and str(args[0]).endswith("installer-signing-apps.json"):
+        if event == "open" and str(args[0]).endswith(".installerkit/signing.json"):
             raise AssertionError("Publication must work without signing configuration")
 
     sys.addaudithook(isolate)

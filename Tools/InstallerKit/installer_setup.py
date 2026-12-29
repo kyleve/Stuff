@@ -8,8 +8,7 @@ import re
 import subprocess
 
 from Tools.InstallerKit.distribution_checks import source_available
-from Tools.InstallerKit.installer_apps import archive_product
-from Tools.InstallerKit.signing_lane import check_source, lane_command, require_local
+from Tools.InstallerKit.installer_apps import checkout_reader, registration
 from Tools.InstallerKit.installer_setup_credentials import signing_environment
 from Tools.InstallerKit.installer_setup_pr import (
     checkout,
@@ -17,6 +16,9 @@ from Tools.InstallerKit.installer_setup_pr import (
     recheck_pull_request,
     publication_request,
 )
+from Tools.InstallerKit.signing_lane import lane_command, require_local
+from Tools.InstallerKit.signing_project import registered_project
+from Tools.InstallerKit.workspace import require_launcher
 
 
 class SetupFailure(Exception):
@@ -38,14 +40,16 @@ def after_refresh(failure):
         raise SetupFailure(failure) from error
 
 
-def selected_entries(app_id, apps, signing):
-    if (
-        not isinstance(apps, list)
-        or not all(isinstance(entry, dict) for entry in apps)
-        or not isinstance(signing, dict)
-    ):
-        raise SetupFailure("Received invalid app registrations")
-    return [entry for entry in apps if entry.get("id") == app_id], signing.get(app_id)
+def selected_settings(app_id, read):
+    entry = registration(app_id, read)
+    app = entry.app
+    signing = entry.signing(read)
+    registered_project(app, signing)
+    # Keep unknown fields and their JSON types. In Python, True compares equal to 1.
+    snapshot = json.dumps(
+        [entry.directory.name, entry.fields, signing], sort_keys=True, allow_nan=False
+    )
+    return app, snapshot
 
 
 def check_main(repository, app_id, expected, command):
@@ -55,21 +59,31 @@ def check_main(repository, app_id, expected, command):
     )
     if not re.fullmatch(r"[0-9a-f]{40}", revision):
         raise SetupFailure("GitHub did not return an exact main revision")
-    values = []
-    for name in ("installer-apps.json", "installer-signing-apps.json"):
+
+    def read(path):
         content = command(
             [
                 "gh",
                 "api",
-                f"repos/{repository}/contents/.github/{name}?ref={revision}",
+                f"repos/{repository}/contents/{path}?ref={revision}",
                 "--jq",
                 ".content",
             ]
         )
-        values.append(
-            json.loads(base64.b64decode("".join(content.split()), validate=True))
-        )
-    if selected_entries(app_id, *values) != expected:
+        return base64.b64decode("".join(content.split()), validate=True)
+
+    try:
+        _, current = selected_settings(app_id, read)
+    except SetupFailure as error:
+        raise SetupFailure(
+            f"{error} Check that the enrollment list and app settings have merged into main.",
+            error.status,
+        ) from error
+    except (KeyError, ValueError, TypeError) as error:
+        raise SetupFailure(
+            "Received invalid app registrations. Merge this app’s settings into main before setup."
+        ) from error
+    if current != expected:
         raise SetupFailure(
             "Merge this app's publication and signing registrations into main before setup."
         )
@@ -80,23 +94,13 @@ def setup(root, app_id, source, dry_run, *, pr_number=None):
     if pr_number is not None and source is not None:
         raise SetupFailure("--pr and --source cannot be combined")
     source = source or root
-    check_source(root, app_id, source)
-    apps_path = root / ".github/installer-apps.json"
-    signing_path = root / ".github/installer-signing-apps.json"
-    app = archive_product(app_id, apps_path, signing_path).app
-
-    def controller_entries():
-        return selected_entries(
-            app_id,
-            json.loads(apps_path.read_text()),
-            json.loads(signing_path.read_text()),
-        )
-
-    # An install can change the selected scheme without changing the app ID.
-    expected = controller_entries()
+    require_launcher(source)
+    read = checkout_reader(root)
+    app, expected = selected_settings(app_id, read)
 
     def verify_controller():
-        if controller_entries() != expected:
+        _, current = selected_settings(app_id, read)
+        if current != expected:
             raise SetupFailure(
                 "The selected app’s controller registrations changed. Rerun setup."
             )
@@ -162,10 +166,10 @@ def setup(root, app_id, source, dry_run, *, pr_number=None):
     with checkout(root, pr, command) if pr else nullcontext(source) as source:
         if pr:
             pr = recheck_pull_request(pr, command)
-        verify_controller()
         arguments, lane_environment = lane_command(
             root, "refresh", app_id, source, credentials
         )
+        verify_controller()
         refreshed = subprocess.run(arguments, cwd=root, env=lane_environment)
         if refreshed.returncode:
             raise SetupFailure(

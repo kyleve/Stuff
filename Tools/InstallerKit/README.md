@@ -6,8 +6,8 @@ InstallerKitUI supplies the reusable native update page.
 Each app selects its signing configuration, audience gate, branding, and Settings navigation.
 The shared `./signing` command owns Match maintenance and Fastlane archives.
 Local maintenance renews expired certificates and regenerates profiles. Archives only download existing assets.
-Register the scheme, configuration, targets, and profile override keys in `.github/installer-signing-apps.json` in the trusted checkout.
-Bundle identifiers come from generated Xcode settings, not the descriptor.
+The [enrollment list](../../.installerkit/apps.json) names product directories under `Apple/Apps`. Each product owns its settings in `.installerkit/`.
+The controller reads the [signing settings](../../Apple/Apps/Where/.installerkit/signing.json) from its own checkout and derives bundle identifiers from the selected source’s generated Xcode settings.
 Where Dev sets `icloud_environment` to `Development` in that signing registration.
 Ad hoc distribution can otherwise select Production even when building the Debug scheme.
 The archive command supplies `iCloudContainerEnvironment` to Xcode at export.
@@ -49,19 +49,26 @@ The in-app update page is optional and can be added separately.
    Xcode automatic signing can create these registrations. Reuse matching registrations; do not create duplicates.
    If an identifier or capability is missing, configure it in Xcode or [Apple Developer](https://developer.apple.com/help/account/identifiers/register-an-app-id/).
    A local install alone does not prove that every explicit identifier exists; development signing can use a wildcard App ID.
-   Add the app to [`.github/installer-apps.json`](../../.github/installer-apps.json).
-   Use a stable lowercase app ID and a unique Development bundle identifier.
-   Declare its IPA app path, signed extension bundle names, and required Info.plist values.
-   The verifier derives each extension path from the app path and always verifies the app signature.
-   The trusted controller uses this registration to validate the exported IPA.
-   Register its scheme, configuration, product, targets and profile override keys in the [signing registry](../../.github/installer-signing-apps.json).
-   The product must match the registered app bundle name. Set `required_settings` to the string values that every target must supply, or use `{}`.
-   If the app needs a specific iCloud database, set `icloud_environment` to `Development` or `Production`.
-   For apps that exist only on a PR branch, set `sourceDirectory` to a repository-relative directory such as `Apple/Apps/MrReview/App`. A missing component means the app is absent. Links and traversal are invalid.
-   The controller skips publication when that directory is absent from the selected commit. Retirement still runs.
-   For artwork, set `site.subtitle` and `site.icon`; optionally add `site.darkIcon`.
-   Use repository-relative PNG paths that already exist on trusted `main`.
-   Apps without artwork use their first letter. Missing registered artwork fails the site build.
+
+   This example adds a fictional fourth app called Orchard. Append `"Orchard"` to [`.installerkit/apps.json`](../../.installerkit/apps.json).
+   Each name is a single directory under `Apple/Apps` using letters, digits, underscores or hyphens. Match the directory’s capitalization exactly. Names must be unique ignoring case. An unlisted directory has no effect.
+   Add two regular files under `Apple/Apps/Orchard/.installerkit/`. Keep the settings and artwork paths free of symlinks.
+
+   - [`app.json`](../../Apple/Apps/MrReview/.installerkit/app.json) holds the stable lowercase installer ID (for example `orchard`), display name and unique bundle identifier. Keep the ID stable through directory renames so installed apps and release URLs continue to work.
+     Declare the IPA path, signed extension names and required Info.plist values. The verifier derives each extension path from the app path and always verifies the app signature.
+   - [`signing.json`](../../Apple/Apps/MrReview/.installerkit/signing.json) supplies the scheme, configuration, product, targets and profile override keys. The product must match the IPA bundle name. Set `required_settings` to the strings every target must supply or use `{}`.
+     If the app needs a specific iCloud database, set `icloud_environment` to `Development` or `Production`.
+
+   Two fields in `app.json` use different path roots.
+
+   | Field | Orchard example | Meaning |
+   | --- | --- | --- |
+   | `site.icon` | `.installerkit/Artwork/Pear.png` | A PNG inside the product, relative to `Apple/Apps/Orchard`. Supply `site.subtitle` with it and optionally add `site.darkIcon`. Omit the icons for a monogram. [Where](../../Apple/Apps/Where/.installerkit/app.json) reuses its primary app icons. |
+   | `sourceDirectory` | `Apple/Apps/Orchard/App` | A directory relative to the repository. Specify this for optional source. Settings create `Apple/Apps/Orchard` even when source is missing. Only an absent component means skip. Links, traversal and files fail the check. |
+
+   Keep optional source separate from settings and declared artwork. An icon under `App/Artwork` would create `App/` even before any source arrived. Put early artwork in `.installerkit/Artwork` or choose a narrower marker such as `"sourceDirectory": "Apple/Apps/Orchard/App/Sources"`.
+   Omit `sourceDirectory` for a required app like Where. [Throw](../../Apple/Apps/Throw/.installerkit/app.json) still uses `Throw` at the repository root. The controller skips automatic archives when optional source is absent. PR retirement still covers all retained apps, even after removal from the list.
+
 2. **Integrate the app target.** Add ad hoc profile overrides for each signed target in `Apps/Project.swift`.
    Call `bash "$STUFF_ROOT/Tools/InstallerKit/stamp-installer-info.sh"` in a post-build phase before signing.
    Disable dependency analysis and user-script sandboxing for that phase.
@@ -82,7 +89,7 @@ The in-app update page is optional and can be added separately.
    Keep local binaries out of the public catalog. Return to Local through Xcode or the app's Mac installer.
    The stamp reads the commit and clean status from Git. Missing values become `unknown`.
    `InstalledBuild` also reads the actual `CFBundleIdentifier` from the signed bundle.
-3. **Merge the configuration.** Merge both registrations and the shared controller into `main`.
+3. **Merge the configuration.** Merge the enrollment entry, both records and any declared artwork into `main` before setup.
    The app source can remain on its PR branch if the registration declares `sourceDirectory`.
    The source selected for signing must contain the target integration from phase 2.
 4. **Prepare signing and enable distribution.** Run `./signing setup --app <id>` as described below.
@@ -149,11 +156,12 @@ For an existing source checkout, use:
 Omit both `--source` and `--pr` to use the current controller checkout.
 Without `--pr`, setup prepares profiles and enables distribution; it does not request publication.
 Do not combine `--source` and `--pr`.
-Setup compares both controller entries for the app with the same `main` commit before refreshing profiles.
+Before refreshing profiles, setup checks the enrollment list and every `app.json` at one exact `main` commit. It reads only the selected product’s `signing.json`. With three products that is five files.
+The selected directory and both complete records must match the controller. Formatting and object key order may differ. A missing registration or duplicate owner stops setup.
 It uses the same [launcher](signing_lane.py) as `./signing refresh` and waits for the controller’s locked Fastlane lane.
-After refresh it compares both entries with `main` again before setting `<APP_ID>_DISTRIBUTION_ENABLED=true`.
+After refresh it repeats the comparison at a freshly resolved `main` commit before setting `<APP_ID>_DISTRIBUTION_ENABLED=true`.
 A change to the selected local entries during tool installation stops refresh. A change during refresh stops enablement.
-An unrelated app change can proceed.
+An unrelated valid app change can proceed. These comparisons cannot lock the checkout or GitHub between operations.
 
 If an observed `installable` label disappears, setup stops. It leaves an already enabled app enabled.
 If a write was sent but its response was lost, check the variable, PR and Actions before retrying.
@@ -261,7 +269,7 @@ Inside the block, `check_product()` checks the bundle ID, clean source, register
 
 The presence of a profile and signing resources cannot establish the signed entitlements.
 On the Mac, [the signing worker](signing_profiles.py) separately inspects the host executable when the product requires an iCloud environment.
-Keep app-specific expectations for existing stamps in [`requiredInfo`](../../.github/installer-apps.json).
+Keep app-specific expectations for existing stamps in [`requiredInfo`](../../Apple/Apps/Where/.installerkit/app.json).
 
 ### What can be published?
 

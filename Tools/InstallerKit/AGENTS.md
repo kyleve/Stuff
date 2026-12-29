@@ -1,6 +1,6 @@
 # Installer tooling
 
-This directory owns shared app registration, publication, build stamping, and site generation.
+This directory owns registration checks, publication, build stamping and site generation.
 See [README.md](README.md) for setup and contracts.
 The [tooling rules](../AGENTS.md) and [repository rules](../../AGENTS.md) also apply.
 
@@ -15,8 +15,8 @@ Use `Tools.repository.repository_root` for checkout resources.
 [Project validation](signing_project.py) owns the bundle ID requested for each target.
 Compare the decoded profile with that request before regenerating. Then recheck the project against the validated IDs and profile UUIDs.
 [Profile policy](signing_profiles.py) owns ad hoc eligibility and export options. Pass the plist path to Gym to preserve the UUIDs.
-`.github/installer-signing-apps.json` in the trusted checkout selects schemes and targets. Derive bundle IDs from generated build settings.
-Setup must match both app registrations on `main` before and after profile refresh. Enable distribution only after both checks and refresh succeed.
+The trusted product’s `.installerkit/signing.json` selects schemes and targets. Derive bundle IDs from generated build settings.
+Match the selected product and both records to one `main` SHA before refresh and a fresh SHA afterward. Enable only after both checks and refresh succeed.
 PR setup must validate the open same-repository head and mergeability before refresh, enablement, and publication. Preserve concurrent label removal.
 Carry each successful PR check into the next check so later removal of an observed label stops setup.
 Own temporary PR checkouts through failure cleanup. Never remove an existing `installable` label to request another build.
@@ -36,7 +36,7 @@ Guards live in [Fastlane/test](Fastlane/test/) and [Tests](Tests/) for signing s
 
 ## Publication
 
-- Load app identities from the trusted controller's `.github/installer-apps.json`.
+- Use the trusted controller’s [enrollment list](../../.installerkit/apps.json) and each listed product’s `.installerkit/app.json`. Settings alone cannot establish source availability.
   Derive the archive product from the matching trusted signing descriptor; pass the app ID through every CI handoff.
   Keep artifacts scoped by app. Queue all apps for a PR or main together so retirement can update every app under the same lock. Never infer the app from a PR title or IPA filename.
   Namespace release tags, manifest paths, catalog mutations, and channel pages by app ID.

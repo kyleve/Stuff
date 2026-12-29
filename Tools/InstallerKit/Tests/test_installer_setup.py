@@ -9,10 +9,17 @@ import tempfile
 import unittest
 
 from Tools.InstallerKit.installer_apps import enabled_apps
-from Tools.repository import repository_root
+from Tools.InstallerKit.Tests.Support.registrations import (
+    ROOT,
+    ENROLLMENT,
+    copy_settings,
+    settings,
+    write_json,
+)
 
-ROOT = repository_root(__file__)
+PRODUCTS = ("Where", "Throw", "MrReview")
 SHA = "a" * 40
+NEXT_SHA = "c" * 40
 
 
 class InstallerSetupTests(unittest.TestCase):
@@ -20,12 +27,7 @@ class InstallerSetupTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name).resolve() / "checkout with spaces ü"
-        for name in (
-            "signing",
-            "Tools/repository.py",
-            ".github/installer-apps.json",
-            ".github/installer-signing-apps.json",
-        ):
+        for name in ("signing", "Tools/repository.py", "Tools/json_objects.py"):
             destination = self.root / name
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / name, destination)
@@ -42,7 +44,10 @@ class InstallerSetupTests(unittest.TestCase):
                 "installer_update_feed.py",
             ),
         )
-        shutil.copytree(self.root / ".github", self.root / "main")
+        self.main = self.root / "main" / SHA
+        self.updated_main = self.root / "main" / NEXT_SHA
+        for directory in (self.root, self.main, self.updated_main):
+            copy_settings(directory, *PRODUCTS)
         (self.root / ".git").mkdir()
         (self.root / "xcode").touch(mode=0o755)
         self.source = self.root / "source checkout ü"
@@ -118,18 +123,12 @@ elif '/git/trees/' in args[1]:
 elif args[1].endswith('/commits/main'):
     print(('c' if (root / 'refreshed').exists() else 'a') * 40)
 else:
-    name = args[1].split('/contents/.github/')[1].split('?')[0]
-    value = json.loads((root / 'main' / name).read_text())
-    mismatch = os.environ.get('MISMATCH') == name
-    mismatch |= bool(os.environ.get('CHANGE_AFTER_REFRESH') and args[1].endswith('?ref=' + 'c' * 40))
-    if os.environ.get('MALFORMED'):
-        value = {'invalid': True} if name == 'installer-apps.json' else []
-    elif mismatch:
-        if isinstance(value, list):
-            value = [app for app in value if app['id'] != 'throw']
-        else:
-            value.pop('throw', None)
-    print(base64.b64encode(json.dumps(value).encode()).decode())
+    path, revision = args[1].split('/contents/')[1].split('?ref=')
+    assert args[2:] == ['--jq', '.content']
+    file = root / 'main' / revision / path
+    if not file.is_file():
+        sys.exit(44)
+    print(base64.b64encode(file.read_bytes()).decode())
 """,
         )
         self.write_executable(
@@ -168,8 +167,8 @@ with open(os.environ['LOG'], 'a') as log:
     log.write(json.dumps({'tool': 'mise', 'args': args, 'gemfile': os.environ.get('BUNDLE_GEMFILE')}) + '\n')
 if args == ['install'] or 'refresh' in args:
     stage = 'install' if args == ['install'] else 'refresh'
-    for change in (root / stage).glob('*.json'):
-        change.replace(root / '.github' / change.name)
+    for change in (root / stage).rglob('*.json'):
+        change.replace(root / change.relative_to(root / stage))
 if args == ['install'] and os.environ.get('REMOVE_XCODE'):
     (pathlib.Path.cwd() / 'xcode').unlink()
 if args == ['install'] and os.environ.get('FAIL_INSTALL'):
@@ -263,21 +262,56 @@ if sys.argv[1:4] != ['exec', '--', 'bundle']:
         self.assertEqual(result.stderr, "")
         self.assert_no_mutations()
         self.assertTrue(all(call["gh_repo"] is None for call in self.calls()))
-        contents = [
-            call["args"][1] for call in self.calls() if "/contents/" in call["args"][1]
+        self.assert_registration_reads("Throw", SHA, self.calls())
+
+    def assert_registration_reads(self, product, revision, calls):
+        paths = [
+            ENROLLMENT,
+            *(settings(p) / "app.json" for p in PRODUCTS),
+            settings(product) / "signing.json",
         ]
-        self.assertEqual(len(contents), 2)
-        self.assertTrue(all(path.endswith(f"?ref={SHA}") for path in contents))
+        requests = [call["args"][1] for call in calls if call["args"][0] == "api"]
+        self.assertEqual(requests.count("repos/owner/repository/commits/main"), 1)
+        self.assertCountEqual(
+            [path for path in requests if "/contents/" in path],
+            [
+                f"repos/owner/repository/contents/{path}?ref={revision}"
+                for path in paths
+            ],
+        )
 
     def test_both_registrations_must_be_merged_before_refresh(self):
-        for filename in ("installer-apps.json", "installer-signing-apps.json"):
-            with self.subTest(filename=filename):
-                result = self.command(
-                    "setup", "--app", "throw", overrides={"MISMATCH": filename}
-                )
-                self.assertEqual(result.returncode, 1)
+        for name, change in (
+            ("app.json", {"name": "Throw Dev"}),
+            ("signing.json", {"scheme": "Throw Beta"}),
+        ):
+            with self.subTest(file=name):
+                path = self.main / settings("Throw") / name
+                original = json.loads(path.read_text())
+                write_json(path, {**original, **change})
+                result = self.command("setup", "--app", "throw")
+                self.assertEqual(result.returncode, 1, result.stderr)
                 self.assertIn("Merge this app", result.stderr)
                 self.assert_no_mutations()
+                write_json(path, original)
+
+    def test_same_settings_in_a_different_product_cannot_enable_distribution(self):
+        (self.main / settings("Throw").parent).rename(
+            self.main / settings("Moved").parent
+        )
+        write_json(self.main / ENROLLMENT, ["Where", "Moved", "MrReview"])
+        result = self.command("setup", "--app", "throw")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("Merge this app", result.stderr)
+        self.assert_no_mutations()
+
+    def test_same_id_claimed_by_a_second_product_stops_setup(self):
+        other = self.main / settings("Where") / "app.json"
+        write_json(other, {**json.loads(other.read_bytes()), "id": "throw"})
+        result = self.command("setup", "--app", "throw")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("invalid app registrations", result.stderr)
+        self.assert_no_mutations()
 
     def test_read_failure_preserves_status_without_raw_diagnostics(self):
         result = self.command(
@@ -289,12 +323,27 @@ if sys.argv[1:4] != ['exec', '--', 'bundle']:
         self.assert_no_mutations()
 
     def test_malformed_remote_registration_fails_closed(self):
-        result = self.command(
-            "setup", "--app", "throw", overrides={"MALFORMED": "true"}
-        )
+        write_json(self.main / ENROLLMENT, {"invalid": True})
+        result = self.command("setup", "--app", "throw")
         self.assertEqual(result.returncode, 1)
         self.assertIn("invalid app registrations", result.stderr)
         self.assertNotIn("Traceback", result.stderr)
+        self.assert_no_mutations()
+
+    def test_repeated_remote_field_cannot_match_a_clean_controller(self):
+        path = self.main / settings("Throw") / "signing.json"
+        # Keeping only the last value would silently restore the expected scheme.
+        path.write_text('{"scheme":"Other",' + path.read_text()[1:])
+        result = self.command("setup", "--app", "throw")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("invalid app registrations", result.stderr)
+        self.assert_no_mutations()
+
+    def test_missing_enrollment_on_main_stops_before_refresh(self):
+        (self.main / ENROLLMENT).unlink()
+        result = self.command("setup", "--app", "throw")
+        self.assertEqual(result.returncode, 44, result.stderr)
+        self.assertIn("merged into main", result.stderr)
         self.assert_no_mutations()
 
     def test_refresh_failure_never_enables_distribution(self):
@@ -307,9 +356,17 @@ if sys.argv[1:4] != ['exec', '--', 'bundle']:
         self.assertFalse(any(call["args"][0] == "variable" for call in self.calls()))
 
     def test_main_change_after_refresh_prevents_enable(self):
-        result = self.command(
-            "setup", "--app", "throw", overrides={"CHANGE_AFTER_REFRESH": "true"}
-        )
+        # Unknown fields matter too. Python dictionary equality would accept this.
+        for root, value in (
+            (self.root, True),
+            (self.main, True),
+            (self.updated_main, 1),
+        ):
+            path = root / settings("Throw") / "app.json"
+            write_json(
+                path, {**json.loads(path.read_text()), "future": {"flag": value}}
+            )
+        result = self.command("setup", "--app", "throw")
         self.assertEqual(result.returncode, 1)
         self.assertIn("Signing refreshed", result.stderr)
         self.assertIn("Merge this app", result.stderr)
@@ -330,16 +387,14 @@ if sys.argv[1:4] != ['exec', '--', 'bundle']:
         self.assertFalse((self.root / "publication").exists())
 
     def test_success_refreshes_selected_source_then_enables_only_selected_app(self):
-        signing = self.root / ".github/installer-signing-apps.json"
-        registrations = self.root / ".github/installer-apps.json"
-        apps = json.loads(registrations.read_text())
-        descriptors = json.loads(signing.read_text())
-        next(a for a in apps if a["id"] == "throw")["id"] = "throw-dev"
-        descriptors["throw-dev"] = descriptors.pop("throw")
-        for directory in (self.root / ".github", self.root / "main"):
-            (directory / registrations.name).write_text(json.dumps(apps))
-            (directory / signing.name).write_text(json.dumps(descriptors))
-        for app in ("throw-dev", "where"):
+        for directory in (self.root, self.main, self.updated_main):
+            path = directory / settings("Throw") / "app.json"
+            value = {**json.loads(path.read_text()), "id": "throw-dev"}
+            # File formatting and key order may differ without changing the app.
+            path.write_text(
+                json.dumps(value, indent=2, sort_keys=directory != self.root)
+            )
+        for app, product in (("throw-dev", "Throw"), ("where", "Where")):
             with self.subTest(app=app):
                 result = self.command(
                     "setup", "--app", app, "--source", str(self.source)
@@ -366,7 +421,7 @@ if sys.argv[1:4] != ['exec', '--', 'bundle']:
                     ],
                 )
                 self.assertEqual(
-                    enabled_apps({enabled[2]: enabled[4]}, registrations, signing),
+                    [a.id for a in enabled_apps({enabled[2]: enabled[4]}, self.root)],
                     [app],
                 )
                 calls = self.calls()
@@ -376,12 +431,8 @@ if sys.argv[1:4] != ['exec', '--', 'bundle']:
                     for index, call in enumerate(calls)
                     if "refresh" in call["args"]
                 ]
-                self.assertEqual(
-                    sum(
-                        "/contents/" in call["args"][1]
-                        for call in calls[refresh_index + 1 :]
-                    ),
-                    2,
+                self.assert_registration_reads(
+                    product, NEXT_SHA, calls[refresh_index + 1 :]
                 )
                 self.assertTrue(
                     all(
@@ -393,9 +444,9 @@ if sys.argv[1:4] != ['exec', '--', 'bundle']:
                 self.log.unlink()
 
     def test_invalid_product_stops_before_github_or_fastlane(self):
-        path = self.root / ".github/installer-signing-apps.json"
+        path = self.root / settings("Throw") / "signing.json"
         value = json.loads(path.read_text())
-        value["throw"]["product"] = "Where"
+        value["product"] = "Where"
         path.write_text(json.dumps(value))
         result = self.command("setup", "--app", "throw")
         self.assertEqual(result.returncode, 1)
@@ -428,18 +479,13 @@ if sys.argv[1:4] != ['exec', '--', 'bundle']:
                 self.assert_no_mutations()
                 self.assertFalse((self.root / "checkout-created").exists())
 
-    def change_during(self, operation, name, update):
-        staged = self.root / operation
-        staged.mkdir()
-        entries = json.loads((self.root / ".github" / name).read_text())
-        update(entries)
-        (staged / name).write_text(json.dumps(entries))
+    def change_during(self, operation, path, **changes):
+        value = json.loads((self.root / path).read_text())
+        write_json(self.root / operation / path, {**value, **changes})
 
     def test_changed_signing_scheme_during_install_stops_before_refresh(self):
         self.change_during(
-            "install",
-            "installer-signing-apps.json",
-            lambda apps: apps["throw"].update(scheme="Changed"),
+            "install", settings("Throw") / "signing.json", scheme="Changed"
         )
         result = self.command("setup", "--app", "throw", "--pr", "295")
         self.assertEqual(result.returncode, 1, result.stderr)
@@ -448,13 +494,7 @@ if sys.argv[1:4] != ['exec', '--', 'bundle']:
         self.assertFalse((self.root / "enabled").exists())
 
     def test_changed_controller_entry_during_refresh_stops_before_enablement(self):
-        self.change_during(
-            "refresh",
-            "installer-apps.json",
-            lambda apps: next(a for a in apps if a["id"] == "throw").update(
-                name="Changed"
-            ),
-        )
+        self.change_during("refresh", settings("Throw") / "app.json", name="Changed")
         result = self.command("setup", "--app", "throw")
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertIn("registrations changed", result.stderr)
@@ -462,11 +502,7 @@ if sys.argv[1:4] != ['exec', '--', 'bundle']:
         self.assertFalse((self.root / "enabled").exists())
 
     def test_pr_success_cleans_checkout_and_dispatches_without_removing_label(self):
-        self.change_during(
-            "install",
-            "installer-signing-apps.json",
-            lambda apps: apps["where"].update(scheme="Unrelated"),
-        )
+        self.change_during("install", settings("Where") / "app.json", name="Unrelated")
         result = self.command("setup", "--app", "throw", "--pr", "295")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("Requested PR #295 publication", result.stdout)

@@ -11,7 +11,7 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-**December 28, 2026.** The owner requested execution of [08.2](08.2-installer-configuration.md) in [#862](https://github.com/kyleve/Stuff/pull/862). Steps 1 and 2 passed. Next, migrate enrollment, app settings and the readers. [08.3](08.3-repository-structure.md) and [08](08-affected-checks.md) remain outlines. Full validation continues.
+**December 28, 2026.** At the owner’s request, [08.2](08.2-installer-configuration.md#outcome) is complete in [#862](https://github.com/kyleve/Stuff/pull/862). [Changing product inputs](08.2-installer-configuration.md#what-reached-each-consumer) no longer changes the shared WebKit examples. The public site still uses each product’s artwork. Full validation continues. Next, refine [08.3](08.3-repository-structure.md#refinement-trigger-and-resume-point) on request. It and [08](08-affected-checks.md) remain outlines.
 
 The [reviewed results](#reviewing-the-savings-results) leave the time for a smaller run unknown. The owner will decide whether to [time WebKit and feed tests together versus all four InstallerKit bundles](08.1-estimate-savings.md#3-stop-for-discussion) and whether to try predicting checks.
 
@@ -331,7 +331,7 @@ The [earlier proposal](https://github.com/kyleve/Stuff/blob/88141d4a5a834e6e50d9
 | Separate fixtures and check cycles | [04.2 · Python fixtures](04.2-python-fixtures.md) | Keep both generator commands and compare their outputs. Verify lint sees each Python file under Tools. |
 | Produce and publish the IPA | [04a · Signed builds](04a-signing-and-publication.md) | Verify the identity independently at staging, download and publication. Upload the checked bytes. Keep repository write access off the signer. |
 | Separate website builds | [05.1 · Installer and editor](05.1-installer-and-editor.md#which-output-does-each-product-own) and [05.2 · Assembly](05.2-offline-assembly.md) | The installer builds when Station Type is broken. Flyover can build without an installer directory. The [current deployment](../../.github/workflows/installer-pages.yml) still requires all sites. |
-| Separate app inputs from shared examples | [08.2 · Configuration and examples](08.2-installer-configuration.md#how-will-we-tell-the-split-worked) | Changing Where’s icon leaves the example pages alone. Breaking an unpublished app’s declared artwork fails real validation. |
+| Separate app inputs from shared examples | [08.2 · Configuration and examples](08.2-installer-configuration.md#what-reached-each-consumer) | Changing Where’s icon leaves the example pages alone. Breaking an unpublished app’s declared artwork fails real validation. |
 
 ### Post-merge cleanup and verification
 
@@ -356,7 +356,7 @@ A phase can be complete on this stack while `main` still runs older code. On Dec
 
 In [03](03-installer-handoff.md#L142), editing Where’s subtitle or its icon changed ten of twelve offline HTML pages. On December 28 at [`2238276dc`](https://github.com/kyleve/Stuff/commit/2238276dc491f62c0b600954c530a86c6b9ba704), we tested the opposite risk. Could a broken real icon escape the examples?
 
-For each row, change only the named app’s light icon path to a missing PNG in memory. Run the same [nine example catalogs](../../Tools/InstallerKit/Examples/installer_update_fixtures.py#L74-L137) through the [catalog producer](../../Tools/InstallerKit/Catalog/src/installer_catalog/website.py#L86-L110). Then try one catalog containing that app. Each unmodified case succeeded.
+For each row, change only the named app’s light icon path to a missing PNG in memory. Run the same [nine example catalogs](https://github.com/kyleve/Stuff/blob/e0fe5aaea80dcd29abe43ebc69e3c9b0bc078dbe/Tools/InstallerKit/Examples/installer_update_fixtures.py#L74-L137) through the [catalog producer](../../Tools/InstallerKit/Catalog/src/installer_catalog/website.py#L86-L110). Then try one catalog containing that app. Each unmodified case succeeded.
 
 | Missing icon | Examples rejecting the input | Single catalog containing that app |
 | --- | ---: | ---: |
@@ -369,9 +369,9 @@ The producer reads artwork for apps in the catalog. The other examples returned 
 
 On December 28 at [`fff57e09c`](https://github.com/kyleve/Stuff/commit/fff57e09c7e5bf3fc18ba759308b61a5cdcd7ac3) we tried the [08.2 inputs](08.2-installer-configuration.md#what-does-a-fictional-app-test) in temporary directories on a Mac. These checks used existing code. They did not run a new discovery command, record WebKit images or sign an app.
 
-**A fourth app exposed two gaps.** With all four enable variables set in the trial, [the local](../../Tools/InstallerKit/signing_project.py#L82-L94) and [remote](../../Tools/InstallerKit/distribution_checks.py) source checks both treated `Apple/Apps/Orchard` as present once we put `.installerkit` there. Requiring `Apple/Apps/Orchard/App` left only Where present. The unsigned checker then skipped a blank Orchard scheme. Parsing the signing record before filtering caught it. Python 3.9.6 and 3.12.16 agreed using synthetic trees and a substitute for Xcode inspection.
+**A fourth app exposed two gaps.** With all four enable variables set in the trial, [the local](https://github.com/kyleve/Stuff/blob/e0fe5aaea80dcd29abe43ebc69e3c9b0bc078dbe/Tools/InstallerKit/signing_project.py#L82-L94) and [remote](../../Tools/InstallerKit/distribution_checks.py) source checks both treated `Apple/Apps/Orchard` as present once we put `.installerkit` there. Requiring `Apple/Apps/Orchard/App` left only Where present. The unsigned checker then skipped a blank Orchard scheme. Parsing the signing record before filtering caught it. Python 3.9.6 and 3.12.16 agreed using synthetic trees and a substitute for Xcode inspection.
 
-**Setup needs to preserve JSON types.** On both interpreters we added a nested test field to one [selected signing entry](../../Tools/InstallerKit/installer_setup.py#L41-L49). The current comparison accepted `true` changing to `1`. Re-encoding the selected records with sorted keys detected that edit. Both comparisons detected a changed scheme and ignored key order, whitespace and an unrelated valid edit. This exercised the comparison in isolation.
+**Setup needs to preserve JSON types.** On both interpreters we added a nested test field to one [selected signing entry](https://github.com/kyleve/Stuff/blob/e0fe5aaea80dcd29abe43ebc69e3c9b0bc078dbe/Tools/InstallerKit/installer_setup.py#L41-L49). The current comparison accepted `true` changing to `1`. Re-encoding the selected records with sorted keys detected that edit. Both comparisons detected a changed scheme and ignored key order, whitespace and an unrelated valid edit. This exercised the comparison in isolation.
 
 **The real registrations need no releases to check their icons.** We used the [installed CLI](../../Tools/InstallerKit/catalog_project.py) with three real identities and Orchard, each with empty channels. It returned all four identities and the four expected images. Replacing each image path in turn with a missing file failed all four runs without partial output. A duplicate ID and a duplicate bundle identifier also failed.
 
@@ -836,7 +836,7 @@ A separate in-memory example made [file replacement](https://github.com/kyleve/S
 
 [The Ruby workflow](https://github.com/kyleve/Stuff/blob/bcdb79e3482ecf9d73ef5be505a166b59ffed485/Tools/InstallerKit/signing_workflow.rb#L141-L148) sets the team after reading required settings. [The final Python check](https://github.com/kyleve/Stuff/blob/bcdb79e3482ecf9d73ef5be505a166b59ffed485/Tools/InstallerKit/signing_profiles.py#L178-L201) merges the same settings last. In memory, we changed one expected value at a time. A wrong team, bundle ID, profile UUID or signing style failed as expected. Repeating the wrong value in `required_settings` made each case pass.
 
-None of [the three registrations](../../.github/installer-signing-apps.json) overlaps those keys. This is a risk for a future descriptor. [06a.1](06a.1-fastlane-gem.md#which-code-chooses-the-build) now rejects those keys in the registration.
+None of [the three registrations](https://github.com/kyleve/Stuff/blob/3685c04e25080da1710eb037f546bf0eca4f661b/.github/installer-signing-apps.json) overlaps those keys. This is a risk for a future descriptor. [06a.1](06a.1-fastlane-gem.md#which-code-chooses-the-build) now rejects those keys in the registration.
 
 ### Can each controller check its own inputs?
 
@@ -864,7 +864,7 @@ We also simulated the [rollout](06a.1-fastlane-gem.md#can-one-controller-hide-a-
 
 A separate synthetic requirement set to `null` passed when the matching Xcode key was missing. We repeated the trial with explicit key and string checks. It failed as intended.
 
-Throw and Mr Review were absent from the real project. Synthetic projects exercised both single-target lanes, nested directories, missing components, links and files. We then added Example and ExampleWidgets to the [app list](../../.github/installer-apps.json) and [signing rules](../../.github/installer-signing-apps.json) in the proposed controller alone. With matching project inputs, the unmodified prototype reached the fake build. Requiring a preview audience and returning production for the widget failed only the proposed check. The deployed controller knew nothing of Example. Neither CI logic nor the gem needed a fourth app case.
+Throw and Mr Review were absent from the real project. Synthetic projects exercised both single-target lanes, nested directories, missing components, links and files. We then added Example and ExampleWidgets to the [app list](https://github.com/kyleve/Stuff/blob/3685c04e25080da1710eb037f546bf0eca4f661b/.github/installer-apps.json) and [signing rules](https://github.com/kyleve/Stuff/blob/3685c04e25080da1710eb037f546bf0eca4f661b/.github/installer-signing-apps.json) in the proposed controller alone. With matching project inputs, the unmodified prototype reached the fake build. Requiring a preview audience and returning production for the widget failed only the proposed check. The deployed controller knew nothing of Example. Neither CI logic nor the gem needed a fourth app case.
 
 ### How will the gem tests run?
 
@@ -894,7 +894,7 @@ We used the [setup fixture](https://github.com/kyleve/Stuff/blob/dfa7bb40d4d1c1b
 | Refresh killed by SIGTERM, setup / direct child | 143 / signal 15 | 143 / signal 15 |
 | Failed bundle check with status 47 | 1 and install hint | 1 and install hint |
 
-The [checkout](../../Tools/InstallerKit/installer_setup_pr.py#L90-L98) verifies `ide` **before** preparing the PR tools. Removing the second command also removes the later check unless the launcher takes it over. A label first observed after checkout and lost after refresh stopped enablement. First observing it after refresh and losing it just before publication left `FOURTH_APP_DISTRIBUTION_ENABLED` set. Neither case published. The trial also read back that variable through [enabled app discovery](../../Tools/InstallerKit/installer_apps.py#L134-L143).
+The [checkout](../../Tools/InstallerKit/installer_setup_pr.py#L90-L98) verifies `ide` **before** preparing the PR tools. Removing the second command also removes the later check unless the launcher takes it over. A label first observed after checkout and lost after refresh stopped enablement. First observing it after refresh and losing it just before publication left `FOURTH_APP_DISTRIBUTION_ENABLED` set. Neither case published. The trial also read back that variable through [enabled app discovery](https://github.com/kyleve/Stuff/blob/e0fe5aaea80dcd29abe43ebc69e3c9b0bc078dbe/Tools/InstallerKit/installer_apps.py#L134-L143).
 
 On system Python 3.9.6 the 32 setup, credential and Where cases passed before and after changing only the fixtures’ file lists for the new layout. A sandbox warning on standard error required rerunning the prototype suite outside the sandbox. Direct operations worked without setup modules. A caller’s `Tools` package on `PYTHONPATH` could shadow the controller at startup. [Python’s `-E`](https://docs.python.org/3.9/using/cmdline.html#cmdoption-E) kept the controller import working. `-I` also dropped the checkout itself. This experiment ends at the lane arguments. [06a.1](06a.1-fastlane-gem.md#verification) separately exercised the gem.
 
@@ -1325,7 +1325,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 | [07 · Owner decision](07-circleci-macos.md) | Use [Fast on CircleCI](07-circleci-macos.md#where-does-each-required-check-go) with [bottom-up merging](07-circleci-macos.md#why-does-promotion-need-a-rehearsal). |
 | [07a · Migrate CI](07a-ci-migration.md) | [Verify the first real promotion](#post-merge-cleanup-and-verification) after the switch. Other PRs update before merging. |
 | [08.1 · Estimate savings](08.1-estimate-savings.md) | [The estimates](08.1-estimate-savings.md#3-stop-for-discussion) leave the benefit of a smaller run unresolved. |
-| [08.2 · InstallerKit configuration and examples](08.2-installer-configuration.md) | Executing. Check every real registration, isolate the web examples, then move the settings and readers together. |
+| [08.2 · InstallerKit configuration and examples](08.2-installer-configuration.md) | [Complete](08.2-installer-configuration.md#outcome). Every enrolled app has independent validation. Moving the settings preserved all 28 files in the three-app comparison. |
 | [08.3 · Repository structure](08.3-repository-structure.md) | Outline. Apply the same ownership questions across the repository. Review findings before selecting further work. |
 | [08 · Affected checks](08-affected-checks.md) | Outline. If requested, compare predictions with forced results for one family and measure [the cost of root command changes](08-affected-checks.md#what-if-a-root-command-changes). Keep all required checks running. |
 
@@ -1341,7 +1341,7 @@ We originally expected [06b](06b-web-tooling.md) to need only 06a. [The late wri
 
 The [original estimate proposal](https://github.com/kyleve/Stuff/blob/f35431217f57b6ec4519486c2644e25d4ead6818/Plans/2026-12-23-repository-boundaries/README.md#L1278) called for revisiting any early estimate after the migration. [07a](07a-ci-migration.md#after-the-switch) has now landed. [08.1](08.1-estimate-savings.md) used that layout. Neither [open rollout observation](#post-merge-cleanup-and-verification) changes the recorded runs. Keep [01](01-run-every-test.md) and [02](02-boundary-trials.md) as history.
 
-Next, [08.2](08.2-installer-configuration.md) uses the real consumers from 08.1 and preserves [the setup checks from 06a.2](06a.2-signing-operations.md#who-can-enable-distribution) alongside the [earlier installer work](#what-remains-for-installerkit). [08.3](08.3-repository-structure.md) compares that result with [02a](02a-normalize-layout.md). Revisit [08](08-affected-checks.md#refinement-trigger-and-resume-point) with the remaining dependencies. No timing run, selector prototype or skip is authorized.
+[08.2](08.2-installer-configuration.md#outcome) separated example data from real registrations while preserving [the setup checks from 06a.2](06a.2-signing-operations.md#who-can-enable-distribution) and [earlier installer work](#what-remains-for-installerkit). Next, [08.3](08.3-repository-structure.md) compares that result with [02a](02a-normalize-layout.md). Revisit [08](08-affected-checks.md#refinement-trigger-and-resume-point) with the remaining dependencies. No timing run, selector prototype or skip is authorized.
 
 ## Questions and resolutions
 
@@ -2105,6 +2105,16 @@ December 28, 2026. Reviewed [08.2](08.2-installer-configuration.md) and its hand
 
 [Q-92](#q-92) is resolved. All five prerequisites are complete. Checked the changed links, 92 question IDs and 65 dependencies across 31 plans. No new ordering or retry guarantee needs a protocol model. The trials leave the actual migration, setup workflow and pixel review for implementation.
 
+### Reviewing the InstallerKit configuration delivery
+
+December 28, 2026. Reviewed the implementation on [#862](https://github.com/kyleve/Stuff/pull/862) against `f35431217` on main and [the agreed plan](https://github.com/kyleve/Stuff/blob/e0fe5aaea80dcd29abe43ebc69e3c9b0bc078dbe/Plans/2026-12-23-repository-boundaries/08.2-installer-configuration.md). The original [#725](https://github.com/kyleve/Stuff/pull/725) change now fits in Mr Review’s own directory. [The control edits](08.2-installer-configuration.md#what-reached-each-consumer) confirmed which dependencies disappeared.
+
+- **Architecture and simplicity.** A settings-only checkout can already contain `App/` if an icon lives there. [Source markers](08.2-installer-configuration.md#decisions-and-revisions) must be separate. Distribution passes the apps it already read to its source checks. Planning for all three enabled apps read seven files instead of reopening records for 19 reads.
+- **State and correctness.** A repeated JSON key could hide a scheme change. The setup test failed before the shared decoder rejected duplicate fields. The IPA reader keeps its own copy of requirements so changes to the original settings cannot alter an inspection. A single wrongly capitalized product passed on a Mac and would fail on Linux. The reader and regression test now require exact spelling.
+- **Tests and onboarding.** Removing a guard confirmed that a settings-only app could escape the explicit request check. Another test mistook a failed lookup for rejection of an unsafe path. The tests now distinguish both failures. Moving Where’s icons also exposed an assumption about its layout. A synthetic icon now exercises that rule. The [guide](../../Tools/InstallerKit/README.md#add-an-app) shows both path roots.
+
+No required checks or publication policy changed. [08.2’s execution record](08.2-installer-configuration.md#execution-record) covers the verification and limits.
+
 ## Review and delivery
 
 Revision `6f1f72e0-a81f-455c-9fd7-27ae8f5392a9` began in [the reviewed plan](https://github.com/kyleve/Stuff/commit/fcc478d6ba4799ba765a4ef4c7d57801a4627b0d). [PR #819](https://github.com/kyleve/Stuff/pull/819) delivers 01 and 02. The [first verified head](https://github.com/kyleve/Stuff/tree/95005b342c42ccafa4a69abc844c18e290f707e8) contains the reset and proposal. The PR stays open as a base for further work. [STU-407](https://linear.app/kve/issue/STU-407) remains In Review because selective execution is still an open problem.
@@ -2199,4 +2209,4 @@ Revision `fb6de50f-1fd8-47f4-85d7-8225de9d7968` follows [#820](https://github.co
 
 Revision `e631263c-ace4-4f0c-bbc9-9b4d6fb2184b` in [#862](https://github.com/kyleve/Stuff/pull/862) adds [08.2](https://github.com/kyleve/Stuff/blob/fff57e09c7e5bf3fc18ba759308b61a5cdcd7ac3/Plans/2026-12-23-repository-boundaries/08.2-installer-configuration.md) and [08.3](08.3-repository-structure.md) before [08](08-affected-checks.md). All three were outlines at that revision. The completed estimate retains its revision.
 
-Revision `4b118795-37f2-4729-bd91-be9ece8590d4` in [#862](https://github.com/kyleve/Stuff/pull/862) refines [08.2](08.2-installer-configuration.md) after [Q-92](#q-92). The [three steps](08.2-installer-configuration.md#steps) await implementation. The estimate and later outlines are unchanged.
+Revision `4b118795-37f2-4729-bd91-be9ece8590d4` in [#862](https://github.com/kyleve/Stuff/pull/862) guided [08.2](https://github.com/kyleve/Stuff/blob/e0fe5aaea80dcd29abe43ebc69e3c9b0bc078dbe/Plans/2026-12-23-repository-boundaries/08.2-installer-configuration.md) after [Q-92](#q-92). The same PR delivers [all three steps](08.2-installer-configuration.md#execution-record). [The review](#reviewing-the-installerkit-configuration-delivery) covers the original branding change, signing checks and example isolation. The estimate retains its revision. 08.3 and 08 remain outlines.

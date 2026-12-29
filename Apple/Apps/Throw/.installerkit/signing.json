@@ -1,0 +1,12 @@
+{
+  "scheme": "Throw",
+  "configuration": "Debug",
+  "product": "Throw",
+  "required_settings": {},
+  "targets": [
+    {
+      "name": "Throw",
+      "environment_key": "TUIST_THROW_ADHOC_APP_PROFILE"
+    }
+  ]
+}

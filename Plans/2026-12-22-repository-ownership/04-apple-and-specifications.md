@@ -73,7 +73,7 @@ Compare the complete case catalog and run it. Test one concern change with plain
 
 Move the remaining `Where/` tree to `Apple/Apps/Where/` in one coherent commit. Include both extensions, app-specific modules, RegionViewer, RegionKit tooling, backup scripts, commands, distribution docs and guidance. Correct the WhereUI fixture reference in SnapshotKitTesting. Update the repository root resolution in both moved commands, process fixtures, help, workflows, installer registry artwork, Bumper predicates, model links, generated regions, strings, app metadata, audiences, signing, caches, archive paths and selection. Use the owning generators for any regenerated files.
 
-Search tracked scripts, skills, docs and workflow inputs for old roots and inspect strings constructed from path components. Include `Tools` test fixtures, [the registry](../../.github/installer-apps.json), CI controllers on main and scheduled callers. Update active plan links. Pin historical evidence to its original revision. Verify executability and behavior with fake child tools from another directory. Announce both new paths in the PR. Leave no `Where/` forwarding scripts or links.
+Search tracked scripts, skills, docs and workflow inputs for old roots and inspect strings constructed from path components. Include `Tools` test fixtures, [the registry](https://github.com/kyleve/Stuff/blob/3685c04e25080da1710eb037f546bf0eca4f661b/.github/installer-apps.json), CI controllers on main and scheduled callers. Update active plan links. Pin historical evidence to its original revision. Verify executability and behavior with fake child tools from another directory. Announce both new paths in the PR. Leave no `Where/` forwarding scripts or links.
 
 ### Which other apps are in scope?
 

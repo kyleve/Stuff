@@ -14,9 +14,10 @@ import sys
 
 from Tools.InstallerKit.installer_apps import (
     ArchiveProduct,
-    SIGNING_REGISTRY,
-    load_app,
-    load_apps,
+    ROOT,
+    checkout_reader,
+    registration,
+    registrations,
     signing_product,
 )
 from Tools.InstallerKit.signing_profiles import (
@@ -47,11 +48,16 @@ class Project:
 def registered_project(app, descriptor) -> Project:
     product = signing_product(app, descriptor)
     for key in ("scheme", "configuration"):
-        if not isinstance(descriptor[key], str) or not descriptor[key].strip():
+        if not isinstance(descriptor.get(key), str) or not descriptor[key].strip():
             raise ValueError(f"{app.id}: expected a {key}")
+    targets = descriptor.get("targets")
+    if not isinstance(targets, list) or not targets:
+        raise ValueError(f"{app.id}: expected at least one signing target")
     overrides = {}
-    for target in descriptor["targets"]:
-        name, key = target["name"], target["environment_key"]
+    for target in targets:
+        if not isinstance(target, dict):
+            raise ValueError(f"{app.id}: expected a signing target object")
+        name, key = target.get("name"), target.get("environment_key")
         if not isinstance(name, str) or not name.strip() or name in overrides:
             raise ValueError(f"{app.id}: expected unique target names")
         if (
@@ -62,8 +68,6 @@ def registered_project(app, descriptor) -> Project:
         ):
             raise ValueError(f"{app.id}: expected unique profile override keys")
         overrides[name] = key
-    if not overrides:
-        raise ValueError(f"{app.id}: expected at least one signing target")
 
     required = descriptor.get("required_settings")
     if not isinstance(required, dict) or not all(
@@ -81,7 +85,7 @@ def registered_project(app, descriptor) -> Project:
 
 
 def source_present(source, app):
-    """load_apps validates the relative path. Only an absent component means skip."""
+    """Registration validates the relative path. Only an absent component means skip."""
     if app.source_directory:
         for part in app.source_directory.split("/"):
             source = source / part
@@ -168,12 +172,13 @@ def inspect_project(source, project, *, env=None, team=None, profiles=None):
     return identifiers
 
 
-def check(source):
-    descriptors = json.loads(SIGNING_REGISTRY.read_text())
+def check(source, controller=ROOT):
+    read = checkout_reader(controller)
     identifiers = {}
-    for app in load_apps().values():
+    for entry in registrations(read).values():
+        app = entry.app
         # Settings can land before the app. Only target inspection needs source.
-        project = registered_project(app, descriptors[app.id])
+        project = registered_project(app, entry.signing(read))
         if source_present(source, app):
             identifiers[app.id] = inspect_project(source, project)
     return identifiers
@@ -242,10 +247,12 @@ def execute(args):
     source = args.source.resolve(strict=True)
     if args.command == "check":
         return check(source)
-    app = load_app(args.app)
+    read = checkout_reader()
+    entry = registration(args.app, read)
+    app = entry.app
     if not source_present(source, app):
         raise ValueError(f"{app.id}: missing requested app source")
-    project = registered_project(app, json.loads(SIGNING_REGISTRY.read_text())[app.id])
+    project = registered_project(app, entry.signing(read))
     team = os.environ.get("TUIST_DEVELOPMENT_TEAM", "")
     if not re.fullmatch(r"[A-Z0-9]{10}", team):
         raise ValueError(

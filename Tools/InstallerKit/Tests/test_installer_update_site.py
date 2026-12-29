@@ -15,8 +15,12 @@ from unittest.mock import patch
 from Tools.InstallerKit.catalog_project import tool_paths
 from Tools.InstallerKit.installer_installation import asset_url, manifest_url
 from Tools.InstallerKit.installer_apps import load_app
+from Tools.InstallerKit.Tests.Support.registrations import (
+    ENROLLMENT,
+    settings,
+    write_json,
+)
 from Tools.InstallerKit.installer_site_data import (
-    display_registrations,
     SiteBranding,
     prepared_sites,
     registered_branding,
@@ -242,13 +246,15 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             "site": {"subtitle": "A public description"},
         }
         with tempfile.TemporaryDirectory() as temporary:
-            registry = Path(temporary) / "apps.json"
-            registry.write_text(json.dumps([fields]))
+            root = Path(temporary)
+            write_json(root / ENROLLMENT, ["Sample"])
+            app = root / settings("Sample") / "app.json"
+            write_json(app, fields)
             with prepared_sites(
                 [value],
                 REPO,
                 FEED_URL,
-                branding=SiteBranding(display_registrations(registry), Path(temporary)),
+                branding=registered_branding(root),
             ) as (site,):
                 self.assertIsNone(site.install)
                 self.assertEqual(
@@ -259,18 +265,15 @@ class InstallerUpdateSiteTests(unittest.TestCase):
                 self.assertIn(b"A public description", files["apps/sample/index.html"])
                 self.assertFalse(any(name.startswith("manifests/") for name in files))
                 self.assertNotIn("updates.json", files)
-            registry.write_text(
-                json.dumps(
-                    [
-                        {
-                            **fields,
-                            "signedBundles": ["private"],
-                            "site": {**fields["site"], "future": "private"},
-                        }
-                    ]
-                )
+            write_json(
+                app,
+                {
+                    **fields,
+                    "signedBundles": ["private"],
+                    "site": {**fields["site"], "future": "private"},
+                },
             )
-            self.assertEqual(display_registrations(registry), [fields])
+            self.assertEqual(registered_branding(root).registrations, [fields])
 
     def test_missing_registered_artwork_fails_command_before_any_site_is_written(self):
         app = load_app("where")
@@ -284,8 +287,8 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             source.write_text(json.dumps(catalog(WHERE_DEV)))
             with (
                 patch(
-                    "Tools.InstallerKit.installer_site_data.display_registrations",
-                    return_value=[broken],
+                    "Tools.InstallerKit.installer_update_site.registered_branding",
+                    return_value=SiteBranding([broken], root),
                 ),
                 redirect_stdout(io.StringIO()) as stdout,
                 redirect_stderr(io.StringIO()) as stderr,
@@ -461,13 +464,13 @@ class PublishedInstallerSiteTests(unittest.TestCase):
     def test_trusted_artwork_is_packaged_once_with_content_addresses_and_dark_appearance(
         self,
     ):
-        app = load_app("where")
         files = self.files
-        source_root = repository_root(__file__)
+        directory = repository_root(__file__) / settings("Where")
+        site = json.loads((directory / "app.json").read_bytes())["site"]
         assets = [path for path in files if path.startswith("assets/")]
         self.assertEqual(len(assets), 2)
-        for path in (app.presentation.icon, app.presentation.dark_icon):
-            contents = (source_root / path).read_bytes()
+        for path in (site["icon"], site["darkIcon"]):
+            contents = (directory.parent / path).read_bytes()
             relative = f"assets/where/{hashlib.sha256(contents).hexdigest()[:16]}.png"
             self.assertEqual(files[relative], contents)
             for page in (

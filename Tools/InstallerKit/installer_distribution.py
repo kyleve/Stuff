@@ -105,14 +105,13 @@ def plan_distribution(args, plan, attempt):
                 plan = None
     if isinstance(plan, Publication):
         apps = (
-            [args.app]
+            [load_app(args.app)]
             if args.app
             else enabled_apps(json.loads(os.environ["INSTALLER_VARIABLES"]))
         )
         # A tree SHA is immutable. App registrations often share a prefix.
         fetch_tree = cache(github_fetch)
-        for app_id in apps:
-            app = load_app(app_id)
+        for app in apps:
             try:
                 available = source_available(
                     app.source_directory, plan.sha, args.repository, fetch_tree

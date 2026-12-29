@@ -1,11 +1,15 @@
 """Build matching archive requests, pull requests and signed-identity test IPAs."""
 
 from functools import partial
-import json
 from unittest.mock import patch
 
 from Tools.InstallerKit.archive_request import ArchiveRequest
 from Tools.InstallerKit.installer_apps import archive_product
+from Tools.InstallerKit.Tests.Support.registrations import (
+    copy_settings,
+    settings,
+    write_json,
+)
 from Tools.InstallerKit.Tests.Support.where_distribution_fixtures import (
     PRODUCT_MISMATCHES,
     RUN_MISMATCHES,
@@ -29,11 +33,11 @@ def archive_request():
 
 
 def mismatched_product(directory):
-    signing = directory / "signing.json"
-    signing.write_text(json.dumps({"where": {"product": "Throw"}}))
+    copy_settings(directory, "Where")
+    write_json(directory / settings("Where") / "signing.json", {"product": "Throw"})
     return patch(
         "Tools.InstallerKit.archive_request.archive_product",
-        partial(archive_product, signing_path=signing),
+        partial(archive_product, root=directory),
     )
 
 

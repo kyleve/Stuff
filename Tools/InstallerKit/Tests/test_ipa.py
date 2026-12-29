@@ -5,7 +5,7 @@ import unittest
 from zipfile import ZipFile
 
 from Tools.InstallerKit.distribution_policy import Publication
-from Tools.InstallerKit.installer_apps import load_app
+from Tools.InstallerKit.installer_apps import checkout_reader, registration
 from Tools.InstallerKit.ipa import open_for_run
 from Tools.InstallerKit.Tests.Support.where_distribution_fixtures import (
     SHA,
@@ -16,7 +16,8 @@ from Tools.InstallerKit.Tests.Support.where_distribution_fixtures import (
 
 class IPAInspectionTests(unittest.TestCase):
     def setUp(self):
-        self.app = load_app("where")
+        self.registration = registration("where", checkout_reader())
+        self.app = self.registration.app
 
     def inspect(self, stream):
         return open_for_run(
@@ -51,6 +52,7 @@ class IPAInspectionTests(unittest.TestCase):
         with self.inspect(stream) as inspection:
             with self.assertRaises(TypeError):
                 self.app.required_info["WhereAudience"] = "beta"
+            self.registration.fields["requiredInfo"]["WhereAudience"] = "beta"
             with self.assertRaisesRegex(ValueError, "WhereAudience"):
                 inspection.check_product()
 
