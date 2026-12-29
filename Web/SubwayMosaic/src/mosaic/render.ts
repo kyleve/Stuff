@@ -71,6 +71,7 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
     const { field, pixels, d, stencil, shadow } = rasterize(mosaic, view, wallVisible);
     const { ids: layer, first: origin, stride } = field;
     const coverage = glassCoverage(mosaic.tiles, view, wallVisible);
+    const coating = { face: 0, bevel: 0, glaze: 0 };
     const centerSample = { variation: 0, amount: 0, edge: 0, bevel: 0, mix: 0 };
     // The vector file contains the colored polygons, without the
     // sunbeams and depth of field of the photographed platform.
@@ -407,46 +408,13 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
                 glaze += polish * band * tile.gloss ** 2 * (.08 + 1.22 * spot ** 2) * (1 - .77 * edge);
             }
             if (convex && polish && tile.glass) {
-                // At Penn the opposite platform lights make little bowed
-                // streaks on the glass. Each piece reflects a different
-                // part of the same long light, fading towards either edge.
-                // https://commons.wikimedia.org/wiki/File:34th_Street_Penn_Station_Mosaic_Tile_005.jpg
-                const across = x / mosaic.width - .48;
-                const angle = y / mosaic.height - reflectionCenter - .11 * across + .14 * cloud;
-                const band = clamp(1 - 3 * abs(angle));
-                const ray = v + .42 * tile.tiltY + u * tile.tiltX * .35 + .07 * rough + .28 * u * u;
-                const spot = clamp(1 - 12 * ray * ray - 1.84 * u * u);
-                const length = clamp(1.1 - 4 * across * across - .14 * noise(x * .11, y * .18));
-                glaze += polish * band * length * (1 - .75 * edge)
-                    * (.22 + tile.gloss * .16 + (.18 + 2.54 * tile.gloss ** 2) * spot ** 2);
+                glaze += convexGlint(tile, x, y, u, v, edge, cloud, rough);
             }
             if (museum && tile.glass) {
-                // Across the middle of the polished navy tablet, individual
-                // pieces reflect the opposite platform. The glints follow
-                // their tilt and gloss, separately from the overhead tube.
-                const band = clamp(1 - 2.1 * abs(y / mosaic.height - .56 + cloud * .25));
-                const ray = v + tile.tiltY * .92 + u * tile.tiltX * .67 + .23 * rough;
-                const spot = clamp(1 - (11 * ray * ray + 2.8 * u * u));
-                glaze += band ** 2 * tile.gloss ** 2 * (.04 + .60 * spot ** 3) * (1 - edge);
+                glaze += museumGlint(tile, y, u, v, edge, cloud, rough);
             }
-            if (rail && rowLight && !cast && !caption) {
-                // The rail breaks into separate highlights over the top
-                // of the glass. A larger glazed square reflects a longer,
-                // rippled strip, with a sharp cutoff at the next joint.
-                // https://commons.wikimedia.org/wiki/File:34_Street_IND_wall_vc.jpg
-                const course = (y + mosaic.inset) / mosaic.wallTile.height;
-                const offset = course - rail.course + (rail.slope ?? 0) * (x - mosaic.width / 2) / mosaic.wallTile.width;
-                const band = clamp(1.14 - rail.falloff * abs(offset + .52 * cloud));
-                const ripple = .17 * cloud + .077 * rough + .034 * fleck;
-                // The ramp's sloping light crosses several large squares
-                // before it breaks into spots on the smaller pieces.
-                // https://commons.wikimedia.org/wiki/File:Court_Sq_Subway_td_(2019-04-16)_20_-_IND_Crosstown_Mezzanine.jpg
-                const streak = rail.slope && wall;
-                const ray = streak ? offset + .19 * tile.tiltY + u * tile.tiltX * .06 + .39 * ripple :
-                    .77 * v + .87 * tile.tiltY + u * tile.tiltX * .3 + ripple + .13 * u * u;
-                const spot = clamp(1.1 - (streak ? 24 : 9.3) * ray * ray - (glass ? 1.68 : .08) * u * u);
-                const strength = streak ? .32 + .32 * tile.gloss : .08 + 1.42 * tile.gloss ** 2;
-                glaze += rowLight * band * strength * (glass ? .16 + .82 * spot ** 2 : .054 + 2.2 * spot ** 3) * (1 - .85 * edge);
+            if (rowLight && !cast && !caption) {
+                glaze += railGlint(tile, x, y, u, v, edge, cloud, rough, fleck, wall, glass);
             }
             if (raised) {
                 // The same relief drives the 3D height map and casts a short
@@ -454,49 +422,11 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
                 const above = layer[k - shadowOffset];
                 if (above !== grout) face -= 19 * max(0, mosaic.tiles[above].elevation - tile.elevation);
             }
-            if (steel) {
-                // The brushing runs the length of the metal cover.
-                face = 6 * rough + 19 * noise(3.1 * x, .055 * y) + 8 * dust;
-                glaze = bevel = 0;
-            }
-            if (clay) {
-                // The raised figures share a clay body. Roll each edge
-                // into the lower surface without a line of recessed grout.
-                // The enamel spans all the strokes of a raised capital.
-                const rimLight = tile.material === 'letter' ? 0 : max(0, bevel) / 54;
-                glaze = min(.47, .52 * rimLight ** 2 * (.83 + cloud) + .036 * max(0, 1 - v));
-                face += 7 * cloud + 3 * fleck + 6 * noise(x * .31, y * .37);
-                bevel *= tile.material === 'letter' ? 0 : .69;
-            }
-            if (bronze) {
-                const grain = 21 * rough + 18 * fleck + 20 * cloud + 12 * dust;
-                const oxide = clamp((cloud + fleck - .35) * 3) * wear;
-                face = grain + 24 * noise(1.7 * x, 1.7 * y) + 14 * noise(.34 * x, .34 * y) - oxide * 24;
-                bevel *= .77;
-                glaze = .075 * max(0, grain * .045 + edge - .28);
-            }
-            if (plaster) {
-                // Paint on the tunnel piers has a grain even on the broad
-                // flat faces. Small pits show through the upper coat.
-                face = 12 * dust + 9 * rough + 11 * cloud + 13 * noise(.13 * x, .13 * y)
-                    - wear * 136 * max(0, rough + cloud - .34)
-                    - wear * 115 * max(0, noise(x * 1.4, y * 15) + noise(x * .29, y * .81) - .5);
-                if (ceiling && tile.wallSurface === 'vault') face += ceiling(x, y, cloud, rough);
-                bevel = 0;
-                glaze = 0;
-            }
-            if (wood) {
-                const upright = tile.wallSurface === 'uprightWood';
-                face = grain(upright ? y : x, upright ? x : y, wear, rim) + 8 * rough + 12 * dust;
-                if (tile.wallSurface === 'matteWood') face = .47 * face + 14 * fleck + 18 * dust;
-                if (tile.wallSurface === 'scuffedWood') face = scuffedTimber(x, y, wear, face, fleck);
-                if (tile.wallSurface === 'oak') face += oakGrain(x - tile.x, y - tile.y, pitch);
-                if (tile.wallSurface === 'rubbedWood') face += rubbedVarnish(x - tile.x, y - tile.y, wear);
-                bevel *= .4;
-                if (polishedWood) {
-                    face *= .46;
-                    glaze = energy * varnish(tile, x, y, wear, rim, pitch);
-                } else glaze = 0;
+            if (continuous) {
+                shadeSurface(tile, x, y, v, rim, edge, cloud, rough, fleck, dust, face, bevel);
+                face = coating.face;
+                bevel = coating.bevel;
+                glaze = coating.glaze;
             }
             if (unglazed) {
                 glaze = 0;
@@ -577,5 +507,117 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
             pixels[4 * i + 2] = b * body + common + ground * (tile.grout?.[2] ?? blue) - patina * 14 + amount * glaze * 19;
             pixels[4 * i + 3] = 255;
         }
+    }
+
+    // Keep the less common reflection models outside the main loop.
+    // Compiling the grain, every fixture and every material together
+    // can stall the first render after a change of station in WebKit.
+    function convexGlint(
+        tile: Tile, x: number, y: number, u: number, v: number, edge: number, cloud: number, rough: number,
+    ) {
+        // At Penn the opposite platform lights make little bowed
+        // streaks on the glass. Each piece reflects a different
+        // part of the same long light, fading towards either edge.
+        // https://commons.wikimedia.org/wiki/File:34th_Street_Penn_Station_Mosaic_Tile_005.jpg
+        const across = x / mosaic.width - .48;
+        const angle = y / mosaic.height - reflectionCenter - .11 * across + .14 * cloud;
+        const band = clamp(1 - 3 * abs(angle));
+        const ray = v + .42 * tile.tiltY + u * tile.tiltX * .35 + .07 * rough + .28 * u * u;
+        const spot = clamp(1 - 12 * ray * ray - 1.84 * u * u);
+        const length = clamp(1.1 - 4 * across * across - .14 * noise(x * .11, y * .18));
+        return polish * band * length * (1 - .75 * edge)
+            * (.22 + tile.gloss * .16 + (.18 + 2.54 * tile.gloss ** 2) * spot ** 2);
+    }
+
+    function museumGlint(
+        tile: Tile, y: number, u: number, v: number, edge: number, cloud: number, rough: number,
+    ) {
+        // Across the middle of the polished navy tablet, individual
+        // pieces reflect the opposite platform. The glints follow
+        // their tilt and gloss, separately from the overhead tube.
+        const band = clamp(1 - 2.1 * abs(y / mosaic.height - .56 + cloud * .25));
+        const ray = v + tile.tiltY * .92 + u * tile.tiltX * .67 + .23 * rough;
+        const spot = clamp(1 - (11 * ray * ray + 2.8 * u * u));
+        return band ** 2 * tile.gloss ** 2 * (.04 + .60 * spot ** 3) * (1 - edge);
+    }
+
+    function railGlint(
+        tile: Tile, x: number, y: number, u: number, v: number, edge: number,
+        cloud: number, rough: number, fleck: number, wall: boolean, glass: boolean,
+    ) {
+        if (!rail) return 0;
+        // The rail breaks into separate highlights over the top
+        // of the glass. A larger glazed square reflects a longer,
+        // rippled strip, with a sharp cutoff at the next joint.
+        // https://commons.wikimedia.org/wiki/File:34_Street_IND_wall_vc.jpg
+        const course = (y + mosaic.inset) / mosaic.wallTile.height;
+        const offset = course - rail.course + (rail.slope ?? 0) * (x - mosaic.width / 2) / mosaic.wallTile.width;
+        const band = clamp(1.14 - rail.falloff * abs(offset + .52 * cloud));
+        const ripple = .17 * cloud + .077 * rough + .034 * fleck;
+        // The ramp's sloping light crosses several large squares
+        // before it breaks into spots on the smaller pieces.
+        // https://commons.wikimedia.org/wiki/File:Court_Sq_Subway_td_(2019-04-16)_20_-_IND_Crosstown_Mezzanine.jpg
+        const streak = rail.slope && wall;
+        const ray = streak ? offset + .19 * tile.tiltY + u * tile.tiltX * .06 + .39 * ripple :
+            .77 * v + .87 * tile.tiltY + u * tile.tiltX * .3 + ripple + .13 * u * u;
+        const spot = clamp(1.1 - (streak ? 24 : 9.3) * ray * ray - (glass ? 1.68 : .08) * u * u);
+        const strength = streak ? .32 + .32 * tile.gloss : .08 + 1.42 * tile.gloss ** 2;
+        return rowLight * band * strength * (glass ? .16 + .82 * spot ** 2 : .054 + 2.2 * spot ** 3) * (1 - .85 * edge);
+    }
+
+    // A continuous surface can span many adjoining polygons. Read
+    // its finish before the next pixel reuses the same three values.
+    function shadeSurface(
+        tile: Tile, x: number, y: number, v: number, rim: number, edge: number,
+        cloud: number, rough: number, fleck: number, dust: number, face: number, bevel: number,
+    ) {
+        let glaze = 0;
+        if (tile.wallSurface === 'steel') {
+            // The brushing runs the length of the metal cover.
+            face = 6 * rough + 19 * noise(3.1 * x, .055 * y) + 8 * dust;
+            bevel = 0;
+        }
+        if (faience(tile)) {
+            // The raised figures share a clay body. Roll each edge
+            // into the lower surface without a line of recessed grout.
+            // The enamel spans all the strokes of a raised capital.
+            const rimLight = tile.material === 'letter' ? 0 : max(0, bevel) / 54;
+            glaze = min(.47, .52 * rimLight ** 2 * (.83 + cloud) + .036 * max(0, 1 - v));
+            face += 7 * cloud + 3 * fleck + 6 * noise(x * .31, y * .37);
+            bevel *= tile.material === 'letter' ? 0 : .69;
+        }
+        if (tile.wallSurface === 'bronze') {
+            const grain = 21 * rough + 18 * fleck + 20 * cloud + 12 * dust;
+            const oxide = clamp((cloud + fleck - .35) * 3) * wear;
+            face = grain + 24 * noise(1.7 * x, 1.7 * y) + 14 * noise(.34 * x, .34 * y) - oxide * 24;
+            bevel *= .77;
+            glaze = .075 * max(0, grain * .045 + edge - .28);
+        }
+        if (plastered(tile.wallSurface)) {
+            // Paint on the tunnel piers has a grain even on the broad
+            // flat faces. Small pits show through the upper coat.
+            face = 12 * dust + 9 * rough + 11 * cloud + 13 * noise(.13 * x, .13 * y)
+                - wear * 136 * max(0, rough + cloud - .34)
+                - wear * 115 * max(0, noise(x * 1.4, y * 15) + noise(x * .29, y * .81) - .5);
+            if (ceiling && tile.wallSurface === 'vault') face += ceiling(x, y, cloud, rough);
+            bevel = 0;
+            glaze = 0;
+        }
+        if (wooden(tile.wallSurface)) {
+            const upright = tile.wallSurface === 'uprightWood';
+            face = grain(upright ? y : x, upright ? x : y, wear, rim) + 8 * rough + 12 * dust;
+            if (tile.wallSurface === 'matteWood') face = .47 * face + 14 * fleck + 18 * dust;
+            if (tile.wallSurface === 'scuffedWood') face = scuffedTimber(x, y, wear, face, fleck);
+            if (tile.wallSurface === 'oak') face += oakGrain(x - tile.x, y - tile.y, pitch);
+            if (tile.wallSurface === 'rubbedWood') face += rubbedVarnish(x - tile.x, y - tile.y, wear);
+            bevel *= .4;
+            if (tile.wallSurface === 'varnishedWood') {
+                face *= .46;
+                glaze = energy * varnish(tile, x, y, wear, rim, pitch);
+            } else glaze = 0;
+        }
+        coating.face = face;
+        coating.bevel = bevel;
+        coating.glaze = glaze;
     }
 }
