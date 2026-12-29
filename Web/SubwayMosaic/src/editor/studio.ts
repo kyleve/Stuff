@@ -21,7 +21,7 @@ import { readSign, signLink, validateSign } from '../signs/sign-links.ts';
 import { families, isFlat, placements, type Artwork, type TransitSign } from '../signs/signs.ts';
 import { draftPreview, previewLimit } from './previews.ts';
 import { setupLibrary } from './library.ts';
-import { backgroundFor, backgrounds, historicWalls, plaqueText, type Background } from '../mosaic/walls/catalog.ts';
+import { backgroundFor, backgrounds, historicWalls, plaqueText } from '../mosaic/walls/catalog.ts';
 import { selectPanel, setupPickers, updateWall } from './pickers.ts';
 
 const second = byId<HTMLInputElement>('second');
@@ -664,12 +664,6 @@ for (const input of eras) input.onchange = () => recut({
     style: input.value as Style, palette: 0, colors: undefined, ordinals: undefined,
     tablet: input.value === 'ind' ? 'indName' : undefined,
 });
-for (const input of document.querySelectorAll<HTMLInputElement>('[name="background"]')) {
-    input.onchange = () => {
-        display.invalidate('layout');
-        edit({ background: input.value as Background });
-    };
-}
 ordinals.onchange = () => recut({ ordinals: ordinals.checked || undefined });
 const fullPlatform = byId<HTMLInputElement>('full-platform');
 fullPlatform.onchange = () => {
@@ -832,7 +826,10 @@ function openLink() {
     if (location.hash && !shared) notice.textContent = 'This link could not be read. Showing the original design.';
 }
 window.addEventListener('hashchange', openLink);
-setupPickers(() => design);
+setupPickers(() => design, background => {
+    display.invalidate('layout');
+    edit({ background });
+});
 setupLibrary(example => {
     load(example);
     changed.add(currentFamily());
