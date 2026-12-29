@@ -39,10 +39,11 @@ const indirect: WallLighting = {
 
 // An isolated PNG has no wall courses or visible fixtures. Measure
 // the soft highlight and reflected fill relative to the tablet itself.
+// Leave enough headroom for the joints in Union Square’s ivory frame.
 const cutout: WallLighting = {
-    ambient: .32,
-    key: { x: -.17, y: -.36, spreadX: .42, spreadY: .16, color: [.81, .93, 1.08] },
-    fill: { x: .18, y: .16, spreadX: .52, spreadY: .58, color: [.54, .52, .49] },
+    ambient: .33,
+    key: { x: -.21, y: -.36, spreadX: .34, spreadY: .18, color: [.46, .5, .55] },
+    fill: { x: .17, y: .21, spreadX: .58, spreadY: .61, color: [.47, .45, .42] },
 };
 
 export function wallLighting(mosaic: Mosaic, view: Origin, wall: WallInfo | null) {

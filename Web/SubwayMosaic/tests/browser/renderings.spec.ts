@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test as base, type Page } from '@playwright/test';
 import { catalog } from '../../src/editor/catalog.ts';
 import type { MosaicLook } from '../../src/mosaic/design.ts';
@@ -9,7 +10,7 @@ import { setLine } from '../../src/signs/lettering.ts';
 import { signLink } from '../../src/signs/sign-links.ts';
 import { streetLink } from '../../src/streets/street.ts';
 import type { Lighting } from '../../src/rendering/lighting.ts';
-import { limitPreview } from './preview.ts';
+import { interactionPreview, limitPreview } from './preview.ts';
 
 type Mode = '3d' | 'flat';
 interface Preset {
@@ -94,6 +95,23 @@ test('46 St lettering and grout at phone size', async ({ page, baseURL }) => {
     const sign = page.locator('#preview[aria-busy="false"] #sign:not([hidden])');
     await expect(sign).toHaveAccessibleName(/^3D scene,/, { timeout: renderTimeout });
     expect(await sign.screenshot()).toMatchSnapshot('queensBench-phone.png', { threshold: .1, maxDiffPixels: 0 });
+});
+
+// Removing the wall gives the tablet its own light. A wall snapshot
+// cannot catch that light washing out the pale joints above the name.
+test('Union Square preserves the ivory frame in a transparent Realistic PNG', async ({ page, baseURL }) => {
+    // The first proof can start drawing before the wall is unchecked.
+    test.setTimeout(2 * renderTimeout + 30_000);
+    await interactionPreview(page);
+    await page.goto(exampleLink({ id: 'mosaic/14 St – Union Square', look: 'realistic' }, '3d', baseURL!));
+    await page.locator('#export-button').click();
+    await page.getByLabel('Include surrounding wall').uncheck();
+    await page.getByLabel('1,024', { exact: true }).check();
+    const pending = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download PNG' }).click();
+    const download = await pending;
+    const png = await readFile(await download.path());
+    expect(png).toMatchSnapshot('union-realistic-transparent.png', { threshold: .1, maxDiffPixels: 0 });
 });
 
 renderings('IND Eighth Avenue', {
