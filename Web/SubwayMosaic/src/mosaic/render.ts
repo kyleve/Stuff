@@ -269,7 +269,10 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
         // the white letters and rim. The blue field scatters it.
         // https://commons.wikimedia.org/wiki/File:Spring_Street_Station_Mosaic_Tile_006.jpg
         const unglazed = matteField && tile.material === 'field';
-        const fine = unglazed || fineGlass && !!tile.glass;
+        // Wall glass keeps its own finish when a different name tablet
+        // is installed underneath it.
+        const tabletGlass = !wall && !!tile.glass;
+        const fine = unglazed || fineGlass && tabletGlass;
         const jointWidth = streaked ? .071 : satin ? .028 : flush ? .034 : glass ? (tile.glass ?? ordinary).joint / 2
             : large ? (tile.ceramicJoint ?? .12) / 2 : .03;
         const steel = continuous === 'steel';
@@ -402,7 +405,7 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
                 // the wall. Send it to the shader separately from the dye.
                 reflected(i, tile, x, y, u, v, cloud, rough, glass,
                     amount * (1 - .86 * edge), (rolled ? 1 : mix) / (pitch * unit), rim);
-            } else if (polished && polish && glass) {
+            } else if (polished && polish && glass && !wall) {
                 // A second reflection breaks across the upper part of the
                 // polished glass. Each square catches its own strip of it.
                 // https://commons.wikimedia.org/wiki/File:IND_96th_Street_Mosaic_Name_Tablet.jpg
@@ -411,10 +414,10 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
                 const spot = clamp(1 - 7.2 * ray * ray - 1.92 * u * u);
                 glaze += polish * band * tile.gloss ** 2 * (.08 + 1.22 * spot ** 2) * (1 - .77 * edge);
             }
-            if (convex && polish && tile.glass) {
+            if (convex && polish && tabletGlass) {
                 glaze += convexGlint(tile, x, y, u, v, edge, cloud, rough);
             }
-            if (museum && tile.glass) {
+            if (museum && tabletGlass) {
                 glaze += museumGlint(tile, y, u, v, edge, cloud, rough);
             }
             if (rowLight && !cast && !caption) {

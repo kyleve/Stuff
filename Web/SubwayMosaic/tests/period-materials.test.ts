@@ -137,6 +137,19 @@ void test('station lighting follows a crop and stays off the illustration', () =
     }
 });
 
+void test('changing the tablet finish leaves the surrounding glass and mortar intact', () => {
+    // Hold the geometry fixed to compare the same strip of Prince St glass.
+    const scene = compose({ ...princeStreet, style: 'ind', look: 'illustration' });
+    const strip = { x: scene.width / 2, y: scene.wallArea.y + 1, width: 8, height: 4 };
+    const plain = render(scene, strip, 64);
+    assert.ok(plain.ids.some(id => scene.tiles[id]?.wallSurface === 'smalti'));
+    for (const tablet of ['indUnderpassLeft', 'indMuseum', 'indPenn'] as const) {
+        const result = render({ ...scene, design: { ...scene.design, tablet } }, strip, 64);
+        assert.ok(result.relief.data.every((n, i) => n === plain.relief.data[i]), tablet);
+        assert.ok(result.pixels.every((n, i) => n === plain.pixels[i]), tablet);
+    }
+});
+
 void test('a tight crop preserves the grain, bevels and reflections right up to its edges', () => {
     const mosaic = compose({ ...initial, text: 'SPRING ST.', style: 'ind', tablet: 'indSpring', background: 'springSouth' });
     // Both views use four pixels per wall unit. The wider image sees
