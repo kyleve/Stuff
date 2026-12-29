@@ -451,6 +451,7 @@ test('subway history follows a former branch in either layout and restores today
     await expect(year).toHaveAttribute('aria-valuetext', /1939, .* R1$/);
     await year.press('End');
     await expect(year).toHaveAttribute('aria-valuetext', /Today, .* R211$/);
+    await expect(page.locator('#history-today')).toBeDisabled();
     await expect(page.locator('#archive-line-info')).toContainText('Accessible');
     await expect(page.locator('#archive-count')).toContainText('472 active stations');
     await page.click('#history-toggle');

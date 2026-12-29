@@ -54,7 +54,7 @@
     outline-offset: -3px;
 }
 
-.history-header button:enabled:hover {
+.history-header button:not([aria-disabled='true']):hover {
     background: #353535;
 }
 

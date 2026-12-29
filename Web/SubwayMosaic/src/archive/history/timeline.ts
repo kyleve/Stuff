@@ -29,6 +29,7 @@ export function timeline(present: Network, change: (action: 'date' | 'fit') => v
     const play = byId('history-play');
     const next = byId('history-next');
     const previous = byId('history-previous');
+    const todayButton = byId('history-today');
     const years = byId('history-years');
     const dates = byId('history-date');
     const dialog = root.closest('dialog')!;
@@ -92,12 +93,11 @@ export function timeline(present: Network, change: (action: 'date' | 'fit') => v
     }
 
     function seek(tick: number, action: 'date' | 'fit' = 'date') {
-        if (tick < 0 || tick > lastTick) return;
         if (tick === lastTick) pausePlayback();
         range.valueAsNumber = tick;
         panel.style.setProperty('--distance', String(tick / lastTick));
         previous.ariaDisabled = String(tick === 0);
-        next.ariaDisabled = String(tick === lastTick);
+        next.ariaDisabled = todayButton.ariaDisabled = String(tick === lastTick);
         const date = tick === 0 ? 'opening' : firstYear + tick - 1;
         const name = carFor(date === 'opening' ? firstYear : date);
         dates.textContent = caption(date);
@@ -143,6 +143,7 @@ export function timeline(present: Network, change: (action: 'date' | 'fit') => v
         }, 440);
     };
     function scrub(tick: number) {
+        if (tick < 0 || tick > lastTick) return;
         pause();
         seek(tick);
     }
@@ -172,7 +173,9 @@ export function timeline(present: Network, change: (action: 'date' | 'fit') => v
     range.oninput = () => scrub(range.valueAsNumber);
     previous.onclick = () => scrub(range.valueAsNumber - 1);
     next.onclick = () => scrub(range.valueAsNumber + 1);
-    byId('history-today').onclick = () => scrub(lastTick);
+    todayButton.onclick = () => {
+        if (range.valueAsNumber !== lastTick) scrub(lastTick);
+    };
     document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
     return {
