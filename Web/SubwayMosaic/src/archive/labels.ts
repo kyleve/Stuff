@@ -1,4 +1,6 @@
 import { toScreen } from './projection.ts';
+import { accessMark } from './access.ts';
+import { places } from './surroundings.ts';
 import { annotationOpacity, font, ink, type Box, type Frame, type Hit } from './cartography.ts';
 import type { Point } from './diagram.ts';
 import { onDiagram, positionAt, type Position } from './landscape.ts';
@@ -35,12 +37,12 @@ const right = new Set(('A14 A15 A16 A17 A18 A19 A20 A21 A22 A25 A30 ' +
 // Coordinates mark the nearest edge of the text, not the symbol.
 const callouts: Record<string, [number, number, CanvasTextAlign, number?]> = {
     '124': [59, 246, 'right'], '123': [59, 237, 'right'], A24: [75, 265.65, 'right'], '125': [75, 265.65, 'right'], '126': [96, 287, 'right'],
-    '127': [105.4, 303.2, 'right'], A27: [75, 287, 'right'], '128': [119, 328, 'left'],
-    A28: [75, 328, 'right'], D15: [163, 282.5, 'left'], D16: [163, 304.8, 'left'],
-    D17: [163, 320, 'left'], '631': [207, 301, 'left'], '629': [193, 261.9, 'right'],
+    '127': [105.4, 303.2, 'right'], A27: [75, 287, 'right'], '128': [119, 330, 'left'],
+    A28: [75, 330, 'right'], D15: [163, 282.5, 'left'], D16: [163, 304.8, 'left'],
+    R18: [177, 337.5, 'left'], D17: [163, 320, 'left'], '631': [207, 301, 'left'], '629': [193, 261.9, 'right'],
     R11: [211, 261.9, 'left'], R13: [176, 245, 'center'], R15: [135, 279, 'left'],
-    R14: [135, 261.9, 'left'], F11: [211, 266, 'left'], B08: [181, 232, 'right'], '724': [174, 299.5, 'left'],
-    D14: [110, 262, 'center'], D18: [145, 351, 'right'], '630': [211, 282, 'left'], F12: [191, 266, 'right'], B10: [159, 262, 'left'],
+    R14: [135, 261.9, 'left'], F11: [211, 266, 'left'], B08: [181, 232, 'right'], '724': [176, 299.3, 'left'], '726': [45, 329, 'right'],
+    D14: [110, 262, 'center'], D18: [145, 351, 'right'], '630': [211, 280.6, 'left'], F12: [191, 266, 'right'], B10: [159, 262, 'left'],
     '132': [119, 366, 'left'], R20: [207, 358, 'left'], D19: [145, 366, 'right'],
     A32: [133, 385, 'right', .88], D21: [211, 383.5, 'left'], '637': [207, 380, 'left'],
     A34: [133, 422, 'right'], R23: [172, 422, 'right'], A36: [133, 444, 'right', .8],
@@ -67,6 +69,66 @@ function outside(p: Point, frame: Frame) {
 
 function intersects(a: Box, b: Box) {
     return Math.abs(a.x - b.x) * 2 < a.w + b.w && Math.abs(a.y - b.y) * 2 < a.h + b.h;
+}
+
+const placeColor = { water: '#fff', park: '#a4ab76', beach: '#c99b57', rail: '#898989' };
+
+function landmarksInView(ctx: CanvasRenderingContext2D, frame: Frame, pitch: number, fits: (box: Box) => boolean) {
+    if (pitch < 7) return;
+    for (const { text, type, position, angle, bearing } of places) {
+        const p = toScreen(positionAt(position, frame.mix), frame);
+        if (outside(p, frame)) continue;
+        const size = Math.min(type === 'water' ? 24 : 18, pitch * (type === 'water' ? 1.08 : .68));
+        const radians = (angle * (1 - frame.mix) + bearing * frame.mix) * Math.PI / 180;
+        const cos = Math.abs(Math.cos(radians)), sin = Math.abs(Math.sin(radians));
+        ctx.font = (type === 'rail' ? '400' : '700') + ' 20px ' + font;
+        const parts = text.split('|');
+        const w = Math.max(...parts.map(part => ctx.measureText(part).width)) * size / 20;
+        const h = parts.length * size;
+        if (!fits({ ...p, w: w * cos + h * sin, h: h * cos + w * sin })) continue;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(radians);
+        ctx.scale(size / 20, size / 20);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = placeColor[type];
+        parts.forEach((part, i) => ctx.fillText(part, 0, (i - (parts.length - 1) / 2) * 21));
+        ctx.restore();
+    }
+}
+
+function accessibility(ctx: CanvasRenderingContext2D, box: Box, note: string) {
+    ctx.save();
+    ctx.translate(box.x - box.w / 2, box.y);
+    ctx.fillStyle = '#0075bd';
+    if (note) {
+        ctx.textAlign = 'left';
+        ctx.fillText(note, 0, box.h * .34);
+        ctx.translate(box.w - box.h, 0);
+    }
+    ctx.scale(box.h / 32, box.h / 32);
+    ctx.translate(0, -16);
+    ctx.beginPath();
+    ctx.roundRect(0, 0, 32, 32, 4);
+    ctx.fill();
+    ctx.fillStyle = ctx.strokeStyle = '#fff';
+    ctx.lineCap = ctx.lineJoin = 'round';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(13, 5.5, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(12, 20, 8, .32, 4.36);
+    ctx.moveTo(13, 10);
+    ctx.lineTo(14, 17);
+    ctx.lineTo(22, 17);
+    ctx.lineTo(26, 25);
+    ctx.lineTo(29, 24);
+    ctx.moveTo(14, 12);
+    ctx.lineTo(20, 12);
+    ctx.stroke();
+    ctx.restore();
 }
 
 // Reserve a coarse screen grid for tracks and transfers. Sampling the
@@ -153,6 +215,7 @@ export function captions(ctx: CanvasRenderingContext2D, network: Network) {
         rows.sort((a, b) => score(b) - score(a));
         const identifier = ({ station }: Platform) => station.complex + '/' + station.name;
         const named = new Set(card ? [identifier(card)] : []);
+        const access: { box: Box; align: string; note: string; stop: Platform }[] = [];
         const size = Math.min(25, Math.max(9.5, pitch * .925));
         const line = size * 1.035;
         ctx.font = '100px ' + font;
@@ -201,6 +264,8 @@ export function captions(ctx: CanvasRenderingContext2D, network: Network) {
                 named.add(identifier(p));
                 occupied.push(box);
                 if (active) hits.push({ ...box, stop: p });
+                const mark = pitch >= 9 ? accessMark(gtfs) : undefined;
+                if (mark) access.push({ box, align: pos.align, note: mark.note, stop: network.platforms.get(mark.platform)! });
                 ctx.save();
                 ctx.translate(pos.x, pos.y);
                 ctx.scale(size * stretch / 100, size / 100);
@@ -212,6 +277,25 @@ export function captions(ctx: CanvasRenderingContext2D, network: Network) {
                 break;
             }
         }
+        // Place these last. A pictogram can move below a name or disappear
+        // at a crowded interchange, but should never displace another name.
+        const icon = Math.max(10, Math.round(size * .9));
+        ctx.font = '700 ' + icon + 'px ' + font;
+        for (const { box, align, note, stop } of access) {
+            const w = icon + (note ? ctx.measureText(note).width + 3 : 0);
+            const side = align === 'right' ? -1 : align === 'left' ? 1 : 0;
+            const below = { x: box.x - side * (box.w - w) / 2, y: box.y + (box.h + icon) / 2 + 1 };
+            const beside = { x: box.x + (box.w + w) / 2 + 2, y: box.y + (box.h - line) / 2 };
+            for (const p of note || side < 0 ? [below] : [beside, below]) {
+                const badge = { ...p, w, h: icon };
+                if (!fits(badge, false)) continue;
+                occupied.push(badge);
+                if (matches.has(stop.station.gtfs)) hits.push({ ...badge, stop });
+                accessibility(ctx, badge, note);
+                break;
+            }
+        }
+        landmarksInView(ctx, frame, pitch, box => fits(box, false));
         // A callout must not move the label that the pointer just entered.
         if (hover && !named.has(identifier(hover))) callout(hover);
         ctx.restore();

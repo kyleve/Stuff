@@ -8,8 +8,17 @@ import { blend, fitViews, follow, toScreen } from '../src/archive/projection.ts'
 import { network, pitch } from '../src/archive/network.ts';
 import { lines } from '../src/archive/paths.ts';
 import { traces } from '../src/archive/traces.ts';
+import { accessMark, platformAccess } from '../src/archive/access.ts';
 
 const { platforms, tracks, groups, bullets } = network(stops, covered);
+
+void test('access on a shared map caption distinguishes the accessible platform from its neighbors', () => {
+    assert.equal(platformAccess('Q01'), '');
+    assert.equal(platformAccess('639'), 'Accessible');
+    assert.deepEqual(accessMark('Q01'), { platform: '639', note: '6 only' });
+    assert.equal(accessMark('635')!.note, 'L N Q R W');
+    assert.equal(accessMark('R15')!.note, 'Uptown only');
+});
 
 void test('each service stays on its own ribbon through both projections, including express skips', () => {
     const edges = new Set<string>();

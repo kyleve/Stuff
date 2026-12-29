@@ -1,6 +1,7 @@
 ---
 import './archive.css';
 import './map.css';
+import MapKey from './MapKey.astro';
 ---
 <div id="archive" hidden>
     <div class="archive-tools">
@@ -42,6 +43,7 @@ import './map.css';
             <div class="archive-key">
                 <div id="archive-projection" role="group" aria-label="Map layout"></div>
                 <button id="archive-nearby" hidden>Explore nearby</button>
+                <MapKey />
             </div>
             <button id="archive-summary" hidden></button>
         </div>
@@ -56,7 +58,11 @@ import './map.css';
             <div id="archive-works"></div>
             <footer id="archive-credit">
                 Opening years refer to platforms. Designer names describe the design tradition.
-                <a href="https://data.ny.gov/Transportation/MTA-Subway-Stations/39hk-dx4f" target="_blank" rel="noreferrer">MTA station data ↗</a>
+                Access information comes from the December 2026 station inventory.
+                <div>
+                    <a href="https://data.ny.gov/Transportation/MTA-Subway-Stations/39hk-dx4f" target="_blank" rel="noreferrer">MTA station data ↗</a>
+                    <a href="https://www.mta.info/elevator-escalator-status" target="_blank" rel="noreferrer">Live elevator status ↗</a>
+                </div>
             </footer>
         </section>
     </div>

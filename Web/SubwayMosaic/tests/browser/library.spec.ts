@@ -212,6 +212,10 @@ test('change platforms in a complex, explore nearby and return to the same map a
     await expect(platforms).toHaveCount(4);
     const bridge = page.getByRole('button', { name: /Platform N Q · Canal St/ });
     await bridge.click();
+    await page.getByRole('button', { name: 'Map key', exact: true }).click();
+    await expect(page.locator('#map-key')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#map-key')).toBeHidden();
     await expect(bridge).toHaveAttribute('aria-pressed', 'true');
     const edit = page.getByRole('button', { name: /Edit Canal St · Manhattan Bridge/ });
     const image = await edit.locator('canvas').elementHandle();

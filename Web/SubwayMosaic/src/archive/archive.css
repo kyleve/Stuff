@@ -209,6 +209,12 @@
     color: #525252;
 }
 
+#archive-credit > div {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 14px;
+}
+
 #archive-place, #archive-line-info {
     font-size: 14px;
 }
@@ -439,6 +445,7 @@
     .archive-key {
         padding-block: 4px;
         font-size: 12px;
+        gap: 3px;
     }
 
     #archive-detail {

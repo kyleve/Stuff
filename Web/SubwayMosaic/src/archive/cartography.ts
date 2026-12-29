@@ -1,5 +1,6 @@
 import { beaches, between, coast, onDiagram, parks, positionAt, type Position } from './landscape.ts';
 import { pitch, type Network, type Platform } from './network.ts';
+import { railways } from './surroundings.ts';
 import { toScreen, type View } from './projection.ts';
 import type { Point } from './diagram.ts';
 
@@ -27,7 +28,7 @@ export interface Frame extends View {
     hover?: Platform;
 }
 
-function shapes(rings: Position[][], t: number) {
+function shapes(rings: Position[][], t: number, closed = true) {
     const path = new Path2D();
     for (const ring of rings) {
         const start = positionAt(ring[0], t);
@@ -36,7 +37,7 @@ function shapes(rings: Position[][], t: number) {
             const p = positionAt(ring[i], t);
             path.lineTo(p.x, p.y);
         }
-        path.closePath();
+        if (closed) path.closePath();
     }
     return path;
 }
@@ -57,7 +58,10 @@ function artwork(network: Network, t: number) {
         }
         routes.set(key, ribbon);
     }
-    return { land: shapes(coast, t), parks: shapes(parks, t), beaches: shapes(beaches, t), routes };
+    return {
+        land: shapes(coast, t), parks: shapes(parks, t), beaches: shapes(beaches, t),
+        railways: shapes(railways, t, false), routes,
+    };
 }
 
 const districts: [string, number, number, number, number, number][] = [
@@ -70,7 +74,7 @@ function clampSize(size: number, scale: number) {
     return Math.max(11 / scale, Math.min(size, 54 / scale));
 }
 
-function landscape(ctx: CanvasRenderingContext2D, data: ReturnType<typeof artwork>, frame: Frame) {
+function landscape(ctx: CanvasRenderingContext2D, data: ReturnType<typeof artwork>, frame: Frame, lane: number) {
     ctx.save();
     ctx.fillStyle = '#fff';
     ctx.fill(data.land, 'evenodd');
@@ -81,6 +85,17 @@ function landscape(ctx: CanvasRenderingContext2D, data: ReturnType<typeof artwor
     ctx.fill(data.beaches);
     ctx.restore();
     ctx.save();
+    const ratio = lane * frame.scale;
+    if (ratio >= 3.5) {
+        ctx.strokeStyle = '#b7b7b7';
+        ctx.lineWidth = lane * .28;
+        ctx.stroke(data.railways);
+        if (ratio >= 8) {
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = lane * .15;
+            ctx.stroke(data.railways);
+        }
+    }
     ctx.fillStyle = '#1c1b1a48';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -304,7 +319,7 @@ export function cartography(ctx: CanvasRenderingContext2D, network: Network) {
         ctx.translate(width / 2, height / 2);
         ctx.scale(scale, scale);
         ctx.translate(-center.x, -center.y);
-        landscape(ctx, data, frame);
+        landscape(ctx, data, frame, lane);
         rails(ctx, data.routes, lane, route, scale, stripes);
         const markers = symbols(ctx, network, frame, lane);
         ctx.restore();

@@ -7,6 +7,7 @@ import type { Camera } from './projection.ts';
 import { network } from './network.ts';
 import { stationMap, type MapAction } from './map.ts';
 import { comparisonPhoto } from './photos.ts';
+import { platformAccess } from './access.ts';
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', style = '') {
     const el = document.createElement(tag);
@@ -139,7 +140,7 @@ export function setupArchive({ load, render }: LibraryActions) {
         const examples = atStop(stop, filters);
         name.textContent = stop.name;
         place.textContent = stop.borough + ' · Opened ' + stop.year + (stop.closed ? ' · Closed ' + stop.closed : '');
-        line.textContent = stop.division + ' · ' + stop.line + ' · ' + stop.structure;
+        line.textContent = [stop.division, stop.line, stop.structure, platformAccess(stop.gtfs)].filter(Boolean).join(' · ');
         summary.replaceChildren(bullets(stop.routes), element('strong', stop.name), element('span', designs(examples.length) + ' ↗'));
         const complex = platforms(stop);
         const options = complex.filter(item => visible.includes(item));
