@@ -3,6 +3,7 @@
 import { writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
+import { roomFormat } from '../src/rendering/room-format.ts';
 
 const three = import.meta.resolve('three');
 const modules = new Map([
@@ -11,7 +12,7 @@ const modules = new Map([
     ['/room.js', import.meta.resolve('three/addons/environments/RoomEnvironment.js')],
 ]);
 
-async function bake() {
+async function bake({ levels, maxSide, logScale }) {
     const THREE = await import('three');
     const { RoomEnvironment } = await import('/room.js');
     const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
@@ -20,7 +21,7 @@ async function bake() {
     const generator = new THREE.PMREMGenerator(renderer);
     const target = generator.fromScene(room, .04);
     const samples = [];
-    if (target.texture.mipmaps.map(mip => mip.width).join() !== '256,128,64,32,16,8') {
+    if (target.texture.mipmaps.map(mip => mip.width).join() !== levels.join()) {
         throw new Error('Review the new Three.js roughness levels before rebuilding the editor light');
     }
     // Three.js reflects X when sampling a loaded cube, but leaves a render
@@ -31,7 +32,7 @@ async function bake() {
             const rgba = new Float32Array(width * width * 4);
             gl.readPixels(0, 0, width, width, gl.RGBA, gl.FLOAT, rgba);
             if (gl.getError() !== gl.NO_ERROR) throw new Error('Could not read the room reflections');
-            const step = Math.max(1, width / 32);
+            const step = Math.max(1, width / maxSide);
             const offset = step === 1 ? 0 : 1;
             function sample(x, y) {
                 const i = 4 * (y * width + width - 1 - x);
@@ -44,7 +45,7 @@ async function bake() {
                     const value = (sample(x, y) + sample(x - offset, y) + sample(x, y - offset) + sample(x - offset, y - offset)) / 4;
                     // Log intensity keeps faint reflections and light sources brighter
                     // than white in the same byte. A linear byte loses the shadows.
-                    const light = Math.round(64 * Math.log1p(value));
+                    const light = Math.round(logScale * Math.log1p(value));
                     if (!(light >= 0 && light <= 255)) throw new Error('Room light outside the stored range');
                     samples.push(light);
                 }
@@ -67,7 +68,7 @@ try {
         return route.fulfill({ contentType: 'text/javascript', path: fileURLToPath(modules.get(path)) });
     });
     await page.goto('http://localhost/');
-    const samples = await page.evaluate(bake);
+    const samples = await page.evaluate(bake, roomFormat);
     await writeFile(new URL('../src/rendering/room.bin', import.meta.url), Buffer.from(samples));
 } finally {
     await browser.close();
