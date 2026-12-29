@@ -11,7 +11,7 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-**December 29, 2026.** The owner requested execution of [08.5](#reviewing-the-native-selection-plan). [#883](https://github.com/kyleve/Stuff/pull/883) merged the plan during the experiment. The [prediction](08.5-native-selection.md#2-what-did-the-predictor-request) and local reference are ready. [Verify the three local routes](08.5-native-selection.md#resume-point) before any [hosted trials](#q-99). [08](08-affected-checks.md#refinement-trigger-and-resume-point) remains an outline. Full validation continues.
+**December 29, 2026.** The owner requested execution of [08.5](#reviewing-the-native-selection-plan). [#883](https://github.com/kyleve/Stuff/pull/883) merged the plan during the experiment. The [prediction](08.5-native-selection.md#2-what-did-the-predictor-request) and [three local comparisons](08.5-native-selection.md#local-comparison) passed. [Measure the hosted routes](08.5-native-selection.md#resume-point) within [the trial budget](#q-99). [08](08-affected-checks.md#refinement-trigger-and-resume-point) remains an outline. Full validation continues.
 
 The [rollout checklist](#post-merge-cleanup-and-verification) still needs a real stack promotion and the first automatic Where publication after [the recovery](https://github.com/kyleve/Stuff/actions/runs/52500906306).
 
