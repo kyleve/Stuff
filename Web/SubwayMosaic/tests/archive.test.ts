@@ -14,6 +14,7 @@ void test('the gallery combines the platform’s current name and service with f
         return choices.map(({ entry }) => entry.name);
     }
     assert.deepEqual(matches('59th Street Columbus', '1', 'paired'), ['Columbus Circle · Faience']);
+    assert.deepEqual(matches('High St', 'A', 'paired'), []);
     assert.deepEqual(matches('59 St Faience', ''), ['Columbus Circle · Faience']);
     assert.ok(!matches('Avenue M', '').includes('7 Av'));
     assert.deepEqual(matches('Columbus Circle', 'D'), ['Columbus Circle · Original 59', 'Columbus Circle · Inlaid 59']);
@@ -24,7 +25,11 @@ void test('the gallery combines the platform’s current name and service with f
     const arrows = matches('Steinway', 'M', 'arrows');
     assert.ok(arrows.includes('Steinway St · Broadway right'));
     assert.ok(!arrows.includes('Steinway St · Name tablet'));
-    assert.ok(matches('Museum', 'C', 'art').includes('81 St – Museum of Natural History'));
+    assert.ok(matches('DeKalb', 'L', 'arrows').includes('DeKalb Av · Stanhope St exit'));
+    const artwork = matches('Museum', 'C', 'art');
+    assert.ok(artwork.includes('81 St – Museum of Natural History'));
+    assert.ok(artwork.includes('81 St · Lizard'));
+    assert.deepEqual(matches('Prince St', 'R', 'art'), ['Prince St · Bench']);
 });
 
 void test('the map reaches all active platform groups and counts multi-level stations only once', () => {

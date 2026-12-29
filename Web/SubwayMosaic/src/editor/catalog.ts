@@ -1,12 +1,13 @@
 import { streetEras, validateStreet } from '../streets/street.ts';
 import { backgroundFor, hasFullPlatform, plaqueText } from '../mosaic/walls/catalog.ts';
+import { isMuseumWall } from '../mosaic/walls/museum-catalog.ts';
 import { nameMatch, searchTerms } from '../archive/search.ts';
 import { exampleStops } from '../archive/mappings.ts';
 import { routes } from '../mosaic/stations.ts';
 import { histories, lostCollections } from '../mosaic/history.ts';
 import { openingStops } from '../mosaic/opening.ts';
-import { independentExits, indFrame } from '../mosaic/ind/frames.ts';
-import { isHistoricTablet, trackPanelFrame, lettering, maxLength, styles, type Design } from '../mosaic/design.ts';
+import { independentExits, indFrame, pairedCaptions } from '../mosaic/ind/frames.ts';
+import { canarsieArrow, isHistoricTablet, trackPanelFrame, lettering, maxLength, styles, type Design } from '../mosaic/design.ts';
 import { balanceLines } from '../mosaic/lines.ts';
 import { systems, systemFor, allFamilies, bayStyle, examplesFor, familyKeys } from '../signs/agencies.ts';
 import { validateBay } from '../signs/bay/bay-links.ts';
@@ -305,11 +306,16 @@ export function hasFeature({ design }: Entry, feature: string) {
     switch (feature) {
         case 'wide': return hasFullPlatform(backgroundFor(design));
         case 'plaque': return !!plaqueText(backgroundFor(design));
-        case 'paired': return !!design.line2;
-        case 'art': return !!design.motif;
+        case 'paired': return !!design.line2 && !pairedCaptions(indFrame(design.tablet));
+        case 'art': {
+            // For Want of a Nail, Carrying On and Oculus are part of the
+            // wall itself, independent of the editable Artwork layer.
+            const wall = backgroundFor(design);
+            return !!design.motif || isMuseumWall(wall) || wall === 'princeBench' || wall === 'churchEyes';
+        }
         case 'arrows': {
             const frame = indFrame(design.tablet);
-            return !!design.directions?.length || !!frame && 'arrow' in frame
+            return !!design.directions?.length || canarsieArrow(design.tablet) || !!frame && 'arrow' in frame
                 || design.tablet === 'inlaidArrow' || design.tablet === 'inlaidSerif';
         }
         default: return false;
