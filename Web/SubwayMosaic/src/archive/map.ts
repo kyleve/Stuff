@@ -5,18 +5,22 @@ import type { Network, Platform } from './network.ts';
 import { cartography, type Hit } from './cartography.ts';
 import { blend, clamp, coveredByControl, fitViews, follow, maxScale, toScreen, type Camera, type Views } from './projection.ts';
 import { captions } from './labels.ts';
+import { transition } from './history/transition.ts';
 
-export type MapAction = 'fit' | 'reveal' | 'center' | 'keep';
+export type MapAction = 'fit' | 'reveal' | 'center' | 'keep' | 'date';
 
 export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (station: SubwayStation) => void,
-    data: Network, camera?: Camera) {
+    present: Network, camera?: Camera) {
     const canvas = document.createElement('canvas');
     canvas.className = 'station-map';
     canvas.setAttribute('aria-hidden', 'true');
     const ctx = canvas.getContext('2d')!;
-    const dots = [...data.platforms.values()];
-    const paint = cartography(ctx, data);
-    const label = captions(ctx, data);
+    const dots = [...present.platforms.values()];
+    const paint = cartography(ctx);
+    const label = captions(ctx);
+    let data = present;
+    let change: ReturnType<typeof transition> | undefined;
+    let hidden = true;
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
     const controls = document.createElement('div');
     controls.className = 'station-map-controls';
@@ -59,7 +63,7 @@ export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (st
     const screen = (p: Position) => toScreen(positionAt(p, mix), { ...view, width, height });
 
     function refresh() {
-        if (!width || !height || frame) return;
+        if (hidden || !width || !height || frame) return;
         frame = requestAnimationFrame(draw);
     }
 
@@ -81,7 +85,9 @@ export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (st
             const p = positionAt(point, mix);
             return Math.hypot(p.x - view.center.x, p.y - view.center.y);
         };
-        return dots.reduce((a, b) => distance(a) < distance(b) ? a : b);
+        let nearest = data.platforms.values().next().value!;
+        for (const stop of data.platforms.values()) if (distance(stop) < distance(nearest)) nearest = stop;
+        return nearest;
     }
 
     function pan() {
@@ -154,7 +160,10 @@ export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (st
         const w = width / (2 * bounds.scale), h = height / (2 * bounds.scale);
         view.center.x = clamp(view.center.x, bounds.center.x - w, bounds.center.x + w);
         view.center.y = clamp(view.center.y, bounds.center.y - h, bounds.center.y + h);
-        const current = { ...view, width, height, selected, matches, mix, route, hover };
+        const opacity = motion.matches ? undefined : change?.(time);
+        if (opacity) refresh();
+        else change = undefined;
+        const current = { ...view, width, height, selected, matches, mix, route, hover, network: data, opacity };
         ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
         ctx.clearRect(0, 0, width, height);
         hits = label(current, paint(current));
@@ -246,7 +255,13 @@ export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (st
     const observer = new ResizeObserver(() => {
         // The phone list temporarily covers the map. Do not let its zero
         // size erase a user's viewport when switching back.
-        if (!canvas.clientWidth || !canvas.clientHeight) return;
+        hidden = !canvas.clientWidth || !canvas.clientHeight;
+        if (hidden) {
+            cancelAnimationFrame(frame);
+            frame = 0;
+            change = undefined;
+            return;
+        }
         const keepVisible = selectedInView();
         width = canvas.clientWidth;
         height = canvas.clientHeight;
@@ -278,21 +293,28 @@ export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (st
     });
     observer.observe(canvas);
     return {
-        get moving() { return !!frame || pointers.size > 0; },
-        update(rows: SubwayStation[], station: SubwayStation | undefined, action: MapAction, train = '') {
+        get moving() { return phase !== (layout === 'diagram' ? 0 : 1) && !hidden || pointers.size > 0; },
+        update(scene: Network, rows: SubwayStation[], station: SubwayStation | undefined, action: MapAction, train = '') {
+            if (scene !== data) {
+                const now = performance.now();
+                change = !hidden && !motion.matches ? transition(data, scene, now, change?.(now)) : undefined;
+                data = scene;
+                hits = [];
+                tap = undefined;
+            }
             // Explore nearby keeps the two fitted views while the list grows.
             if (action === 'keep' && framing === 'results' && width && visible.length !== rows.length) {
                 framing = fitted === city ? 'city' : fitted;
             }
-            route = train;
+            route = data.historical ? '' : train;
             matches = new Set(rows.map(s => s.gtfs));
-            visible = dots.filter(p => matches.has(p.station.gtfs));
+            visible = rows.map(s => data.platforms.get(s.gtfs)!);
             selected = station ? data.platforms.get(station.gtfs) : undefined;
             hover = undefined;
-            if (action === 'fit') {
+            if (action === 'fit' || action === 'date' && framing === 'results') {
                 pending = undefined;
                 fit();
-            } else if (action !== 'keep') reveal(action);
+            } else if (action === 'reveal' || action === 'center') reveal(action);
             refresh();
         },
         destroy(): Camera {

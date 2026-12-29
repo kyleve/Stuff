@@ -230,7 +230,7 @@ export function setupArchive({ load, render }: LibraryActions) {
             previous.tabIndex = -1;
         }
         selected = stop;
-        map?.update(visible, selected, action, filters.route);
+        map?.update(data, visible, selected, action, filters.route);
         showDetail();
         if (stop) {
             const row = list.children[visible.indexOf(stop)] as HTMLButtonElement;

@@ -3,6 +3,7 @@ import { pitch, type Network, type Platform } from './network.ts';
 import { railways } from './surroundings.ts';
 import { toScreen, type View } from './projection.ts';
 import type { Point } from './diagram.ts';
+import type { Opacity } from './history/transition.ts';
 
 // Sampled from the print map rather than the colors on enamel signs.
 // https://www.mta.info/map/5256
@@ -19,6 +20,8 @@ export interface Box extends Point { w: number; h: number }
 export interface Hit extends Box { stop: Platform }
 
 export interface Frame extends View {
+    network: Network;
+    opacity?: Opacity;
     width: number;
     height: number;
     mix: number;
@@ -44,9 +47,9 @@ function shapes(rings: Position[][], t: number, closed = true) {
 
 interface Ribbon { line: Path2D; limited?: Path2D }
 
-function artwork(network: Network, t: number) {
+function routesAt(tracks: Network['tracks'], t: number) {
     const routes = new Map<string, Ribbon>();
-    for (const { route, path, limited } of network.tracks) {
+    for (const { route, path, limited } of tracks) {
         const key = route[0];
         const ribbon = routes.get(key) ?? { line: new Path2D() };
         const line = limited ? ribbon.limited ??= new Path2D() : ribbon.line;
@@ -58,13 +61,17 @@ function artwork(network: Network, t: number) {
         }
         routes.set(key, ribbon);
     }
+    return routes;
+}
+
+function surroundings(t: number) {
     return {
         land: shapes(coast, t), parks: shapes(parks, t), beaches: shapes(beaches, t),
-        railways: shapes(railways, t, false), routes,
+        railways: shapes(railways, t, false),
     };
 }
 
-function landscape(ctx: CanvasRenderingContext2D, data: ReturnType<typeof artwork>, frame: Frame, lane: number) {
+function landscape(ctx: CanvasRenderingContext2D, data: ReturnType<typeof surroundings>, frame: Frame, lane: number) {
     ctx.save();
     ctx.fillStyle = '#fff';
     ctx.fill(data.land, 'evenodd');
@@ -76,7 +83,7 @@ function landscape(ctx: CanvasRenderingContext2D, data: ReturnType<typeof artwor
     ctx.restore();
     ctx.save();
     const ratio = lane * frame.scale;
-    if (ratio >= 3.5) {
+    if (!frame.network.historical && ratio >= 3.5) {
         ctx.strokeStyle = '#b7b7b7';
         ctx.lineWidth = lane * .28;
         ctx.stroke(data.railways);
@@ -128,12 +135,13 @@ function rails(ctx: CanvasRenderingContext2D, paths: Map<string, Ribbon>, width:
     };
     // Draw continuous ribbons in order, including the white separation
     // where one service passes over another.
-    if (filter) ctx.globalAlpha = .2;
+    const opacity = ctx.globalAlpha;
+    if (filter) ctx.globalAlpha = opacity * .2;
     const order = 'SL7JZ123ACEBDNWQRFMG456';
     const routes = [...paths.keys()].sort((a, b) => order.indexOf(a) - order.indexOf(b));
     for (const route of routes) if (route !== filter) draw(route);
-    ctx.globalAlpha = 1;
-    if (filter) draw(filter);
+    ctx.globalAlpha = opacity;
+    if (filter && paths.has(filter)) draw(filter);
 }
 
 function circle(ctx: CanvasRenderingContext2D, p: Point, radius: number, fill: string) {
@@ -187,7 +195,7 @@ function terminals(ctx: CanvasRenderingContext2D, network: Network, frame: Frame
         const box = { x, y, w: 2.1 * ratio, h: 2.1 * ratio };
         reserved.push(box);
         if (active) hits.push({ ...box, stop });
-        ctx.globalAlpha = active ? opacity : opacity * .35;
+        ctx.globalAlpha = opacity * (active ? 1 : .35) * (frame.opacity?.platforms.get(stop) ?? 1);
         disc(ctx, route, point, width * 1.069, '#fff');
         disc(ctx, route, point, width * .986, palette.get(route[0])!);
         if (ratio >= 4.2) letter(ctx, route, point, width * 1.56, 'NQRW'.includes(route) ? ink : '#fff');
@@ -211,8 +219,16 @@ function symbols(ctx: CanvasRenderingContext2D, network: Network, frame: Frame, 
     ctx.textAlign = 'center';
     ctx.font = '700 16px ' + font;
     const reserved = terminals(ctx, network, frame, width, hits);
+    // Retiring dots are paint only. They no longer get a name, a hit
+    // target or an entry in the station list.
+    for (const [stop, opacity] of frame.opacity?.platforms ?? []) {
+        if (network.platforms.get(stop.station.gtfs) === stop) continue;
+        ctx.globalAlpha = opacity;
+        circle(ctx, positionAt(stop, mix), radius, ink);
+    }
     for (const { group, links } of network.groups) {
         if (!group.some(stop => visible(positionAt(stop, mix)))) continue;
+        ctx.globalAlpha = frame.opacity?.platforms.get(group[0]) ?? 1;
         if (links.length && ratio > 2) {
             for (const thin of [true, false]) {
                 if (!links.some(l => l.thin === thin)) continue;
@@ -239,12 +255,12 @@ function symbols(ctx: CanvasRenderingContext2D, network: Network, frame: Frame, 
         for (const stop of group) {
             const active = matches.has(stop.station.gtfs);
             const routes = stop.stopping;
-            const closed = !routes.length;
+            const closed = !network.historical && !routes.length;
             if (closed && (!active || !filtered && ratio <= 5 && stop !== selected)) continue;
             if (!active && ratio < 2) continue;
             rows.push(stop);
             const color = active ? ink : '#939393';
-            const symbols = closed || ratio < 3
+            const symbols = network.historical || closed || ratio < 3
                 ? [{ key: '', point: positionAt(stop, mix) }]
                 : routes.map(key => ({ key, point: positionAt(stop.tracks[key], mix) }));
             markers.push({ stop, closed, symbols, color });
@@ -283,25 +299,53 @@ function symbols(ctx: CanvasRenderingContext2D, network: Network, frame: Frame, 
             }
         }
     }
+    ctx.globalAlpha = 1;
     return { hits, rows, reserved, marks, pitch: ratio, highlightDiameter: 2 * highlightRadius * scale + 3 };
 }
 
 export type Symbols = ReturnType<typeof symbols>;
 
-export function cartography(ctx: CanvasRenderingContext2D, network: Network) {
-    const endpoints = new Map<number, ReturnType<typeof artwork>>();
+export function cartography(ctx: CanvasRenderingContext2D) {
+    const endpoints = new Map<number, ReturnType<typeof surroundings>>();
+    const routes = new Map<number, Map<string, Ribbon>>();
+    let cached: Network | undefined;
     const stripes = hatch(ctx);
     return (frame: Frame) => {
-        const { width, height, center, scale, mix, route } = frame;
-        const data = endpoints.get(mix) ?? artwork(network, mix);
-        if (mix === 0 || mix === 1) endpoints.set(mix, data);
+        const { width, height, center, scale, mix, route, network, opacity } = frame;
+        const data = endpoints.get(mix) ?? surroundings(mix);
+        const endpoint = mix === 0 || mix === 1;
+        if (endpoint) endpoints.set(mix, data);
+        if (network !== cached) {
+            routes.clear();
+            cached = network;
+        }
         const lane = Math.max(.72 / scale, pitch.diagram + (pitch.geographic - pitch.diagram) * mix);
         ctx.save();
         ctx.translate(width / 2, height / 2);
         ctx.scale(scale, scale);
         ctx.translate(-center.x, -center.y);
         landscape(ctx, data, frame, lane);
-        rails(ctx, data.routes, lane, route, scale, stripes);
+        if (opacity) {
+            // Batch sections added or removed together. Established
+            // tracks stay opaque even when a drag crosses multiple years.
+            const steady = network.tracks.filter(track => !opacity.tracks.has(track));
+            rails(ctx, routesAt(steady, mix), lane, route, scale, stripes);
+            const layers = new Map<number, Network['tracks']>();
+            for (const [track, alpha] of opacity.tracks) {
+                const layer = layers.get(alpha) ?? [];
+                layer.push(track);
+                layers.set(alpha, layer);
+            }
+            for (const [alpha, layer] of layers) {
+                ctx.globalAlpha = alpha;
+                rails(ctx, routesAt(layer, mix), lane, route, scale, stripes);
+            }
+            ctx.globalAlpha = 1;
+        } else {
+            const paths = routes.get(mix) ?? routesAt(network.tracks, mix);
+            if (endpoint) routes.set(mix, paths);
+            rails(ctx, paths, lane, route, scale, stripes);
+        }
         const markers = symbols(ctx, network, frame, lane);
         ctx.restore();
         return markers;

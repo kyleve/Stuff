@@ -4,6 +4,7 @@ import { covered, stops, works } from '../src/archive/index.ts';
 import { network, type Network } from '../src/archive/network.ts';
 import { railway } from '../src/archive/history/railway.ts';
 import { today } from '../src/archive/history/sections.ts';
+import { transition } from '../src/archive/history/transition.ts';
 import { openingStops } from '../src/mosaic/opening.ts';
 
 const present = network(stops, covered);
@@ -81,4 +82,19 @@ void test('all current platforms are reached before the timeline returns to the 
     const active = new Set(stops.filter(s => !s.closed).map(s => s.gtfs));
     assert.deepEqual(new Set(at(today - 1).platforms.keys()), active);
     assert.strictEqual(at(today), present);
+});
+
+void test('reversing while a branch appears preserves the opacity of its rails and stop', () => {
+    const before = at(1938), fair = at(1939);
+    const station = fair.platforms.get('Fair')!;
+    const branch = fair.tracks.find(t => t.path.includes(station))!;
+    const forward = transition(before, fair, 0);
+    const part = forward(95)!;
+    const alpha = part.tracks.get(branch)!;
+    assert.ok(alpha > 0 && alpha < 1);
+    assert.equal(part.platforms.get(station), alpha);
+    const reverse = transition(fair, before, 95, part);
+    assert.equal(reverse(95)!.tracks.get(branch), alpha);
+    assert.ok(reverse(150)!.platforms.get(station)! < alpha);
+    assert.equal(reverse(1000), undefined);
 });
