@@ -3,6 +3,7 @@ import type { Network, Platform } from '../network.ts';
 type Track = Network['tracks'][number];
 
 export interface Opacity {
+    progress: number;
     tracks: Map<Track, number>;
     platforms: Map<Platform, number>;
 }
@@ -34,6 +35,6 @@ export function transition(from: Network, to: Network, start: number, previous?:
         const t = Math.max(0, (time - start) / 235);
         if (t >= 1) return;
         const progress = t * (2 - t);
-        return { tracks: tracks(progress), platforms: platforms(progress) };
+        return { progress, tracks: tracks(progress), platforms: platforms(progress) };
     };
 }

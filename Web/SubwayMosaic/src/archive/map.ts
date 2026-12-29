@@ -3,7 +3,7 @@ import type { Point } from './diagram.ts';
 import { positionAt, type Position } from './landscape.ts';
 import type { Network, Platform } from './network.ts';
 import { cartography, type Hit } from './cartography.ts';
-import { blend, clamp, coveredByControl, fitViews, follow, maxScale, toScreen, type Camera, type Views } from './projection.ts';
+import { blend, clamp, coveredByControl, fitViews, follow, maxScale, refit, toScreen, type Camera, type Views } from './projection.ts';
 import { captions } from './labels.ts';
 import { transition } from './history/transition.ts';
 
@@ -49,6 +49,7 @@ export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (st
     let previousTime = 0;
     let framing = camera?.framing ?? 'results';
     let fitted: Views;
+    let fitting: ReturnType<typeof refit> | undefined;
     let view = typeof framing === 'string' ? { center: { x: 0, y: 0 }, scale: 1 } : blend(framing, mix);
     let initial = !camera;
     let pending: 'reveal' | 'center' | undefined;
@@ -67,12 +68,17 @@ export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (st
         frame = requestAnimationFrame(draw);
     }
 
-    function fit(scope: 'results' | 'city' = 'results') {
+    function fit(scope: 'results' | 'city' = 'results', animate = false) {
         framing = scope;
+        fitting = undefined;
         if (!width || !height) return;
-        fitted = scope === 'city' || !visible.length || visible.length === dots.length
+        const target = scope === 'city' || !visible.length || visible.length === dots.length
             ? city : fitViews(visible, width, height, selected);
-        view = blend(fitted, mix);
+        if (animate && change) fitting = refit(fitted, target);
+        else {
+            fitted = target;
+            view = blend(fitted, mix);
+        }
         refresh();
     }
 
@@ -91,6 +97,7 @@ export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (st
     }
 
     function pan() {
+        fitting = undefined;
         const next = follow(view, nearCenter(), mix, city);
         if (next === 'city') fit(next);
         else framing = next;
@@ -146,6 +153,14 @@ export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (st
 
     function draw(time: number) {
         frame = 0;
+        const opacity = motion.matches ? undefined : change?.(time);
+        if (fitting) {
+            fitted = fitting(opacity?.progress ?? 1);
+            view = blend(fitted, mix);
+            if (!opacity) fitting = undefined;
+        }
+        if (opacity) refresh();
+        else change = undefined;
         const target = layout === 'diagram' ? 0 : 1;
         if (phase !== target) {
             const elapsed = Math.max(0, time - previousTime);
@@ -160,9 +175,6 @@ export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (st
         const w = width / (2 * bounds.scale), h = height / (2 * bounds.scale);
         view.center.x = clamp(view.center.x, bounds.center.x - w, bounds.center.x + w);
         view.center.y = clamp(view.center.y, bounds.center.y - h, bounds.center.y + h);
-        const opacity = motion.matches ? undefined : change?.(time);
-        if (opacity) refresh();
-        else change = undefined;
         const current = { ...view, width, height, selected, matches, mix, route, hover, network: data, opacity };
         ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
         ctx.clearRect(0, 0, width, height);
@@ -260,6 +272,7 @@ export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (st
             cancelAnimationFrame(frame);
             frame = 0;
             change = undefined;
+                fitting = undefined;
             return;
         }
         const keepVisible = selectedInView();
@@ -305,6 +318,7 @@ export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (st
             // Explore nearby keeps the two fitted views while the list grows.
             if (action === 'keep' && framing === 'results' && width && visible.length !== rows.length) {
                 framing = fitted === city ? 'city' : fitted;
+                fitting = undefined;
             }
             route = data.historical ? '' : train;
             matches = new Set(rows.map(s => s.gtfs));
@@ -313,7 +327,10 @@ export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (st
             hover = undefined;
             if (action === 'fit' || action === 'date' && framing === 'results') {
                 pending = undefined;
-                fit();
+                // Let a rider watch the last matching station disappear
+                // instead of immediately zooming out to the whole city.
+                if (action === 'date' && !visible.length) fitting = undefined;
+                else fit('results', action === 'date');
             } else if (action === 'reveal' || action === 'center') reveal(action);
             refresh();
         },

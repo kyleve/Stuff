@@ -31,11 +31,23 @@ function framing(points: Platform[], layout: Layout, width: number, height: numb
     return { center, scale: overlap ? fitted(84) : scale };
 }
 
-export function blend(views: Views, mix: number): View {
-    const { diagram, geographic } = views;
+function interpolate(from: View, to: View, fraction: number): View {
     return {
-        center: between(diagram.center, geographic.center, mix),
-        scale: 1 / ((1 - mix) / diagram.scale + mix / geographic.scale),
+        center: between(from.center, to.center, fraction),
+        scale: 1 / ((1 - fraction) / from.scale + fraction / to.scale),
+    };
+}
+
+export function blend(views: Views, mix: number): View {
+    return interpolate(views.diagram, views.geographic, mix);
+}
+
+// When the system expands, both endpoints move with it. A simultaneous
+// layout switch can still travel between the two fits at any instant.
+export function refit(from: Views, to: Views) {
+    return (fraction: number): Views => fraction === 1 ? to : {
+        diagram: interpolate(from.diagram, to.diagram, fraction),
+        geographic: interpolate(from.geographic, to.geographic, fraction),
     };
 }
 
