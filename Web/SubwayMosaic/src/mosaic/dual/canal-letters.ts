@@ -1,4 +1,5 @@
 import { classicGlyph, letterCourses } from '../classic.ts';
+import { serifLine } from './lettering.ts';
 import type { Glyph, Point } from '../../rendering/geometry.ts';
 
 // The slim diagonals fold into triangular feet, and the T spreads
@@ -67,31 +68,11 @@ function canalGlyph(key: string, seed: number): Glyph {
             }
             width = 15;
             break;
-        case '.': {
-            const octagon = (i: number, r: number): Point => [
-                1.62 + r * Math.cos((i + .5) * Math.PI / 4),
-                14.15 + r * Math.sin((i + .5) * Math.PI / 4),
-            ];
-            for (let i = 0; i < 8; i++) {
-                outline.push([octagon(i, 1.72), octagon(i + 1, 1.72), octagon(i + 1, 3.22), octagon(i, 3.22)]);
-            }
-            for (const i of [0, 2, 4, 6]) face.push([[1.62, 14.15], octagon(i, 1.72), octagon(i + 1, 1.72), octagon(i + 2, 1.72)]);
-            width = 3.3;
-            break;
-        }
         default: return classicGlyph(key, false, seed);
     }
     return { width, face, outline };
 }
 
 export function canalLine(text: string) {
-    let width = 0;
-    const letters = Array.from(text, (key, i) => {
-        const glyph = canalGlyph(key, 1931 + 43 * i);
-        if (i) width += key === '.' ? .69 : text[i - 1] === ' ' || key === ' ' ? .42 : 1.63;
-        const x = width;
-        width += glyph.width;
-        return { key, x, glyph };
-    });
-    return { width, letters };
+    return serifLine(text, canalGlyph, 1.63);
 }

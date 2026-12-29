@@ -138,12 +138,13 @@ export const stations: Station[] = [
     },
     {
         name: 'Christopher St – Sheridan Sq',
+        note: 'The tail of the Q loops back into the letter. Turn on Full platform view to see the wooden bench against the pink tiles.',
         source: commons + 'Christopher_Street_Sheridan_Square_Mosaic_Tile.jpg',
         design: {
-            background: 'sheridan',
-            style: 'dual', palette: 1, wear: 0.55,
+            background: 'sheridan', tablet: 'sheridan',
+            style: 'dual', palette: 1, wear: .27, grout: '#716c60',
             text: 'CHRISTOPHER ST.', line2: 'SHERIDAN SQ.', layout: 'equal',
-            colors: { field: '#1c3126', outer: '#223441', rim: '#42504e', trim: '#636f66', accent: '#d0ba79' },
+            colors: { field: '#242922', outer: '#323d4b', rim: '#4b5149', trim: '#656d61', accent: '#bba77d', letter: '#dcc38d' },
         },
     },
     {

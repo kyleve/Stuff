@@ -1,5 +1,6 @@
 import { indFrame, isIndTablet, type IndTablet, type Spacing } from './ind/frames.ts';
 import { pairedLetters } from './eighth-letters.ts';
+import { sheridanLine } from './dual/sheridan-letters.ts';
 import { canalLine } from './dual/canal-letters.ts';
 import { classicGlyph } from './classic.ts';
 import { squareName } from './caption.ts';
@@ -169,6 +170,7 @@ function canarsieLine(text: string, frame: CanarsieTablet) {
 type Lettering = Pick<Design, 'style' | 'tablet' | 'ordinals'>;
 
 export function nameLine(text: string, { style, tablet, ordinals }: Lettering) {
+    if (tablet === 'sheridan') return sheridanLine(text);
     if (isCanal(tablet)) return canalLine(text);
     if (isCanarsie(tablet) && !trackPanelFrame(tablet) && tablet !== 'mosaicPier') return canarsieLine(text, tablet);
     const form = isIndTablet(tablet) ? tablet : style;

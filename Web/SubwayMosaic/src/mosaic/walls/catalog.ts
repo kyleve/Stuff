@@ -101,6 +101,26 @@ export const backgrounds = {
     jamaicaPassage: { title: '179 St · Concourse', glaze: '#d6c6b9', photo: 'https://forgotten-ny.com/wp-content/uploads/2025/07/monastery1.jpg' },
     ...originalWalls,
     caravels: { title: 'Columbus · Ships', photo: 'https://forgotten-ny.com/wp-content/gallery/original-28-2-columbus-tablets/columbusterracotta.jpg' },
+    sheridan: {
+        title: 'Christopher St', photo: commons + 'Christopher_Street_Sheridan_Square_Mosaic_Tile.jpg', glaze: '#f2eae2',
+        surface: 'satin',
+        base: {
+            kind: 'platform', frame: 'caption',
+            view: { distance: 48, paving: '#70594a', eyeHeight: 14.2, light: 'diffuse' },
+            bench: { offset: -1.9, finish: 'mahogany', timber: 'fullBack' },
+        },
+        reflection: {
+            target: 'platform', tint: [1.04, 1, .91], nearTubeSeparation: .18,
+            main: { course: .39, heightScale: 1.79, power: 1.64, slope: -.015, span: { center: 5.4, radius: 5.27 } },
+            second: { course: -2.28, heightScale: 3.14, power: 4.68, slope: -.014, span: { center: -.45, radius: 5.6 } },
+        },
+        illumination: {
+            ambient: .225,
+            key: { x: -.31, y: -2.32, spreadX: 4.5, spreadY: 2.65, color: [.47, .46, .39] },
+            fill: { x: 5.13, y: 5.13, spreadX: 11.25, spreadY: 6.1, color: [.48, .45, .44] },
+            bounce: { x: -7.84, y: 12.1, spreadX: 11.13, spreadY: 8.12, color: [.62, .56, .53] },
+        },
+    },
     ...platformWalls,
     ...lostWalls,
     ...vintageWalls,

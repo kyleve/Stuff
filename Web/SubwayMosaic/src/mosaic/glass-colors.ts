@@ -64,10 +64,23 @@ function canalColors({ field, trim, outer, rim, letter, accent }: Glazes) {
     };
 }
 
-export function mixedGlass(colors: Glazes, frame: CanarsieTablet | 'dual' | 'canal', seed = 3830) {
+// A few dark blue pieces break up the green courses, while
+// the narrow border alternates between sage and lavender glass.
+// https://commons.wikimedia.org/wiki/File:Christopher_Street_Sheridan_Square_Mosaic_Tile.jpg
+function sheridanColors({ field, trim, outer, rim, letter, accent }: Glazes) {
+    return {
+        field: [field, field, field, field, field, blend(field, outer, .64), blend(field, '#140e11', .32), blend(field, trim, .17)],
+        outer: [outer, blend(outer, '#191c45', .38), blend(outer, rim, .38), blend(outer, field, .74)],
+        rim: [rim, blend(rim, outer, .64), blend(rim, trim, .55), blend(rim, '#686592', .63)],
+        trim: [trim, blend(trim, rim, .65), blend(trim, '#87839c', .66), blend(trim, letter, .25)],
+        letter: [letter, letter, blend(letter, accent, .49), blend(letter, '#fff2bc', .22)],
+    };
+}
+
+export function mixedGlass(colors: Glazes, frame: CanarsieTablet | 'dual' | 'canal' | 'sheridan', seed = 3830) {
     const draw = random(seed);
     const pools: Partial<Record<Material, string[]>> = frame === 'dual' ? dualColors(colors)
-        : frame === 'canal' ? canalColors(colors) : canarsieColors(colors, frame);
+        : frame === 'canal' ? canalColors(colors) : frame === 'sheridan' ? sheridanColors(colors) : canarsieColors(colors, frame);
     return (material: Material) => {
         const pool = pools[material];
         if (pool) return pool[Math.floor(draw() * pool.length)];

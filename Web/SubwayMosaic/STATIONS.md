@@ -14,6 +14,7 @@ Use this index to see which signs you can edit at each station. In [Station Type
 ## Where to look closely
 
 - At **Canal St**, the [R and W tablet](https://commons.wikimedia.org/wiki/File:Canal_Street_Mosaic_Tile.jpg) sits inside the frieze. The [N and Q tablet](https://www.nycsubway.org/perl/show?1662) sits two courses below it, with braids around the characters for Chinatown.
+- At **Christopher St**, follow the [curl of the Q](https://commons.wikimedia.org/wiki/File:Christopher_Street_Sheridan_Square_Mosaic_Tile.jpg) down to the four pieces of the period. **Full platform view** reveals the [wooden bench and pink tile base](https://commons.wikimedia.org/wiki/File:IRT_Broadway-Seventh_Christopher_Street_Northbound_Platform.jpg).
 - Two stations share the name **Spring St**. At [A33 on the C and E](README.md#compare-the-spring-street-tablets), compare the original south-end lettering, its north-end replacement and the arrows in the underpass. The Lexington Avenue mosaic belongs to `638` on the 6.
 - At [72 St on Broadway](README.md#explore-early-new-york-tilework), the historic ornament has no lettering. The lettered version is an adaptation. The Central Park West tablets and the Second Avenue station each have their own row.
 - At [81 St](README.md#visit-both-levels-of-81-st), the composite museum design, the two exits and the four animal panels are separate examples. The modern signs share the same stop.
@@ -146,7 +147,7 @@ The mosaic editor has 386 examples. The modern sign editors have 20 station sign
 | **Chambers St** · A C<br>`A36` · IND 8th Av - Fulton St | [Chambers St · Platform lights](<https://commons.wikimedia.org/wiki/File:Chambers_Street_Station_003.jpg>) · IND tile caption · **Wide**<br>[Chambers St · Red reflection](<https://commons.wikimedia.org/wiki/File:R179_C_Train_011.jpg>) · IND tile caption · **Wide**<br>[Chambers St · Ten cars in 1998](<https://www.nycsubway.org/perl/show?747>) · IND tile caption · **Wide** |
 | **Chambers St** · J Z<br>`M21` · BMT Jamaica | No design yet |
 | **Chambers St** · 1 2 3<br>`137` · IRT Broadway - 7Av | No design yet |
-| **Christopher St-Stonewall** · 1<br>`133` · IRT Broadway - 7Av | [Christopher St – Sheridan Sq](<https://commons.wikimedia.org/wiki/File:Christopher_Street_Sheridan_Square_Mosaic_Tile.jpg>) · Dual Contracts<br>[Christopher St · Stonewall](<https://commons.wikimedia.org/wiki/File:Christopher_Street_Stonewall_Station_Sign.jpg>) · **Station** · Entrance |
+| **Christopher St-Stonewall** · 1<br>`133` · IRT Broadway - 7Av | [Christopher St – Sheridan Sq](<https://commons.wikimedia.org/wiki/File:Christopher_Street_Sheridan_Square_Mosaic_Tile.jpg>) · Two-tone glass · **Wide**<br>[Christopher St · Stonewall](<https://commons.wikimedia.org/wiki/File:Christopher_Street_Stonewall_Station_Sign.jpg>) · **Station** · Entrance |
 | **City Hall** · R W<br>`R24` · BMT Broadway | No design yet |
 | **Cortlandt St** · R W<br>`R25` · BMT Broadway | [To Hudson Tubes](<https://tribecacitizen.com/2018/01/10/nosy-neighbor-what-are-the-hudson-tubes/>) · Inlaid arrow |
 | **Delancey St-Essex St** · M J Z<br>`M18` · BMT Jamaica | [Delancey · Essex](<https://commons.wikimedia.org/wiki/File:Delancey_Essex_transfer_vc.jpg>) · **Wayfinding** · Exit · Trains |

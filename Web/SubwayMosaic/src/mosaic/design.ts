@@ -45,7 +45,9 @@ const canalTablets = {
     canalBraid: 'Canal St · Braided panels',
 };
 export type CanalTablet = keyof typeof canalTablets;
-export const tablets = { ...historicTablets, ...canalTablets, ...canarsieTablets, ...indTablets };
+export const tablets = {
+    ...historicTablets, ...canalTablets, sheridan: 'Christopher St · Two-tone glass', ...canarsieTablets, ...indTablets,
+};
 export type Tablet = keyof typeof tablets;
 
 export function isHistoricTablet(id?: Tablet): id is HistoricTablet {
@@ -81,7 +83,7 @@ export function borderless(id?: Tablet) {
 
 export function tabletStyle(id: Tablet): Style {
     if (isHistoricTablet(id)) return 'irt';
-    if (isCanal(id) || isCanarsie(id)) return 'dual';
+    if (isCanal(id) || id === 'sheridan' || isCanarsie(id)) return 'dual';
     if (isIndTablet(id)) return 'ind';
     return id satisfies never;
 }

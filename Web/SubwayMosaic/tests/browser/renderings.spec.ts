@@ -287,6 +287,8 @@ renderings('81 St Museum of Natural History', {
 renderings('Platform tablet details', {
     canalBroadway: 'mosaic/Canal St',
     canalBridge: 'mosaic/Canal St · Manhattan Bridge',
+    sheridan: 'mosaic/Christopher St – Sheridan Sq',
+    sheridanPlatform: { id: 'mosaic/Christopher St – Sheridan Sq', fullPlatform: true },
 });
 
 renderings('MTA mosaics and enamel plates', {

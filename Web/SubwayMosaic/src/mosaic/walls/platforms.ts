@@ -9,7 +9,7 @@ import { platformWalls, type PlatformWall } from './platform-catalog.ts';
 // frieze. The Eighth Avenue tablets have no color band at this height.
 const margins = {
     bridge181: [14, 17, 31], ferry: [91, 47, 18], college137: [12, 40, 13],
-    sheridan: [12, 31.5, 14], hunter: [12, 36, 14], eastern: [12, 31.5, 14],
+    hunter: [12, 36, 14], eastern: [12, 31.5, 14],
     vernon: [12, 27, 14],
     chelsea: [23.2, 23.2, 19], eighth50: [46.4, 17.4, 19],
 };
@@ -61,13 +61,12 @@ export function platformWall(id: PlatformWall, context: WallContext) {
         case 'bridge181': return washingtonHeights(context, bottom);
         case 'college137': return college(context, center);
         case 'chelsea': case 'eighth50': return eighthAvenue(id, context, bottom);
-        case 'sheridan': repeat(context, center - 54, 108, area.y, christopher, 1.125); break;
         case 'hunter': repeat(context, center - 54, 108, area.y, hunter, 1.5); break;
         case 'eastern': repeat(context, center - 45, 90, area.y, eastern, 1.5); break;
         case 'vernon': repeat(context, center - 9, 36, area.y, vernon, 1.5); break;
     }
     const base = sign.y + 9 * Math.ceil(Math.max(sign.height + 45, bottom - sign.y + 18) / 9);
-    const curb = id === 'sheridan' ? '#bd8160' : id === 'vernon' ? '#59524a' : '#635146';
+    const curb = id === 'vernon' ? '#59524a' : '#635146';
     wainscot(context, base, curb);
 }
 
@@ -80,27 +79,6 @@ function wainscot(context: WallContext, base: number, color: string) {
             tile(rectangle(0, y, 36, 36), '#726859', .5);
         }
     });
-}
-
-// An ochre and gray saltire interrupts the salmon field at Christopher St.
-function christopher(tile: WallTile) {
-    const clay = '#c98670', blue = '#303241', green = '#556556';
-    for (let x = 0; x < 96; x++) {
-        const dx = Math.min(x, 95 - x);
-        for (let y = 0; y < 20; y++) {
-            let color = clay;
-            if (y >= 2 && y <= 5 && x % 8 !== 0) color = y === 2 || y === 5 ? blue : green;
-            if (y === 7 || y === 17 || y === 19) color = blue;
-            if (y === 18 && x % 2) color = '#86746b';
-            if (dx <= 6 && y >= 7 && y <= 17) {
-                const v = Math.abs(y - 12);
-                if (dx <= v) color = '#d2b45c';
-                if (Math.abs(dx - v) <= 1) color = '#65677b';
-                if (dx === v) color = blue;
-            }
-            tile(rectangle(x, y, 1, 1), color);
-        }
-    }
 }
 
 function hunter(tile: WallTile) {
