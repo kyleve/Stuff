@@ -987,6 +987,15 @@ void test('SVG keeps wood and bronze free of grout while outlining surrounding s
     }
 });
 
+void test('the square tiles at Steinway meet the smaller bricks without holes in the ID map', () => {
+    const wall = compose(stations.find(s => s.design.background === 'steinwayPatch')!.design);
+    // The change of bond is five courses above the name. Center an
+    // odd number of rows on that joint so a sample lands on the seam.
+    const step = wall.wallTile.height;
+    const view = { x: 0, y: -wall.inset - 5.05 * step, width: 10 * step, height: .1 * step };
+    assert.ok(!render(wall, view, 500).ids.includes(grout));
+});
+
 void test('a stenciled wall retains the relief of the tiles under the lettering', () => {
     const sign = compose(stations.find(s => s.design.background === 'elmhurstHospital')!.design);
     const view = framing(sign, true);

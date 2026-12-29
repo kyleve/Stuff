@@ -159,7 +159,9 @@ function groutBed({ x, y, width, height }: View): View {
     return { x: x + inset, y: y + inset, width: width - 2 * inset, height: height - 2 * inset };
 }
 
-function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 'paint' | 'wall') {
+function placer(
+    tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 'paint' | 'wall', straightJoint?: number,
+) {
     const backdrop = layer === 'wall';
     const finish = random(156);
     const frame = indFrame(design.tablet);
@@ -177,7 +179,11 @@ function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 
     // Distorting shared corners in world space keeps adjacent pieces together.
     const cut = (points: Polygon) => points.map(([x, y]): Point => [
         x + irregularity * (0.16 * noise(0.36 * x, 0.27 * y) + 0.078 * noise(2 * x, 1.4 * y)),
-        y + irregularity * (0.11 * noise(0.24 * x + 87, 0.41 * y) + 0.067 * noise(1.75 * x + 55, 1.3 * y)),
+        // At a change of tile size the two courses have different
+        // corners. Keep their shared edge straight so uneven cuts
+        // cannot open gaps between the bricks and the wall squares.
+        straightJoint !== undefined && Math.abs(y - straightJoint) < 1e-6 ? straightJoint
+            : y + irregularity * (0.11 * noise(0.24 * x + 87, 0.41 * y) + 0.067 * noise(1.75 * x + 55, 1.3 * y)),
     ]);
     return (
         points: Polygon, material: Material, elevation = 0, face?: TileFace,
@@ -387,7 +393,7 @@ export function prepareMosaic(design: Design, frame: ExportFrame = {}) {
     function withWall(crop: View): Mosaic {
         const overhangs: Overhang[] = [];
         const wall: Tile[] = [];
-        const backdrop = placer(wall, colors, design, 'wall');
+        const backdrop = placer(wall, colors, design, 'wall', pattern.upperBrick?.bottom);
         const deposits: Tile[] = [];
         let coat: ReturnType<typeof placer> | undefined;
         layWall(pattern, design, {
