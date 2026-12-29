@@ -8,7 +8,7 @@ import { grout, packIDs, pixelGrid, rasterize, type PixelGrid } from './raster.t
 import { isTrackWall } from './walls/canarsie-catalog.ts';
 import { backgroundFor, isExpressWall, wallInfo, type WallInfo } from './walls/catalog.ts';
 import { overheadShade, softenDistance, wallLighting } from './walls/platform-depth.ts';
-import { clearPigment, indSquare, plastered, seamless, smaltiPitch, stencilWear, wooden } from './walls/geometry.ts';
+import { clearPigment, faience, indSquare, plastered, seamless, smaltiPitch, stencilWear, wooden } from './walls/geometry.ts';
 import { limewash } from './walls/vault.ts';
 import { grain, oakGrain, rubbedVarnish, varnish } from './walls/wood.ts';
 import { platformGlint, reflectionMap } from './walls/platform-light.ts';
@@ -248,8 +248,9 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
         const plaster = plastered(tile.wallSurface);
         const wood = wooden(tile.wallSurface);
         const polishedWood = tile.wallSurface === 'varnishedWood';
-        const continuous = seamless(tile.wallSurface);
-        const bevelWidth = cast ? 0.25 : large ? 0.125 : fine ? .045 : 0.065;
+        const clay = faience(tile);
+        const continuous = seamless(tile);
+        const bevelWidth = clay ? .78 : cast ? 0.25 : large ? 0.125 : fine ? .045 : 0.065;
         const span = cast ? 24 : large ? 6 : unit;
         const dy = (y - tile.y) / (cast ? 16 : large ? 4 : unit);
         const v = cast || smalti ? clamp(dy + .5) - .5 : dy;
@@ -428,6 +429,15 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
                 face = 6 * rough + 19 * noise(3.1 * x, .055 * y) + 8 * dust;
                 glaze = bevel = 0;
             }
+            if (clay) {
+                // The raised figures share a clay body. Roll each edge
+                // into the lower surface without a line of recessed grout.
+                // The enamel spans all the strokes of a raised capital.
+                const rimLight = tile.material === 'letter' ? 0 : max(0, bevel) / 54;
+                glaze = min(.47, .52 * rimLight ** 2 * (.83 + cloud) + .036 * max(0, 1 - v));
+                face += 7 * cloud + 3 * fleck + 6 * noise(x * .31, y * .37);
+                bevel *= tile.material === 'letter' ? 0 : .69;
+            }
             if (bronze) {
                 const grain = 21 * rough + 18 * fleck + 20 * cloud + 12 * dust;
                 const oxide = clamp((cloud + fleck - .35) * 3) * wear;
@@ -499,12 +509,15 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
                 const slope = (u * tile.tiltX + v * tile.tiltY) * (satin || fine ? 18 : large ? 76 : 42);
                 const lip = 1 - clamp(rim / lipWidth);
                 const crown = 8 * (1 - min(1, u * u + v * v));
-                const surface = continuous
+                const surface = clay
+                    ? 126 + 53 * tile.elevation - (tile.material === 'letter' ? 0 : 39 * edge ** 2) + 7 * cloud + 2 * rough
+                    : continuous
                     ? 156 + 43 * tile.elevation + 24 * cloud + 8 * rough + 6 * fleck - (bronze ? 14 * edge : 0)
                     : level + slope + crown - 147 * lip * lip + cloud * 5 + rough;
                 const pore = max(0, rough + fleck - .28);
                 const mortar = (satin || fine ? 104 : 16) + 8 * cloud - 20 * pore;
-                const roughness = polishedWood ? .46 - .15 * gloss + .13 * wear + .04 * cloud
+                const roughness = clay ? .59 - .101 * gloss + .057 * cloud + .06 * patina - .136 * edge ** 2
+                    : polishedWood ? .46 - .15 * gloss + .13 * wear + .04 * cloud
                     : steel ? .396 + .059 * cloud : matte ? .78 : bronze ? .69 - .15 * edge + .09 * cloud
                         : .57 - .15 * gloss - .17 * tile.gloss + .09 * patina + .04 * rough;
                 relief.data[2*i] = mortar + amount * max(0, surface - mortar);

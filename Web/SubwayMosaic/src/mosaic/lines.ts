@@ -4,6 +4,7 @@ import { sheridanLine } from './dual/sheridan-letters.ts';
 import { canalLine } from './dual/canal-letters.ts';
 import { universityGlyph } from './irt/university-letters.ts';
 import { lexingtonGlyph } from './irt/lexington-letters.ts';
+import { castCapital } from './irt/caravel-letters.ts';
 import { circleGlyph } from './irt/circle-letters.ts';
 import { classicGlyph } from './classic.ts';
 import { squareName } from './caption.ts';
@@ -139,9 +140,9 @@ function irtGap(previous: string, key: string, style: IrtGlass) {
     return previous === 'I' ? 2.55 : 2.08;
 }
 
-export function typeset(text: string, style: Style | IndTablet | IrtGlass, cast = false, ordinals: boolean | 'enamel' = false) {
+export function typeset(text: string, style: Style | IndTablet | IrtGlass | 'caravel', cast = false, ordinals: boolean | 'enamel' = false) {
     const irtGlass = isIrtGlass(style);
-    const ind = !irtGlass && style !== 'irt' && style !== 'dual';
+    const ind = style === 'ind' || isIndTablet(style);
     const frame = indFrame(style);
     const name = frame?.form === 'name' || frame?.form === 'lower' ? frame : undefined;
     const cut = frame ? name?.face ?? 'tablet' : 'standard';
@@ -154,6 +155,7 @@ export function typeset(text: string, style: Style | IndTablet | IrtGlass, cast 
         const seed = 7319 + 1337 * i + key.charCodeAt(0);
         let glyph = ind ? indGlyph(key, seed, cut)
             : key.length === 2 ? suffix(key, seed, cast, ordinals === 'enamel')
+            : style === 'caravel' ? castCapital(key) ?? classicGlyph(key, false, seed, true)
             : style === 'columbiaVine' ? universityGlyph(key, seed)
             : style === 'columbusVine' ? circleGlyph(key, seed)
             : irtGlass ? lexingtonGlyph(key, seed, style) : classicGlyph(key, early, seed, cast);
@@ -164,7 +166,10 @@ export function typeset(text: string, style: Style | IndTablet | IrtGlass, cast 
         }
         if (i > 0) {
             if (irtGlass) width += irtGap(keys[i - 1], key, style);
-            else if (frame) width += stationGap(keys, i, spacing) * indPitch;
+            else if (style === 'caravel') {
+                const pair = keys[i - 1] + key;
+                width += pair === 'CO' ? 2.65 : pair === 'US' || pair === 'BU' ? .91 : 1.84;
+            } else if (frame) width += stationGap(keys, i, spacing) * indPitch;
             else width += !ind && '.,'.includes(key) ? .85 : gap;
         }
         const x = width;
@@ -200,6 +205,7 @@ function canarsieLine(text: string, frame: CanarsieTablet) {
 type Lettering = Pick<Design, 'style' | 'tablet' | 'ordinals'>;
 
 export function nameLine(text: string, { style, tablet, ordinals }: Lettering) {
+    if (tablet === 'caravel') return typeset(text, 'caravel', true, ordinals);
     if (tablet === 'sheridan') return sheridanLine(text);
     if (isCanal(tablet)) return canalLine(text);
     if (isCanarsie(tablet) && !trackPanelFrame(tablet) && tablet !== 'mosaicPier') return canarsieLine(text, tablet);

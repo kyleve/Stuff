@@ -12,13 +12,12 @@ import { stepInset, stepped, tabletFrame } from './tablets.ts';
 
 // Measurements are relative to the same 16-unit capitals as the cut-tile
 // alphabet. Keep the ends intact when the name gets longer than the original.
-function size(tablet: Exclude<HistoricTablet, 'pillar' | 'mott' | 'inlaidSerif' | 'inlaidArrow'>, run: number, extra: number) {
+function size(tablet: Exclude<HistoricTablet, 'pillar' | 'mott' | 'inlaidSerif' | 'inlaidArrow' | 'caravel'>, run: number, extra: number) {
     switch (tablet) {
         case 'stepped': return { width: run + 36, height: 40 + extra };
         case 'serifEnamel': case 'enamel': return { width: run + 12, height: 24 + extra };
         case 'stencil': return { width: Math.max(34, run + 10), height: 21 + extra };
         case 'painted': return { width: run + 6, height: 21 + extra };
-        case 'caravel': return { width: run + 66, height: 50 + extra };
         case 'viaduct': return { width: run + 26, height: 32 + extra };
         case 'panel': return { width: 204, height: 116 };
         case 'broadway': return { width: Math.ceil(run + 54), height: 66 + extra };
@@ -33,6 +32,7 @@ function size(tablet: Exclude<HistoricTablet, 'pillar' | 'mott' | 'inlaidSerif' 
 }
 
 export function historicTablet(tablet: HistoricTablet, design: Design, tile: PlaceTile) {
+    if (tablet === 'caravel') return caravel(design, tile);
     if (tablet === 'pillar') return pillarPlate(design, tile);
     if (tablet === 'mott' || tablet === 'inlaidArrow' || tablet === 'inlaidSerif') {
         return archiveTablet(tablet, design, tile);
@@ -63,7 +63,6 @@ export function historicTablet(tablet: HistoricTablet, design: Design, tile: Pla
     else if (board) vintageBoard(numberPlate ? 'number' : tablet, width, height, tile, measured.width);
     else if (tablet === 'bleecker') bleecker(width, height, tile);
     else if (tablet === 'panel' || tablet === 'broadway') broadway(width, height, tablet === 'panel', tile);
-    else if (tablet === 'caravel') caravel(width, height, tile);
     else if (tablet === 'viaduct') enamelBoard(width, height, tile);
     else if (tablet === 'stepped') stepped(width, height, tile);
     else tabletFrame(tablet, width, height, tile);

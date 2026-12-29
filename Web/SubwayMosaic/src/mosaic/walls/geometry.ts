@@ -1,18 +1,23 @@
 import type { Glass, Point, Polygon } from '../../rendering/geometry.ts';
 import type { CaptionLine } from '../caption.ts';
-import type { View } from '../layout.ts';
+import type { Tile, View } from '../layout.ts';
 
 // All cuts share the tablet's coordinate system. The wall can extend beyond
 // the visible crop, but moving that crop must never shift the tile courses.
-export type WallSurface = 'smalti' | 'granite' | 'paving' | 'curb' | 'bronze' | 'cement' | 'steel' | 'plaster' | 'vault' | 'ink' | 'glazed' | 'track' | 'satin' | 'streaked' | 'wood' | 'matteWood' | 'varnishedWood' | 'uprightWood' | 'rubbedWood' | 'oak';
+export type WallSurface = 'faience' | 'smalti' | 'granite' | 'paving' | 'curb' | 'bronze' | 'cement' | 'steel' | 'plaster' | 'vault' | 'ink' | 'glazed' | 'track' | 'satin' | 'streaked' | 'wood' | 'matteWood' | 'varnishedWood' | 'uprightWood' | 'rubbedWood' | 'oak';
 
 // Maximum distance, in drawing units, that the ceramic shader
 // samples the relief map on either side of the current pixel.
 export const reliefReach = .4;
 
+export function faience(tile: Tile) {
+    return tile.cast === 'faience' || tile.wallSurface === 'faience';
+}
+
 // Pieces in these reliefs model changes of depth in a continuous surface.
-export function seamless(surface: WallSurface | undefined) {
-    return plastered(surface) || surface === 'cement' || surface === 'steel' || surface === 'bronze' || wooden(surface);
+export function seamless(tile: Tile) {
+    const surface = tile.wallSurface;
+    return faience(tile) || plastered(surface) || surface === 'cement' || surface === 'steel' || surface === 'bronze' || wooden(surface);
 }
 
 export function plastered(surface: WallSurface | undefined) {

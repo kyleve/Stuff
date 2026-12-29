@@ -15,7 +15,6 @@ export const originalWalls = {
     grand1904: { title: 'Grand Central', badge: 'GC', photo: subway + '88712' },
     times1904: { title: 'Times Square', badge: '42', photo: subway + '7914' },
     irt50: { title: '50 St · Broadway', badge: '50', photo: museum + 'Browse-File-St013-1536x1230-1-1200x961.webp' },
-    caravels: { title: 'Columbus · Ships', photo: subway + '7871' },
     irt66: { title: '66 St', badge: '66', photo: museum + 'Browse-File-St015-1536x1230-1-1200x961.webp' },
     irt79: { title: '79 St', badge: '79', photo: museum + 'Browse-File-St016-1-1536x1241-1-1200x970.webp' },
     irt86: { title: '86 St', badge: '86', photo: museum + 'Browse-File-St017-1536x1202-1-1200x939.webp' },

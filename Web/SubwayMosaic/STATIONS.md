@@ -30,8 +30,8 @@ Use this index to see which signs you can edit at each station. In [Station Type
 | [Queens](#queens) | 82 | 26 | 1 | 55 |
 | **Citywide** | 472 | 138 | 15 | 319 |
 
-Across 475 active platform groups and 5 closed platforms, the archive contains **424 editable designs**.
-The mosaic editor has 389 examples. The modern sign editors have 20 station signs and 15 wayfinding boards.
+Across 475 active platform groups and 5 closed platforms, the archive contains **425 editable designs**.
+The mosaic editor has 390 examples. The modern sign editors have 20 station signs and 15 wayfinding boards.
 
 ## Manhattan
 
@@ -79,7 +79,7 @@ The mosaic editor has 389 examples. The modern sign editors have 20 station sign
 | **57 St-7 Av** · N Q R W<br>`R14` · BMT Broadway - Brighton | No design yet |
 | **59 St** · 4 5 6<br>`629` · IRT Lexington Av | No design yet |
 | **59 St-Columbus Circle** · A C B D<br>`A24` · IND 8th Av - Fulton St | [Columbus Circle · Original 59](<https://www.nycsubway.org/perl/show?709>) · IND tile caption<br>[Columbus Circle · Inlaid 59](<https://commons.wikimedia.org/wiki/File:59th_Street_NYC_subway_tilework.jpg>) · Inlaid band<br>[59 St · Columbus Circle](<https://commons.wikimedia.org/wiki/File:59th_Street_Columbus_Circle_Station_Sign.jpg>) · **Station** · Entrance |
-| **59 St-Columbus Circle** · 1<br>`125` · IRT Broadway - 7Av | [Columbus Circle](<https://commons.wikimedia.org/wiki/File:Columbus_Circle_Mosaic_Tile.jpg>) · 59 St rosettes · **Wide**<br>[Columbus Circle · Faience](<https://forgotten-ny.com/wp-content/gallery/original-28-2-columbus-tablets/columbusterracotta.jpg>) · Early IRT<br>[59 St · Columbus Circle](<https://commons.wikimedia.org/wiki/File:59_Street_IRT_exit_vc.jpg>) · **Wayfinding** · Exit |
+| **59 St-Columbus Circle** · 1<br>`125` · IRT Broadway - 7Av | [Columbus Circle](<https://commons.wikimedia.org/wiki/File:2026-11-18_10_57_06_The_tile_sign_next_to_the_platform_of_the_59th_Street_-_Columbus_Circle_stop_on_the_IRT_Broadway_-_Seventh_Avenue_Line_in_Manhattan,_New_York_City,_New_York.jpg>) · 59 St rosettes · **Wide**<br>[Columbus Circle · Vine cornice](<https://commons.wikimedia.org/wiki/File:Columbus_Circle_Mosaic_Tile.jpg>) · 59 St rosettes · **Wide**<br>[Columbus Circle · Faience](<https://forgotten-ny.com/wp-content/gallery/original-28-2-columbus-tablets/columbusterracotta.jpg>) · Cast fans · **Wide**<br>[59 St · Columbus Circle](<https://commons.wikimedia.org/wiki/File:59_Street_IRT_exit_vc.jpg>) · **Wayfinding** · Exit |
 | **66 St-Lincoln Center** · 1<br>`124` · IRT Broadway - 7Av | [66 St](<https://www.nytransitmuseum.org/wp-content/uploads/2025/11/Browse-File-St015-1536x1230-1-1200x961.webp>) · Early IRT |
 | **68 St-Hunter College** · 6<br>`628` · IRT Lexington Av | [68 St – Hunter College](<https://commons.wikimedia.org/wiki/File:68th_Street_Hunter_College_Mosaic_Tile.jpg>) · Dual Contracts |
 | **72 St** · C B<br>`A22` · IND 8th Av - Fulton St | [72 St · Central Park West](<https://commons.wikimedia.org/wiki/File:72nd_Street_IND_8th_Avenue_Line_0627.JPG>) · IND<br>[72 St · 72 Street right](<https://www.nycsubway.org/perl/show?714>) · IND<br>[72 St · Name tablet](<https://www.nycsubway.org/perl/show?716>) · IND |

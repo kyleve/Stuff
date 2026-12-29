@@ -41,7 +41,6 @@ const finishes: Record<OriginalWall, Finish> = {
     grand1904: finish('#b1aa91', '#9e3931', '#211e1b', cream, '#746e67'),
     times1904: finish('#b79c74', '#be8f88', blue, '#c3afa1', '#704e3b'),
     irt50: finish(green, '#5d7c9c', blue, '#acbda9'),
-    caravels: finish('#3c5541', '#698066', '#254d62', '#b98953'),
     irt66: finish('#c3a65f', buff, blue, '#e1c273'),
     irt79: finish('#305777', buff, '#d5af61', green),
     irt86: finish('#3e5677', '#ceae7a', '#d4a447', blue),
@@ -128,7 +127,7 @@ function cornice(tile: WallTile, w: number, f: Finish, meander: boolean) {
 
 export function originalWall(id: OriginalWall, context: WallContext) {
     const { area, crop, tile, white } = context;
-    const badge = context.badge || (id === 'caravels' ? '' : originalWalls[id].badge);
+    const badge = context.badge || originalWalls[id].badge;
     const f = finishes[id];
     const w = area.width - 50;
     const start = area.x + 25;
@@ -165,7 +164,7 @@ export function originalWall(id: OriginalWall, context: WallContext) {
         }
         cornice(cut, w, f, id === 'eagle' || id === 'cathedral' || id === 'irt23');
         mosaic(cut, 0, 13.5, w, 3, f.band);
-        if (['eagle', 'bridge1904', 'caravels', 'irt28', 'irt96', 'irt103', 'cathedral', 'union1904', 'irt18'].includes(id)) {
+        if (['eagle', 'bridge1904', 'irt28', 'irt96', 'irt103', 'cathedral', 'union1904', 'irt18'].includes(id)) {
             panel(cut, 24, 20, w - 48, height - 24, 7, id === 'eagle' ? f.band : f.accent);
             if (id === 'irt96') {
                 for (const x of [24.5, w - 28]) {
@@ -212,7 +211,7 @@ function pier(tile: WallTile, id: OriginalWall, f: Finish, badge: string, h: num
         pilaster(tile, f, badge, h);
         return;
     }
-    const wide = ['caravels', 'eagle', 'cathedral', 'irt96', 'irt28'].includes(id);
+    const wide = ['eagle', 'cathedral', 'irt96', 'irt28'].includes(id);
     if (wide) {
         for (const x of [-21, 14]) mosaic(tile, x, 12, 7, h - 12, f.band);
         for (const y of [14, h - 7]) mosaic(tile, -14, y, 28, 7, f.band);
@@ -227,9 +226,6 @@ function pier(tile: WallTile, id: OriginalWall, f: Finish, badge: string, h: num
     switch (id) {
         case 'union1904': case 'eagle':
             eagle(tile, f, badge);
-            break;
-        case 'caravels':
-            ship(tile, f);
             break;
         case 'cathedral': case 'irt103': case 'irt96':
             shield(tile, f, badge);
@@ -345,36 +341,5 @@ function eagle(tile: WallTile, f: Finish, badge: string) {
     inscription(tile, badge, 0, 22, 16, 11);
     for (const side of [-1, 1]) {
         for (let j = 0; j < 3; j++) oval(tile, side * (10.5 + .6 * j), 20 + j * 2, 1.5, .9, buff, 2);
-    }
-}
-
-// The Santa María floats inside a rope moulding above a garland.
-// https://www.nycsubway.org/perl/show?7871
-function ship(tile: WallTile, f: Finish) {
-    tile(rectangle(-21, 0, 42, 45), f.cornice, 1);
-    tile(rectangle(-19, 1, 38, 36), '#233e38', 1);
-    tile(rectangle(-14, 3, 28, 32), f.plaque, 1.2);
-    for (const x of [-16.5, 16.5]) {
-        for (let y = 0; y < 33; y += 2.25) {
-            tile([[x - .7, y + 1], [x + .7, y], [x + .7, y + 2], [x - .7, y + 3]], buff, 1.5);
-        }
-        for (const y of [3, 14, 25, 35]) rosette(glaze(tile, f.band, buff), x, y, 2.4, 6);
-    }
-    for (let i = -4; i <= 4; i++) {
-        const x = i * 2.7, y = 30 - i % 2;
-        tile([[x - 2, y + 2], [x, y], [x + 2, y + 1.8], [x + 1, y + 1.5],
-            [x, y + 1], [x - 1, y + 2]], '#72a1a5', 1.6);
-    }
-    tile([[-11, 21], [-6, 24], [5, 23], [12, 20], [8, 27], [3, 29], [-5, 28], [-9, 25]], '#98623e', 1.7);
-    tile([[-9, 23], [7, 23], [11, 21], [7, 25], [-7, 25]], buff, 2);
-    for (const [x, y, w] of [[-9, 11, 5], [5, 10, 6], [-3, 6, 9]]) {
-        tile(rectangle(x - .5, y, 1, 17), '#c7a477', 1.7);
-        tile([[x, y], [x + 3, y - .4], [x + 6, y + 1.7], [x + 3, y + 1], [x, y + 2]], '#b85a41', 1.9);
-        tile([[x - 2, y + 3], [x + w - 1, y + 5], [x + w, y + 9],
-            [x + w - 2, 20], [x - 1.5, 22], [x, y + 8]], cream, 1.9);
-        tile([[x + w - 1, y + 5], [x + w, y + 9], [x + w - 2, 20], [x + w - 4, 21], [x + w - 2, y + 10]], '#b8b493', 2);
-    }
-    for (let k = -4; k <= 4; k++) {
-        rosette(glaze(tile, f.band, gold), k * 4.2, 44 - k * k * .4, 2.6, 5);
     }
 }

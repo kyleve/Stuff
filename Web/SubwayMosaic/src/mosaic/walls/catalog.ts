@@ -159,6 +159,20 @@ export const backgrounds = {
             bounce: { x: 2.37, y: 6.93, spreadX: 12.87, spreadY: 2.92, color: [.52, .49, .52] },
         },
     },
+    caravels: {
+        title: 'Columbus · Ships', photo: 'https://www.nycsubway.org/perl/show?7871',
+        glaze: '#fff8e6', surface: 'satin', base: { kind: 'platform', frame: 'caption' },
+        reflection: {
+            target: 'platform', tint: [1, .93, .84], nearTubeSeparation: .09,
+            main: { course: 1.68, power: 3.13, slope: -.012, span: { center: .43, separation: 11.86, radius: 2.9 } },
+        },
+        illumination: {
+            ambient: .433,
+            key: { x: -7.3, y: 2.01, spreadX: 5.42, spreadY: 5.12, color: [.58, .55, .53] },
+            fill: { x: 7.12, y: 3.17, spreadX: 4.26, spreadY: 4.61, color: [.64, .68, .77] },
+            bounce: { x: 4.23, y: -6.34, spreadX: 7.29, spreadY: 3.15, color: [.51, .46, .44] },
+        },
+    },
     columbus: {
         title: 'Columbus Circle', glaze: '#fff5eb', surface: 'satin', base: { kind: 'platform', frame: 'caption' },
         photo: commons + '2026-11-18_10_57_06_The_tile_sign_next_to_the_platform_of_the_59th_Street_-_Columbus_Circle_stop_on_the_IRT_Broadway_-_Seventh_Avenue_Line_in_Manhattan,_New_York_City,_New_York.jpg',

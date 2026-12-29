@@ -18,7 +18,6 @@ export const exampleStops: Record<string, Record<string, string>> = {
         'Prince St': 'R22',
         '72 St · Historic panel': '123',
         '72 St · Lettering adaptation': '123',
-        'Columbus Circle': '125',
         'Columbus Circle · Faience': '125',
         'Old City Hall': 'Old City Hall',
         'Worth St': 'Worth St',

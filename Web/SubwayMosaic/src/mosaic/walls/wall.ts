@@ -8,6 +8,7 @@ import { sheridanWall } from './sheridan.ts';
 import { springExit, springStreet } from './lafayette.ts';
 import { wallStreet } from './wall-street.ts';
 import { columbiaWall } from './columbia.ts';
+import { gruebyWall } from './grueby.ts';
 import { columbusWall } from './columbus.ts';
 import { canalWall } from './canal.ts';
 import { pierWall } from './bushwick.ts';
@@ -84,6 +85,7 @@ export function stationWall(design: Design, subject: WallSubject): Wall {
         };
     }
     switch (id) {
+        case 'caravels': return gruebyWall(subject, design.tablet === 'caravel');
         case 'lower42': case 'lowerTrack42': return lowerLevel(id, subject);
         case 'heightsGrilles': return ventilation(subject);
         case 'sugarHill': case 'parkWest': return localPlatform(subject);

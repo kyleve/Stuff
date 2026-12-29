@@ -147,7 +147,7 @@ test('browse the subway by line and date, inspect a source on demand and edit a 
     await page.selectOption('#archive-designer', 'Heins & LaFarge');
     await page.fill('#station-query', 'Columbus');
     await expect(page.locator('#archive-list button')).toHaveCount(1);
-    await expect(page.locator('#archive-detail article')).toHaveCount(2);
+    await expect(page.locator('#archive-detail article')).toHaveCount(3);
     await expect(page.locator('#archive')).toBeVisible();
     expect(await page.locator('#archive').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();

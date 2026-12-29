@@ -52,6 +52,12 @@ const canal: Design = {
     },
 };
 
+const columbus: Design = {
+    background: 'columbus', tablet: 'columbusVine',
+    style: 'irt', palette: 0, wear: .18, text: 'COLUMBUS CIRCLE', grout: '#625345',
+    colors: { field: '#143015', outer: '#716f63', rim: '#f7e5c8', trim: '#424736', accent: '#d59965', letter: '#f9efd6' },
+};
+
 const columbia: Design = {
     background: 'columbiaExit', tablet: 'columbiaVine', text: 'COLUMBIA', line2: 'UNIVERSITY', layout: 'equal',
     style: 'irt', palette: 1, wear: .21, grout: '#63554b',
@@ -98,25 +104,21 @@ export const stations: Station[] = [
         source: commons + '72nd_Street_IRT_9263.JPG',
         design: { ...broadway, tablet: 'broadway' },
     },
-    {
-        name: 'Columbus Circle',
-        note: 'Two four-petal rosettes flank the vine. Full platform view shows the beam that shades the green glass.',
-        source: commons + 'Columbus_Circle_Mosaic_Tile.jpg',
-        design: {
-            background: 'columbus', tablet: 'columbusVine',
-            style: 'irt', palette: 0, wear: .18, text: 'COLUMBUS CIRCLE', grout: '#625345',
-            colors: { field: '#143015', outer: '#716f63', rim: '#f7e5c8', trim: '#424736', accent: '#d59965', letter: '#f9efd6' },
-        },
-    },
+    study('125', 'Columbus Circle', ['1f', '2026-11-18_10_57_06_The_tile_sign_next_to_the_platform_of_the_59th_Street_-_Columbus_Circle_stop_on_the_IRT_Broadway_-_Seventh_Avenue_Line_in_Manhattan,_New_York_City,_New_York.jpg'], columbus,
+        'Two four-petal rosettes flank the vine. Full platform view shows the beam that shades the green glass.'),
+    study('125', 'Columbus Circle · Vine cornice', ['13', 'Columbus_Circle_Mosaic_Tile.jpg'], {
+        ...columbus, background: 'caravels',
+    }, 'The green glass interrupts a continuous band. The carved cornice above it has urns and coiling vines.'),
     {
         name: 'Columbus Circle · Faience',
+        note: 'A cast panel with semicircular fans. The wider setting interprets an early drawing of the ship plaques.',
         source: 'https://forgotten-ny.com/wp-content/gallery/original-28-2-columbus-tablets/columbusterracotta.jpg',
         design: {
             style: 'irt', background: 'caravels', tablet: 'caravel',
-            text: 'COLUMBUS', line2: 'CIRCLE', layout: 'equal', wear: 0.3, gloss: 0.74, palette: 0,
+            text: 'COLUMBUS', line2: 'CIRCLE', layout: 'equal', wear: .27, gloss: .72, palette: 0, grout: '#706850',
             colors: {
-                outer: '#203724', field: '#163827', trim: '#455f3b', rim: '#829568',
-                accent: '#5f7a4f', letter: '#f0ebda',
+                outer: '#1f2b15', field: '#102919', trim: '#4e613a', rim: '#7f905d',
+                accent: '#506b43', letter: '#f2eacc',
             },
         },
     },

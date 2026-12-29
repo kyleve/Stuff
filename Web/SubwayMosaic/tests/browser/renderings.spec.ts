@@ -297,6 +297,8 @@ renderings('Early IRT glass', {
 });
 
 renderings('Platform tablet details', {
+    circleFans: 'mosaic/Columbus Circle · Faience',
+    circleShips: 'mosaic/Columbus Circle · Vine cornice',
     canalBroadway: 'mosaic/Canal St',
     canalBridge: 'mosaic/Canal St · Manhattan Bridge',
     sheridan: 'mosaic/Christopher St – Sheridan Sq',

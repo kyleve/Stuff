@@ -32,7 +32,7 @@ export interface Tile {
     glass?: Glass;
     ceramicJoint?: number;
     grout?: Readonly<Tile['rgb']>;
-    cast?: true;
+    cast?: true | 'faience';
     troweled?: true;
     x: number;
     y: number;
@@ -165,13 +165,14 @@ function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 
     const frame = indFrame(design.tablet);
     const classic = design.style === 'dual' && !design.tablet;
     const irtGlass = isIrtGlass(design.tablet);
-    const fieldTint = irtGlass ? .34 : classic || design.tablet === 'sheridan' ? .53
+    const early = irtGlass || design.tablet === 'caravel';
+    const fieldTint = early ? .34 : classic || design.tablet === 'sheridan' ? .53
         : frame?.fieldFinish === 'matte' ? .19 : frame?.form === 'guide' ? .42 : frame?.finish ? .58 : 1;
     const captionTint = frame?.form === 'squares' && frame.finish === 'uniform' ? .19 : 1;
     const satin = classic || irtExit(design.tablet) || frame?.rimFinish === 'satin';
     const mix = classic ? 'dual' : isCanal(design.tablet) ? 'canal'
         : design.tablet === 'sheridan' || design.tablet === 'springVine' || isCanarsie(design.tablet) ? design.tablet : undefined;
-    const irregularity = design.style === 'ind' || irtGlass ? .42 : design.style === 'dual' && !isCanarsie(design.tablet) ? .69 : 1;
+    const irregularity = design.style === 'ind' || early ? .42 : design.style === 'dual' && !isCanarsie(design.tablet) ? .69 : 1;
     const batch = !backdrop && mix ? mixedGlass(colors, mix) : undefined;
     // Distorting shared corners in world space keeps adjacent pieces together.
     const cut = (points: Polygon) => points.map(([x, y]): Point => [
@@ -233,7 +234,7 @@ function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 
             else if ('glass' in face) tile.glass = face.glass;
             else if ('ceramicJoint' in face) tile.ceramicJoint = face.ceramicJoint;
             else if ('troweled' in face) tile.troweled = true;
-            else tile.cast = true;
+            else tile.cast = face.cast;
         }
         return tile;
     };
