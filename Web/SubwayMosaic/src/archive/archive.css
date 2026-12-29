@@ -1,5 +1,5 @@
 #archive {
-    --rail: min(var(--sidebar), 340px);
+    --rail: round(nearest, min(var(--sidebar), 340px), 1px);
     --inset: clamp(12px, 1.3vw, 22px);
 
     flex: 1;

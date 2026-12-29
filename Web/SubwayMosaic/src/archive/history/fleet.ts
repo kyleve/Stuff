@@ -2,17 +2,17 @@
 // station. The World’s Fair and Redbird entries show two liveries of one
 // type. See the station guide for diagrams, photographs and service dates.
 const fleet = [
-    { year: 1904, name: 'Gibbs Hi-V', number: 3352, width: 222, paint: '#a2331d' },
-    { year: 1910, name: 'Hedley Hi-V', number: 3700, width: 222, paint: '#455935' },
-    { year: 1915, name: 'BMT Standard', number: 2000, width: 264, paint: '#ae6527' },
-    { year: 1932, name: 'R1', number: 100, width: 248, paint: '#405c33' },
-    { year: 1948, name: 'R10', number: 3184, width: 248, paint: '#f1f3ed' },
-    { year: 1963, name: 'World’s Fair R33', number: 9306, width: 222, paint: '#1bb4c9' },
-    { year: 1975, name: 'R46', number: 500, width: 292, paint: 'url(#steel)' },
-    { year: 1984, name: 'Redbird', number: 9327, width: 222, paint: '#d5221a' },
-    { year: 2000, name: 'R142', number: 6301, width: 222, paint: 'url(#steel)' },
-    { year: 2006, name: 'R160', number: 8713, width: 248, paint: 'url(#steel)' },
-    { year: 2023, name: 'R211', number: 4060, width: 248, paint: 'url(#steel)' },
+    { year: 1904, name: 'Gibbs Hi-V', number: 3352, width: 128, paint: '#a2331d' },
+    { year: 1910, name: 'Hedley Hi-V', number: 3700, width: 128, paint: '#455935' },
+    { year: 1915, name: 'BMT Standard', number: 2000, width: 152, paint: '#ae6527' },
+    { year: 1932, name: 'R1', number: 100, width: 144, paint: '#405c33' },
+    { year: 1948, name: 'R10', number: 3184, width: 144, paint: '#f1f3ed' },
+    { year: 1963, name: 'World’s Fair R33', number: 9306, width: 128, paint: '#1bb4c9' },
+    { year: 1975, name: 'R46', number: 500, width: 168, paint: 'url(#steel)' },
+    { year: 1984, name: 'Redbird', number: 9327, width: 128, paint: '#d5221a' },
+    { year: 2000, name: 'R142', number: 6301, width: 128, paint: 'url(#steel)' },
+    { year: 2006, name: 'R160', number: 8713, width: 144, paint: 'url(#steel)' },
+    { year: 2023, name: 'R211', number: 4060, width: 144, paint: 'url(#steel)' },
 ] as const;
 
 type Car = (typeof fleet)[number];
@@ -21,70 +21,74 @@ export function carAt(year: number) {
     return fleet.findLast(car => car.year <= year) ?? fleet[0];
 }
 
-function rect(x: number, y: number, w: number, h: number, fill: string, r = 0) {
-    return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" rx="${r}"/>`;
+// Design in pixels at the actual 32 px desktop height. Each width is
+// a multiple of eight, so the 24 px phone version is also an even width.
+// Rectangles keep sharp sashes and stripes. The roof and wheels retain
+// their curves at the native resolution of the display.
+function plate(x: number, y: number, w: number, h: number, fill: string) {
+    return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" shape-rendering="crispEdges"/>`;
 }
 
 function repeat(n: number, shape: (i: number) => string) {
     return Array.from({ length: n }, (_, i) => shape(i)).join('');
 }
 
-const aluminum = '#434e56';
+const ink = '#070b0e';
+const trim = '#a9b6bd';
 const steel = `<linearGradient id="steel" x2="0" y2="1">
-    <stop stop-color="#ffffff"/><stop offset=".24" stop-color="#b4c0ca"/>
-    <stop offset=".48" stop-color="#ffffff"/><stop offset=".7" stop-color="#dee4e8"/>
-    <stop offset="1" stop-color="#808c94"/></linearGradient>`;
+    <stop stop-color="#fff"/><stop offset=".27" stop-color="#b7c3ce"/>
+    <stop offset=".52" stop-color="#fff"/><stop offset=".72" stop-color="#dfe6e9"/>
+    <stop offset="1" stop-color="#87939e"/></linearGradient>`;
 
 function truck(x: number) {
-    return `<g transform="translate(${x} 50)">
-    <path d="M-21-7H21L16 1H-16Z" fill="#111417"/>
-    <path d="M-16-4h32M-8 0H8" stroke="#a0a9ab" stroke-width="2"/>
-    ${[-13, 13].map(cx => `<circle cx="${cx}" r="5.5" fill="#08090c"/><circle cx="${cx}" r="2.75" fill="#a4aeb1"/>`).join('')}
+    return `<g transform="translate(${x} 29)">
+        <path d="M-12-4H12L9 0H-9Z" fill="#21262a"/>
+        <path d="M-9-2H9V-1H-9Z" fill="#8e999e"/>
+        ${[-7, 7].map(cx => `<circle cx="${cx}" r="3"/><circle cx="${cx}" r="1.5" fill="#b7c2c6"/>`).join('')}
     </g>`;
 }
 
-function windowPane(x: number, w: number, trim: string, split = false) {
-    // At phone size a sash can be four pixels wide. Keep a distinct
-    // strip of light above the dark glass, even below the roof shadow.
-    const reflection = trim === aluminum ? '#a7c6d5' : '#ecc780';
-    return rect(x - 1.1, 10.4, w + 2.2, 16.5, trim, 2.4) + rect(x, 11.5, w, 14.3, '#020912', 1.7) +
-        rect(x + 1, 12.5, w - 2, 4.5, split ? reflection : '#496f86', 1) + (split ? rect(x, 17.2, w, 1.55, trim) : '');
+function glass(x: number, width: number, frame?: string) {
+    const pane = `<rect x="${x}" y="6" width="${width}" height="9" rx="1" fill="#030c15"/>`;
+    if (!frame) return pane + plate(x + 1, 7, width - 2, 3, '#557c93');
+    const light = frame === trim ? '#78a0b4' : '#dfa957';
+    return plate(x - 1, 5, width + 2, 11, frame) + pane +
+        plate(x + 1, 7, width - 2, 2, light) + plate(x, 9, width, 1, frame) +
+        plate(x + 1, 10, width - 2, 1, '#274151');
 }
 
-function early({ year, width: w }: Car) {
-    // Gibbs cars started with just the two end doors. The 1910 design
-    // gave up a pair of windows for the first pneumatic center door.
-    const trim = year === 1904 ? '#ffcb56' : '#f3ce71';
-    const windows = repeat(14, i => {
-        if (year === 1910 && (i === 6 || i === 7)) return '';
-        const x = 22 + Math.floor(i / 2) * 26 + i % 2 * 11;
-        return windowPane(x, 9.5, trim, true);
+function interborough({ year, width: w }: Car) {
+    // The Hedley car traded a pair of windows for a center door.
+    const frame = year === 1904 ? '#ffca59' : '#ebca80';
+    const windows = repeat(7, i => {
+        const x = 13 + i * 15;
+        if (year === 1910 && i === 3) return '';
+        return glass(x, 5, frame) + glass(x + 6, 5, frame);
     });
-    const doors = [4, w - 19, ...(year === 1910 ? [w / 2 - 8] : [])].map(x =>
-        rect(x, 9, 15, 33, '#0005') + windowPane(x + 2, 11, trim) + rect(x + 2, 29, 11, 9, '#fff2')).join('');
-    return rect(17, 1, w - 34, 6, '#14120f', 2) +
-        repeat(13, i => rect(21 + i * 14, 2, 10, 2.7, '#e9d7ac')) +
-        rect(3, 6, w - 6, 2, trim) + rect(21, 27, w - 42, 1.5, trim) + rect(20, 39, w - 40, 1.5, trim) +
-        windows + doors + `<text x="${w / 2}" y="36" font-size="6.3" font-weight="bold" text-anchor="middle"
-            letter-spacing="1.2" fill="${trim}">${year === 1904 ? 'INTERBOROUGH' : ''}</text>`;
+    const door = (x: number) => plate(x, 5, 9, 20, '#0005') + glass(x + 1, 7) + plate(x + 1, 17, 7, 5, '#fff2');
+    return plate(12, 16, w - 24, 1, frame) + plate(12, 22, w - 24, 1, frame) +
+        windows + door(2) + door(w - 11) + (year === 1910 ? door(59) :
+            `<text x="64" y="21" font-size="4" letter-spacing=".7" text-anchor="middle" fill="${frame}">INTERBOROUGH</text>`);
 }
 
-function stripes({ year, width: w }: Car) {
+function livery({ year, width: w }: Car) {
     if (year === 1948) {
-        return rect(2, 33, w - 4, 10, '#252f38') + rect(2, 30.5, w - 4, 3, '#ff6300') +
-            rect(2, 8, w - 4, 1.9, '#ff6300');
+        return plate(1, 4, w - 2, 1, '#ff6300') + plate(1, 18, w - 2, 6, '#252f38') +
+            plate(1, 17, w - 2, 2, '#ff6300');
     }
     if (year === 1963) {
-        return rect(16, 7, w - 32, 24, '#002844', 12) + rect(17, 8, w - 34, 22, '#ffffff', 11) +
-            rect(2, 32, w - 4, 2, '#ffffff');
+        return `<rect x="9" y="4" width="${w - 18}" height="14" fill="#002844" rx="7"/>
+            <rect x="10" y="5" width="${w - 20}" height="12" fill="white" rx="6"/>` +
+            plate(1, 19, w - 2, 1, '#fff');
     }
     if (year === 1975) {
-        return rect(2, 28, w - 4, 9, '#013db4') + repeat(3, i => rect(2, 37 + 2 * i, w - 4, .9, '#394452'));
+        return plate(1, 16, w - 2, 5, '#013da9') + plate(1, 22, w - 2, 1, '#66717b');
     }
+    if (year === 2000) return plate(1, 4, 2, 20, '#dc1324');
     if (year === 2023) {
-        return `<path d="M5 43 22 6h56L61 43Z" fill="#00235c"/>
-            <path d="M9 43 26 6" stroke="#ffcd0d" stroke-width="4"/>
-            <path d="M13 43 30 6" stroke="#ffffff" stroke-width="2"/>`;
+        return `<path d="M3 24 13 4h32L35 24Z" fill="#00235c"/>
+            <path d="M5 24 15 4" stroke="#ffcd0d" stroke-width="2"/>
+            <path d="M7 24 17 4" stroke="#fff"/>`;
     }
     return '';
 }
@@ -92,55 +96,58 @@ function stripes({ year, width: w }: Car) {
 function doubleDoors(car: Car) {
     const { year, width: w } = car;
     const modern = year >= 2000;
-    const count = year === 1915 || w === 222 ? 3 : 4;
-    const inset = year === 1915 ? 42 : year === 2023 ? 43 : 32;
+    const count = year === 1915 || w === 128 ? 3 : 4;
+    const inset = year === 1915 || year === 2023 ? 24 : 18;
     const pitch = (w - 2 * inset) / (count - 1);
-    const trim = year <= 1932 ? '#e6ce94' : aluminum;
-    const door = year === 2023 ? 26 : 21;
-    const bank = (i: number) => {
-        const center = inset + i * pitch, x = center - door / 2;
-        const color = year === 2023 && !i ? '#003383' : year === 1963 ? '#ffffff' : car.paint;
-        const opening = rect(x - 1, 8, door + 2, 35, '#0c0f13', 1) + rect(x, 9, door, 33, color) +
-            (year === 1963 ? rect(x, 31, door, 11, car.paint) : '') +
-            (year === 1948 ? rect(x, 33, door, 9, '#252f38') + rect(x, 31, door, 2, '#ff6300') : '') +
-            rect(center - .7, 9, 1.4, 33, '#0c0f13') +
-            repeat(2, j => windowPane(x + 2 + j * door / 2, door / 2 - 4, modern ? '#eef3f7' : trim));
+    const frame = modern ? undefined : year <= 1932 ? '#d3ad72' : trim;
+    const door = year === 2023 ? 15 : 13;
+    const banks = repeat(count, i => {
+        const center = inset + i * pitch, x = center - Math.floor(door / 2);
+        const color = year === 2023 && !i ? '#003578' : year === 1963 ? '#fff' : car.paint;
+        const opening = plate(x, 5, door, 20, ink) + plate(x + 1, 6, door - 2, 18, color) +
+            (year === 1963 ? plate(x + 1, 17, door - 2, 7, car.paint) : '') +
+            (year === 1948 ? plate(x + 1, 18, door - 2, 6, '#252f38') + plate(x + 1, 17, door - 2, 2, '#ff6300') : '') +
+            plate(x + 1, 6, 1, 17, '#ffffff2b') + plate(center, 6, 1, 18, ink) +
+            glass(x + 2, center - x - 3) + glass(center + 2, center - x - 3);
         if (i === count - 1) return opening;
-        const panes = year === 1915 ? 4 : year === 1932 ? 3 : year === 1948 || year === 1975 ? 2 : 1;
-        const length = Math.min(pitch - door - 9, year === 2023 ? 20 : modern ? 22 : 48);
-        const start = center + (pitch - length) / 2;
-        const windows = repeat(panes, j => windowPane(start + j * (length + 3) / panes,
-            (length + 3) / panes - 3, year === 2023 && !i ? '#f5f8ff' : trim, year < 2000));
-        const sash = year === 1963 || year === 1984
-            ? repeat(3, j => rect(start + 11.1 + 12 * j, 11, 1.8, 15, '#e1ded7')) : '';
-        return opening + windows + sash + (modern && i === 0 ? rect(center + pitch / 2 - 10, 10, 20, 5.7, '#020409') +
-            rect(center + pitch / 2 - 9, 12, 14, 1.6, '#ffae00') : '');
-    };
-    const ends = [6, w - 16].map(x => windowPane(x, 10, trim, !modern)).join('');
-    const flag = modern ? rect(w - 18, 26, 14, 8, '#fff') +
-        repeat(4, i => rect(w - 18, 26 + i * 2, 14, 1, '#cd1431')) + rect(w - 18, 26, 7, 4.4, '#003986') : '';
-    return stripes(car) + ends + repeat(count, bank) + flag;
+        const middle = center + pitch / 2;
+        if (modern) {
+            const window = glass(middle - 6, 13);
+            const sign = plate(middle - 6, 5, 13, 4, ink) + plate(middle - 5, 6, 9, 1, '#ffb300');
+            return opening + window + (i === 0 ? sign : '');
+        }
+        const [panes, width] = year === 1915 ? [4, 7] : year === 1932 ? [3, 5] : year === 1948 ? [2, 9]
+            : year === 1975 ? [2, 12] : [4, 6];
+        const first = middle + 1 - (width + 1) * panes / 2;
+        const windows = repeat(panes, j => glass(first + j * (width + 1), width, frame));
+        return opening + windows;
+    });
+    const flag = modern ? plate(w - 11, 16, 9, 5, '#fff') +
+        repeat(3, i => plate(w - 11, 16 + i * 2, 9, 1, '#cd1431')) + plate(w - 11, 16, 4, 3, '#003986') : '';
+    return glass(4, 6, frame) + glass(w - 10, 6, frame) + banks + flag;
+}
+
+function roof({ year, width: w }: Car) {
+    const color = year <= 1932 ? '#16181a' : year === 1963 ? '#127788' : '#999fa3';
+    const top = `<path d="M.5 3.5Q1 1 6 1H${w - 6}Q${w - 1} 1 ${w - .5} 3.5Z" fill="${color}" stroke="${ink}"/>`;
+    if (year <= 1932) {
+        return top + plate(9, 0, w - 18, 3, ink) +
+            repeat(13, i => plate(11 + i * Math.floor((w - 19) / 13), 1, 5, 1, '#f1d69d'));
+    }
+    if (year < 1984) return top + repeat(10, i => plate(9 + i * Math.floor((w - 12) / 10), 2, 6, 2, ink));
+    return top + plate(23, 0, w - 46, 3, '#383d42') + plate(30, 0, 20, 2, '#a4abae') + plate(w - 50, 0, 20, 2, '#a4abae');
 }
 
 export function carGraphic(car: Car) {
     const { year, width: w, paint, number } = car;
-    const roof = year <= 1932 ? '#14171c' : year === 1963 ? '#127788' : '#929ca1';
-    const vents = year < 1915 ? '' : year <= 1932
-        ? rect(14, .8, w - 28, 4, '#080b10', 2) + repeat(13, i => rect(18 + i * (w - 34) / 13, 2, 11, 1.8, '#a8a499'))
-        : year < 1984
-        ? repeat(10, i => rect(14 + i * (w - 24) / 10, 3, 10, 3, '#111316', 1))
-        : rect(42, 1, w - 84, 5, '#34383b', 2) + repeat(2, i => rect(52 + i * (w - 142), 1, 38, 4, '#b0b5b7'));
-    const plate = year >= 1948 ? rect(3, 30, 16, 7, '#030710', .6) : '';
-    const stripe = year === 2000 ? rect(1, 8, 3, 35, '#dd1022') : '';
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} 56" width="${w}" height="56">
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="32" viewBox="0 0 ${w} 32"
+        font-family="Helvetica,Arial,sans-serif" font-weight="bold">
         <defs>${steel}</defs>
-        <path d="M2 42h${w - 4}v4H2ZM57 46h${w - 114}v5H57Z" fill="#0c0c0c"/>
-        ${truck(31)}${truck(w - 31)}
-        <rect x="2" y="6" width="${w - 4}" height="37" rx="1" fill="${paint}" stroke="#101318" stroke-width="2"/>
-        <path d="M2 7Q3 2 10 2H${w - 10}Q${w - 3} 2 ${w - 2} 7Z" fill="${roof}" stroke="#0c0c0c"/>
-        ${vents}${year < 1915 ? early(car) : doubleDoors(car)}${stripe}
-        ${plate}<text x="11" y="35.5" font-weight="bold" font-family="Helvetica,Arial,sans-serif"
-            font-size="6.3" text-anchor="middle" fill="${year < 1948 ? '#ffe9a0' : '#fff'}">${number}</text>
-        ${rect(3, 8, w - 6, 1, '#fff7')}${rect(2, 41, w - 4, 2.5, '#1119')}
+        ${plate(33, 26, w - 66, 3, ink)}${truck(18)}${truck(w - 18)}
+        ${plate(0, 3, w, 23, ink)}${plate(1, 4, w - 2, 20, paint)}${roof(car)}
+        ${livery(car)}${year < 1915 ? interborough(car) : doubleDoors(car)}
+        ${plate(1, 4, w - 2, 1, '#ffffff3b')}${plate(1, 23, w - 2, 1, '#0004')}
+        ${year >= 1948 ? plate(1, 17, 11, 5, ink) : ''}
+        <text x="2" y="21" font-size="4" fill="${year < 1948 ? '#ffe9a0' : '#fff'}">${number}</text>
     </svg>`;
 }

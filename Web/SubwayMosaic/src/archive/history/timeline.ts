@@ -55,7 +55,6 @@ export function timeline(present: Network, change: (fit: boolean) => void) {
             image.alt = '';
             image.draggable = false;
             image.src = drawing(car);
-            image.style.width = 100 * car.width / 292 + '%';
             cars.set(car.year, image);
             fleet.append(image);
         }

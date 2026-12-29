@@ -118,7 +118,8 @@
 }
 
 .history-track {
-    --thumb: clamp(106px, 28cqi, 168px);
+    --car-height: 32px;
+    --thumb: 168px;
 
     margin: 0 10px;
     height: 66px;
@@ -145,7 +146,7 @@
 #history-fleet {
     position: absolute;
     bottom: 24px;
-    left: calc((100% - var(--thumb)) * var(--distance));
+    left: round(nearest, (100% - var(--thumb)) * var(--distance), 1px);
     width: var(--thumb);
     display: grid;
     place-items: end center;
@@ -165,18 +166,16 @@
     pointer-events: none;
     grid-area: 1 / 1;
     opacity: 0;
-    transform: scaleX(.85);
-    transform-origin: bottom;
+    height: var(--car-height);
 }
 
 #history-fleet .running {
     opacity: 1;
-    transform: none;
 }
 
 @media (prefers-reduced-motion: no-preference) {
     #history-fleet img {
-        transition: transform .22s, opacity .18s;
+        transition: opacity .16s;
     }
 }
 
@@ -259,6 +258,9 @@
     }
 
     .history-track {
+        --car-height: 24px;
+        --thumb: 126px;
+
         height: 54px;
     }
 
@@ -278,7 +280,7 @@
     }
 
     #history-toggle img {
-        width: 46px;
+        width: 48px;
     }
 
     #history-today {
@@ -295,7 +297,7 @@
 
 @media (width <= 710px) and (height > 540px), (width < 560px) {
     #archive[data-view='split']:has(#subway-history:not([hidden])) .archive-body {
-        grid-template-rows: clamp(324px, 45dvh, 456px) minmax(200px, 1fr);
+        grid-template-rows: round(nearest, clamp(324px, 45dvh, 456px), 1px) minmax(200px, 1fr);
         min-height: 524px;
     }
 }
