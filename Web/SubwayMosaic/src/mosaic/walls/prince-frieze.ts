@@ -9,7 +9,7 @@ import { diamond, type WallTile } from './geometry.ts';
 // https://commons.wikimedia.org/wiki/File:Prince_Street_BMT_002.JPG
 export function prince(tile: WallTile, panel: number, badge?: string) {
     const roll = random(302 + panel);
-    const pick = (colors: string[]) => colors[Math.floor(roll() * colors.length)];
+    const pick = (colors: string[], sample = roll) => colors[Math.floor(sample() * colors.length)];
     const slate = ['#354159', '#343c4b', '#545c66', '#3d4757', '#4c5262', '#343d52', '#60656b'];
     const amber = ['#bd9245', '#c29749', '#c09a51', '#ab8139', '#cc9e57'];
     const green = ['#879368', '#8b9a70', '#819467', '#89945e', '#788c5a'];
@@ -52,11 +52,14 @@ export function prince(tile: WallTile, panel: number, badge?: string) {
         }
     }
     if (lettered) plaque(tile, center, badge ?? backgrounds.prince.badge, pick);
+    // Changing the initial changes the number of pieces in the plaque.
+    // Choose the glass on either side independently.
+    const ornament = lettered ? random(1917 + panel) : roll;
     for (const x of lettered ? [center - shift, center + shift] : [center]) {
         for (let i = 0; i < 6; i++) {
             for (let j = 0; j < 6; j++) {
                 const border = i === 0 || i === 5 || j === 0 || j === 5;
-                diamond(tile, x + (i - j) * .75, 12 + (i + j - 5) * .75, .75, pick(border ? amber : olive));
+                diamond(tile, x + (i - j) * .75, 12 + (i + j - 5) * .75, .75, pick(border ? amber : olive, ornament));
             }
         }
     }
