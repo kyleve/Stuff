@@ -1,6 +1,6 @@
 import { modelSurface } from './context.ts';
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { roomLight } from './room.ts';
 
 // Share one offscreen context. A capture renders all export tiles synchronously.
 function setup() {
@@ -8,11 +8,7 @@ function setup() {
     if (!surface) return;
     const { canvas, context } = surface;
     const renderer = new THREE.WebGLRenderer({ canvas, context, alpha: true, antialias: true });
-    const room = new RoomEnvironment();
-    const generator = new THREE.PMREMGenerator(renderer);
-    const environment = generator.fromScene(room, .04);
-    room.dispose();
-    generator.dispose();
+    const environment = roomLight();
     // A library search can alternate mosaics and station signs. Keep the
     // most recent program set for each projection so opening a sign does
     // not evict the only ceramic shader, or vice versa.
@@ -78,7 +74,7 @@ export function capture(
     const materials = camera instanceof THREE.OrthographicCamera ? studio.orthographic : studio.perspective;
     const { width, height } = area;
     const scene = new THREE.Scene();
-    scene.environment = environment.texture;
+    scene.environment = environment;
     const clock = reserveClock ? .07 * height : 0;
     try {
         build(scene, renderer);

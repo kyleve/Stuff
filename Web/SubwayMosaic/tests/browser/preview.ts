@@ -1,4 +1,5 @@
 import type { BrowserContext, Page } from '@playwright/test';
+import type { WorkerRequest } from '../../src/rendering/paint.worker.ts';
 
 type Target = Page | BrowserContext;
 
@@ -19,6 +20,31 @@ export async function limitPreview(target: Target, width: number, draft = false)
 // unless the test samples them. The export sheet controls its proof separately.
 export async function interactionPreview(target: Target, { finish = false, width = 522 } = {}) {
     await limitPreview(target, width, !finish);
+}
+
+// Hold one column until the test chooses whether its draft is still
+// current. Count any retry caused by the unreadable reply.
+export async function holdPreviewReply(page: Page, column: number) {
+    const failure = await page.evaluateHandle(column => {
+        const send = Object.getOwnPropertyDescriptor(Worker.prototype, 'postMessage')!.value as typeof Worker.prototype.postMessage;
+        let attempts = 0;
+        const held = new Promise<Worker>(resolve => {
+            Worker.prototype.postMessage = function (job: WorkerRequest, options) {
+                if (job.pickTiles && (job.format === 'raster' ? job.column.index : 0) === column) {
+                    attempts++;
+                    if (attempts === 1) return resolve(this);
+                }
+                send.call(this, job, Array.isArray(options) ? { transfer: options } : options);
+            };
+        });
+        return async () => {
+            const worker = await held;
+            worker.dispatchEvent(new MessageEvent('messageerror'));
+            Worker.prototype.postMessage = send;
+            return attempts;
+        };
+    }, column);
+    return () => failure.evaluate(lose => lose());
 }
 
 // A brush tap can straddle a joint. Look for the pink brush color

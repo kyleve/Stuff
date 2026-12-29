@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { disableWebGL, waitForPreview } from './preview.ts';
+import { disableWebGL, holdPreviewReply, waitForPreview } from './preview.ts';
 import { webGLTimeout, prepareWebGL } from './webgl.ts';
 
 const link = './#v=3&style=bart-lightbox&name=Powell&line=&detail=&option=Elevator+left&wear=0.1';
@@ -133,14 +133,14 @@ test('without WebGL a 3D link keeps its edits and exports only SVG', { tag: '@fa
     await expect(page.locator('.station-choice small').first()).toHaveText('Preview unavailable');
 });
 
-test('without WebGL mosaics show an error and Flat signs still export PNG', { tag: '@fallback' }, async ({ page }) => {
+test('without WebGL mosaics show an error but export SVG and Flat signs export PNG', { tag: '@fallback' }, async ({ page }) => {
     await page.goto('./');
     await ready(page);
     await expect(page.locator('#message')).toContainText('WebGL 2');
     await expect(page.locator('#sign')).toBeHidden();
     await page.locator('#export-button').click();
     await expect(page.locator('#png')).toBeDisabled();
-    await page.keyboard.press('Escape');
+    expect((await download(page)).toString()).toContain('<title>PRINCE ST</title>');
 
     await page.locator('[data-family=station]').click();
     await expect(page.locator('#message')).toContainText('Switch to Flat');
@@ -160,15 +160,29 @@ test('without WebGL mosaics show an error and Flat signs still export PNG', { ta
 });
 
 test('a direct sign link defers mosaic samples until the tile editor opens', { tag: '@draft' }, async ({ page }) => {
+    const requests: string[] = [];
+    page.on('request', request => {
+        if (request.url().includes('/styles/')) requests.push(request.url().split('/').at(-1)!);
+    });
     await page.goto(link);
     await ready(page);
-    const samples = page.locator('canvas[data-style][width="390"]');
-    await expect(samples).toHaveCount(0);
+    expect(requests).toEqual([]);
+    expect(page.workers()).toHaveLength(0);
     await page.locator('[data-agency=mta]').click();
     await expect(page.getByRole('radio', { name: '3D', exact: true })).toBeChecked();
+    // Clearing the first name before its preview finishes shouldn't
+    // leave the independent style images blank.
+    const lose = await holdPreviewReply(page, 0);
     await page.locator('[data-family=mosaic]').click();
-    await ready(page);
+    await page.locator('#name').fill('');
+    const samples = page.locator('#era img');
     await expect(samples).toHaveCount(3);
+    await expect(samples.first()).toBeVisible();
+    await samples.first().scrollIntoViewIfNeeded();
+    await expect.poll(() => samples.evaluateAll(images => images.map(image => (image as HTMLImageElement).naturalWidth)))
+        .toEqual([390, 390, 390]);
+    expect(requests.sort()).toEqual(['dual.avif', 'ind.avif', 'irt.avif']);
+    await lose();
     await page.locator('#shuffle').click();
     const name = await page.locator('#name').inputValue();
     await ready(page);

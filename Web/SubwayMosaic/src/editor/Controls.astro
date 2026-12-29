@@ -88,7 +88,9 @@ const tabs = [
             {Object.entries(styles).map(([key, style]) => (
                 <label>
                     <input type="radio" name="style" value={key} checked={key === initial.style} />
-                    <span class="sample"><canvas aria-hidden="true" data-style={key}></canvas></span>
+                    <span class="sample">
+                        <img hidden loading="lazy" fetchpriority="low" alt="" src={import.meta.env.BASE_URL + `styles/${key}.avif`} />
+                    </span>
                     <span>{style.title}</span>
                 </label>
             ))}

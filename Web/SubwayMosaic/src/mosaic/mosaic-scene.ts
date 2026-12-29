@@ -114,21 +114,31 @@ const ceramic = `
     #include <opaque_fragment>
 `;
 
-export function photographTiles(image: Photograph) {
-    const { width, height, aspect, tileMap } = image;
-    const canvas = document.createElement('canvas');
+export function photographTiles(canvas: HTMLCanvasElement, columns: Photograph[]) {
+    const { height, aspect } = columns[0];
+    const width = columns.reduce((total, column) => total + column.width, 0);
+    const first = columns[0].tileMap;
     canvas.width = width;
     canvas.height = height;
     const target = canvas.getContext('2d')!;
-    for (const part of image.parts) {
-        if (!photographPart(target, part)) return null;
+    // Retain just the transferred pick buffers. Copying them into one
+    // image would allocate another four bytes per pixel on every edit.
+    const tileMap: Photograph['tileMap'] = first && { ...first, columns: [] };
+    let left = 0;
+    for (const column of columns) {
+        for (const part of column.parts) {
+            if (!photographPart(target, part, left)) return null;
+        }
+        if (tileMap) {
+            if (!column.tileMap) return null;
+            tileMap.columns.push(...column.tileMap.columns);
+        }
+        left += column.width;
     }
-    const pixels = target.getImageData(0, 0, width, height).data;
-    canvas.width = 0;
-    return { pixels, width, height, aspect, tileMap };
+    return { aspect, tileMap };
 }
 
-function photographPart(target: CanvasRenderingContext2D, image: Photograph['parts'][number]) {
+function photographPart(target: CanvasRenderingContext2D, image: Photograph['parts'][number], left: number) {
     const { width: columns, height: rows, relief: surface } = image;
     const { width, height } = image.target;
     // An orthographic lens keeps the projected cuts on exactly the pixels
@@ -213,5 +223,5 @@ function photographPart(target: CanvasRenderingContext2D, image: Photograph['par
         // would slide a bright spot along the tiles. Keep this warm fill
         // diffuse and let the wall fixtures supply their own reflections.
         scene.add(new THREE.AmbientLight(0xfff2d5, .15));
-    }, image.target);
+    }, { ...image.target, x: image.target.x + left });
 }

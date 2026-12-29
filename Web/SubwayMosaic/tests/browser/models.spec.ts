@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { webGLTimeout, prepareWebGL } from './webgl.ts';
-import { hasPinkTile, waitForPreview } from './preview.ts';
+import { hasPinkTile, holdPreviewReply, waitForPreview } from './preview.ts';
 
 const boeing = './#v=3&style=boeing&name=Ocean+Beach&line=N&detail=Judah&option=&wear=0.1';
 const stationLink = './#v=2&kind=station&wear=0.1&placement=platform&name=Prospect+Park&detail=&routes=&accessible=0&elevator=';
@@ -32,6 +32,13 @@ test.beforeEach(async ({ page }, { tags }) => {
     test.slow();
     const mosaic = tags.includes('@mosaic');
     await prepareWebGL(page, tags.includes('@tiled') ? 4 : 3);
+    if (tags.includes('@tiled')) {
+        // The edited preview uses two workers. Reopen its shared link
+        // with just one so an idle worker cannot pass the join check.
+        await page.addInitScript(() => {
+            Object.defineProperty(navigator, 'hardwareConcurrency', { value: location.hash ? 2 : 4 });
+        });
+    }
     await page.goto(mosaic ? './' : tags.includes('@vehicle') ? boeing : stationLink);
     await ready(page);
     await expect(page.locator('#sign')).toHaveAttribute('aria-label', /^3D scene,/);
@@ -86,8 +93,23 @@ test('a legacy MTA sign opens in 3D and keeps its lettering through Flat and cop
     await expect(name).toHaveValue('Franklin Av');
 });
 
+// Zoom restores the native frame before display filtering can hide a seam.
+async function checkJoin(page: Page, boundary: 'columns' | 'capture') {
+    await page.locator('#zoom').click();
+    const opacity = await page.locator('#sign').evaluate((canvas: HTMLCanvasElement, boundary) => {
+        const x = boundary === 'columns' ? Math.floor(canvas.width / 2) : 2048;
+        // A gap shows at the join. Overlapping sections can instead
+        // leave the far edge of the wall blank.
+        const { data } = canvas.getContext('2d')!.getImageData(0, canvas.height / 2, canvas.width, 1);
+        return [0, x - 1, x, canvas.width - 1].map(col => data[4 * col + 3]);
+    }, boundary);
+    expect(opacity).toEqual([255, 255, 255, 255]);
+    await page.locator('#zoom').click();
+}
+
 test('switching mosaic looks preserves unfinished fields and shared paint', { tag: ['@mosaic', '@tiled'] }, async ({ page }, { project }) => {
     await expect(page.locator('#sign-mode')).toBeHidden();
+    const loseOld = await holdPreviewReply(page, 1);
     await page.locator('#add-line').click();
     await page.locator('#directions-tab').click();
     await page.locator('#direction-1').fill('A?');
@@ -97,24 +119,23 @@ test('switching mosaic looks preserves unfinished fields and shared paint', { ta
     await expect(page.locator('#direction-0')).toHaveValue('');
     await expect(page.locator('#direction-1')).toHaveValue('A?');
     await expect(page.locator('#export-button')).toBeDisabled();
+    expect(page.workers()).toHaveLength(2);
+    // The invalid destination retired the first edit. Only the valid
+    // replacement should retry a missing column on the surviving worker.
+    expect(await loseOld()).toBe(1);
+    const loseCurrent = await holdPreviewReply(page, 1);
     await page.locator('#direction-1').fill('EXIT');
+    expect(await loseCurrent()).toBe(2);
     await ready(page);
-    if (project.name === 'desktop') {
-        // Zoom restores the native frame. Inspect the WebGL capture
-        // boundary there, before any display filtering can hide a seam.
-        await page.locator('#zoom').click();
-        const seam = await page.locator('#sign').evaluate((canvas: HTMLCanvasElement) => {
-            const { data } = canvas.getContext('2d')!.getImageData(2047, canvas.height / 2, 2, 1);
-            return [data[3], data[7]];
-        });
-        expect(seam).toEqual([255, 255]);
-        await page.locator('#zoom').click();
-    }
+    await expect.poll(() => page.workers().length).toBe(1);
+    if (project.name === 'desktop') await checkJoin(page, 'columns');
     await page.locator('#materials-tab').click();
     await page.locator('#paint').check();
     await page.locator('#brush').fill('#ff0077');
     await page.locator('#sign').click();
     await ready(page);
+    expect(page.workers()).toHaveLength(2);
+    expect(await hasPinkTile(page, .5)).toBe(true);
     const url = await copyLink(page);
     expect(url).toContain('view=model');
     expect(url).toContain('look=realistic');
@@ -125,16 +146,19 @@ test('switching mosaic looks preserves unfinished fields and shared paint', { ta
     await page.locator('#directions-tab').click();
     await expect(page.locator('#direction-0')).toHaveValue('');
     await expect(page.locator('#direction-1')).toHaveValue('EXIT');
-    // Start a fresh editor so undo and the encoded paint come from the link.
+    // Reopen with one worker. The brush must hit the same tile and the
+    // wide frame now spans two 2,048 px WebGL captures.
     await page.goto('about:blank');
     await page.goto(url);
     await ready(page);
+    expect(page.workers()).toHaveLength(1);
     await expect(page.locator('#sign')).toHaveAttribute('aria-label', /^3D scene,/);
     await expect(page.locator('#undo')).toBeEnabled();
     await expect(page.getByRole('radio', { name: 'Realistic' })).toBeChecked();
     expect(await copyLink(page)).toBe(url);
     await page.getByRole('radio', { name: 'Illustration' }).check();
     await ready(page);
+    if (project.name === 'desktop') await checkJoin(page, 'capture');
     expect(await hasPinkTile(page, 0.5)).toBe(true);
     expect(await copyLink(page)).toBe(url.replace('look=realistic', 'look=illustration'));
 });

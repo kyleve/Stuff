@@ -1,7 +1,7 @@
 import { exportFrame } from '../mosaic/layout.ts';
 import { dimensions, validDimensions, validSize } from '../rendering/size.ts';
-import type { PaintRequest, PaintResult } from '../rendering/paint.worker.ts';
-import { drawSvg, fit } from '../signs/sign-render.ts';
+import type { PaintRequest } from '../rendering/paint.worker.ts';
+import { fit, paintProof } from '../signs/sign-render.ts';
 import { coat } from './enamel.ts';
 import { streetSky } from './sky.ts';
 import type { PlateTexture } from './street-model.ts';
@@ -39,36 +39,30 @@ export function streetImage(job: Request) {
     return { ...size, aspect, view, plates, toSvg };
 }
 
-export async function paintStreet(job: Request, obsolete?: () => boolean): Promise<PaintResult> {
+export async function paintStreet(canvas: HTMLCanvasElement, job: Request, obsolete?: () => boolean) {
     const image = streetImage(job);
     if (!image) return null;
     if (job.format === 'svg') return image.toSvg();
-    const { width, height, aspect, plates, view } = image;
     const { design, wall } = job;
+    if (design.flat || job.vectorProof) return paintProof(canvas, image, image.toSvg(), obsolete);
+    const { width, height, aspect, plates, view } = image;
     const textures: PlateTexture[] = [];
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const target = canvas.getContext('2d')!;
     try {
-        if (design.flat || job.vectorProof) {
-            await drawSvg(target, image.toSvg());
-        } else {
-            // Bound GPU textures independently from the tiled export size.
-            const scale = Math.min(112, Math.max(width / view.width, 36));
-            for (const plate of plates) {
-                const texture = await coat(plate, design, scale, obsolete);
-                if (!texture) return null;
-                textures.push(texture);
-            }
-            if (wall) streetSky(target, view, design.lighting);
-            const { photographStreet } = await import('./street-model.ts');
-            if (obsolete?.() || !photographStreet(target, design, textures, view, wall)) return null;
+        // Bound GPU textures independently from the tiled export size.
+        const scale = Math.min(112, Math.max(width / view.width, 36));
+        for (const plate of plates) {
+            const texture = await coat(plate, design, scale, obsolete);
+            if (!texture) return null;
+            textures.push(texture);
         }
+        const { photographStreet } = await import('./street-model.ts');
         if (obsolete?.()) return null;
-        return { width, height, aspect, pixels: target.getImageData(0, 0, width, height).data };
+        canvas.width = width;
+        canvas.height = height;
+        const target = canvas.getContext('2d')!;
+        if (wall) streetSky(target, view, design.lighting);
+        return photographStreet(target, design, textures, view, wall) ? { aspect } : null;
     } finally {
         for (const plate of textures) plate.color.width = plate.relief.width = 0;
-        canvas.width = 0;
     }
 }

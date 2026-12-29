@@ -158,5 +158,10 @@
     "repo": "shikijs/shiki",
     "ref": "f7d0167873fd676fe4e190bc9b53832fba9ee01d",
     "version": "4.5.0"
+  },
+  "Sharp": {
+    "repo": "lovell/sharp",
+    "ref": "51a990faa26ade5586a4934ac9673c98d8893326",
+    "version": "0.35.5"
   }
 }

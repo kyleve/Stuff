@@ -140,7 +140,7 @@ Choose **33 St**. In **Wall**, put up to four letters or numbers on the eagle’
 
 ![Eagles flanking 33rd Street with the plaque lettering control below the wall](docs/screenshots/eagle.jpg)
 
-The route is from opening day. The editable illustrations use photographs from several decades. The [station survey](https://www.nycsubway.org/wiki/Architectural_Designs_for_New_York%27s_First_Subway_%28Framberger%29) helps identify colors in monochrome views. The [landmarks report](https://s-media.nyc.gov/agencies/lpc/lp/1096.pdf) describes the eagles, ships and seals. Some layouts adapt these details to fit a name. Columbus Circle has two settings for its glass name and a separate [faience tablet](https://forgotten-ny.com/wp-content/gallery/original-28-2-columbus-tablets/columbusterracotta.jpg). The [Grand Central shuttle](https://www.nycsubway.org/perl/show?88712) has an interpreted GC marker. At [125 St](https://commons.wikimedia.org/wiki/File:125TH_STREET_ELEVATED_TRAIN_PLATFORM_-_NARA_-_548254.jpg) the line goes outdoors, where the illustrated sign follows a later enamel board and railing.
+The route is from opening day. The editable illustrations use photographs from several decades. The [station survey](https://www.nycsubway.org/wiki/Architectural_Designs_for_New_York%27s_First_Subway_%28Framberger%29) helps identify colors in monochrome views. The [landmarks report](https://s-media.nyc.gov/agencies/lpc/lp/1096.pdf) describes the eagles, ships and seals. Some layouts adapt these details to fit a name. The Columbus Circle collection has three settings for the green glass name on the 1 line and a separate [faience tablet](https://forgotten-ny.com/wp-content/gallery/original-28-2-columbus-tablets/columbusterracotta.jpg). The [Grand Central shuttle](https://www.nycsubway.org/perl/show?88712) has an interpreted GC marker. At [125 St](https://commons.wikimedia.org/wiki/File:125TH_STREET_ELEVATED_TRAIN_PLATFORM_-_NARA_-_548254.jpg) the line goes outdoors, where the illustrated sign follows a later enamel board and railing.
 
 ## Follow the Canarsie Line
 
@@ -642,9 +642,11 @@ In **Collections → Columbus Circle**, compare the green mosaic under a beam wi
 
 The [two-line ceramic tablet](https://forgotten-ny.com/wp-content/gallery/original-28-2-columbus-tablets/columbusterracotta.jpg) has semicircular fans and larger slabs. Its green glaze follows the [restoration photographs](https://bostonvalley.com/custom-glaze-59th-street-columbus-circle-station-nyc-looking-great/). Turn on **Full platform view** for a reconstruction of the setting in the [early station drawing](https://images.cf.nycsubway.org/images/articles/subwaystations-2.jpg).
 
-**137 St · Broadway** pairs the earlier shield with the later [City College relief](https://commons.wikimedia.org/wiki/File:137th_Street_City_College_Mosaic_Tile.jpg).
-
 ![Four Columbus Circle settings with the numbered pier, carved vine cornice and two-line ceramic name tablet](docs/screenshots/columbus.jpg)
+
+The two blue bands in the same collection belong to the Eighth Avenue platforms. **Original 59** places [small numbers below the band](https://www.nycsubway.org/perl/show?709). **Inlaid 59** cuts [cream numerals through the band](https://commons.wikimedia.org/wiki/File:59th_Street_NYC_subway_tilework.jpg).
+
+**137 St · Broadway** pairs the earlier shield with the later [City College relief](https://commons.wikimedia.org/wiki/File:137th_Street_City_College_Mosaic_Tile.jpg).
 
 On Eighth Avenue at 23 St, compare the [gold glass below the reflected light](https://commons.wikimedia.org/wiki/File:IND_Eighth_23rd_Street_Mosaic_Name_Tablet.jpg) with a [darker view of the same exit](https://commons.wikimedia.org/wiki/File:23rd_Street_Mosaic_Tile_003.jpg). Look for one white course between the tablet and the six black squares below it. **23 St · Iron gate** opens in **Full platform view**. Look for the [bent pipe above the glass](https://commons.wikimedia.org/wiki/File:23rd_St_IND_Eighth_Av_td_(2018-11-23)_06.jpg) and the [WOMEN mosaic next to the gate](https://commons.wikimedia.org/wiki/File:23rd_St_IND_Eighth_Av_td_(2018-11-23)_07_-_Women%27s_Bathroom.jpg).
 
@@ -786,6 +788,12 @@ The [Astro page](src/pages/index.astro) loads the [editor](src/editor/), where t
 
 For tile lettering and borders, start in [mosaic](src/mosaic/). For modern signs, start in [signs](src/signs/). The [MTA](src/signs/mta/), [Muni](src/signs/muni/) and [BART](src/signs/bart/) folders contain agency-specific artwork. Muni and BART share [station and vehicle models](src/signs/bay/).
 
+### Shared studio light
+
+The 3D renderer loads a [neutral reflection map](src/rendering/room.ts) with the camera. All scenes share the same room. Filtering it once saves the browser from rendering the room and calculating six levels of gloss before it can show the first design. The colored lights, surface detail and reflections from the opposite platform still come from the selected design.
+
+After a Three.js update or a change to the studio, run `mise exec -- node Web/SubwayMosaic/scripts/bake-room.mjs` from the repository root. The [generator](scripts/bake-room.mjs) uses the workspace’s Chromium and Three.js with software rendering. Review the [rendering snapshots](#rendering-snapshots) before committing a changed `room.bin`. Normal builds use the checked-in data and need no browser.
+
 ## GitHub Pages
 
 The [Pages workflow](../../.github/workflows/installer-pages.yml) publishes [Station Type](https://kyleve.github.io/Stuff/subway-tile/) alongside the [app library](https://kyleve.github.io/Stuff/apps/) and Flyover. The [editor builder](../../Tools/SubwayMosaic/site.py) takes the final public directory URL and checks the canonical link, sharing URLs and linked files. Astro uses the URL for its asset paths. Local previews default to `/`. Editable links keep the current host and path, so a link copied from a local preview only works where that server is reachable.
@@ -851,6 +859,10 @@ The [station library](src/mosaic/stations.ts) pairs each example with its refere
 
 You can keep editing while the preview updates. When a rendering step finishes, the editor can skip the remaining work for an older design. Closing Export before the render returns skips PNG encoding. If a browser worker stops unexpectedly, the next edit starts a new one.
 
+Astro draws the three **Station style** examples [at build time](src/pages/styles/%5Bstyle%5D.avif.ts) using the same tile layout and proof renderer as the editor. Their fixed “NY” lettering never needs the editing workers. The editor reveals them after the first mosaic finishes or the name is cleared. Lazy loading lets the browser skip those images when you open a sign link.
+
+For large mosaic previews and PNGs, up to three workers paint columns side by side. Each one lays out the entire wall before selecting its columns of pixels. Overlap gives a bevel or a shadow room to cross the join. The camera and brush both use the same column boundaries. Small previews, export proofs and SVGs use one worker each to avoid repeating the layout.
+
 Signs start with measured lettering and local vector shapes. The Breda front uses those same segment paths to draw the LCD cells, illuminated strokes and their reflection under glass. The 3D models keep material detail anchored to the artwork as you change the frame. Emissive panels keep their highlights when the ambient light falls.
 
 The front-facing models use the existing sign layouts. Three.js adds physical panels, glazing, mounting hardware and lighting. The Boeing and PCC blinds curve around their rollers. Light passes through the fabric behind each window, with a warmer lamp on the PCC. The chrome trim and reflected street stay separate from the backlight. BART and Siemens train displays share a glow layer drawn from the active LEDs. Six groups of lights illuminate the housing around the lettering. BART’s line color has a separate light so changing the destination leaves the square lit. The vehicles and station surroundings are illustrative. For example, the Richmond and Fremont examples use the suspended frame for lettering photographed on posts. The two California Street cable car examples show separate sections of [car 57’s roof board](https://commons.wikimedia.org/wiki/File:San_Francisco_Cable_Cars_55,_56,_and_57_-_San_Francisco,_CA.jpg). The photos in the library are references and the app draws the artwork locally.
@@ -869,7 +881,9 @@ The browser worker lays out tile polygons in world coordinates. Standard IND cap
 
 The worker lays out the name first, then fits the wall to the actual pixel grid of the editor, export preview or download. Even a slab just outside a small panorama can shade the last row. The [rasterizer](src/mosaic/raster.ts) scans those tiles for shadows and wear. The [camera](src/mosaic/camera.ts) keeps a smaller margin of color and relief for bevels, reflections and the blur behind a pillar. A frame that fills the GPU’s largest texture uses overlapping sections so both sides of every seam have the same lighting. The editor and the PNG show only the requested area. The brush reads that same area of the tile map.
 
-The [mosaic display](src/editor/mosaic-display.ts) fits the finished frame to the screen. When both dimensions exceed twice the physical display size, the editor filters a copy to two samples per display pixel in each direction. This keeps thin strokes from disappearing between the browser’s samples. The [zoom controls](src/editor/zoom.ts) restore the original pixels and keep the selected point in wall coordinates when the window changes shape. A replacement layout opens at full view. The brush always reads the original tile map. While a new layout renders, the old image stays zoomable but its tile map no longer accepts paint.
+The [mosaic display](src/editor/mosaic-display.ts) keeps the finished canvas at its native size. The camera draws directly into that canvas. A PNG download uses its own canvas through encoding, so a 4,096 × 4,096 image needs no extra 64 MiB copy in JavaScript.
+
+The editor fits the finished frame to the screen. When both dimensions exceed twice the physical display size, the editor filters a copy to two samples per display pixel in each direction. This keeps thin strokes from disappearing between the browser’s samples. The [zoom controls](src/editor/zoom.ts) restore the original pixels and keep the selected point in wall coordinates when the window changes shape. A replacement layout opens at full view. The brush always reads the original tile map. While a new layout renders, the old image stays zoomable but its tile map no longer accepts paint.
 
 At library size, a pixel can cover more than one piece of glass. The [glass renderer](src/mosaic/glass-coverage.ts) samples the visible cuts on a finer grid in strips. It measures the area occupied by each color, bevel and joint. The brush still uses the center of the pixel. When the finer grid misses a narrow cut under the brush, the center contributes to the color too. The SVG uses the joint width for each size of glass.
 

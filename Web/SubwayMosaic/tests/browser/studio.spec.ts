@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { webGLTimeout, prepareWebGL, requireWebGL } from './webgl.ts';
 import { AxeBuilder } from '@axe-core/playwright';
-import { draftExportProof, interactionPreview, waitForPreview } from './preview.ts';
+import { draftExportProof, holdPreviewReply, interactionPreview, waitForPreview } from './preview.ts';
 
 async function ready(page: Page, timeout?: number) {
     await waitForPreview(page, timeout);
@@ -11,11 +11,11 @@ async function ready(page: Page, timeout?: number) {
 
 test.beforeEach(async ({ page }, { tags }) => {
     if (tags.includes('@png')) await requireWebGL(page, 3);
-    if (tags.includes('@mosaic')) {
+    if (tags.includes('@finish')) {
         await prepareWebGL(page, 1);
     } else await interactionPreview(page);
     await page.goto('./');
-    await ready(page, tags.includes('@mosaic') ? webGLTimeout() : undefined);
+    await ready(page, tags.includes('@finish') ? webGLTimeout() : undefined);
 });
 
 test('the icon and painting worker load under the editor path', async ({ page }) => {
@@ -138,7 +138,6 @@ test('invalid and blank input never exports an older design', async ({ page }) =
 // Hold the next request on the worker so the test controls the edit or
 // cancellation that overtakes it, independent of rendering speed.
 async function holdRender(page: Page) {
-    await expect(page.locator('[data-style="ind"]')).toHaveAttribute('width', '390');
     return page.workers()[0].evaluateHandle(() => {
         let held: MessageEvent;
         const paint = self.onmessage;
@@ -158,7 +157,9 @@ async function holdRender(page: Page) {
     });
 }
 
-test('Flat finishes before a pending mosaic and skips its superseded GPU capture', { tag: '@mosaic' }, async ({ page }) => {
+test('Flat finishes before a pending mosaic and skips its superseded GPU capture', { tag: '@finish' }, async ({ page }) => {
+    // Use one small, fully lit preview so its reply is the last one.
+    expect(page.workers()).toHaveLength(1);
     const render = await holdRender(page);
     await page.evaluate(() => {
         // Releasing the worker only posts its reply. Observe delivery on
@@ -194,7 +195,7 @@ test('Flat finishes before a pending mosaic and skips its superseded GPU capture
     await expect(page.locator('#notice')).toBeEmpty();
 });
 
-test('a failed first worker leaves the editor and style samples recoverable on the next edit', async ({ page }) => {
+test('a failed first worker leaves the editor recoverable on the next edit', async ({ page }) => {
     const url = page.workers()[0].url();
     await page.route(url, route => route.fulfill({
         contentType: 'text/javascript',
@@ -206,7 +207,52 @@ test('a failed first worker leaves the editor and style samples recoverable on t
     await page.locator('#name').fill('Grand St');
     await ready(page);
     await expect(page.locator('#sign')).toHaveAttribute('aria-label', '3D scene, GRAND ST in the Dual Contracts style');
-    await expect(page.locator('canvas[data-style][width="390"]')).toHaveCount(3);
+});
+
+test('a failed draw clears zoom and lets the next edit replace the empty preview', async ({ page }) => {
+    const sign = page.locator('#sign');
+    const zoom = page.locator('#zoom');
+    await zoom.click();
+    await sign.evaluate((canvas: HTMLCanvasElement) => {
+        const context = canvas.getContext('2d')!;
+        const draw = context.drawImage.bind(context);
+        context.drawImage = () => {
+            context.drawImage = draw;
+            throw new DOMException('Lost preview', 'InvalidStateError');
+        };
+    });
+    await page.locator('#wear').fill('32');
+    await expect(page.locator('#preview')).toHaveAttribute('aria-busy', 'false');
+    await expect(sign).toBeHidden();
+    await expect(zoom).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#message')).toContainText('Could not render');
+    await page.locator('#name').fill('Grand St');
+    await ready(page);
+    await expect(sign).toHaveAttribute('aria-label', /^3D scene, GRAND ST /);
+});
+
+test('an unreadable reply clears the busy state and the next edit restores the missed wall sample', async ({ page }) => {
+    const wall = await holdRender(page);
+    const lose = await holdPreviewReply(page, 0);
+    await page.locator('#name').fill('Grand St');
+    // Keep just one thumbnail in the queue behind the held preview.
+    // Both callers will lose their reply when this worker stops.
+    await page.locator('#wall-search').evaluate((field: HTMLInputElement) => { field.value = 'Plain tile'; });
+    await page.locator('#walls-tab').click();
+    const sample = page.locator('canvas[data-wall=plain]');
+    await sample.scrollIntoViewIfNeeded();
+    await wall.evaluate(w => w.started);
+    const opacity = () => sample.evaluate((canvas: HTMLCanvasElement) =>
+        canvas.getContext('2d')!.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data[3]);
+    expect(await lose()).toBe(1);
+    await expect(page.locator('#message')).toContainText('Could not render');
+    await expect(page.locator('#preview')).toHaveAttribute('aria-busy', 'false');
+    expect(await opacity()).toBe(0);
+    await page.locator('#design-tab').click();
+    await page.locator('#name').fill('Bowery');
+    await ready(page);
+    await expect(page.locator('#sign')).toHaveAttribute('aria-label', /^3D scene, BOWERY /);
+    await expect.poll(opacity).toBe(255);
 });
 
 test('closing Export before the worker responds skips PNG encoding', { tag: '@png' }, async ({ page }) => {
@@ -324,9 +370,6 @@ test('a canceled PNG cannot close a reopened export sheet', { tag: '@png' }, asy
 
 test('layout and accessible controls at narrow and wide sizes', async ({ page }) => {
     await draftExportProof(page);
-    await page.waitForFunction(
-        () => document.querySelector('canvas[data-style="ind"]')?.getAttribute('width') === '390',
-    );
     for (const width of [320, 371, 390, 451, 701, 768, 1024, 1280]) {
         await page.setViewportSize({ width, height: 800 });
         await ready(page);
