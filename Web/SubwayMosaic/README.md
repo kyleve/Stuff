@@ -104,7 +104,11 @@ Switch between **Diagram** and **Geographic** below the map. The lines, parks an
 
 <img src="docs/screenshots/archive.jpg" width="410" alt="72 St on the 1, 2 and 3 in the diagram, beside the historic panel and its lettering adaptation"> <img src="docs/screenshots/archive-geographic.jpg" width="410" alt="The same 72 St designs with the lines following Broadway and the west side of Central Park">
 
-**Fit** shows all matching stations. The target below it centers the selected platform. Use the expand button in the upper right to give the map more room and the bar at the bottom to return to the designs. **Key** explains train symbols, transfers and accessibility marks.
+On a wide screen, **List** and **Details** hide or show either side of the map. Close **List** to compare designs with more of the neighborhood in view. A yellow number shows how many filters are still active in the hidden list. Close **Details** to browse the stations. Select the bar below the map to reopen the current station’s designs.
+
+<img src="docs/screenshots/archive-details.jpg" width="410" alt="A wider view of Midtown with just the 72 St designs open"> <img src="docs/screenshots/archive-list.jpg" width="410" alt="The same map with the station list open and the selected station below the map">
+
+Use the expand button in the upper right to hide both panels. Press it again to restore your layout. On a phone, expanding the map also hides the search and filters. **Fit** shows all matching stations. The target below it centers the selected platform. **Key** explains train symbols, transfers and accessibility marks.
 
 <img src="docs/screenshots/map-overview.jpg" width="410" alt="The expanded diagram with all routes in view"> <img src="docs/screenshots/map-overview-geo.jpg" width="410" alt="The same network following the actual coastline and routes">
 
@@ -112,7 +116,7 @@ Search for **Columbus Circle**. Each set of route circles beside the station nam
 
 The white bar joins trains you can transfer between. A black circle shows where a train stops. Follow a colored line past a station without a circle to see which trains skip it. Open **Key** to check a symbol without leaving the station.
 
-<img src="docs/screenshots/archive-phone.jpg" width="260" alt="Columbus Circle on a phone with three designs on the A C B D platform and five on the 1"> <img src="docs/screenshots/key-phone.jpg" width="260" alt="The map key over Columbus Circle with symbols for limited service, former stations and accessible service">
+<img src="docs/screenshots/archive-phone.jpg" width="255" alt="Columbus Circle on a phone with three designs on the A C B D platform and five on the 1"> <img src="docs/screenshots/archive-phone-large.jpg" width="255" alt="The expanded phone map with the selected platform and design count in the bottom bar"> <img src="docs/screenshots/key-phone.jpg" width="255" alt="The map key over Columbus Circle with symbols for limited service, former stations and accessible service">
 
 Search for **Wall Street** to compare two separate stations with that name. The map selects the Lexington Avenue stop with its two mosaics. Choose the **2 3** row for the other station or pick a train above the map to narrow the results. **Explore nearby** clears the search text and keeps the other filters and your view of the area. Gray stations fall outside your filters.
 
