@@ -67,8 +67,8 @@ function stationLights(mosaic: Mosaic, wall: WallInfo | null): Pick<WallInfo, 'i
     return { illumination: platform, reflection: wall.reflection ?? (short ? highTubes : tubes) };
 }
 
-// Locate the pools in the full frame, before the WebGL exporter
-// divides it into sections. Keep a long custom name in the lit area.
+// Anchor the pools to the tablet so each export section sees the same
+// light on the same tile. Widen the pools to cover long custom names.
 function projectLighting(mosaic: Mosaic, view: Origin, illumination: WallLighting, wallVisible: boolean) {
     const w = wallVisible ? Math.max(mosaic.wallTile.width, mosaic.bounds.width / 20) : mosaic.bounds.width;
     const h = wallVisible ? Math.max(mosaic.wallTile.height, mosaic.bounds.height / 10) : mosaic.bounds.height;
