@@ -98,33 +98,27 @@ struct SnapshotReferenceURLTests {
     }
 
     @Test(arguments: [
-        SnapshotConfiguration(device: .iPhone),
-        SnapshotConfiguration(dynamicType: .accessibility5, device: .iPhone),
-        SnapshotConfiguration(device: .iPhone, snapshotType: .accessibility),
+        (
+            configuration: SnapshotConfiguration(device: .iPhone),
+            expected: "thing.Loaded_iPhone.png",
+        ),
+        (
+            configuration: SnapshotConfiguration(dynamicType: .accessibility5, device: .iPhone),
+            expected: "other/thing.Loaded_iPhone_ax5.png",
+        ),
+        (
+            configuration: SnapshotConfiguration(device: .iPhone, snapshotType: .accessibility),
+            expected: "thing.Loaded_iPhone_accessibility.png",
+        ),
     ])
-    func derivedPathFindsExistingReferences(configuration: SnapshotConfiguration) throws {
-        var directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-        while !FileManager.default
-            .fileExists(atPath: directory.appendingPathComponent("Workspace.swift").path)
-        {
-            let parent = directory.deletingLastPathComponent()
-            try #require(
-                parent.path != directory.path,
-                "Unable to find the workspace for \(#filePath)",
-            )
-            directory = parent
-        }
-        let source = directory.appendingPathComponent(
-            "Apple/Apps/Where/WhereUI/SnapshotTests/DataSettingsViewSnapshotTests.swift",
-        )
-        try #require(FileManager.default.fileExists(atPath: source.path))
+    func namedCaseKeepsItsReferencePath(configuration: SnapshotConfiguration, expected: String) {
         let url = snapshotReferenceURL(
-            testFilePath: source.path,
-            testName: "data()",
-            identifier: "Default_\(configuration.identifier)",
+            testFilePath: "/repo/ThingSnapshotTests.swift",
+            testName: "thing()",
+            identifier: "Loaded_\(configuration.identifier)",
             configuration: configuration,
         )
-        #expect(FileManager.default.fileExists(atPath: url.path), "Missing reference: \(url.path)")
+        #expect(url.path == "/repo/__Snapshots__/ThingSnapshotTests/\(expected)")
     }
 
     @Test(arguments: [
