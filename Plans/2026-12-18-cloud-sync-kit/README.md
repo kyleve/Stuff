@@ -12,7 +12,7 @@ WhereCore declares what changes mean and reads current values through a context.
 
 - [One move, two devices](#q-15) When can the phone confirm the move if [two GPS fixes are still waiting](02-local-contexts.md#how-can-a-caller-follow-publication)?
 - [A stalled upload](#q-16) Can the tablet publish a region choice while the phone keeps [recording fixes locally](04-where.md#can-recording-continue-while-a-move-waits)? Which edits can appear in a checkpoint?
-- [Evidence for a model change](#q-20) When would adding a field need a new TLA+ check? What if the fields stay the same but one action now links four dates instead of two pairs?
+- [Evidence for a model change](#q-20) Which checks can CloudSyncKit supply from model declarations? How would we catch an older writer dropping a new field when it edits a different one?
 - [A missing CloudKit zone](#q-18) Could an automatic retry restore trips the traveler deleted in Settings? What if they were recovering the account instead?
 - [The API Where needs](02-local-contexts.md#design-the-public-api-first) Would moving a shared day or reading a day of GPS history look different to the caller if the database changed?
 - [One stay on two screens](04-where.md#two-forms-for-the-same-stay) Does choosing Spain update both labels immediately? Can a separate sheet cancel its own edit without disturbing either screen?
@@ -30,9 +30,9 @@ WhereCore declares what changes mean and reads current values through a context.
 
 ## Planning checkpoint
 
-**December 27, 2026 · Phase 02 design** · [STU-391](https://linear.app/kve/issue/STU-391) · [#754](https://github.com/kyleve/Stuff/pull/754). The owner chose [publication in save order per writer](#q-16) after reviewing [two failures](03-transport.md#what-breaks-if-a-save-goes-ahead). The [existing compaction check](../../Specifications/Where/CloudSyncKitCompaction/README.md#what-must-survive) gives each writer just one save. It cannot test this decision.
+**December 29, 2026 · Phase 02 design** · [STU-391](https://linear.app/kve/issue/STU-391) · [#754](https://github.com/kyleve/Stuff/pull/754). The owner asked to include [reusable TLA+ specifications](#q-20) in the options for checking behavior across model revisions.
 
-**Next discussion.** The owner asked [what verification each new model or revision needs](#q-20). Compare the color and linked-stay changes before deciding. Return to [the caller API](#q-09) before [comparing local stores](#q-12). Resolve [zone loss](#q-18) before adopting recovery behavior. [02–04](#execution-order-and-planning-horizon) remain outlines. No library implementation, personal export, live sync or rollout is authorized here.
+**Next discussion.** Use [the same edits in both directions](04-where.md#what-needs-a-new-check) to decide when a model can inherit a check and what its author must still verify. Return to [the caller API](#q-09) before [comparing local stores](#q-12). Resolve [zone loss](#q-18) before adopting recovery behavior. [02–04](#execution-order-and-planning-horizon) remain outlines. No library implementation, personal export, live sync or rollout is authorized here.
 
 ## Execution order and planning horizon
 
@@ -52,7 +52,7 @@ The current horizon is the **caller experience in 02 and 04**. The results of 01
 | Decision | What is still missing |
 | --- | --- |
 | [Q-09 · Public API](#q-09) | Settle observation recovery, retries, editor refresh, context access, lifetime declarations, query composition and model registration. |
-| [Q-20 · Model verification](#q-20) | Decide when a new type or a change to existing behavior needs a new formal check and when existing checks suffice. |
+| [Q-20 · Model verification](#q-20) | Decide which checks a model can inherit from CloudSyncKit and when a change needs a new check. Compare both directions across versions. |
 | [Q-17 · Shared store](#q-17) | Recover extension writes when the main app misses a notification. |
 | [Q-18 · Missing zone](#q-18) | Distinguish a purge in Settings, encrypted-data recovery and an unexplained absence. |
 | [Q-19 · Newly readable fields](#q-19) | Check a compatible in-place upgrade with no new server changes. |
@@ -362,7 +362,7 @@ Derive observable resolution issues from retained evidence. Apply the required f
 
 ### Version the rules (R-09)
 
-Require an explicit compatibility choice for every new synced field. Version the effective merge granularity and relationship rules. Check each merge against the previous sync model. Freeze changed models and test mixed versions against independent historical fixtures.
+Require an explicit compatibility choice for every new synced field. Version the effective merge granularity and relationship rules. Check each merge against the previous sync model. Freeze changed models and test [both directions across versions](04-where.md#what-needs-a-new-check) against independent historical fixtures.
 
 Keep the minimum data version separate. [Start a fresh synced history](03-transport.md#which-data-version-starts-a-history) at the creator’s current declared data version. Apply [WhereCore’s upgrade policy](#upgrading-an-existing-history) to an existing history. Honor an explicit Wait on that installation for the pending upgrade, even after recorder eligibility changes.
 
@@ -823,13 +823,17 @@ The old tablet stored a gold display color it couldn’t interpret, changed the 
 
 ### Q-20
 
-#### What evidence should every new synced model or change to its behavior supply? When does it need a new TLA+ check?
+#### How should we check backward and forward compatibility for each new synced model or change in behavior? Which TLA+ checks could models inherit from CloudSyncKit?
 
 **Open · R-03, R-05, R-09–11.** December 27 · The owner suggested checking every model change formally. Decide the scope before adopting the [model review checks](04-where.md#when-to-freeze-the-model). No new merge requirement has been agreed.
 
-**Proposal to compare.** Use the [versioned model](02-local-contexts.md#describe-the-sync-model) to identify which behavior changed. For each new type or changed rule, name the outcome that must survive and the test that checks it. Include changes to Swift policy code and library defaults even when the declared fields stay the same.
+December 29 · The owner wants to [check behavior in both directions](04-where.md#what-needs-a-new-check) whichever verification method we choose. Can a new client read and edit an old stay correctly? Can an older client safely edit newer data, or does it stop when an update is required?
 
-Compare [a new check for every revision with reuse](04-where.md#what-needs-a-new-check). WhereCore would supply expected outcomes independently of the generator. CloudSyncKit could reuse checks for standard rules while their assumptions still hold. For example, a [new color](04-where.md#prove-one-workflow-before-moving-the-rest) can disappear in Swift even if all the date checks pass. Changing [which dates are linked](03-transport.md#retire-a-whole-commit-tree) can change the correct result after a delayed edit without changing the stored fields.
+For each new type or changed rule, name the outcome that must survive and the test that checks it. Include changes to Swift policy code and library defaults even when the declared fields stay the same.
+
+**One option is to ship reusable, parameterized TLA+ specifications with CloudSyncKit.** A consumer’s declarations could automatically select checks for standard rules. Use the frozen and proposed [model descriptions](02-local-contexts.md#describe-the-sync-model) to supply each version’s effective policies and relationships. For example, a check for linked dates needs to know [which endpoints move together](03-transport.md#retire-a-whole-commit-tree). The same four fields can form two independent pairs or one group.
+
+Compare [reuse with writing a new check for each revision](04-where.md#what-needs-a-new-check). WhereCore supplies expected outcomes independently of the generator. If a custom rule or combination falls outside a specification’s assumptions or bounds, identify what remains unchecked.
 
 When a new combination changes which histories are legal, try [a focused model check](../../Specifications/Where/README.md). Show that the difficult case is reachable, that a deliberately broken variant fails for the expected reason and that the proposed behavior survives the same schedules. [01b](../../Specifications/Where/CloudSyncKitEquivalence/README.md#what-each-reader-knows) checks literal examples too because both readers can agree on a wrong answer. A bounded run covers only the modeled behavior. Replay the failures against Swift separately.
 
@@ -925,6 +929,8 @@ Independent technical review caught [Where’s default of moving both endpoints]
 December 27 · Reviewed [publication order](#q-16) and [model verification](#q-20) against `79906078d`. Independent architecture review caught a migration example that let GPS pass a rejected save. A fresh reader rechecked the phone and tablet as separate writers, the [extension question](#q-17) and the [comparison of Swift and TLA+ checks](04-where.md#what-needs-a-new-check).
 
 Independent technical review caught a [replacement with an intact counter](03-transport.md#test-a-forced-resync) that could strand the next save. Both reviewers rechecked that example. An isolated check matched the [wait](02-local-contexts.md#how-can-a-caller-follow-publication) and [batch](03-transport.md#can-a-gps-fix-publish-first) tables and both batch groupings. The existing bounded checks do not establish the new order. No Swift or live transfer ran.
+
+December 29 · Reviewed the [Q-20 clarification](#q-20) against `45472da51`. Checked the [four version examples](04-where.md#what-needs-a-new-check) against the [field declarations](02-local-contexts.md#adding-a-synced-field) and [replay scenarios](03-transport.md#replay-past-models). The examples distinguish a missing value from a new edit and a required update from a successful round trip. The verification method stays open. This was a plan review only.
 
 ## Review and delivery
 

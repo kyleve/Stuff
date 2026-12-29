@@ -19,7 +19,7 @@ Adoption depends on local and transport evidence. The first rehearsal would use 
 - [One display, two sources](#which-trip-does-a-summary-show) What does a summary opened during a date error show? Where should a new sheet save?
 - [A confirmed move with work still pending](#can-where-confirm-the-move-while-gps-is-still-pending) What can the phone say about March 12 if the tablet is offline?
 - [Two fixes while the move is stuck](#can-recording-continue-while-a-move-waits) Can both survive a restart even with space for only one sample in the local retry queue?
-- [Checking a model change](#what-needs-a-new-check) Which test catches a lost stay color? Would it catch changing which edits release two linked moves?
+- [Checking a model change](#what-needs-a-new-check) Could the older app safely edit a stay it cannot display in gold? Which check would catch a lost color revision?
 - [One stay on two screens](#two-forms-for-the-same-stay) Can two lookups share typing while a separately cancelable sheet keeps its input private?
 - [Confirming March 12 after choosing March 13](#what-can-where-show-when-a-prompt-changes) What information does the UI need to offer a new preview, compare edits or dismiss the dialog?
 - [A stay with unfinished dates](#query-a-trip-while-editing) Can the traveler find the stay under Spain while correcting the dates? Can an editor query recover from a date error without resubscribing?
@@ -697,7 +697,16 @@ Change only the date group's treatment of hidden edits. Require a new schema rev
 
 ### What needs a new check?
 
-[Q-20](README.md#q-20) is open. Should every new synced type and every change to one get a new TLA+ check? Or can we reuse a check when its assumptions, actions and bounds still cover the change? Compare what the reviewer learns in these cases.
+[Q-20](README.md#q-20) asks when a model can inherit checks from CloudSyncKit and when it needs a new one. **Whatever method we choose, test both directions across versions.** Replay [the same edits using the preserved readers and writers](03-transport.md#replay-past-models). Check the effect of the next save as well as the first read.
+
+| Illustrative schema revisions | Expected behavior |
+| --- | --- |
+| Older writer → newer reader (001 → 002) | Open a complete stay created before color existed. Read `nil`. Changing the departure must leave the color absent, with no new color revision. |
+| Newer writer → older editor → newer reader (002 → 001 → 002) | Set the color to gold in 002. Edit only the departure in 001 and restart. In 002 require the new departure and the original color bytes and revision. |
+| Older stay after the [day-count upgrade](02-local-contexts.md#adding-a-synced-field) (001 → 004) | Keep counting the stay. Reading the declared fallback of `false` must leave the exclusion field unwritten. |
+| Older client facing the new counting rule (004 → 001) | Once 001 learns the history requires data version 7, block reporting and writes until the app updates. |
+
+For the proposed TLA+ checks, try using the declared rules in each revision to select and configure the shared specification. What can it verify automatically? Which behaviors still need a new case?
 
 - Give [both neighboring stays a color](#prove-one-workflow-before-moving-the-rest). A date-only check could pass even if [reconstructing a neighbor](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStayEdit.swift#L44-L66) reset its color. Make that mistake deliberately and require the Swift test to catch it. Identify which existing sync rules this addition reuses and check that their assumptions hold.
 - Change only [how the four endpoints are linked](02-local-contexts.md#one-save-two-shared-days). The same policies now interact differently. The [existing equivalence model](../../Specifications/Where/CloudSyncKitEquivalence/README.md#traces-and-results) excludes linked stays. Extend the [TLA+ comparison](03-transport.md#retire-a-whole-commit-tree) to cover both links. Replay the delayed arrival change through the Swift merge code. Check the expected result under the rule in effect when the move was made.
