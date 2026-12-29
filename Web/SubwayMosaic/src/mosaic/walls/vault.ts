@@ -2,7 +2,7 @@ import { rectangle, type Point, type Polygon } from '../../rendering/geometry.ts
 import { noise } from '../../rendering/noise.ts';
 import type { Mosaic } from '../layout.ts';
 import { eye } from './perspective.ts';
-import { disc, indSquare as pitch, limewashed, type WallContext } from './geometry.ts';
+import { disc, indSquare as pitch, limewashed, paintedWall, type PaintCoat, type WallContext } from './geometry.ts';
 
 // Distances are in wall squares. Height is the clearance above
 // the name and offset places the center of the nearest arch.
@@ -61,6 +61,10 @@ export function vault(context: WallContext, roof: Vault, sightLine?: number) {
     const { foot, width, center, rise, joint, depth, side: radius, horizon } = section(roof, middle, sign.y, sightLine);
     const { tray } = roof;
     const paint = finishes[roof.finish];
+    // The dark arches over the tracks at 72 St have a continuous
+    // coat of paint. Flaking whitewash would punch black holes in it.
+    // https://commons.wikimedia.org/wiki/File:72nd_Street_IRT_9259.JPG
+    const coat = roof.finish === 'black' ? paintedWall : limewashed;
     const half = width / 2;
     const first = Math.floor((crop.x - center) / width) - 1;
     const last = Math.ceil((crop.x + crop.width - center) / width) + 1;
@@ -77,7 +81,7 @@ export function vault(context: WallContext, roof: Vault, sightLine?: number) {
         }
         overhang(underside(0), paint.wall, .2, { kind: 'soffit', reach: 2.63 * pitch });
         plaster(underside(.105), paint.reveal, .28);
-        tile(underside(.21), paint.ceiling, .34, { surface: 'limewash', edge: 'curve' });
+        tile(underside(.21), paint.ceiling, .34, { surface: coat.surface, edge: 'curve' });
     }
     // Intersect both edges of the rib with each transverse girder.
     // Their vanishing point stays at eye level when a portrait
@@ -87,7 +91,7 @@ export function vault(context: WallContext, roof: Vault, sightLine?: number) {
     }
     // Place the transverse members a bay at a time. Extending
     // one continuous cut would move its highlights across the frame.
-    function across(y: number, height: number, color: string, depth: number, surface: typeof limewashed | 'plaster' = 'plaster') {
+    function across(y: number, height: number, color: string, depth: number, surface: PaintCoat | 'plaster' = 'plaster') {
         for (let i = first; i <= last; i++) {
             tile(rectangle(center + (i - .5) * width, y, width, height), color, depth, surface);
         }
@@ -95,7 +99,7 @@ export function vault(context: WallContext, roof: Vault, sightLine?: number) {
     let start = foot, end = beam;
     do {
         const lower = start === foot;
-        if (!lower) across(end, start - end, paint.ceiling, .34, limewashed);
+        if (!lower) across(end, start - end, paint.ceiling, .34, coat);
         for (let i = first; i <= last; i++) {
             const x = center + (i - .5) * width;
             const a = x - radius, b = x + radius;
