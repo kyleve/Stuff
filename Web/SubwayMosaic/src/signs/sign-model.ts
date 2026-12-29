@@ -82,7 +82,7 @@ async function cabFinish(plate: ScenePlate, boeing: boolean, resolution: number)
     return canvas;
 }
 
-export async function renderModel(job: SignRequest, measure: Measure) {
+export async function renderModel(canvas: HTMLCanvasElement, job: SignRequest, measure: Measure) {
     const { design, wall, preview, frame = {} } = job;
     if (frame.exact && !validDimensions(frame.exact)) return null;
     if (design.kind === 'bay' ? validateBay(design) : validateSign(design)) return null;
@@ -99,9 +99,6 @@ export async function renderModel(job: SignRequest, measure: Measure) {
     const plates = await Promise.all(boards.map(board => face(board, design, resolution)));
     const skin = wall && design.kind === 'bay' && hasFrontSkin(design)
         ? await cabFinish(plates[0], design.style === 'boeing', resolution) : undefined;
-    const canvas = document.createElement('canvas');
-    Object.assign(canvas, size);
-    const target = canvas.getContext('2d')!;
     const ratio = size.width / size.height;
     const reserveClock = !!frame.wallpaper && aspect.width < aspect.height;
     const bounds = wall && design.kind === 'bay' ? framedPanel(design, boards[0]) : undefined;
@@ -109,18 +106,16 @@ export async function renderModel(job: SignRequest, measure: Measure) {
         : { width: span, height: rise }, ratio, wall, frame.margin ?? 1, reserveClock);
     try {
         if (job.obsolete?.()) return null;
-        const rendered = capture(target, camera, reserveClock, scene => {
+        Object.assign(canvas, size);
+        const rendered = capture(canvas.getContext('2d')!, camera, reserveClock, scene => {
             if (design.kind !== 'bay') return buildMta(scene, design, plates, wall, thumbnail);
             const family = bayStyle(design.style).family;
             if (family === 'lrv' || family === 'streetcar' || design.style === 'bart-vehicle') {
                 buildVehicle(scene, design, plates[0], wall, thumbnail, skin);
             } else buildBayStation(scene, design, plates[0], wall);
         });
-        if (!rendered) return null;
-        const pixels = target.getImageData(0, 0, size.width, size.height).data;
-        return { pixels, ...size, aspect };
+        return rendered ? { aspect } : null;
     } finally {
-        canvas.width = 0;
         if (skin) skin.width = 0;
         for (const plate of plates) {
             plate.canvas.width = 0;

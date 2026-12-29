@@ -3,12 +3,12 @@ import { rect, type BaySign } from './bay/bay-art.ts';
 import { validateBay } from './bay/bay-links.ts';
 import { exportFrame, type View } from '../mosaic/layout.ts';
 import { framedPanel } from './muni/lrv-front.ts';
-import type { PaintRequest, PaintResult } from '../rendering/paint.worker.ts';
+import type { PaintRequest } from '../rendering/paint.worker.ts';
 import { fontFamily, panels, type Measure } from './sign-layout.ts';
 import { validateSign } from './sign-links.ts';
 import { plate, scuffs, setting } from './sign-surface.ts';
 import { isFlat, type TransitSign } from './signs.ts';
-import { dimensions, validDimensions, validSize } from '../rendering/size.ts';
+import { dimensions, validDimensions, validSize, type Size } from '../rendering/size.ts';
 
 export type SignRequest = Omit<PaintRequest, 'design'> & {
     design: TransitSign | BaySign;
@@ -89,19 +89,33 @@ export function signImage(job: SignRequest, measure: Measure) {
     return { svg, aspect, ...size, box, view, boards: image.boards ?? [box], panel: image.panel };
 }
 
-export async function drawSvg(context: CanvasRenderingContext2D, svg: string) {
+async function decodeSvg(svg: string) {
     const image = new Image();
     const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
     try {
         image.src = url;
         await image.decode();
-        context.drawImage(image, 0, 0);
+        return image;
     } finally {
         URL.revokeObjectURL(url);
     }
 }
 
-async function photographSign(job: SignRequest, measure: Measure) {
+export async function drawSvg(context: CanvasRenderingContext2D, svg: string) {
+    context.drawImage(await decodeSvg(svg), 0, 0);
+}
+
+export async function paintProof(canvas: HTMLCanvasElement, image: Size & { aspect: Size }, svg: string, obsolete?: () => boolean) {
+    // Leave the current proof visible until its replacement has decoded.
+    const face = await decodeSvg(svg);
+    if (obsolete?.()) return null;
+    canvas.width = image.width;
+    canvas.height = image.height;
+    canvas.getContext('2d')!.drawImage(face, 0, 0);
+    return { aspect: image.aspect };
+}
+
+async function photographSign(canvas: HTMLCanvasElement, job: SignRequest, measure: Measure) {
     const { design, frame = {}, preview, wall } = job;
     if (frame.exact && !validDimensions(frame.exact)) return null;
     if (design.kind !== 'bay' || validateBay(design)) return null;
@@ -111,35 +125,28 @@ async function photographSign(job: SignRequest, measure: Measure) {
     if (!validSize(aspect, job.width)) return null;
     // The lightbox uses the editable plate. The arrival board builds its
     // lamps directly from the same letter layout as the editable SVG.
-    let face: HTMLCanvasElement | undefined;
-    if (design.view !== 'led') {
-        const plate = signImage({ design, width: 2624, wall: false, format: 'svg' }, measure);
-        if (!plate) return null;
-        face = document.createElement('canvas');
-        face.width = plate.width;
-        face.height = plate.height;
-        await drawSvg(face.getContext('2d')!, plate.svg);
-    }
-    const { photograph } = await import('./bart/lightbox-camera.ts');
-    const { width, height } = dimensions(aspect, preview ? Math.min(1600, job.width) : job.width);
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const target = canvas.getContext('2d')!;
-    // A nearly square portrait can round to a square at proof resolution.
-    const reserveClock = !!frame.wallpaper && aspect.width < aspect.height;
+    const face = design.view === 'led' ? undefined : document.createElement('canvas');
     try {
-        if (job.obsolete?.() || !photograph(target, face, design, wall, frame.margin ?? 1, reserveClock)) return null;
-        const pixels = target.getImageData(0, 0, width, height).data;
-        return { pixels, width, height, aspect };
+        if (face) {
+            const plate = signImage({ design, width: 2624, wall: false, format: 'svg' }, measure);
+            if (!plate) return null;
+            face.width = plate.width;
+            face.height = plate.height;
+            await drawSvg(face.getContext('2d')!, plate.svg);
+        }
+        const { photograph } = await import('./bart/lightbox-camera.ts');
+        if (job.obsolete?.()) return null;
+        Object.assign(canvas, dimensions(aspect, preview ? Math.min(1600, job.width) : job.width));
+        const target = canvas.getContext('2d')!;
+        // A nearly square portrait can round to a square at proof resolution.
+        const reserveClock = !!frame.wallpaper && aspect.width < aspect.height;
+        return photograph(target, face, design, wall, frame.margin ?? 1, reserveClock) ? { aspect } : null;
     } finally {
         if (face) face.width = 0;
-        canvas.width = 0;
     }
 }
 
-export async function paintSign(job: SignRequest): Promise<PaintResult> {
-    const canvas = document.createElement('canvas');
+export async function paintSign(canvas: HTMLCanvasElement, job: SignRequest) {
     const context = canvas.getContext('2d')!;
     const measure: Measure = (line, size, weight, family = fontFamily) => {
         context.font = weight + ' ' + size + 'px ' + family;
@@ -147,22 +154,11 @@ export async function paintSign(job: SignRequest): Promise<PaintResult> {
     };
     if (!isFlat(job.design) && job.format === 'raster' && !job.vectorProof) {
         if (!job.design.view) return null;
-        if (job.design.view !== 'model') return photographSign(job, measure);
+        if (job.design.view !== 'model') return photographSign(canvas, job, measure);
         const { renderModel } = await import('./sign-model.ts');
-        return job.obsolete?.() ? null : renderModel(job, measure);
+        return job.obsolete?.() ? null : renderModel(canvas, job, measure);
     }
     const scene = signImage(job, measure);
     if (!scene) return null;
-    const { svg, aspect, width, height } = scene;
-    if (job.format === 'svg') return svg;
-    canvas.width = width;
-    canvas.height = height;
-    try {
-        await drawSvg(context, svg);
-        if (job.obsolete?.()) return null;
-        const pixels = context.getImageData(0, 0, width, height).data;
-        return { pixels, width, height, aspect };
-    } finally {
-        canvas.width = 0;
-    }
+    return job.format === 'svg' ? scene.svg : paintProof(canvas, scene, scene.svg, job.obsolete);
 }

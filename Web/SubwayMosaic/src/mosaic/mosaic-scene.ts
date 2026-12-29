@@ -114,11 +114,10 @@ const ceramic = `
     #include <opaque_fragment>
 `;
 
-export function photographTiles(columns: Photograph[]) {
+export function photographTiles(canvas: HTMLCanvasElement, columns: Photograph[]) {
     const { height, aspect } = columns[0];
     const width = columns.reduce((total, column) => total + column.width, 0);
     const first = columns[0].tileMap;
-    const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
     const target = canvas.getContext('2d')!;
@@ -136,9 +135,7 @@ export function photographTiles(columns: Photograph[]) {
         }
         left += column.width;
     }
-    const pixels = target.getImageData(0, 0, width, height).data;
-    canvas.width = 0;
-    return { pixels, width, height, aspect, tileMap };
+    return { aspect, tileMap };
 }
 
 function photographPart(target: CanvasRenderingContext2D, image: Photograph['parts'][number], left: number) {

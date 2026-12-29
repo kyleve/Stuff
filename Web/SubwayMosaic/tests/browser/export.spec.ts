@@ -66,20 +66,41 @@ test('changing the wall margin reframes the mosaic equally in the proof, PNG and
     expect(height * 1024 / width).toBeCloseTo(loose, 0);
 });
 
-test('a 1024px PNG reuses the current proof and a larger PNG gets its own render', async ({ page }) => {
-    const sheet = await openExport(page);
+async function expectTransparentArrow(page: Page, bytes: Buffer) {
+    const alpha = await page.evaluate(async (data) => {
+        const image = new Image();
+        image.src = 'data:image/png;base64,' + data;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const ctx = canvas.getContext('2d')!;
+        ctx.drawImage(image, 0, 0);
+        // Sample empty space beside the exit strip and the strip itself.
+        const scale = canvas.width / 1024;
+        return [20, 512].map(x => ctx.getImageData(x * scale, canvas.height - 30 * scale, 1, 1).data[3]);
+    }, bytes.toString('base64'));
+    expect(alpha).toEqual([0, 255]);
+}
+
+test('the reused proof and a fresh larger PNG both preserve space beside the arrow', async ({ page }) => {
+    const design = { ...initial, directions: [{ text: 'EXIT', arrow: 'left' as const }] };
+    const hash = new URL(editableLink(design, 'https://example.org/')).hash;
+    const sheet = await openExport(page, { hash });
     await sheet.getByLabel('1,024').check();
     await sheet.getByLabel('Include surrounding wall').uncheck();
     await expect(sheet.locator('#download')).toBeEnabled({ timeout: webGLTimeout() });
     const paints = await recordPaints(page);
     const png = await downloadFile(page);
     expect(png.readUInt32BE(16)).toBe(1024);
+    await expectTransparentArrow(page, png);
     expect(await paints.jsonValue()).toEqual([]);
 
     await page.locator('#export-button').click();
     await sheet.getByLabel('2,048').check();
     const larger = await downloadFile(page);
     expect(larger.readUInt32BE(16)).toBe(2048);
+    await expectTransparentArrow(page, larger);
     expect(await paints.jsonValue()).toEqual([{ width: 1024, draft: false }, { width: 2048, draft: false }]);
 });
 
@@ -236,27 +257,6 @@ test('a half-pixel wallpaper edge rounds consistently across margins', async ({ 
     await expect(sheet.locator('#file-detail')).toHaveText('1,028 × 643 px', { timeout: webGLTimeout() });
     const png = await downloadFile(page);
     expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1028, 643]);
-});
-
-test('an exported sign retains transparent space beside a separate arrow', async ({ page }) => {
-    const design = { ...initial, directions: [{ text: 'EXIT', arrow: 'left' as const }] };
-    const hash = new URL(editableLink(design, 'https://example.org/')).hash;
-    const sheet = await openExport(page, { hash });
-    await sheet.getByLabel('1,024').check();
-    await sheet.getByLabel('Include surrounding wall').uncheck();
-    const bytes = await downloadFile(page);
-    const alpha = await page.evaluate(async (data) => {
-        const image = new Image();
-        image.src = 'data:image/png;base64,' + data;
-        await image.decode();
-        const canvas = document.createElement('canvas');
-        canvas.width = image.width;
-        canvas.height = image.height;
-        const ctx = canvas.getContext('2d')!;
-        ctx.drawImage(image, 0, 0);
-        return [20, 512].map(x => ctx.getImageData(x, canvas.height - 30, 1, 1).data[3]);
-    }, bytes.toString('base64'));
-    expect(alpha).toEqual([0, 255]);
 });
 
 test('a slow native share needs a new tap and discards a prepared file when the size changes', async ({ page }) => {

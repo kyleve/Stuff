@@ -1,4 +1,4 @@
-import { byId, draw, drawSample, raster } from '../rendering/painting.ts';
+import { byId, drawSample, raster } from '../rendering/painting.ts';
 import type { Artwork } from '../signs/signs.ts';
 
 // Limit the editor and library independently of export proofs and files.
@@ -48,13 +48,12 @@ export function previews(root: HTMLElement | null) {
                     continue;
                 }
                 const obsolete = () => !canvas.isConnected;
-                const image = await raster({
+                const image = await raster(canvas, {
                     design, width: design.view ? 400 : 620, wall: true,
                     preview: 'wide', vectorProof: draftPreview,
                 }, obsolete);
                 if (obsolete()) continue;
                 if (image) {
-                    draw(canvas, image);
                     canvas.dataset.loaded = '';
                 } else {
                     const empty = document.createElement('small');

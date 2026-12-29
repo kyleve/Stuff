@@ -2,7 +2,7 @@ import { familyFor } from '../signs/agencies.ts';
 import { isFlat, type Artwork } from '../signs/signs.ts';
 import { modelSurface } from '../rendering/context.ts';
 import type { ExportFrame } from '../mosaic/layout.ts';
-import { byId, draw, progressIndicator, raster, request, type StudioRequest } from '../rendering/painting.ts';
+import { byId, progressIndicator, raster, request, type StudioRequest } from '../rendering/painting.ts';
 import { devices, dimensions, validDimensions, validSize, type Size } from '../rendering/size.ts';
 
 const proofEdge = 1024;
@@ -25,15 +25,14 @@ async function createFile(job: StudioRequest, proof: HTMLCanvasElement | undefin
     if (job.format === 'raster' && job.width === proofEdge && proof) {
         return encodePng(proof, name);
     }
-    const image = await request(job, obsolete);
-    if (obsolete()) return;
-    if (typeof image === 'string') {
-        return new File([image], name + '.svg', { type: 'image/svg+xml;charset=utf-8' });
-    }
-    if (!image) throw new Error('Image rendering failed');
     const canvas = document.createElement('canvas');
     try {
-        draw(canvas, image);
+        const image = await request(canvas, job, obsolete);
+        if (obsolete()) return;
+        if (typeof image === 'string') {
+            return new File([image], name + '.svg', { type: 'image/svg+xml;charset=utf-8' });
+        }
+        if (!image) throw new Error('Image rendering failed');
         return await encodePng(canvas, name);
     } finally {
         canvas.width = 0;
@@ -189,12 +188,11 @@ export function setupExport(getDesign: () => Artwork) {
         rendering = true;
         try {
             const vectorProof = !png.checked || proof.hasAttribute('data-draft');
-            const image = await raster({
+            const image = await raster(proof, {
                 design, width: proofEdge, wall: surround.checked, frame: crop, vectorProof,
             }, obsolete);
             if (obsolete()) return;
             if (!image) throw new Error('Preview unavailable');
-            draw(proof, image);
             proof.hidden = false;
             aspect = image.aspect;
             // A draft has the right dimensions but lacks the surface effects for a PNG.

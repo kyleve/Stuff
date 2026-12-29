@@ -15,7 +15,7 @@ import { setupExport } from './export.ts';
 import { isLighting } from '../rendering/lighting.ts';
 import { balanceLines } from '../mosaic/lines.ts';
 import { editableLink, readMosaicLink } from '../mosaic/links.ts';
-import { byId, drawSample, progressIndicator, raster, retrySamples } from '../rendering/painting.ts';
+import { byId, drawSample, progressIndicator, retrySamples } from '../rendering/painting.ts';
 import { setupSignControls } from './sign-controls.ts';
 import { readSign, signLink, validateSign } from '../signs/sign-links.ts';
 import { families, isFlat, placements, type Artwork, type TransitSign } from '../signs/signs.ts';
@@ -233,15 +233,15 @@ async function refresh() {
     const obsolete = () => current !== active || !!pending;
     try {
         const width = Math.min(previewLimit, Math.max(1600, Math.ceil(wall.clientWidth * 2.3)));
-        const frame = raster({
+        const frame = display.show({
             design: current, width, frame: fullscreenFrame(width),
             wall: true, vectorProof: draftPreview,
             preview: compact.matches ? 'compact' : 'wide', pickTiles: true,
         }, obsolete);
         if (!('kind' in current)) startSamples();
-        const image = await frame;
+        const rendered = await frame;
         if (obsolete()) return;
-        if (!image) {
+        if (!rendered) {
             const unavailable = current.view && !draftPreview && !modelSurface();
             display.clear();
             sign.hidden = true;
@@ -254,7 +254,6 @@ async function refresh() {
                 : 'Could not render this design. Edit it to try again.';
             return;
         }
-        display.show(image);
         shadePanel(sign);
         retrySamples();
         wall.classList.toggle('flat', isFlat(current));

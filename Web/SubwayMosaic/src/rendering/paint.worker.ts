@@ -25,15 +25,14 @@ interface TileMap {
     paintRanges: Mosaic['paintRanges'];
 }
 
-interface Framing {
+export interface Framing {
     aspect: Size;
     tileMap?: TileMap;
 }
 
-export type Painting = Omit<ReturnType<typeof renderProof>, 'ids'> & Framing;
+type Painting = Omit<ReturnType<typeof renderProof>, 'ids'> & Framing;
 export type Photograph = Omit<ReturnType<typeof renderForCamera>, 'ids'> & Framing;
-export type PaintResult = Painting | string | null;
-export type WorkerResult = PaintResult | Photograph;
+export type WorkerResult = Painting | Photograph | string | null;
 
 self.onmessage = ({ data }: MessageEvent<WorkerRequest>) => {
     try {

@@ -1,7 +1,7 @@
 import { paintSign } from '../signs/sign-render.ts';
 import { modelSurface } from './context.ts';
 import { isFlat, type Artwork } from '../signs/signs.ts';
-import type { Painting, PaintRequest, Photograph, WorkerRequest, WorkerResult } from './paint.worker.ts';
+import type { Framing, PaintRequest, Photograph, WorkerRequest, WorkerResult } from './paint.worker.ts';
 
 export function byId<T extends HTMLElement = HTMLElement>(id: string) {
     const node = document.getElementById(id);
@@ -80,7 +80,9 @@ function previewColumns(job: StudioRequest) {
     return cores >= 6 ? 3 : cores >= 4 ? 2 : 1;
 }
 
-export async function request(job: StudioRequest, obsolete?: () => boolean) {
+// The caller owns the destination and decides when to release it. Keep the
+// photographed tiles on this canvas through resizing, zoom and PNG encoding.
+export async function request(canvas: HTMLCanvasElement, job: StudioRequest, obsolete?: () => boolean): Promise<Framing | string | null> {
     // Flat artwork, SVG proofs and picker samples never need a GPU.
     const { vectorProof, ...settings } = job;
     const needsModel = job.format === 'raster' && !vectorProof && !isFlat(job.design);
@@ -91,9 +93,9 @@ export async function request(job: StudioRequest, obsolete?: () => boolean) {
             if (job.design.kind === 'street') {
                 const { paintStreet } = await import('../streets/render.ts');
                 if (obsolete?.()) return null;
-                return await paintStreet({ ...job, design: job.design }, obsolete);
+                return await paintStreet(canvas, { ...job, design: job.design }, obsolete);
             }
-            return await paintSign({ ...job, design: job.design, obsolete });
+            return await paintSign(canvas, { ...job, design: job.design, obsolete });
         } catch (error) {
             console.error(error);
             return null;
@@ -102,7 +104,12 @@ export async function request(job: StudioRequest, obsolete?: () => boolean) {
     const fields = { ...settings, design: job.design };
     if (!surface) {
         const image = await submit({ ...fields, format: job.format === 'svg' ? 'svg' : 'proof' });
-        return obsolete?.() || isPhotograph(image) ? null : image;
+        if (obsolete?.() || isPhotograph(image)) return null;
+        if (!image || typeof image === 'string') return image;
+        canvas.width = image.width;
+        canvas.height = image.height;
+        canvas.getContext('2d')!.putImageData(new ImageData(image.pixels, image.width, image.height), 0, 0);
+        return { aspect: image.aspect, tileMap: image.tileMap };
     }
     const count = previewColumns(job);
     const painting = Promise.all(Array.from({ length: count }, (_, index) => submit({
@@ -121,34 +128,26 @@ export async function request(job: StudioRequest, obsolete?: () => boolean) {
     const scene = await camera;
     if (!scene || obsolete?.()) return null;
     try {
-        return scene.photographTiles(result);
+        return scene.photographTiles(canvas, result);
     } catch (error) {
         console.error(error);
         return null;
     }
 }
 
-export async function raster(job: Omit<StudioRequest, 'format'>, obsolete?: () => boolean) {
-    const image = await request({ ...job, format: 'raster' }, obsolete);
+export type RasterRequest = Omit<StudioRequest, 'format'>;
+export async function raster(canvas: HTMLCanvasElement, job: RasterRequest, obsolete?: () => boolean) {
+    const image = await request(canvas, { ...job, format: 'raster' }, obsolete);
     return image && typeof image !== 'string' ? image : null;
-}
-
-export function draw(canvas: HTMLCanvasElement, image: Painting) {
-    canvas.width = image.width;
-    canvas.height = image.height;
-    canvas.getContext('2d')!.putImageData(new ImageData(image.pixels, image.width, image.height), 0, 0);
 }
 
 // The style and vehicle buttons normally paint only once. A worker failure
 // can lose the whole batch. Retry just the missing samples after the editor
 // next renders successfully, so persistent failures cannot start a retry loop.
-type Sample = Omit<StudioRequest, 'format'>;
-const missingSamples = new Map<HTMLCanvasElement, Sample>();
+const missingSamples = new Map<HTMLCanvasElement, RasterRequest>();
 
-export async function drawSample(canvas: HTMLCanvasElement, job: Sample) {
-    const image = await raster({ ...job, vectorProof: true });
-    if (image) draw(canvas, image);
-    else missingSamples.set(canvas, job);
+export async function drawSample(canvas: HTMLCanvasElement, job: RasterRequest) {
+    if (!await raster(canvas, { ...job, vectorProof: true })) missingSamples.set(canvas, job);
 }
 
 export function retrySamples() {
