@@ -285,6 +285,8 @@ renderings('81 St Museum of Natural History', {
 });
 
 renderings('Early IRT glass', {
+    wallGreen: 'mosaic/Wall St',
+    wallStockade: { id: 'mosaic/Wall St · Stockade', fullPlatform: true },
     circleGlass: 'mosaic/Columbus Circle',
     circleBeam: { id: 'mosaic/Columbus Circle', fullPlatform: true },
 });

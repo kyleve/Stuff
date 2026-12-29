@@ -1,10 +1,11 @@
-import { rectangle, type PlaceTile, type Point } from '../../rendering/geometry.ts';
+import { glassTile, random, rectangle, type PlaceTile, type Point } from '../../rendering/geometry.ts';
+import { rosette as glassFlower } from '../irt/foliage.ts';
 import { rosette, scroll } from '../bleecker.ts';
 import { styles } from '../design.ts';
 import type { View } from '../layout.ts';
 import { placeLine, typeset } from '../lines.ts';
 import { placeMotif } from '../motifs.ts';
-import type { WallContext, WallSubject, WallTile } from './geometry.ts';
+import { disc, paintedWall, type WallContext, type WallSubject, type WallTile } from './geometry.ts';
 
 type IrtWall = 'astor' | 'bleecker' | 'stockade' | 'city';
 
@@ -42,26 +43,34 @@ export function irtWall(id: IrtWall, context: WallContext) {
     const pier = stockade ? 54 : 45;
     const period = area.width - pier;
     const base = area.y + area.height - 2 * course;
-    if (stockade) masonry(context, base, 54, 64, '#d2ac91');
-    else masonry(context, base, 3.6, 15, '#b47f4e');
-    const end = crop.x + crop.width;
     const start = area.x + pier / 2;
+    if (stockade) {
+        if (crop.y < area.y) {
+            tile(rectangle(crop.x - 1, crop.y - 1, crop.width + 2, area.y - crop.y + 1), '#74685b', .6, paintedWall);
+        }
+        for (let i = Math.floor((crop.x - start) / 54); start + i * 54 < crop.x + crop.width; i++) {
+            for (let j = 0; base + j * 54 < crop.y + crop.height; j++) {
+                marble(context, start + i * 54, base + j * 54, 54, 54);
+            }
+        }
+    } else masonry(context, base, 3.6, 15, '#b47f4e');
+    const end = crop.x + crop.width;
     const bay: WallContext = {
         ...context,
-        tile(shape, color, level) {
+        tile(shape, color, level, finish) {
             if (shape.every(([x]) => x < crop.x) || shape.every(([x]) => x > end)) return;
-            tile(shape, color, level);
+            tile(shape, color, level, finish);
         },
     };
     for (let i = Math.floor((crop.x - start) / period); start + i * period < end; i++) {
         const left = start + i * period;
         if (id === 'astor') astor(bay, left, period, base);
         if (id === 'bleecker') bleecker(bay, left, period, base);
-        if (id === 'stockade') wallStreet(bay, left, period, base);
+        if (id === 'stockade') stockadeBay(bay, left, period, base);
     }
     // A relief straddles two bays, so place it after the adjoining friezes.
     const palette = stockade
-        ? { ...styles.irt.palettes[0], leaf: '#687354', sky: '#91abc6', ochre: '#c89361' }
+        ? { ...styles.irt.palettes[0], leaf: '#68735e', sky: '#8ca1b7', ochre: '#d79655', umber: '#936a50', ivory: '#c6b174' }
         : { ...styles.irt.palettes[0], leaf: '#56704d', ocean: '#2b3f56', ivory: '#e6cd92' };
     for (let i = Math.floor((crop.x - area.x) / period); area.x + i * period < end; i++) {
         const x = start + i * period;
@@ -69,6 +78,7 @@ export function irtWall(id: IrtWall, context: WallContext) {
             cartouche(context, x, area.y, true);
             continue;
         }
+        if (x + pier / 2 < crop.x || x - pier / 2 > end) continue;
         const y = area.y + (stockade ? 2 * course : 0);
         const height = stockade ? 36 : 45;
         // The reliefs use 30 units of their 32-unit drawing surface.
@@ -77,7 +87,7 @@ export function irtWall(id: IrtWall, context: WallContext) {
         const top = y + height;
         if (stockade) {
             tile(rectangle(x - 20, top, 40, base - top), '#929b7e', 1);
-            tile(rectangle(x - 16, top, 32, base - top), '#d5ae96', 1);
+            marble(context, x - 16, top, 32, base - top);
             cartouche(context, x, top, false);
         } else {
             cuts(base - top, 3.6, (v, h) => bricks(tile, x, top + v, h, 22.5, 15, '#b7894d'));
@@ -187,7 +197,9 @@ function cartouche({ tile, text }: WallContext, cx: number, top: number, cobalt:
     }
     const letter = typeset(text.match(/[A-Z0-9]/i)?.[0].toUpperCase() ?? (cobalt ? 'B' : 'W'), 'dual', true);
     placeLine(letter, cx, cy, cobalt ? .78 : .4, (shape, material) => {
-        if (material === 'letter') tile(shape, '#ffedcb', 2);
+        if (material !== 'letter') return;
+        const spread = cobalt ? shape : shape.map(([x, y]): Point => [cx + (x - cx) * 1.77, cy + (y - cy) * .88]);
+        tile(spread, '#ffedcb', 2);
     });
 }
 
@@ -206,9 +218,61 @@ function bleecker({ area, tile, white }: WallContext, left: number, span: number
     cuts(span, 45, (u, w) => tile(rectangle(left + u, base - course, w, course), '#b9a380', 1));
 }
 
+// https://commons.wikimedia.org/wiki/File:Wall_Street_IRT_004.JPG
+// The pink marble continues down from the initials into the base.
+// Veins change direction within each slab and stop at the joint.
+function marble({ tile, stencil }: WallContext, x: number, y: number, width: number, height: number) {
+    tile(rectangle(x, y, width, height), '#d8ac88', 1, 'satin');
+    const roll = random(783 + Math.floor(x * 137));
+    for (let i = 0; i < 36; i++) {
+        const u = roll() * width, v = roll() ** 2 * (height - 9);
+        const depth = (height - v) * (.24 + .76 * roll());
+        const slope = roll() * 8 - 4;
+        const path: Point[] = [];
+        for (let j = 0; j <= 9; j++) {
+            const drift = j * slope / 9 + Math.sin(j * .7) * 1.27 + roll() * 1.22;
+            path.push([x + Math.abs(u + drift), y + v + depth * j / 9]);
+        }
+        if (path.some(([a]) => a + 3.05 > x + width)) continue;
+        for (const w of [3.05, 1.1]) {
+            const edge = path.slice(1, -1).map(([a, b], j): Point => [a + w * Math.sin(.35 * (j + 1)), b]);
+            stencil([...path, ...edge.reverse()], w > 2 ? '#dedddd' : '#d4d1db');
+        }
+    }
+}
+
+// https://commons.wikimedia.org/wiki/File:Wall_Street_IRT_011.JPG
+function pendant(tile: WallTile, x: number, y: number) {
+    const relief = glaze(tile, '#484a32', '#867e53');
+    tile(rectangle(x - 5.6, y, 11.2, 22.5), '#a6a697', 1);
+    tile(rectangle(x - 4.65, y + 2, 9.3, 18.7), '#454738');
+    for (const side of [-1, 1]) {
+        scroll(relief, x + side * 3.46, y + 4.07, 1.34, PI / 2, side);
+        tile([[2.94, 4], [4, 4.62], [2.12, 7.7], [3.7, 9.72], [2.66, 13], [2.12, 9.18], [.9, 8.25]]
+            .map(([a, b]) => [x + side * a, y + b]), '#696345', 1.83);
+    }
+    for (const dx of [-1.46, -.34, .81]) {
+        tile(rectangle(x + dx, y + 3, .75, 9.73), '#958761', 2);
+    }
+    for (const [r, color] of [[2.46, '#6a6549'], [1.84, '#afa380'], [1.37, '#5b543a']] as const) {
+        tile(disc(x, y + 2.69, r), color, 2);
+    }
+    for (const dx of [-1.52, 1.52]) rosette(relief, x + dx, y + 13.52, 2.68, 5);
+    rosette(relief, x, y + 17.12, 3.15, 8);
+}
+
 // https://commons.wikimedia.org/wiki/File:Wall_Street_IRT_003.JPG
-function wallStreet({ area, sign, tile, white }: WallContext, left: number, span: number, base: number) {
-    const sage = '#929b7e';
+function stockadeBay({ area, sign, tile, overhang, crop }: WallContext, left: number, span: number, base: number) {
+    const sage = '#999979';
+    const glass = { surface: 'smalti', glass: glassTile(1, .056) } as const;
+    function panel(x: number, y: number, w: number, h: number, color: string) {
+        if (y > crop.y + crop.height || y + h < crop.y) return;
+        cuts(w, 1, (u, dx) => {
+            if (x + u + dx >= crop.x && x + u <= crop.x + crop.width) {
+                cuts(h, 1, (v, dy) => tile(rectangle(x + u, y + v, dx, dy), color, 0, glass));
+            }
+        });
+    }
     const x = left + 27, width = span - 54;
     frieze(tile, left, area.y, span, 2 * course, 'stockade');
     const y = area.y + 2 * course;
@@ -217,24 +281,22 @@ function wallStreet({ area, sign, tile, white }: WallContext, left: number, span
         tile(rectangle(x + u, y + 1.8, w, 5 * course - 3.6), '#b4c0bd');
     });
     for (const cx of [x + 6, x + width / 2, x + width - 6]) {
-        tile(rectangle(cx - 5, y + 1, 10, 20), '#7c805e', 1);
-        const bronze = glaze(tile, '#5e6343', '#ad9a68');
-        for (const v of [6, 11, 15]) rosette(bronze, cx, y + v, 5.4 - v * .12, 6);
+        pendant(tile, cx, y);
     }
-    const top = sign.y + 4 * course;
     const sill = base - 1.5 * course;
-    cuts(sill - top, course, (v, h) => bricks(tile, left + span / 2, top + v, h, span / 2 - 20, 3 * course, white));
-    mosaic(tile, x - 7, sign.y, width + 14, 4 * course, sage);
-    mosaic(tile, x - 7, sill, width + 14, 1.5 * course, sage);
-    for (const start of [x, x + width - 36]) {
-        const nearLeft = start === x;
-        const inset = nearLeft ? start + 2 : start + 12;
-        tile(rectangle(inset, sign.y + 5, 22, 8), white);
-        mosaic(tile, inset + 1, sign.y + 6, 20, 6, '#435741');
-        const cx = start + (nearLeft ? 30 : 6);
-        tile(rectangle(cx - 4.5, sign.y + 4.5, 9, 9), '#44566a');
-        rosette(glaze(tile, '#cc9954', '#ead394'), cx, sign.y + 9, 4.5, 8);
+    panel(x - 7, sill, width + 14, 1.5 * course, sage);
+    panel(x - 7, sign.y, width + 14, 4 * course, sage);
+    for (const start of [x, x + width - 40.5]) {
+        const first = start === x;
+        const inset = start + (first ? 2 : 14);
+        panel(inset, sign.y + 4.5, 24.5, 9, '#eddfc6');
+        panel(inset + 1, sign.y + 5.5, 22.5, 7, '#435741');
+        const cx = start + (first ? 35.5 : 5);
+        panel(cx - 4.5, sign.y + 4.5, 9, 9, '#495270');
+        glassFlower((shape, material) => tile(shape.map(([u, v]) => [cx + u * 1.125, sign.y + 9 + v * 1.125]),
+            material === 'rim' ? '#d49d55' : '#ede0a0', 0, glass));
     }
+    overhang(rectangle(x, sign.y - .93, width, .93), '#787668', 1.09, { kind: 'soffit', reach: 7.33 });
 }
 
 // https://commons.wikimedia.org/wiki/File:City_Hall_subway_NYC_3109146936_a4c41446bc.jpg

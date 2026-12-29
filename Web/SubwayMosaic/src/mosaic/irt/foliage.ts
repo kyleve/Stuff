@@ -8,7 +8,7 @@ function bead(x: number, y: number, radius: number) {
 
 // The bells hang from an oval and a pair of beads. Fit whole
 // flowers after a second line or a smaller caption changes the height.
-export function bells(h: number, tile: PlaceTile) {
+export function bells(h: number, tile: PlaceTile, tipColor: Material) {
     const count = Math.max(1, Math.round((h - 4) / 5.6));
     const step = (h - 4) / count;
     for (const sign of [-1, 1]) {
@@ -24,38 +24,38 @@ export function bells(h: number, tile: PlaceTile) {
             const half: PlaceTile = (shape, color) => tile(shape.map(([x, v]) => [x * sign, y + v * step / 5.6]), color);
             half([[0, 0], [.57, .27], [.85, .63], [.9, 1.19], [0, 1.19]], 'trim');
             half(rectangle(0, 1.19, .9, 1.23), 'trim');
-            half([[0, 2.42], [.9, 2.42], [1.02, 3.28], [.71, 3.54], [0, 3.54]], 'trim');
-            half([[.71, 3.54], [1.02, 3.28], [1.61, 3.93], [.93, 4.13], [.49, 4.04]], 'trim');
-            half([[0, 3.54], [.71, 3.54], [.47, 4.16], [0, 4.68]], 'trim');
+            half([[0, 2.42], [.9, 2.42], [1.02, 3.28], [.71, 3.54], [0, 3.54]], tipColor);
+            half([[.71, 3.54], [1.02, 3.28], [1.61, 3.93], [.93, 4.13], [.49, 4.04]], tipColor);
+            half([[0, 3.54], [.71, 3.54], [.47, 4.16], [0, 4.68]], tipColor);
         }
     }
 }
 
 // Rest a curled leaf inside the crest of the stem. The small
 // fan opens the other way at each trough.
-function leaf(tile: PlaceTile) {
-    tile([[-2.31, 3.46], [-2.04, 2.78], [-1.29, 2.06], [-.58, 1.77], [-.22, 2.71], [-1.02, 2.9]], 'trim');
+function leaf(tile: PlaceTile, tipColor: Material) {
+    tile([[-2.31, 3.46], [-2.04, 2.78], [-1.29, 2.06], [-.58, 1.77], [-.22, 2.71], [-1.02, 2.9]], tipColor);
     tile([[-.58, 1.77], [.39, 1.36], [1.59, 1.72], [.88, 2.21], [-.22, 2.71]], 'trim');
     tile([[1.59, 1.72], [2.34, 2.16], [1.94, 2.21], [1.51, 2.69], [1.62, 3.03],
         [1.95, 3.21], [1.16, 3.35], [.64, 3.01], [.88, 2.21]], 'trim');
 }
 
-function fan(tile: PlaceTile) {
+function fan(tile: PlaceTile, tipColor: Material) {
     tile([[-2, 1.62], [-1.6, 1.04], [-1.09, .94], [-.77, .36], [.2, .95], [.74, 2.64], [-.16, 2.45]], 'trim');
     tile([[.2, .95], [.38, .54], [1.22, .98], [1.36, 1.53], [1.75, 1.74], [1.88, 2.2],
         [1.28, 2.06], [1.15, 2.45], [.74, 2.64]], 'trim');
-    tile([[-2, 1.62], [-.16, 2.45], [-1.2, 2.45], [-1.65, 2.18], [-1.79, 1.94]], 'trim');
+    tile([[-2, 1.62], [-.16, 2.45], [-1.2, 2.45], [-1.65, 2.18], [-1.79, 1.94]], tipColor);
 }
 
 // The two stems turn back at the central joint of the wide tablet.
-export function vine(width: number, tile: PlaceTile) {
+export function vine(width: number, tile: PlaceTile, tipColor: Material) {
     if (width >= 98) {
-        stem(width / 2, tile);
-        stem(width / 2, (shape, color) => tile(shape.map(([x, y]) => [width - x, y]), color));
-    } else stem(width, tile);
+        stem(width / 2, tile, tipColor);
+        stem(width / 2, (shape, color) => tile(shape.map(([x, y]) => [width - x, y]), color), tipColor);
+    } else stem(width, tile, tipColor);
 }
 
-function stem(width: number, tile: PlaceTile) {
+function stem(width: number, tile: PlaceTile, tipColor: Material) {
     const peaks = Math.max(2, Math.round((width - 5) / 12));
     const step = (width - 4.8) / peaks;
     const at = (x: number): PlaceTile => (shape, color) =>
@@ -67,8 +67,8 @@ function stem(width: number, tile: PlaceTile) {
         tile([stem(i, 0), stem(i + 1, 0), stem(i + 1, 1), stem(i, 1)], 'trim');
     }
     for (let i = 0; i < peaks; i++) {
-        leaf(at(2.4 + step * (i + .5)));
-        if (i) fan(at(2.4 + step * i));
+        leaf(at(2.4 + step * (i + .5)), tipColor);
+        if (i) fan(at(2.4 + step * i), tipColor);
     }
     for (const side of [-1, 1]) {
         const curl: PlaceTile = (shape, color) =>

@@ -30,8 +30,8 @@ Use this index to see which signs you can edit at each station. In [Station Type
 | [Queens](#queens) | 82 | 26 | 1 | 55 |
 | **Citywide** | 472 | 138 | 15 | 319 |
 
-Across 475 active platform groups and 5 closed platforms, the archive contains **421 editable designs**.
-The mosaic editor has 386 examples. The modern sign editors have 20 station signs and 15 wayfinding boards.
+Across 475 active platform groups and 5 closed platforms, the archive contains **422 editable designs**.
+The mosaic editor has 387 examples. The modern sign editors have 20 station signs and 15 wayfinding boards.
 
 ## Manhattan
 
@@ -185,7 +185,7 @@ The mosaic editor has 386 examples. The modern sign editors have 20 station sign
 | **Times Sq-42 St** · 1 2 3<br>`127` · IRT Broadway - 7Av | No design yet |
 | **W 4 St-Wash Sq** · A C E<br>`A32` · IND 8th Av - Fulton St | [West 4 St · Upper level](<https://commons.wikimedia.org/wiki/File:West_4th_Street_Station_View_006.jpg>) · IND tile caption · **Wide**<br>[West 4 St · Upper recess](<https://commons.wikimedia.org/wiki/File:West_4th_Street_Station_View_007.jpg>) · IND tile caption · **Wide** |
 | **W 4 St-Wash Sq** · B D F M<br>`D20` · IND 6th Av - Culver | [West 4 St · Track column](<https://forgotten-ny.com/2021/05/4th-street-sign/>) · Enamel plate<br>[West 4 St · Lower level](<https://commons.wikimedia.org/wiki/File:West_4th_Street_Station_View_012.jpg>) · IND tile caption · **Wide**<br>[West 4 St · Lower step](<https://commons.wikimedia.org/wiki/File:West_4th_Street_Station_View_025.jpg>) · IND tile caption · **Wide**<br>[West 4 St · Lower recess](<https://commons.wikimedia.org/wiki/File:West_4th_St_td_(2018-03-22)_03.jpg>) · IND tile caption · **Wide**<br>[West 4 St · Across the platform](<https://commons.wikimedia.org/wiki/File:West_4_Street_NYC_Subway.jpg>) · IND tile caption · **Wide** |
-| **Wall St** · 4 5<br>`419` · IRT Lexington Av | [Wall St](<https://commons.wikimedia.org/wiki/File:Wall_Street_Mosaic_Tile.jpg>) · Early IRT |
+| **Wall St** · 4 5<br>`419` · IRT Lexington Av | [Wall St](<https://commons.wikimedia.org/wiki/File:Wall_Street_Mosaic_Tile.jpg>) · Gold diamonds · **Wide**<br>[Wall St · Stockade](<https://commons.wikimedia.org/wiki/File:Wall_Street_IRT_003.JPG>) · Gold diamonds · **Wide** |
 | **Wall St** · 2 3<br>`230` · IRT Clark St | No design yet |
 | **Whitehall St-South Ferry** · R W<br>`R27` · BMT Broadway | No design yet |
 | **World Trade Center** · E<br>`E01` · IND 8th Av - Fulton St | [World Trade Center · H and M in 1971](<https://www.nycsubway.org/perl/show?5673>) · IND tile caption · **Wide**<br>[World Trade Center · H and M in 1997](<https://www.nycsubway.org/perl/show?759>) · IND tile caption · **Wide**<br>[World Trade Center · Retiling in 1998](<https://www.nycsubway.org/perl/show?761>) · IND tile caption · **Wide**<br>[World Trade Center · St Pauls Church in 1998](<https://www.nycsubway.org/perl/show?760>) · Platform arrow · **Wide**<br>[World Trade Center · St Pauls Church in 1999](<https://www.nycsubway.org/perl/show?813>) · Platform arrow · **Wide** |

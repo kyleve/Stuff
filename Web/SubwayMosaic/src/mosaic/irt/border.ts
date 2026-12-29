@@ -30,10 +30,10 @@ function mitre(x: number, y: number, tile: PlaceTile) {
 
 // Four cuts meet at the center of the lozenge. The outer ring turns
 // at each tip and the ochre background shows through on both sides.
-function lozenge(tile: PlaceTile) {
+function lozenge(tile: (points: Point[]) => void) {
     for (const sx of [-1, 1]) {
         for (const sy of [-1, 1]) {
-            const piece = (shape: Point[]) => tile(shape.map(([x, y]) => [x * sx, y * sy]), 'rim');
+            const piece = (shape: Point[]) => tile(shape.map(([x, y]) => [x * sx, y * sy]));
             piece([[0, 0], [1.09, .42], [0, .94]]);
             piece([[0, 0], [2.28, 0], [1.09, .42]]);
             piece([[1.09, .42], [2.28, 0], [3.68, 0], [2.09, .84]]);
@@ -44,26 +44,38 @@ function lozenge(tile: PlaceTile) {
     }
 }
 
-function lozenges(left: number, y: number, width: number, tile: PlaceTile) {
-    const count = Math.max(1, Math.round((width - 4) / 13.5));
+export interface VinePattern {
+    ground: Material;
+    vine: Material;
+    tip: Material;
+    check: Material;
+    diamond: Material;
+    setting: Material;
+    inlay?: Material;
+    interval: number;
+}
+
+function lozenges(left: number, y: number, width: number, tile: PlaceTile, pattern: VinePattern) {
+    const count = Math.max(1, Math.round((width - 4) / pattern.interval));
     const step = (width - 4) / count;
     for (let i = 0; i <= count; i++) {
         const x = left + i * step;
         for (let j = 0; j < 4; j++) {
             for (let k = 0; k < 4; k++) {
                 const border = !j || j === 3 || !k || k === 3;
-                tile(rectangle(x + j, y + k, 1, 1), border ? 'trim' : 'rim');
+                tile(rectangle(x + j, y + k, 1, 1), border ? 'trim' : pattern.diamond);
             }
         }
         if (i === count) break;
-        squares(x + 4, y, step - 4, 4, 'accent', tile);
-        lozenge((shape, color) => tile(shape.map(([u, v]) => [x + 4 + (u / 9.5 + .5) * (step - 4), y + 2 + v]), color));
+        squares(x + 4, y, step - 4, 4, pattern.setting, tile);
+        if (pattern.inlay) squares(x + 5.5, y + 1, step - 7, 2, pattern.inlay, tile);
+        lozenge(shape => tile(shape.map(([u, v]) => [x + 4 + (u / 9.5 + .5) * (step - 4), y + 2 + v]), pattern.diamond));
     }
 }
 
 // Work out from the rectangle containing the letters. The vine,
 // checker and diamonds have different pitches and end independently.
-export function vineBorder(width: number, height: number, tile: PlaceTile) {
+export function vineBorder(width: number, height: number, tile: PlaceTile, pattern: VinePattern) {
     const at = (x: number, y: number): PlaceTile => (shape, color) =>
         tile(shape.map(([u, v]) => [x + u, y + v]), color);
     const down = (x: number, y: number): PlaceTile => (shape, color) =>
@@ -72,22 +84,24 @@ export function vineBorder(width: number, height: number, tile: PlaceTile) {
         rail(width, at(0, y));
         for (const x of [-1.5, width]) mitre(x, y, tile);
     }
-    squares(-1.5, -5.5, width + 3, 4, 'outer', tile);
-    vine(width + 3, at(-1.5, -5.5));
+    const ornament = (x: number, y: number): PlaceTile => (shape, color) =>
+        tile(shape.map(([u, v]) => [x + u, y + v]), color === 'trim' ? pattern.vine : color);
+    squares(-1.5, -5.5, width + 3, 4, pattern.ground, tile);
+    vine(width + 3, ornament(-1.5, -5.5), pattern.tip);
     const checks = Math.round(width + 3);
     for (let i = 0; i < checks; i++) {
         const pitch = (width + 3) / checks;
         for (let j = 0; j < 2; j++) {
-            tile(rectangle(-1.5 + i * pitch, height + 1.5 + j, pitch, 1), (i + j) % 2 ? 'trim' : 'rim');
+            tile(rectangle(-1.5 + i * pitch, height + 1.5 + j, pitch, 1), (i + j) % 2 ? 'trim' : pattern.check);
         }
     }
     for (const x of [-1.5, width]) rail(height, down(x, 0));
     for (const x of [-5.5, width + 1.5]) {
-        squares(x, -5.5, 4, height + 9, 'outer', tile);
-        bells(height + 9, at(x + 2, -5.5));
+        squares(x, -5.5, 4, height + 9, pattern.ground, tile);
+        bells(height + 9, ornament(x + 2, -5.5), pattern.tip);
     }
     squares(-5.5, height + 3.5, width + 11, 1, 'rim', tile);
-    lozenges(-5.5, height + 4.5, width + 11, tile);
+    lozenges(-5.5, height + 4.5, width + 11, tile, pattern);
     for (const y of [-7, height + 8.5]) {
         rail(width + 11, at(-5.5, y));
         for (const x of [-7, width + 5.5]) mitre(x, y, tile);

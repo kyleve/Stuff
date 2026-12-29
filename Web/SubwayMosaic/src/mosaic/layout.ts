@@ -313,7 +313,7 @@ function nameTablet(design: Design, place: PlaceTile) {
 
 function placeTablet(design: Design, place: PlaceTile): TabletLayout {
     if (!design.tablet) return nameTablet(design, place);
-    if (isVineTablet(design.tablet)) return vineTablet(design, place);
+    if (isVineTablet(design.tablet)) return vineTablet(design.tablet, design, place);
     if (isHistoricTablet(design.tablet)) return historicTablet(design.tablet, design, place);
     if (design.tablet === 'sheridan') return sheridanTablet(design, place);
     if (isCanal(design.tablet)) return canalTablet(design.tablet, design, place);

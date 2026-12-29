@@ -2,6 +2,7 @@ import { indFrame, isIndTablet, type IndTablet, type Spacing } from './ind/frame
 import { pairedLetters } from './eighth-letters.ts';
 import { sheridanLine } from './dual/sheridan-letters.ts';
 import { canalLine } from './dual/canal-letters.ts';
+import { lexingtonGlyph } from './irt/lexington-letters.ts';
 import { circleGlyph } from './irt/circle-letters.ts';
 import { classicGlyph } from './classic.ts';
 import { squareName } from './caption.ts';
@@ -114,6 +115,16 @@ function stationGap(keys: string[], i: number, spacing: Spacing) {
     return 1;
 }
 
+function vineGap(previous: string, key: string, style: VineTablet) {
+    if (key === ' ' || previous === ' ') return 0;
+    if (style === 'wallVine') {
+        if (previous === 'W' && key === 'A') return -.71;
+        if (previous === 'S' && key === 'T') return 3.18;
+        return 2.1;
+    }
+    return 1.62;
+}
+
 export function typeset(text: string, style: Style | IndTablet | VineTablet, cast = false, ordinals: boolean | 'enamel' = false) {
     const vine = isVineTablet(style);
     const ind = !vine && style !== 'irt' && style !== 'dual';
@@ -129,6 +140,7 @@ export function typeset(text: string, style: Style | IndTablet | VineTablet, cas
         const seed = 7319 + 1337 * i + key.charCodeAt(0);
         let glyph = ind ? indGlyph(key, seed, cut)
             : key.length === 2 ? suffix(key, seed, cast, ordinals === 'enamel')
+            : style === 'wallVine' ? lexingtonGlyph(key, seed)
             : vine ? circleGlyph(key, seed) : classicGlyph(key, early, seed, cast);
         // The West End plate sets the period beside the raised suffix.
         if (ordinals === 'enamel' && key === '.' && keys[i - 1]?.length === 2) {
@@ -136,7 +148,7 @@ export function typeset(text: string, style: Style | IndTablet | VineTablet, cas
             glyph = { width: glyph.width, face: lift(glyph.face), outline: lift(glyph.outline) };
         }
         if (i > 0) {
-            if (vine) width += key === ' ' || keys[i - 1] === ' ' ? 0 : 1.62;
+            if (vine) width += vineGap(keys[i - 1], key, style);
             else if (frame) width += stationGap(keys, i, spacing) * indPitch;
             else width += !ind && '.,'.includes(key) ? .85 : gap;
         }

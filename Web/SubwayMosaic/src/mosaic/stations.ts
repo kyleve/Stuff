@@ -52,6 +52,14 @@ const canal: Design = {
     },
 };
 
+const wallStreet: Design = {
+    background: 'wallGreen', tablet: 'wallVine', text: 'WALL ST',
+    style: 'irt', palette: 0, wear: .26, grout: '#655b4d',
+    colors: {
+        field: '#140f25', letter: '#fff1d6', outer: '#9ea27b', rim: '#8e9a7d', trim: '#32433c', accent: '#e5ae55',
+    },
+};
+
 export const stations: Station[] = [
     {
         name: '81 St – Museum of Natural History',
@@ -128,15 +136,12 @@ export const stations: Station[] = [
         'The name interrupts the blue and green band. The characters 華埠 for Chinatown flank the lettering.', laterTilework),
     study('Q01', 'Canal St · Manhattan Bridge', subwayPhoto(1662), { ...canal, background: 'canalBridge', tablet: 'canalBraid' },
         'On the N and Q platforms, a pair of gold diamonds hangs above the name. Braided glass frames the two characters.', laterTilework),
-    {
-        name: 'Wall St',
-        source: commons + 'Wall_Street_Mosaic_Tile.jpg',
-        design: {
-            background: 'stockade',
-            style: 'irt', palette: 0, wear: 0.25, text: 'WALL ST',
-            colors: { field: '#19152f', outer: '#9ea685', rim: '#8a9677', trim: '#354843', accent: '#d8ad63' },
-        },
-    },
+    study('419', 'Wall St', ['1c', 'Wall_Street_Mosaic_Tile.jpg'], wallStreet,
+        'Eight gold diamonds line the bottom of the tablet. Look for pale bellflowers along the two edges.'),
+    study('419', 'Wall St · Stockade', ['2a', 'Wall_Street_IRT_003.JPG'], {
+        ...wallStreet, background: 'stockade',
+        colors: { ...wallStreet.colors, outer: '#999979', rim: '#a4a794', trim: '#374863', accent: '#c59957' },
+    }, 'The blue border meets a pair of gold flowers. Full platform view shows the stockade reliefs and the W panels below them.'),
     {
         name: 'Christopher St – Sheridan Sq',
         note: 'The tail of the Q loops back into the letter. Turn on Full platform view to see the wooden bench against the pink tiles.',

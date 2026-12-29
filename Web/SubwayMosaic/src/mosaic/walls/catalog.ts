@@ -30,7 +30,36 @@ export const backgrounds = {
     broadway: { title: '72 St · Broadway', photo: commons + '72nd_Street_IRT_Broadway_001.JPG' },
     astor: { title: 'Astor Place', photo: commons + 'Astor_Place_IRT_009.JPG' },
     bleecker: { title: 'Bleecker St', glaze: '#ece9dd', photo: commons + 'IRT_Lexington_Bleecker_Street.jpg' },
-    stockade: { title: 'Wall St', photo: commons + 'Wall_Street_IRT_003.JPG' },
+    wallGreen: {
+        title: 'Wall St · Green band', photo: commons + 'Wall_Street_Mosaic_Tile_002.jpg',
+        glaze: '#fcf5e9', surface: 'satin', base: { kind: 'platform', frame: 'caption' },
+        reflection: {
+            target: 'platform', tint: [.97, 1, 1.05], nearTubeSeparation: .14,
+            main: { course: 7.15, power: 3.23, slope: -.012, span: { center: -.64, separation: 17.76, radius: 3.32 } },
+            second: { course: 6.67, power: 1.69, slope: -.008, span: { center: .15, separation: 9.81, radius: 1.43 } },
+        },
+        illumination: {
+            ambient: .285,
+            key: { x: 6.47, y: 2.7, spreadX: 5.87, spreadY: 5.5, color: [.87, .93, 1.08] },
+            fill: { x: -7.85, y: 2.5, spreadX: 5.51, spreadY: 5.47, color: [.81, .79, .83] },
+            bounce: { x: -.12, y: -4.6, spreadX: 6.49, spreadY: 2.58, color: [.31, .21, .12] },
+        },
+    },
+    stockade: {
+        title: 'Wall St · Stockade', photo: commons + 'Wall_Street_IRT_003.JPG',
+        glaze: '#faf5ee', surface: 'satin', base: { kind: 'platform', frame: 'caption' },
+        reflection: {
+            target: 'platform', tint: [1, .99, 1.06], nearTubeSeparation: .22,
+            main: { course: 6.72, power: 2.36, slope: .015, span: { center: -.27, separation: 10.76, radius: 3.2 } },
+            second: { course: 6.37, power: 3.28, slope: .011, span: { center: -.12, separation: 20.74, radius: 3.67 } },
+        },
+        illumination: {
+            ambient: .237,
+            key: { x: -2.35, y: -5.83, spreadX: 3.81, spreadY: 5.76, color: [1.04, .89, .78] },
+            fill: { x: 6.24, y: 2.76, spreadX: 6.63, spreadY: 4.83, color: [.6, .64, .8] },
+            bounce: { x: -8.44, y: 1.27, spreadX: 5.25, spreadY: 6.45, color: [.62, .64, .73] },
+        },
+    },
     city: { title: 'Old City Hall', glaze: '#b47b56', photo: commons + 'City_Hall_subway_NYC_3109146936_a4c41446bc.jpg' },
     prince: {
         title: 'Prince St', photo: commons + 'NYC_Subway_-_Prince_Street_Station_-_Sign.jpg',

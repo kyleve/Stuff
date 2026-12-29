@@ -22,6 +22,7 @@ function description(design: Artwork) {
     if (!('kind' in design)) {
         if (design.tablet === 'pillar') return 'Stacked enamel plate';
         if (design.tablet === 'columbusVine') return '59 St rosettes';
+        if (design.tablet === 'wallVine') return 'Gold diamonds';
         if (design.tablet === 'sheridan') return 'Two-tone glass';
         if (design.tablet === 'canal') return 'Stepped panels';
         if (design.tablet === 'canalBraid') return 'Braided panels';

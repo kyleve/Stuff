@@ -30,6 +30,7 @@ export const historicTablets = {
 export type HistoricTablet = keyof typeof historicTablets;
 const vineTablets = {
     columbusVine: 'Columbus Circle · Rosettes',
+    wallVine: 'Wall St · Gold diamonds',
 };
 export type VineTablet = keyof typeof vineTablets;
 
