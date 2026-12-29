@@ -29,6 +29,14 @@ const highTubes: PlatformLight = {
     second: { course: -1.64, power: .68, span: { center: 1.2, radius: 10 } },
 };
 
+// A plate mounted on a post can catch broad light from the platform
+// or the sky without a bright line across the glass or metal.
+const indirect: WallLighting = {
+    ambient: .57,
+    key: { x: -5, y: -5.5, spreadX: 7.8, spreadY: 5.3, color: [.64, .69, .76] },
+    fill: { x: 4, y: 5, spreadX: 9, spreadY: 5.1, color: [.4, .33, .26] },
+};
+
 // An isolated PNG has no wall courses or visible fixtures. Measure
 // the soft highlight and reflected fill relative to the tablet itself.
 const cutout: WallLighting = {
@@ -53,8 +61,8 @@ export function wallLighting(mosaic: Mosaic, view: Origin, wall: WallInfo | null
 function stationLights(mosaic: Mosaic, wall: WallInfo | null): Pick<WallInfo, 'illumination' | 'reflection'> {
     if (!wall) return { illumination: cutout };
     // A measured patch of light need not have a visible reflection.
-    // Outdoor and distant scenes provide their own light.
-    if (wall.illumination || wall.tubeHeight === false) return wall;
+    if (wall.illumination) return wall;
+    if (wall.tubeHeight === false) return { illumination: indirect };
     const short = mosaic.height + 2 * mosaic.inset <= 2 * mosaic.wallTile.height;
     return { illumination: platform, reflection: wall.reflection ?? (short ? highTubes : tubes) };
 }

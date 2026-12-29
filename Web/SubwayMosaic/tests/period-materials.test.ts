@@ -404,6 +404,7 @@ void test('the outdoor sky has no fluorescent reflection or tile joints', () => 
     const view = framing(mosaic, true, 'wide');
     const { pixels, relief } = render(mosaic, view, 870, true, 300);
     assert.equal(relief.stripPower, 0);
+    assert.ok(relief.illumination);
     assert.ok(tileRelief(compose(initial), pixelGrid(view, 870, 300)).stripPower > 0);
     const pink = compose({ ...woodside, colors: { ...woodside.colors, wall: '#ff7799' } });
     const tinted = render(pink, view, 870, true, 300);

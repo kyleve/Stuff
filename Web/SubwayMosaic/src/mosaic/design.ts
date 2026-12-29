@@ -139,7 +139,8 @@ export const finishKeys = ['gloss', 'light', 'overhead'] as const;
 
 // Until the user chooses a look, keep each example's original treatment.
 // Some walls model a reflection without a pool of light, or vice versa.
-// Outdoor and distant scenes have their own light instead of a strip.
+// An isolated tablet has no wall to suggest a look. The editor pins
+// the visible choice before export so a transparent PNG keeps it.
 export function mosaicLook(design: Design, wall: WallInfo | null = wallInfo(design)): MosaicLook {
     if (design.look) return design.look;
     if (!wall) return 'illustration';

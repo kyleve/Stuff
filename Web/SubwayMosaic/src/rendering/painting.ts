@@ -85,7 +85,7 @@ export async function request(job: StudioRequest, obsolete?: () => boolean) {
     if (!result || typeof result === 'string' || !('parts' in result)) return result;
     try {
         const { photographTiles } = await import('../mosaic/mosaic-scene.ts');
-        return obsolete?.() ? null : photographTiles(result, job.design);
+        return obsolete?.() ? null : photographTiles(result);
     } catch (error) {
         console.error(error);
         return null;

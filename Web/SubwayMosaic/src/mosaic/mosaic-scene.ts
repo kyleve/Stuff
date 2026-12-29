@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { capture } from '../rendering/capture.ts';
-import type { Design } from './design.ts';
 import type { Photograph } from '../rendering/paint.worker.ts';
 import { reliefReach, type LightPool } from './walls/geometry.ts';
 
@@ -111,21 +110,21 @@ const ceramic = `
     #include <opaque_fragment>
 `;
 
-export function photographTiles(image: Photograph, design: Design) {
+export function photographTiles(image: Photograph) {
     const { width, height, aspect, tileMap } = image;
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
     const target = canvas.getContext('2d')!;
     for (const part of image.parts) {
-        if (!photographPart(target, part, design)) return null;
+        if (!photographPart(target, part)) return null;
     }
     const pixels = target.getImageData(0, 0, width, height).data;
     canvas.width = 0;
     return { pixels, width, height, aspect, tileMap };
 }
 
-function photographPart(target: CanvasRenderingContext2D, image: Photograph['parts'][number], design: Design) {
+function photographPart(target: CanvasRenderingContext2D, image: Photograph['parts'][number]) {
     const { width: columns, height: rows, relief: surface, left, top, step } = image;
     const { width, height } = image.target;
     // An orthographic lens keeps the projected cuts on exactly the pixels
@@ -181,13 +180,12 @@ function photographPart(target: CanvasRenderingContext2D, image: Photograph['par
                 ? new THREE.Vector3(tubes.offset ?? 0, mask.inner, mask.outer) : new THREE.Vector3() };
             shader.uniforms.tubes = { value: tubes
                 ? new THREE.Vector4(tubes.height, tubes.period, tubes.gap, tubes.radius) : new THREE.Vector4() };
-            // Gloss affects a reflected strip, never the light source.
             shader.uniforms.lampPower = { value: tubes ? 1.75 * Math.sqrt(surface.stripPower) : 0 };
             const band = surface.band;
             shader.uniforms.bandExtent = { value: band
                 ? new THREE.Vector3(band.center, band.spread, band.slope) : new THREE.Vector3() };
             shader.uniforms.stripHeight = { value: surface.stripHeight };
-            shader.uniforms.stripPower = { value: surface.stripPower * (design.gloss ?? .5) * .54 };
+            shader.uniforms.stripPower = { value: surface.stripReflection };
             shader.fragmentShader = `
                 uniform vec4 tubes, keyRegion, fillRegion, bounceRegion;
                 uniform vec3 keyTint, fillTint, bounceTint, reflectionTint, panelColor, bandExtent, tubeMask;

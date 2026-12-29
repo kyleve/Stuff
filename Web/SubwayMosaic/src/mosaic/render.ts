@@ -28,6 +28,7 @@ export function tileRelief(
     const lighting = wallLighting(mosaic, view, wall);
     const { source, stripHeight } = lighting;
     const fixture = wall ? mosaic.fixture : undefined;
+    // The wall and glass shaders were calibrated at 35% power.
     const power = stripHeight ? overheadLevel(mosaic.design) / .35 : 0;
     const reflection = source?.target === 'platform' && power > 0 && mosaic.design.gloss !== 0
         ? reflectionMap(source, view.columns * view.rows) : undefined;
@@ -37,9 +38,9 @@ export function tileRelief(
         top: view.y + mosaic.inset,
         ...lighting,
         band: source?.target === 'band' ? bandLight(mosaic, view, source) : undefined,
-        // The wall and glass shaders were calibrated at 35% power.
-        // Switching looks must not rescale manually chosen levels.
-        stripPower: power, reflection,
+        // Gloss changes the strength of a reflection. The fixture
+        // itself emits the same light even above a matte wall.
+        stripPower: power, stripReflection: power * (mosaic.design.gloss ?? .5) * .54, reflection,
         // A wide direction strip or an export crop can move the
         // center of the mounted light away from the image center.
         fixture: fixture && { ...fixture, center: fixture.center - view.x },
