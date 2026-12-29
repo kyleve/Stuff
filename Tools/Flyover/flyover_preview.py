@@ -6,6 +6,13 @@ import sys
 from Tools.Flyover.flyover_artifact_access import resolve_destination
 from Tools.repository import repository_root
 
+DEFAULT_APP_ID = "where"
+
+
+def default_output(app_id: str) -> str:
+    # The launcher restores the caller's directory after parsing the arguments.
+    return f".build/flyover/{app_id}"
+
 
 class CommandParser(argparse.ArgumentParser):
     def error(self, message):
@@ -28,7 +35,7 @@ def add_commands(commands):
         )
         preview.add_argument(
             "--output",
-            default=".build/flyover/where",
+            default=default_output(DEFAULT_APP_ID),
             help="Existing capture or export directory (default: %(default)s)"
             if name == "dev"
             else "Existing export with its viewer (default: %(default)s)",

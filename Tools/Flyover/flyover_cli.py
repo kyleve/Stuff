@@ -37,7 +37,9 @@ def parser() -> argparse.ArgumentParser:
             epilog="Profiles: " + ", ".join(PROFILES),
         )
         export.add_argument(
-            "--app", default="where", help="Registered app ID (default: %(default)s)"
+            "--app",
+            default=flyover_preview.DEFAULT_APP_ID,
+            help="Registered app ID (default: %(default)s)",
         )
         export.add_argument(
             "--output",
@@ -66,9 +68,9 @@ def record(options):
 
     workspace = repository_root(__file__)
     app = load_app(options.app)
-    output = (
-        options.output if options.output is not None else f".build/flyover/{app.app_id}"
-    )
+    output = options.output
+    if output is None:
+        output = flyover_preview.default_output(app.app_id)
     destination = resolve_destination(output, workspace, action="write to")
     profiles = tuple(dict.fromkeys(options.profile or DEFAULT_PROFILES))
     with interruption_handling():

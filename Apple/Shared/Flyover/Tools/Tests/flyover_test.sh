@@ -28,11 +28,13 @@ expect_failure() {
     fi
 }
 
-# Keep the actual command and Git behavior. File handling needs no installed app.
+# The default ID must resolve here even when the checkout has no registration.
 ROOT="$TEMP/clean-repo"
 mkdir -p "$ROOT"/{.github,Tests,Tools/{Apple,Flyover,Testing,Web}}
-cat >"$ROOT/.github/flyover-apps.json" <<'JSON'
-[{"id":"where","title":"Example","testIdentifier":"ExampleSnapshotTests/Atlas/record()"}]
+FLYOVER_TEST_APP="$(cd "$SOURCE" && python3 -B -c 'from Tools.Flyover.flyover_preview import DEFAULT_APP_ID; print(DEFAULT_APP_ID)')"
+export FLYOVER_TEST_APP
+cat >"$ROOT/.github/flyover-apps.json" <<JSON
+[{"id":"$FLYOVER_TEST_APP","title":"Example","testIdentifier":"ExampleSnapshotTests/Atlas/record()"}]
 JSON
 cat >"$ROOT/Tests/Project.swift" <<'SWIFT'
 unitTests(name: "ExampleSnapshotTests", sources: .paths(["//Example/SnapshotTests/**"])),
@@ -67,6 +69,7 @@ from Tools.Flyover.Tests.Support.flyover_test_support import write_capture, writ
 root = Path(os.environ["FLYOVER_EXPORT_DIRECTORY"])
 manifest = write_capture(
     root,
+    app_id=os.environ["FLYOVER_TEST_APP"],
     commit=os.environ["FLYOVER_EXPORT_COMMIT"],
     dirty=os.environ["FLYOVER_EXPORT_DIRTY"] == "true",
     profiles=os.environ["FLYOVER_EXPORT_PROFILES"].split(","),
@@ -185,9 +188,10 @@ mkdir -p "$CALLER"
     FLYOVER_CAPTURE_RUNNER="$SUCCESS_RUNNER" FLYOVER_XCODE_VERSION_OVERRIDE=Tests \
         "$ROOT/flyover" export >/dev/null
 )
-[ -f "$CALLER/.build/flyover/where/.flyover-generated" ] \
+DEFAULT_OUTPUT="$CALLER/.build/flyover/$FLYOVER_TEST_APP"
+[ -f "$DEFAULT_OUTPUT/.flyover-generated" ] \
     || fail "default output path did not resolve from the caller directory"
-python3 - "$CALLER/.build/flyover/where/manifest.json" <<'PY'
+python3 - "$DEFAULT_OUTPUT/manifest.json" <<'PY'
 import json, pathlib, sys
 manifest = json.loads(pathlib.Path(sys.argv[1]).read_text())
 profiles = [item['id'] for item in manifest['profiles']]
@@ -279,7 +283,7 @@ expect_failure "$ROOT/flyover" preview --output "$UNMARKED"
 grep -q "not a generated Flyover atlas" "$TEMP/stderr" \
     || fail "preview accepted an unmarked directory"
 
-python3 - "$SOURCE/flyover" "$CALLER" <<'PY'
+python3 - "$SOURCE/flyover" "$CALLER" "$DEFAULT_OUTPUT" <<'PY'
 import http.client
 import os
 import pathlib
@@ -293,8 +297,8 @@ import time
 import urllib.error
 import urllib.request
 
-command, caller = sys.argv[1:]
-directory = pathlib.Path(caller) / '.build/flyover/where'
+command, caller, output = sys.argv[1:]
+directory = pathlib.Path(output)
 (directory / 'http:' / 'remote.example').mkdir(parents=True)
 (directory / 'http:' / 'remote.example' / 'manifest.json').write_text(
     'not the atlas manifest'

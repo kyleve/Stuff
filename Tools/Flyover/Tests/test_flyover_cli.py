@@ -1,6 +1,7 @@
 import contextlib
 import io
 import os
+from pathlib import Path
 import subprocess
 import tempfile
 import unittest
@@ -14,7 +15,9 @@ from Tools.repository import repository_root
 
 class FlyoverCLITests(unittest.TestCase):
     def setUp(self):
-        example = FlyoverApp("where", "Example", "ExampleSnapshotTests/Atlas/record()")
+        example = FlyoverApp(
+            "example", "Example", "ExampleSnapshotTests/Atlas/record()"
+        )
         apps = patch("Tools.Flyover.flyover_apps.load_apps", return_value=(example,))
         self.addCleanup(apps.stop)
         apps.start()
@@ -36,12 +39,14 @@ class FlyoverCLITests(unittest.TestCase):
         ):
             with patch.object(flyover_export, "export_atlas") as export:
                 self.assertEqual(
-                    flyover_cli.main(
-                        ["export", "--output", "/tmp/flyover-cli-test", *arguments]
-                    ),
+                    flyover_cli.main(["export", "--app", "example", *arguments]),
                     0,
                 )
-                self.assertEqual(export.call_args.args[0].profiles, profiles)
+                request = export.call_args.args[0]
+                self.assertEqual(request.profiles, profiles)
+                self.assertEqual(
+                    request.destination, Path(".build/flyover/example").resolve()
+                )
 
     def test_invalid_options_do_not_start_export(self):
         for arguments in (
@@ -77,7 +82,9 @@ class FlyoverCLITests(unittest.TestCase):
         ):
             with patch.object(flyover_export, "export_atlas", side_effect=failure):
                 self.assertEqual(
-                    flyover_cli.main(["export", "--output", "/tmp/flyover-cli-test"]),
+                    flyover_cli.main(
+                        ["export", "--app", "example", "--output", "sample"]
+                    ),
                     status,
                 )
 
