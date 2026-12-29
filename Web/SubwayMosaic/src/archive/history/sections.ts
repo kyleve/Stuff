@@ -115,7 +115,14 @@ export const sections = [
     section(1915, 'J', 'M21 Myrtle', 1967),
     section(1915, 'N', 'Myrtle R30', 1917),
     section(1915, 'N', 'R30 R31 R32 R33 R34 R35 R36 R39 R40 R41'),
-    section(1915, 'N', 'R41 N02 N03 N04 N05 N06 N07 N08 N09 N10 D43'),
+    section(1915, 'N', 'R41 N02 N03 N04 N05 N06 N07 N08 N09 N10'),
+    // During reconstruction at Stillwell, Sea Beach turned at 86 St,
+    // Brighton at Brighton Beach and Culver at Avenue X. West End remained.
+    // https://erausa.org/pdf/bulletin/2000s/2002/2002-01-bulletin.pdf#page=18
+    // https://erausa.org/pdf/bulletin/2000s/2005/2005-06-bulletin.pdf#page=1
+    section(1915, 'N', 'N10 D43', 2001, [2005]),
+    section(1920, 'N', 'D40 D41 D42 D43', 2002, [2004]),
+    section(1931, 'D', 'F38 F39 D42', 2002, [2004]),
     section(1916, 'N', 'R41 R42 R43 R44'),
     section(1916, 'D', 'R36 B12 B13 B14 B15 B16 B17 B18 B19 B20 B21 B22'),
     section(1917, 'D', 'B22 B23 D43'),
@@ -137,7 +144,7 @@ export const sections = [
     section(1949, 'N', 'R09 R08'),
     section(1920, 'N', 'R27 R28', 2013, [2014]),
     section(1920, 'N', 'R28 R29 R30'),
-    section(1920, 'N', 'R30 D24 D25 D26 D27 D28 D29 D30 D31 D32 D33 D34 D35 D37 D38 D39 D40 D41 D42 D43'),
+    section(1920, 'N', 'R30 D24 D25 D26 D27 D28 D29 D30 D31 D32 D33 D34 D35 D37 D38 D39 D40'),
     section(1920, 'S', franklin, 1998),
     section(1924, 'L', 'L02 L03 L05 L06 L08 L10 L11 L12 L13'),
     section(1925, 'N', 'R44 R45'),
@@ -149,7 +156,7 @@ export const sections = [
     // connector left a stub that lasted another 21 years as a shuttle.
     // https://www.nycsubway.org/wiki/BMT_Culver_Line
     section(1931, 'N', culver, 1954),
-    section(1931, 'D', 'F29 F30 F31 F32 F33 F34 F35 F36 F38 F39 D42'),
+    section(1931, 'D', 'F29 F30 F31 F32 F33 F34 F35 F36 F38'),
     section(1954, 'S', culver, 1975),
     section(1955, 'N', 'R11 G21'),
     section(1999, 'S', 'S01 S03 S04 D26'),
@@ -196,9 +203,13 @@ export const sections = [
     section(1968, 'D', 'D21 M18', 1976, [2010]),
     section(1988, 'A', 'F05 G07 G06 G05'),
     section(1988, 'J', 'J12 G06'),
-    section(1989, 'D', 'B10 B08 B06 B04'),
+    // Track replacement left a shuttle from Lexington Av to Queensbridge.
+    // https://www.mta.info/document/119251
+    // https://ny1.com/nyc/all-boroughs/news/2024/04/01/f-m-train-service-resumes-after-repairs
+    section(1989, 'D', 'B10 B08', 2023, [2024]),
+    section(1989, 'D', 'B08 B06 B04'),
+    section(2001, 'D', 'B04 G20', 2023, [2024]),
     section(2001, 'N', 'Q01 R30'),
-    section(2001, 'D', 'B04 G20'),
     // The post-Sandy H shuttle crossed the wye instead of Jamaica Bay.
     // https://www.nyc.gov/html/dot/downloads/pdf/2014-01-far-rockaway-traffic-study.pdf
     section(2012, 'S', 'H12 H06', 2013),
