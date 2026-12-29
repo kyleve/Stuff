@@ -369,7 +369,7 @@ test('a canceled PNG cannot close a reopened export sheet', { tag: '@png' }, asy
     await expect(page.getByRole('button', { name: 'Download SVG' })).toBeEnabled();
 });
 
-test('layout and accessible controls at narrow and wide sizes', async ({ page }) => {
+test('layout and accessible controls at narrow and wide sizes', async ({ page, browserName }) => {
     await draftExportProof(page);
     for (const width of [320, 371, 390, 451, 701, 768, 1024, 1280]) {
         await page.setViewportSize({ width, height: 800 });
@@ -386,6 +386,14 @@ test('layout and accessible controls at narrow and wide sizes', async ({ page })
         if (width !== 390 && width !== 1280) continue;
         const shortcut = page.getByRole('navigation', { name: 'Design type' }).getByRole('button', { name: 'Mosaic', pressed: true });
         await expect(shortcut).toBeVisible({ visible: width === 1280 });
+        await page.locator('#switch-design').press('Enter');
+        await page.locator('#streets').press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+        await expect(page.locator('#design-menu')).toBeHidden();
+        await expect(width === 1280 ? shortcut : page.locator('#library-button')).toBeFocused();
+        await page.locator('#switch-design').press('Enter');
+        await page.locator('#name').focus();
+        await expect(page.locator('#design-menu')).toBeHidden();
+        await expect(page.locator('#name')).toBeFocused();
         // The last controls should be reachable without scrolling past the preview.
         await expect(page.locator('#wear')).toBeInViewport({ ratio: 1 });
         await page.locator('#materials-tab').click();

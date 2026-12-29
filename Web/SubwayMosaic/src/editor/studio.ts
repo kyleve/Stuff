@@ -542,6 +542,12 @@ function selectFamily(family: DesignFamily) {
 }
 
 byId('transit').onclick = () => selectFamily(lastTransit);
+// Tab can skip every menu button in WebKit. Dismiss on arrival at the
+// next control, even when the menu itself never received focus.
+document.addEventListener('focusin', event => {
+    if (!menu.matches(':popover-open') || event.target === switcher) return;
+    if (event.target instanceof Node && !menu.contains(event.target)) menu.hidePopover();
+});
 menu.onclick = event => {
     if (event.target instanceof Element && event.target.closest('button')) {
         menu.hidePopover();
