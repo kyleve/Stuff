@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" width="536" height="384" viewBox="0 0 536 384">
+  <title id="title">One rename, two Flyover tests</title>
+  <desc id="desc">Illustrative change to Where’s export method and registration. The shell test reads the new name but expects the old one. The Python test supplies and expects its own example. Both replace the Swift recorder.</desc>
+  <rect width="536" height="384" fill="#fff"/>
+  <g font-family="Helvetica Neue, Arial, sans-serif" text-anchor="middle" fill="#183249">
+    <text x="268" y="30" font-size="24" font-weight="bold">One rename, two Flyover tests</text>
+    <text x="268" y="56" font-size="17" fill="#435d74">Illustration · Rename Where’s method and its registration</text>
+    <g font-size="20" font-weight="bold">
+      <text x="138" y="95">Shell command test</text>
+      <text x="398" y="95">Python export test</text>
+    </g>
+    <g stroke="#9ab0c5" fill="#eef5fb">
+      <rect x="15" y="111" width="246" height="61" rx="8"/>
+      <rect x="275" y="111" width="246" height="61" rx="8"/>
+    </g>
+    <g font-size="19">
+      <text x="138" y="136">Reads the new name</text>
+      <text x="138" y="159">from the app list</text>
+      <text x="398" y="136">Supplies the old name</text>
+      <text x="398" y="159">in its own example</text>
+    </g>
+    <path stroke="#6f879c" stroke-width="2" fill="none" d="M138 173v25m-5-6 5 6 5-6M398 173v25m-5-6 5 6 5-6"/>
+    <rect x="15" y="204" width="506" height="47" rx="8" fill="#f6f8fa" stroke="#a9b9c7"/>
+    <text x="268" y="234" font-size="19">The exporter forwards the supplied name</text>
+    <path stroke="#6f879c" stroke-width="2" fill="none" d="M138 252v25m-5-6 5 6 5-6M398 252v25m-5-6 5 6 5-6"/>
+    <rect x="15" y="283" width="246" height="61" rx="8" fill="#fff3e6" stroke="#c1894e"/>
+    <rect x="275" y="283" width="246" height="61" rx="8" fill="#ebf7f1" stroke="#6eaa92"/>
+    <g font-size="19">
+      <text x="138" y="308">Expects the old name</text>
+      <text x="138" y="331" fill="#8e420c" font-weight="bold">Mismatch</text>
+      <text x="398" y="308">Expects its own value</text>
+      <text x="398" y="331" fill="#185c48" font-weight="bold">Match</text>
+    </g>
+    <text x="268" y="372" font-size="17" fill="#435d74">Both use fake runners. Neither executes the Swift method.</text>
+  </g>
+</svg>
