@@ -62,6 +62,16 @@ export function mosaicDisplay(canvas: HTMLCanvasElement, wall: HTMLElement, pain
             frame = pending = undefined;
             zoom.reframe(undefined, 'layout');
         },
-        get current() { return frame; },
+        tileAt(x: number, y: number) {
+            if (!frame?.tileMap || x < 0 || x >= 1 || y < 0 || y >= 1) return;
+            let col = Math.floor(x * frame.width);
+            const row = Math.floor(y * frame.height);
+            // Use the same integer widths as the camera. The last
+            // column can have an extra pixel on an odd-sized canvas.
+            for (const { width, ids } of frame.tileMap.columns) {
+                if (col < width) return { id: ids[row * width + col], paintRanges: frame.tileMap.paintRanges };
+                col -= width;
+            }
+        },
     };
 }

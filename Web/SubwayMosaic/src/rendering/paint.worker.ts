@@ -21,7 +21,7 @@ export type WorkerRequest = Omit<PaintRequest, 'format' | 'vectorProof'> & (
 interface TileMap {
     view: View;
     tablet: Origin;
-    ids: Uint32Array<ArrayBuffer>;
+    columns: { width: number; ids: Uint32Array<ArrayBuffer> }[];
     paintRanges: Mosaic['paintRanges'];
 }
 
@@ -49,9 +49,9 @@ self.onmessage = ({ data }: MessageEvent<WorkerRequest>) => {
                 ? renderForCamera(mosaic, cameraColumn(grid, data.column), wall, data.textureLimit, pickTiles)
                 : renderProof(mosaic, grid, wall);
             const tileMap = pickTiles && ids ? {
-                ids, view: extent, tablet: focus, paintRanges: mosaic.paintRanges,
+                columns: [{ width: image.width, ids }], view: extent, tablet: focus, paintRanges: mosaic.paintRanges,
             } : undefined;
-            const transfer = tileMap ? [tileMap.ids.buffer] : [];
+            const transfer = tileMap?.columns.map(column => column.ids.buffer) ?? [];
             if ('parts' in image) {
                 for (const { pixels, relief } of image.parts) {
                     transfer.push(pixels.buffer, relief.data.buffer);

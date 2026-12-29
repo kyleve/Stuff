@@ -122,24 +122,20 @@ export function photographTiles(columns: Photograph[]) {
     canvas.width = width;
     canvas.height = height;
     const target = canvas.getContext('2d')!;
-    // The camera and the paintbrush use the same left edge, including
-    // the extra pixel of a column when the width divides unevenly.
-    const ids = first && columns.length > 1 ? new Uint32Array(width * height) : undefined;
+    // Retain just the transferred pick buffers. Copying them into one
+    // image would allocate another four bytes per pixel on every edit.
+    const tileMap: Photograph['tileMap'] = first && { ...first, columns: [] };
     let left = 0;
     for (const column of columns) {
         for (const part of column.parts) {
             if (!photographPart(target, part, left)) return null;
         }
-        if (ids) {
+        if (tileMap) {
             if (!column.tileMap) return null;
-            for (let row = 0; row < height; row++) {
-                const start = row * column.width;
-                ids.set(column.tileMap.ids.subarray(start, start + column.width), row * width + left);
-            }
+            tileMap.columns.push(...column.tileMap.columns);
         }
         left += column.width;
     }
-    const tileMap = first && ids ? { ...first, ids } : first;
     const pixels = target.getImageData(0, 0, width, height).data;
     canvas.width = 0;
     return { pixels, width, height, aspect, tileMap };
