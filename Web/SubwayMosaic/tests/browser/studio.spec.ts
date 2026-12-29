@@ -11,11 +11,11 @@ async function ready(page: Page, timeout?: number) {
 
 test.beforeEach(async ({ page }, { tags }) => {
     if (tags.includes('@png')) await requireWebGL(page, 3);
-    if (tags.includes('@mosaic')) {
+    if (tags.includes('@finish')) {
         await prepareWebGL(page, 1);
     } else await interactionPreview(page);
     await page.goto('./');
-    await ready(page, tags.includes('@mosaic') ? webGLTimeout() : undefined);
+    await ready(page, tags.includes('@finish') ? webGLTimeout() : undefined);
 });
 
 test('the icon and painting worker load under the editor path', async ({ page }) => {
@@ -158,7 +158,9 @@ async function holdRender(page: Page) {
     });
 }
 
-test('Flat finishes before a pending mosaic and skips its superseded GPU capture', { tag: '@mosaic' }, async ({ page }) => {
+test('Flat finishes before a pending mosaic and skips its superseded GPU capture', { tag: '@finish' }, async ({ page }) => {
+    // Use one small, fully lit preview so its reply is the last one.
+    expect(page.workers()).toHaveLength(1);
     const render = await holdRender(page);
     await page.evaluate(() => {
         // Releasing the worker only posts its reply. Observe delivery on

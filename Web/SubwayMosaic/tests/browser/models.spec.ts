@@ -32,6 +32,13 @@ test.beforeEach(async ({ page }, { tags }) => {
     test.slow();
     const mosaic = tags.includes('@mosaic');
     await prepareWebGL(page, tags.includes('@tiled') ? 4 : 3);
+    if (tags.includes('@tiled')) {
+        // The edited preview uses two workers. Reopen its shared link
+        // with just one so an idle worker cannot pass the join check.
+        await page.addInitScript(() => {
+            Object.defineProperty(navigator, 'hardwareConcurrency', { value: location.hash ? 2 : 4 });
+        });
+    }
     await page.goto(mosaic ? './' : tags.includes('@vehicle') ? boeing : stationLink);
     await ready(page);
     await expect(page.locator('#sign')).toHaveAttribute('aria-label', /^3D scene,/);
@@ -86,10 +93,6 @@ test('a legacy MTA sign opens in 3D and keeps its lettering through Flat and cop
     await expect(name).toHaveValue('Franklin Av');
 });
 
-function reportProcessors(count: number) {
-    Object.defineProperty(navigator, 'hardwareConcurrency', { value: count });
-}
-
 // Zoom restores the native frame before display filtering can hide a seam.
 async function checkJoin(page: Page, boundary: 'columns' | 'capture') {
     await page.locator('#zoom').click();
@@ -114,10 +117,9 @@ test('switching mosaic looks preserves unfinished fields and shared paint', { ta
     await expect(page.locator('#direction-1')).toHaveValue('A?');
     await expect(page.locator('#export-button')).toBeDisabled();
     // Put the brush tap on the boundary between two workers.
-    await page.evaluate(reportProcessors, 4);
     await page.locator('#direction-1').fill('EXIT');
     await ready(page);
-    expect(page.workers().length).toBeGreaterThan(1);
+    expect(page.workers()).toHaveLength(2);
     if (project.name === 'desktop') await checkJoin(page, 'columns');
     await page.locator('#materials-tab').click();
     await page.locator('#paint').check();
@@ -136,10 +138,10 @@ test('switching mosaic looks preserves unfinished fields and shared paint', { ta
     await expect(page.locator('#direction-1')).toHaveValue('EXIT');
     // Reopen with one worker. The brush must hit the same tile and the
     // wide frame now spans two 2,048 px WebGL captures.
-    await page.addInitScript(reportProcessors, 2);
     await page.goto('about:blank');
     await page.goto(url);
     await ready(page);
+    expect(page.workers()).toHaveLength(1);
     await expect(page.locator('#sign')).toHaveAttribute('aria-label', /^3D scene,/);
     await expect(page.locator('#undo')).toBeEnabled();
     await expect(page.getByRole('radio', { name: 'Realistic' })).toBeChecked();

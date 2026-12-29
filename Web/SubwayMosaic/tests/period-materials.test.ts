@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { canarsie } from '../src/mosaic/canarsie-stations.ts';
 import { compose, framing } from '../src/mosaic/layout.ts';
-import { frameRaster, renderForCamera } from '../src/mosaic/camera.ts';
+import { cameraColumn, frameRaster, renderForCamera } from '../src/mosaic/camera.ts';
 import { pixelGrid } from '../src/mosaic/raster.ts';
 import { render, renderProof, renderSurface, tileRelief } from '../src/mosaic/render.ts';
 import { stations } from '../src/mosaic/stations.ts';
@@ -191,6 +191,33 @@ void test('an image split across textures preserves the blur behind the Bushwick
         assert.deepEqual(visible.subarray(4 * start, 4 * (start + 129)), wide.pixels.subarray(4 * reference, 4 * (reference + 129)));
         assert.deepEqual(photo.ids?.subarray(start, start + 129), wide.ids.subarray(reference, reference + 129));
     }
+});
+
+void test('uneven preview columns preserve the full wall grid, lamp reflections and brush indices', () => {
+    const design: Design = { ...princeStreet, look: 'realistic' };
+    const { mosaic, grid } = frameRaster({ design, wall: true, width: 413, preview: 'wide' }, 'raster');
+    const whole = renderForCamera(mosaic, grid, true, 2048, true);
+    const reference = whole.parts[0];
+    let left = 0;
+    for (let index = 0; index < 3; index++) {
+        const column = renderForCamera(mosaic, cameraColumn(grid, { index, count: 3 }), true, 2048, true);
+        const part = column.parts[0];
+        assert.ok(part.relief.reflection && reference.relief.reflection);
+        // Include the overlap. The shader samples neighboring pixels
+        // outside the visible column to shade the last bevel.
+        for (let y = 0; y < part.height; y++) {
+            const a = y * part.width, b = y * reference.width + left;
+            assert.deepEqual(part.pixels.subarray(4 * a, 4 * (a + part.width)), reference.pixels.subarray(4 * b, 4 * (b + part.width)));
+            assert.deepEqual(part.relief.data.subarray(2 * a, 2 * (a + part.width)), reference.relief.data.subarray(2 * b, 2 * (b + part.width)));
+            assert.deepEqual(part.relief.reflection.data.subarray(a, a + part.width), reference.relief.reflection.data.subarray(b, b + part.width));
+        }
+        for (let y = 0; y < column.height; y++) {
+            const a = y * column.width, b = y * whole.width + left;
+            assert.deepEqual(column.ids!.subarray(a, a + column.width), whole.ids!.subarray(b, b + column.width));
+        }
+        left += column.width;
+    }
+    assert.equal(left, whole.width);
 });
 
 void test('a hidden frieze cannot change the sampling of a transparent tablet', () => {
