@@ -417,8 +417,10 @@ test('a brush tap on the steel post at 72 St ignores the glass behind it and rea
 });
 
 test('legacy 72 St links keep their wall through lettering and a named frame selects its matching wall', async ({ page }) => {
-    await page.goto('./#v=1&name=72+ST&style=irt&palette=1&wear=0.4&tablet=panel');
+    await page.goto('./#v=1&name=72+ST&style=irt&palette=1&wear=0.4&tablet=panel&paint=41cff0077');
     await ready(page);
+    await expect(page.locator('#notice')).toContainText('without its old brush strokes');
+    await expect(page.locator('#undo')).toBeDisabled();
     await page.locator('#add-name').click();
     await ready(page);
     await expect(page.locator('#sign')).toHaveAttribute('aria-description', 'Station wall, 72 St · Broadway');

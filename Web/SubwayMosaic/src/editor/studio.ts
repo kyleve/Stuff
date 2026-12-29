@@ -14,7 +14,7 @@ import { fullscreenFrame, setupFullscreen, shadePanel } from './fullscreen.ts';
 import { setupExport } from './export.ts';
 import { isLighting } from '../rendering/lighting.ts';
 import { balanceLines } from '../mosaic/lines.ts';
-import { editableLink, readDesign } from '../mosaic/links.ts';
+import { editableLink, readMosaicLink } from '../mosaic/links.ts';
 import { byId, drawSample, progressIndicator, raster, retrySamples } from '../rendering/painting.ts';
 import { setupSignControls } from './sign-controls.ts';
 import { readSign, signLink, validateSign } from '../signs/sign-links.ts';
@@ -823,9 +823,12 @@ function openLink() {
     // Browser history can restore another design under a modal. Invalidate
     // the old file, preview and manual-copy link before switching walls.
     for (const dialog of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) dialog.close();
-    const shared = readStreet(location.hash) ?? readBay(location.hash) ?? readSign(location.hash) ?? readDesign(location.hash);
+    const other = readStreet(location.hash) ?? readBay(location.hash) ?? readSign(location.hash);
+    const mosaic = other ? undefined : readMosaicLink(location.hash);
+    const shared = other ?? mosaic?.design;
     load(shared ?? princeStreet);
     if (shared) changed.add(currentFamily());
+    if (mosaic?.paintReset) notice.textContent = 'The tile shapes have changed. This design opened without its old brush strokes.';
     if (location.hash && !shared) notice.textContent = 'This link could not be read. Showing the original design.';
 }
 window.addEventListener('hashchange', openLink);

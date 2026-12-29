@@ -674,6 +674,8 @@ While an edit renders, the last finished mosaic stays in place. After 150 ms an 
 
 **Copy link** puts an editable copy of the design in the URL fragment. Anyone with the link can read the text and open their own copy. Zoom and export settings stay local. If the browser blocks clipboard access, copy the selected address manually. Reloading opens the design in the address bar. **Reset** clears the fragment and restores the starting example for the active type. The other drafts stay in memory until you reload. Text from other placements stays in your local draft. For example, switching from Entrance to Column keeps the elevator directions out of the copied link. Flat links retain the lighting and wear settings.
 
+Links with brush strokes on the two 72 St frames, the cast Columbus Circle tablet, the close-set Canarsie frame, the monarch or the stockade now record the new cuts. Earlier links for those layouts open with a notice and keep the name, colors and settings. They skip the old strokes because the tile numbers now refer to different pieces.
+
 Mosaic links (version 1) save the visible look as `look=illustration` or `look=realistic`. A link without a look uses the wall’s suggestion. The earlier mosaic lighting parameter `env` has no effect. Modern New York signs use version 2. Muni and BART use version 3. Streets use version 4. A link opens the corresponding section and sign style. An invalid link opens the original Prince St mosaic with a notice.
 
 **Export** previews the entire composition even when the editor is zoomed in. Use **Wall margin** or **Background margin** to adjust the surrounding tile from zero to six rows in half-row steps. The default is one row. A row measures one background tile’s height on all four sides.

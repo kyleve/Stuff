@@ -33,18 +33,39 @@ void test('a missing pair of exit tiles only belongs to the matching strip at 46
     ]) assert.equal(readDesign(stale), undefined, stale);
 });
 
+void test('recut tablets and artwork keep the design without replaying strokes on unrelated pieces', () => {
+    const links = [
+        'name=72+ST&style=irt&tablet=panel&background=broadway',
+        'name=72+ST&style=irt&tablet=broadway',
+        'name=COLUMBUS&style=irt&tablet=caravel',
+        'name=MONTROSE&style=dual&tablet=interlocked',
+        'name=WALL+ST&style=irt&art=stockade',
+        'name=MUSEUM&style=ind&art=monarch',
+    ];
+    for (const fields of links) {
+        const hash = '#v=1&palette=0&wear=0.3&' + fields + '&letter=%230077ff';
+        const unpainted = readDesign(hash)!;
+        assert.ok(unpainted, fields);
+        assert.deepEqual(readDesign(hash + '&paint=41cff0077'), unpainted, fields);
+        const repainted = { ...unpainted, paint: [{ tile: 5232, color: '#ff0077' }] };
+        assert.deepEqual(readDesign(new URL(editableLink(repainted, address)).hash), repainted);
+    }
+});
+
 void test('reject unknown, oversized and invalid settings before rendering', () => {
     const hash = new URL(editableLink(full, address)).hash;
     for (const [key, value] of Object.entries({
         v: '3', name: 'x'.repeat(60), line: '<script>', style: '__proto__', palette: '5', wear: 'NaN',
         layout: 'unknown', art: 'constructor', sign: 'A'.repeat(25), arrow: 'up',
-        outer: 'url(test)', grout: 'red', light: '2', gloss: '-1', overhead: '1.01', paint: '00XYZ!',
+        outer: 'url(test)', grout: 'red', light: '2', gloss: '-1', overhead: '1.01', paint: '00XYZ!', cuts: 'wrong',
     })) {
         const params = new URLSearchParams(hash.slice(1));
         params.set(key, value);
         assert.equal(readDesign('#' + params.toString()), undefined, key);
     }
     assert.equal(readDesign(hash + '&overhead=.8'), undefined);
+    assert.equal(readDesign(hash + '&cuts=2'), undefined);
+    assert.equal(readDesign(hash + '&paint=0ff00ff'), undefined);
     assert.equal(readDesign(hash + '&sign=EXIT&arrow=both'), undefined);
     assert.equal(readDesign(hash + '&x=' + 'a'.repeat(2048)), undefined);
 });
