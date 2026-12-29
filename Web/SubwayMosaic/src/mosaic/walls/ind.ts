@@ -87,7 +87,7 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
     const area = !base || base.frame === 'caption' ? close : base.frame === 'wall' ? room : full;
     return {
         pitch, grid, area, horizon, tiledFace: tracks?.tiledFace, platform: base?.frame && full, tubeMask: tracks?.mask,
-        replacement: bays?.replacement ?? exit?.replacement,
+        replacement: bays?.replacement ?? exit?.replacement ?? tracks?.replacement,
         upperBrick: wall.aboveBand && {
             bond: wall.aboveBand.bond, course: brickCourse,
             bottom: stripe.top + (wall.step?.direction === 'down' ? pitch : 0) - (wall.aboveBand.gap ?? 0) * pitch,
@@ -96,7 +96,7 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
             stripe.draw(face);
             // Additional captions are glazed squares over the setting bed.
             if (base?.kind === 'track' && base.detail) trackDetails[base.detail].wall(context, curb);
-            bays?.draw(face, curb);
+            bays?.draw(face, curb, tracks?.blocks);
             neighbor?.draw(context);
             if (view) mezzanine?.draw(context, view);
             partition?.recess(context);

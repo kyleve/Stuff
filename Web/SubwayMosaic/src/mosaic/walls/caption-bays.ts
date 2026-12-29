@@ -9,6 +9,7 @@ import { posterTrace, steinwayPosters } from './steinway-posters.ts';
 import { servicePipe } from './service-pipe.ts';
 import { squarePlaques, type SquarePlaques } from './square-plaques.ts';
 import { firedNumber } from './eighth-marker.ts';
+import type { TrackFitting } from './trackside.ts';
 import { column, disc, indSquare as pitch, type Column, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 
 interface RepeatedCaption {
@@ -60,7 +61,7 @@ interface Layout {
     margin?: { left: number; right: number };
     preview?: number;
     curb?: number;
-    draw(context: WallContext, bottom: number): void;
+    draw(context: WallContext, bottom: number, blocks?: TrackFitting['blocks']): void;
     mountToVault?(context: WallContext, paving: number, roof: Vault): void;
 }
 
@@ -167,8 +168,8 @@ export function captionBays(subject: WallSubject, bays: CaptionBays | undefined,
         margin: { left: margin, right: margin },
         preview: boards?.preview,
         curb: boards?.curb,
-        draw(context) {
-            repeatCaption(context, bays, foot);
+        draw(context, _bottom, blocks) {
+            repeatCaption(context, bays, foot, blocks);
             boards?.draw(context);
         },
     };
@@ -261,7 +262,7 @@ function lettering(text: string) {
 // inscription is paintable and belongs in the transparent export.
 export function repeatCaption(
     context: WallContext, { columns, neighbor, preceding, alternateOffset = 0 }: RepeatedCaption & { preceding?: CaptionLine['squares'] },
-    foot?: Foot,
+    foot?: Foot, blocks?: TrackFitting['blocks'],
 ) {
     const { sign, crop, caption } = context;
     const shift = Math.abs(alternateOffset);
@@ -280,6 +281,7 @@ export function repeatCaption(
         // next name starts exactly on the step. Rounding down even
         // slightly would place it under the previous course.
         const x = sign.x + (i * columns + (i % 2 ? alternateOffset : 0)) * pitch;
+        if (blocks?.(x, squares.length * pitch)) continue;
         plate(context, x, sign.y + (foot ? foot(x) - foot(sign.x) : 0), squares);
     }
 }

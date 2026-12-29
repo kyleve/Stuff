@@ -35,7 +35,7 @@ export type Frame = {
     fieldFinish?: 'matte' | 'smooth';
     rimFinish?: 'satin';
     captionColors?: { field: string; ink: string };
-    captionFace?: 'eighth' | 'museum' | 'penn' | 'crosstown' | 'street' | 'canal' | 'chambers' | 'hudson' | 'nassau' | 'fulton' | 'highStreet';
+    captionFace?: 'eighth' | 'museum' | 'penn' | 'crosstown' | 'street' | 'canal' | 'chambers' | 'hudson' | 'nassau' | 'fulton' | 'highStreet' | 'jay' | 'jayRebuilt';
     exit?: 'double' | 'spaced' | 'smallC' | 'glass' | 'long' | 'low';
 } & (
     | {
@@ -154,6 +154,8 @@ const frames = {
     indFulton: {
         title: 'Fulton St · Flared T', form: 'squares', finish: 'uniform', captionFace: 'fulton', arrangement: { gap: 1 },
     },
+    indJay: { title: 'Jay St · Low hook', form: 'squares', finish: 'uniform', captionFace: 'jay' },
+    indJayRebuilt: { title: 'Jay St · Short hook', form: 'squares', finish: 'uniform', captionFace: 'jayRebuilt' },
     indHighStreet: { title: 'High St · Short bar on G', form: 'squares', finish: 'uniform', captionFace: 'highStreet' },
     indCrosstownCaption: { title: 'Crosstown caption', form: 'squares', captionFace: 'crosstown' },
     indNumber: { title: 'Eighth Avenue numerals', form: 'squares', captionFace: 'eighth' },

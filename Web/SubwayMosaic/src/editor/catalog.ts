@@ -162,6 +162,12 @@ export const collections: Collection[] = [
         includes: item => item.stop === 'A40',
     },
     {
+        name: 'Jay St · MetroTech',
+        note: 'A C F · Compare the old blue band and shutter with the rebuilt track walls.',
+        history: true,
+        includes: item => item.stop === 'A41' && !('kind' in item.design),
+    },
+    {
         name: '34 St · Penn Station',
         note: 'Eighth Avenue · Compare the two name tablets, the little 34s and the arrows to Madison Square Garden.',
         history: true,

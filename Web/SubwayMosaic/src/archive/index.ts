@@ -63,7 +63,12 @@ const index = stops.map(stop => {
     const terms = stationTerms([stop.name, stop.borough, stop.division, stop.line,
         ...examples.map(w => stationAlias(w.entry))].join(' '));
     return { stop, examples, terms };
-}).sort((a, b) => a.stop.name.localeCompare(b.stop.name, 'en', { numeric: true }));
+}).sort((a, b) => {
+    // A prefix like “Jay St” can match two platforms with the same
+    // name. Open the one with designs even before the whole name is typed.
+    return a.stop.name.localeCompare(b.stop.name, 'en', { numeric: true }) ||
+        Number(b.examples.length > 0) - Number(a.examples.length > 0);
+});
 
 export interface Filters {
     query?: string;

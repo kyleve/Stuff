@@ -41,26 +41,40 @@ type Repair = Column & (
     | { course: number | 'top' | 'bottom' | 'full'; count: number; color: string }
 );
 
-// Count the solid courses separately from the two half-height edges.
-// Photographs show the glaze as installed, including later replacements.
-// https://www.nycsubway.org/wiki/IND_Station_Tile_Colors
-export function band(title: string, file: string, fill: string, palette: number, options: {
-    rows?: number; edge?: string | null; pitch?: number; grid?: 'square' | 'halfRow' | 'halfColumn' | 'longBrick' | 'concourseBrick';
-    sides?: number | { left: number; right: number }; above?: number; below?: number; halfTiles?: boolean; repeat?: CaptionBays;
-    vault?: Vault; aboveBand?: { bond: UpperBond; gap?: number };
-    base?: Platform | TrackBays | Partition;
-    step?: Step; reflection?: BandLight | PlatformLight; illumination?: WallLighting;
+type Border = {
+    edge?: string | null;
+    step?: Step;
     repairs?: readonly Repair[];
-    glaze?: string; tubeHeight?: number; surface?: WallFinish<'track' | 'satin' | 'streaked'>; bandSurface?: WallFinish<'glazed' | 'satin' | 'streaked'>;
 } & (
     | { gap?: number; beside?: never; endGap?: never; stop?: Column }
     | { beside: number; gap?: never; endGap?: number; stop?: never }
-) = {}) {
+);
+
+// Jay Street has two half courses along each side of the blue
+// band. The outer one is black. Both run parallel to the platform.
+type DoubleBorder = {
+    edge: readonly [outer: string, inner: string];
+    gap?: number;
+    step?: never; repairs?: never; beside?: never; endGap?: never; stop?: never;
+};
+
+// Count the solid courses separately from the half-height edges.
+// Photographs show the glaze as installed, including later replacements.
+// https://www.nycsubway.org/wiki/IND_Station_Tile_Colors
+export function band(title: string, file: string, fill: string, palette: number, options: {
+    rows?: number; pitch?: number; grid?: 'square' | 'halfRow' | 'halfColumn' | 'longBrick' | 'concourseBrick';
+    sides?: number | { left: number; right: number }; above?: number; below?: number; halfTiles?: boolean; repeat?: CaptionBays;
+    vault?: Vault; aboveBand?: { bond: UpperBond; gap?: number };
+    base?: Platform | TrackBays | Partition;
+    reflection?: BandLight | PlatformLight; illumination?: WallLighting;
+    glaze?: string; tubeHeight?: number; surface?: WallFinish<'track' | 'satin' | 'streaked'>; bandSurface?: WallFinish<'glazed' | 'satin' | 'streaked'>;
+} & (Border | DoubleBorder) = {}) {
     const photo = file.startsWith('https:') ? file : commons + file;
     const { edge = black, ...details } = options;
+    const edges = edge === null ? [] : typeof edge === 'string' ? [edge] : edge;
     return {
         title, photo, fill, palette, rows: 2, sides: 1, below: 0,
         pitch: indSquare, grid: 'square' as const, ...details,
-        edge: edge ?? black, edgeHeight: edge === null ? 0 : .5,
+        edges, edgeHeight: edges.length / 2,
     };
 }

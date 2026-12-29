@@ -4,11 +4,10 @@ import { captionInk } from '../caption.ts';
 import { disc, type WallContext, type WallSubject } from './geometry.ts';
 import type { Projection } from './perspective.ts';
 
-export interface Piers {
-    depth: number;
-    badge: string;
-    plate?: 'enamel';
-}
+export type Piers = { depth: number } & (
+    | { plate?: 'enamel'; badge: string }
+    | { plate: 'side'; badge?: never }
+);
 
 // The wide face of each pier points towards the camera. Two rows
 // of rivets project from the brighter side facing into the bay.
@@ -73,6 +72,25 @@ export function platformPiers(
         const toe = 2.19;
         overhang([at(0, 0, 2.32), at(0, 0), at(width, 0), at(width, toe), at(0, toe), at(0, toe, 2.32)],
             '#0a1916', 1.1, { kind: 'ledge', reach: pitch * .27, floor: foot });
+        // The blue columns at Jay Street have a plain recessed
+        // face. The nameplate is edge-on from across the track.
+        // https://commons.wikimedia.org/wiki/File:Jay_Street_Metrotech_Station_002.jpg
+        if (signPlate === 'side') {
+            plate(0, 0, 2.32, height, '#313844');
+            plate(.08, .02, .113, height - .04, '#465264');
+            plate(.24, height - 10.81, 1.86, 2.98, '#232323');
+            plate(.24, height - 8.27, 1.86, .078, '#c6c2b7');
+            front(0, 0, width, height, '#212838');
+            front(.16, toe, width - .32, height - toe, '#171b28');
+            front(.46, toe, width - .62, height - toe, '#343e56');
+            front(width - .165, toe, .089, height - toe, '#414c63');
+            front(0, 0, width, toe, '#303950');
+            metal([at(.16, toe), at(width - .16, toe), at(width - .16, toe, .97), at(.16, toe, .97)], '#575864');
+            for (const [u, v, size] of [[.26, .57, .036], [1.08, .24, .082], [1.35, .193, .057], [1.74, .269, .072], [1.92, .421, .05]]) {
+                metal(disc(...at(u, v), size * scale), '#9b856d', 1.56);
+            }
+            return;
+        }
         const flank = side > 0 ? '#45695a' : '#4d695b';
         plate(0, 0, 2.32, height, '#122624');
         plate(.08, .09, 2.13, height - .13, flank);

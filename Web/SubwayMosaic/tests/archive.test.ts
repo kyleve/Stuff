@@ -59,6 +59,7 @@ void test('station names precede descriptive hits and open a modeled platform wh
     assert.deepEqual(wall.slice(0, 2).map(stop => stop.gtfs), ['419', '230']);
     assert.ok(wall.some(stop => stop.gtfs === 'A31')); // 14 St · White wall
     assert.equal(findStops({ query: 'Wall St', route: '2' })[0].gtfs, '230');
+    assert.deepEqual(findStops({ query: 'Jay Street' }).map(stop => stop.gtfs), ['A41', 'R29']);
     assert.deepEqual(findStops({ query: 'Woodhaven Boulevard' }), findStops({ query: 'Woodhaven Blvd' }));
 });
 

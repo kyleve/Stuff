@@ -399,6 +399,24 @@ Try **CLINTON ST.** in **Caption**. Under **Export**, turn off the wall to keep 
 
 ![Illustrative edit of the upper Adams St panel reading CLINTON ST.](docs/screenshots/adams-edit.jpg)
 
+## See Jay Street before and after the renovation
+
+Choose **Jay St · MetroTech** in the station library for five mosaics. In the NYC archive, [search for Jay Street](docs/screenshots/jay-search.jpg) to open the A, C and F platforms first. The R platform has a separate entry. Choose **Eighth Avenue** to see the mosaics without the modern elevator sign. Click **Compare photo** to see where each example came from.
+
+![Jay Street mosaics showing the selector, shutter, stripes and utility bay](docs/screenshots/jay-library.jpg)
+
+Compare **Route selector** with **Rebuilt caption**. The [2005 wall](https://www.nycsubway.org/perl/show?41032) has a deep hook on the J. On the [2025 wall](https://commons.wikimedia.org/wiki/File:Jay_Street_Metrotech_Station_002.jpg), the J turns higher and two half-height borders frame each side of the blue band. To keep your own name while trying both alphabets, switch between **Jay St · Low hook** and **Jay St · Short hook** in **Design → Frame**.
+
+<img src="docs/screenshots/jay-selector.jpg" width="310" alt="JAY beneath two covered boxes, with an orange F below the longer cover"> <img src="docs/screenshots/jay-phone-close.jpg" width="310" alt="The shorter hook and double border on the rebuilt Jay Street wall">
+
+Open **Money train door** and type **DOWNTOWN**. The name repeats every fourteen squares where there is room. The [shutter and missing tile](https://commons.wikimedia.org/wiki/File:Jay_money_train_door_jeh.JPG) move together to clear a longer inscription.
+
+![Illustrative edit of the 2008 wall with DOWNTOWN below an exposed patch of mortar](docs/screenshots/jay-edit.jpg)
+
+In **Wall**, search for **Jay St**. Compare the [red and white diagonal tiles](https://commons.wikimedia.org/wiki/File:NYC,_Jay_St.jpg) with the short [striped plates behind the pipes](https://commons.wikimedia.org/wiki/File:Jay_Street_MetroTech_td_12_-_IND.jpg). Switch to **Rebuilt caption** and enable **Full platform view** to see the black base, blue columns and signal diagram above the next JAY. The rail distances, hidden stretches of wall and small print on the notices are illustrative.
+
+![Jay Street platform viewed between two blue columns with the five wall choices below](docs/screenshots/jay-depth.jpg)
+
 ## Compare Penn Station across the years
 
 Choose **Station library → Collections → 34 St · Penn Station**. The [1999 tablet](https://www.nycsubway.org/perl/show?692) has a single red border. On the [later tablet](https://commons.wikimedia.org/wiki/File:34th_Street_Penn_Station_Mosaic_Tile.jpg) a second black frame wraps around the red. Use **NYC archive → Eighth Avenue → 34 St-Penn Station** to compare each design with its photo.

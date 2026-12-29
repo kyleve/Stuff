@@ -216,7 +216,7 @@ export interface Wall {
     grid: 'square' | 'halfRow' | 'halfColumn' | 'brick' | 'longBrick' | 'concourseBrick' | 'upright';
     upperBrick?: { bond: UpperBond; bottom: number; course: number };
     // Replaced tiles occupy the original grid and share its joints.
-    replacement?: (column: number, row: number) => { color: string; surface: WallSurface } | undefined;
+    replacement?: (column: number, row: number) => { color: string; surface: WallFinish } | undefined;
     // Wall tiles and their fittings can follow a curved tunnel face.
     // The floor, platform and rails still have their own perspective.
     tiledFace?: (context: WallContext) => WallContext;

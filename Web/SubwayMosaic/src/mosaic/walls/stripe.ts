@@ -42,7 +42,7 @@ export function stripeLayout(band: Band, sign: WallSubject['sign']) {
 }
 
 function levelBand(band: Band, { sign, crop, tile }: WallContext, y: number) {
-    const { rows, edge, edgeHeight, fill, bandSurface, pitch, halfTiles } = band;
+    const { rows, edges, edgeHeight, fill, bandSurface, pitch, halfTiles } = band;
     const h = halfTiles ? pitch / 2 : pitch;
     const count = halfTiles ? 2 * rows : rows;
     function course(top: number, height: number, color: string) {
@@ -53,10 +53,10 @@ function levelBand(band: Band, { sign, crop, tile }: WallContext, y: number) {
         }
     }
     const border = edgeHeight * pitch;
-    if (border) {
-        course(y, border, edge);
-        course(y + border + count * h, border, edge);
-    }
+    edges.forEach((color, i) => {
+        course(y + i * pitch / 2, pitch / 2, color);
+        course(y + border + count * h + (edges.length - i - 1) * pitch / 2, pitch / 2, color);
+    });
     for (let row = 0; row < count; row++) course(y + border + row * h, h, fill);
 }
 
@@ -85,7 +85,7 @@ function borderedBand(band: Band, { sign, crop, tile }: WallContext, top: number
         return stock;
     }
     function color(x: number, course: 'top' | 'bottom' | number) {
-        return replacement(x, course) ?? (typeof course === 'number' ? band.fill : band.edge);
+        return replacement(x, course) ?? (typeof course === 'number' ? band.fill : band.edges[0]);
     }
     const origin = columnOrigin(sign.x, band);
     const first = Math.floor((crop.x - origin) / pitch);

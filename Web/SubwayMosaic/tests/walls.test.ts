@@ -425,6 +425,34 @@ void test('wall repeats follow the edited caption and palette at each platformâ€
     assert.ok(!long.tiles.some(tile => tile.wallSurface === 'ink'));
 });
 
+void test('the first repeat past the Jay Street shutter stays on the 14-column grid after an edit', () => {
+    const preset = stations.find(({ design }) => design.background === 'jayDoor')!.design;
+    for (const [text, next] of [['JAY', 56], ['BROADWAY', 70]] as const) {
+        const wall = compose({ ...preset, text, fullPlatform: true });
+        const pitch = wall.wallTile.width;
+        const columns = wall.tiles.filter(t => t.wallSurface === 'ink' && t.y > 0 && t.y < pitch)
+            .map(t => Math.floor(t.x / pitch));
+        assert.equal(Math.max(...columns.filter(x => x < 0)), -14 + text.length - 1);
+        assert.equal(Math.min(...columns.filter(x => x > 0)), next);
+    }
+});
+
+void test('a zero-margin Jay Street crop follows the F notice below the edited artwork', () => {
+    const preset = stations.find(({ design }) => design.background === 'jaySelector')!.design;
+    const edits: Partial<Design>[] = [
+        { motif: 'beaver' }, { motif: 'monarch' }, { directions: [{ text: 'EXIT', arrow: 'left' }] },
+    ];
+    for (const edit of edits) {
+        const mosaic = compose({ ...preset, ...edit }, { margin: 0 });
+        const view = framing(mosaic, true);
+        const foot = mosaic.bounds.y + mosaic.bounds.height;
+        const notice = mosaic.overhangs.find(o => o.shadow.kind === 'ledge' &&
+            o.shape.every(([, y]) => y > foot) && o.shape.some(([, y]) => y < foot + mosaic.wallTile.height));
+        assert.ok(notice);
+        assert.ok(notice.shape.every(([, y]) => y <= view.y + view.height));
+    }
+});
+
 void test('paired captions leave the wall exposed and keep right-hand paint when the wall changes', () => {
     const design: Design = {
         style: 'ind', text: '23RD', line2: '7 AV', layout: 'equal', tablet: 'indBroadwayNassau', palette: 1, wear: .1,

@@ -20,17 +20,31 @@ type Track = {
     frame?: 'caption' | 'wall';
     bed?: TrackBed;
     skirt: string;
+    // Keep the photographed span for short edits. A motif or an
+    // added direction moves the lower fittings and their crop together.
+    fixedColumns?: number;
 };
+
+// A shutter or a service bay interrupts the whole wall. Reserve the
+// same span for both the small names and the openings below them.
+export interface TrackFitting {
+    replacement?: Wall['replacement'];
+    blocks?: (left: number, width: number) => boolean;
+    draw(context: WallContext, floor: number): void;
+}
 
 type Recesses = Track & {
     offset: number;
     columns: number;
     interval: number;
+    headroom?: number;
+    fitting?: (subject: WallSubject, bottom: number) => TrackFitting;
 } & (
     // A dark opening has no tiled back to patch. Count the white
     // courses above the opening separately from its clear height.
     | { opening: { gap: number; rows: number }; recess?: never; detail?: never; plates?: never }
-    | { opening?: never; recess?: { rows: number; paint?: string }; detail?: keyof typeof trackDetails; plates?: 'patched' | 'alternate' }
+    | { opening?: never; recess?: { rows: number; gap?: number; paint?: string; trim?: 'diagonal' | 'ochre' };
+        detail?: keyof typeof trackDetails; plates?: 'patched' | 'alternate' }
 );
 
 // A continuous wall has no regular openings. Its fittings follow
@@ -40,21 +54,23 @@ export type TrackBays = Recesses | (Track & {
     span: number;
     bed: TrackBed;
     bore: Bore;
-    // Fixed fittings are positioned from the first square and the foot
-    // of the wall. Reserve the photographed caption width for that span.
-    fixedColumns?: number;
     // Pipes follow the tunnel. A projecting partition has its own
     // flat face in front of that curve.
     draw: (face: WallContext, bottom: number, front: WallContext) => void;
     detail?: never;
 });
 
+function coursesBelow(bays: TrackBays) {
+    if ('bore' in bays) return bays.below;
+    const opening = bays.opening ?? bays.recess;
+    return opening?.gap === undefined ? 13 : opening.gap + opening.rows;
+}
+
 export function trackFoot({ sign, bounds }: WallSubject, bays: TrackBays) {
     // Count entire courses. The irregular outer edge of the black
     // caption can extend a fraction of a joint into the next square.
     const rows = Math.round((bounds.y + bounds.height - sign.y) / pitch);
-    const below = 'bore' in bays ? bays.below : bays.opening ? bays.opening.gap + bays.opening.rows : 13;
-    return sign.y + (rows + below) * pitch;
+    return sign.y + (rows + coursesBelow(bays)) * pitch;
 }
 
 export interface Recess {
@@ -69,12 +85,19 @@ export function trackBays(subject: WallSubject, bays: TrackBays, bottom: number)
     // bay on either side of it when looking across both rails.
     const { sign } = subject;
     const continuous = 'bore' in bays;
+    const fitting = continuous ? undefined : bays.fitting?.(subject, bottom);
     const side = continuous ? bays.span : bays.interval;
-    const top = continuous ? sign.y - (bays.bore.above + 4.5) * pitch : undefined;
+    const headroom = continuous ? bays.bore.above + 4.5 : bays.headroom;
+    const top = headroom === undefined ? undefined : sign.y - headroom * pitch;
+    // Recesses start on the grout grid. The F notice instead sits
+    // just below the artwork, which can end partway through a row.
+    const joint = bottom - coursesBelow(bays) * pitch;
     const span = Math.max(side * pitch, (bed?.mask?.outer ?? 0) - sign.width / 2);
     return {
-        mounts: continuous && bays.fixedColumns !== undefined ? {
-            right: sign.x + bays.fixedColumns * pitch, bottom: bottom - bays.below * pitch,
+        blocks: fitting?.blocks, replacement: fitting?.replacement,
+        mounts: bays.fixedColumns !== undefined ? {
+            right: sign.x + bays.fixedColumns * pitch,
+            bottom: continuous ? joint : Math.max(joint, subject.bounds.y + subject.bounds.height),
         } : undefined,
         tiledFace: continuous && bed ? boreWall(bays.bore, bed.view) : undefined,
         mask: bed?.mask, horizon: bed?.view.horizon,
@@ -89,7 +112,10 @@ export function trackBays(subject: WallSubject, bays: TrackBays, bottom: number)
                     skirt(context, sign.x + (i + .5) * period, period, i, bottom, floor, bays);
                 }
                 bays.draw(face, bottom, context);
-            } else recesses(context, bays, bottom, floor);
+            } else {
+                recesses(context, bays, bottom, floor, fitting);
+                fitting?.draw(context, floor);
+            }
             bed?.draw(context);
         },
     };
@@ -116,7 +142,7 @@ function skirt(
     }
 }
 
-function recesses(context: WallContext, bays: Recesses, bottom: number, bed: number) {
+function recesses(context: WallContext, bays: Recesses, bottom: number, bed: number, fitting?: TrackFitting) {
     const { sign, crop, tile, overhang } = context;
     const origin = sign.x + bays.offset * pitch;
     const period = bays.interval * pitch;
@@ -124,12 +150,21 @@ function recesses(context: WallContext, bays: Recesses, bottom: number, bed: num
     const floor = crop.y + crop.height;
     const first = Math.floor((crop.x - origin) / period - .5);
     const rows = bays.recess?.rows ?? 8;
-    const top = bottom - (bays.opening ? bays.opening.rows : rows + .25) * pitch;
+    // The older recesses include a quarter course at the head.
+    // At Jay the two lips fall on horizontal joints.
+    const reveal = (bays.opening?.rows ?? (bays.recess?.gap === undefined ? rows + .25 : rows)) * pitch;
+    const top = bottom - reveal;
+    const trim = bays.recess?.trim;
+    // Start the irregular painted edge below the last tile so
+    // black dashes cannot show above the warning stripes.
+    const paint = bottom + (trim === 'diagonal' ? 3 : trim === 'ochre' ? 1 : 0) * pitch;
+    if (trim && bottom < floor && paint > crop.y) skirtTrim(context, bottom, trim);
     let featured: Recess | undefined;
     for (let i = first; origin + (i - .5) * period < crop.x + crop.width; i++) {
         const center = origin + i * period;
-        skirt(context, center, period, i, bottom, bed, bays);
+        skirt(context, center, period, i, paint, bed, bays);
         if (center + width / 2 < crop.x || center - width / 2 > crop.x + crop.width) continue;
+        if (fitting?.blocks?.(center - width / 2, width)) continue;
         if (bays.plates === 'patched' || (bays.plates === 'alternate' && i % 2)) {
             const u = center - .84 * pitch;
             const v = top - 4 * pitch;
@@ -151,13 +186,36 @@ function recesses(context: WallContext, bays: Recesses, bottom: number, bed: num
             darkOpening(context, center, top, width, bottom);
             continue;
         }
-        const bay = opening(context, center, top, width, bays, rows, bed);
+        const bay = opening(context, center, top, width, bays, reveal, bed);
         if (!i) featured = bay;
         if (bays.plates === 'patched') patch(context, bay, bays.columns, i);
     }
     // Run the repairs across bay boundaries after painting all
     // sections of the black base. Later bays can cover the streaks.
     if (featured && bays.detail) trackDetails[bays.detail].inside(context, featured);
+}
+
+// Three courses of red and white ceramic turn into solid black
+// at a recess. Each diagonal passes through a pair of corners.
+// https://commons.wikimedia.org/wiki/File:Jay_Street_MetroTech_td_12_-_IND.jpg
+function skirtTrim({ sign, crop, tile, fired, white }: WallContext, y: number, trim: 'diagonal' | 'ochre') {
+    const first = Math.floor((crop.x - sign.x) / pitch);
+    for (let i = first; sign.x + i * pitch < crop.x + crop.width; i++) {
+        const left = sign.x + i * pitch;
+        if (trim === 'ochre') {
+            tile(rectangle(left, y, pitch, pitch), '#dfb96f', .12, 'satin');
+            continue;
+        }
+        for (let j = 0; j < 3; j++) {
+            const phase = ((i + j) % 4 + 4) % 4;
+            const square = rectangle(left, y + j * pitch, pitch, pitch);
+            const red = '#d42821';
+            if (phase % 2 === 0) tile(square, phase === 0 ? red : white, .12, 'satin');
+            else fired(square, white, [{
+                color: red, marks: [phase === 1 ? [[0, 0], [1, 0], [0, 1]] : [[1, 0], [1, 1], [0, 1]]],
+            }], .12);
+        }
+    }
 }
 
 // At Canal Street the opposite jamb and the underside of the
@@ -177,9 +235,9 @@ function darkOpening({ sign, tile, overhang }: WallContext, center: number, top:
 }
 
 function opening(
-    context: WallContext, center: number, top: number, width: number, bays: Recesses, rows: number, bed: number,
+    context: WallContext, center: number, top: number, width: number, bays: Recesses, reveal: number, bed: number,
 ): Recess {
-    const reveal = (rows + .25) * pitch;
+    const rows = bays.recess?.rows ?? 8;
     const { sign, tile, overhang, white } = context;
     const { columns } = bays;
     const x = center - width / 2;
@@ -206,7 +264,7 @@ function opening(
     // The yellow paint turns into the bay and continues down to
     // the track bed. Black paint elsewhere stops at the facing.
     // https://www.nycsubway.org/perl/show?5673
-    const base = paint ? bed : foot;
+    const base = paint || bays.recess?.trim ? bed : foot;
     tile([back(0, rows), back(columns, rows), [x + width, base], [x, base]], paint ?? bays.skirt, -.8, 'plaster');
     if (paint) {
         tile([[x, foot], back(0, rows), [x + left, bed], [x, bed]], paint, -.5, 'plaster');

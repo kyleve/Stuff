@@ -1,12 +1,11 @@
 import type { Polygon } from '../rendering/geometry.ts';
-import type { Frame } from './ind/frames.ts';
 import { bowl, curve } from './ind/print-curves.ts';
 
 // The older 168 tiles have a flared 1, a round shoulder on the 6 and
 // flattened counters. The 2 and 5 at 125 have clipped terminals.
 // https://commons.wikimedia.org/wiki/File:IND_Eighth_168th_Street_Tile_Caption.jpg
 // https://commons.wikimedia.org/wiki/File:125th_Street_Station_001.jpg
-export function numberInk(key: string, numerals: Frame['captionFace']): Polygon[] | undefined {
+export function numberInk(key: string, numerals: 'eighth' | 'museum' | 'penn'): Polygon[] | undefined {
     // Keep the old museum figures on their own proportions, including the broader foot of the 1.
     // https://commons.wikimedia.org/wiki/File:For_Want_of_a_Nail_155.jpg
     if (numerals === 'museum') {
@@ -15,6 +14,7 @@ export function numberInk(key: string, numerals: Frame['captionFace']): Polygon[
             [.62, .92], [.322, .92], [.35, .867], [.36, .28],
         ]];
         if (key === '8') return [...bowl(.3, .36, .25, .39), ...bowl(.665, .4, .28, .42)];
+        return;
     }
     // The later black squares at Penn have a blunt, almost horizontal
     // terminal on the 3. The foot of the 4 no longer flares out.
@@ -36,7 +36,6 @@ export function numberInk(key: string, numerals: Frame['captionFace']): Polygon[
             [[.063, .585], [.932, .585], [.932, .742], [.063, .742]],
         ];
     }
-    if (numerals !== 'eighth' && numerals !== 'penn' && numerals !== 'crosstown' && numerals !== 'highStreet') return;
     switch (key) {
         case '0': return bowl(.5, .42, .438, .56, .58);
         case '1': return [[

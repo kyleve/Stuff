@@ -211,6 +211,14 @@ renderings('IND High St track markers', {
     high820: 'mosaic/High St · 820+00 in 2026',
 });
 
+renderings('IND Jay Street', {
+    jaySelector: 'mosaic/Jay St · Route selector',
+    jayDoor: 'mosaic/Jay St · Money train door',
+    jayStripes: 'mosaic/Jay St · Warning stripes',
+    jayPipes: 'mosaic/Jay St · Exposed pipes',
+    jayColumns: { id: 'mosaic/Jay St · Rebuilt caption', fullPlatform: true },
+});
+
 renderings('IND Penn Station', {
     penn: 'mosaic/34 St – Penn Station',
     pennLights: 'mosaic/34 St · Across the tracks',

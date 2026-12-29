@@ -9,6 +9,7 @@ import { stairLine } from './ind-stairs.ts';
 import { indGlyph } from './ind.ts';
 import { canalInk } from './ind/canal-ink.ts';
 import { fultonInk, nassauInk } from './ind/fulton-ink.ts';
+import { jayInk, jayRebuiltInk } from './ind/jay-ink.ts';
 import { highStreetInk } from './ind/high-street-ink.ts';
 import { hudsonInk } from './ind/hudson-ink.ts';
 import { chambersInk } from './ind/chambers-ink.ts';
@@ -39,19 +40,32 @@ export function squareName(text: string, tablet: Design['tablet']) {
     return captionLetters(text, indFrame(tablet)?.captionFace === 'hudson' ? 'hudson' : undefined);
 }
 
-const alphabets: Partial<Record<NonNullable<Frame['captionFace']>, typeof crosstownInk>> = {
+type Alphabet = (key: string) => Polygon[] | undefined;
+
+// The short captions have their own 1 and 2. Fill in missing
+// numbers from Eighth Avenue. The 167 and 170 St exits use all
+// the Eighth Avenue figures, even where Crosstown has a cut.
+function withEighthNumbers(letters: Alphabet): Alphabet {
+    return key => letters(key) ?? numberInk(key, 'eighth');
+}
+
+const alphabets: Record<NonNullable<Frame['captionFace']>, Alphabet> = {
+    eighth: key => numberInk(key, 'eighth'),
+    penn: key => numberInk(key, 'penn'),
+    museum: key => numberInk(key, 'museum'),
+    street: key => numberInk(key, 'eighth') ?? crosstownInk(key),
+    crosstown: withEighthNumbers(crosstownInk),
+    highStreet: withEighthNumbers(highStreetInk),
+    jay: withEighthNumbers(jayInk),
+    jayRebuilt: withEighthNumbers(jayRebuiltInk),
     canal: canalInk, chambers: chambersInk, hudson: hudsonInk, nassau: nassauInk, fulton: fultonInk,
-    crosstown: crosstownInk, highStreet: highStreetInk,
 };
 
 export function captionInk(key: string, design: Pick<Design, 'tablet' | 'style'>) {
     // A wall can reletter this tile in an older alphabet. Carry over
     // the entire three-letter mark when that alphabet has no AND.
     const face = key === 'AND' ? 'hudson' : indFrame(design.tablet)?.captionFace;
-    // The street exits at 167 and 170 St share the flared numbers
-    // of Eighth Avenue and the curved letterforms of the Crosstown.
-    const fired = face === 'street' ? numberInk(key, 'eighth') ?? crosstownInk(key)
-        : face && (alphabets[face]?.(key) ?? numberInk(key, face));
+    const fired = face && alphabets[face](key);
     if (fired) return fired;
     const ind = design.style === 'ind';
     const ink: Polygon[] = [];
