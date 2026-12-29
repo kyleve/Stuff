@@ -11,7 +11,7 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-**December 29, 2026.** The owner approved [all three test changes](#q-97) after [08.4](08.4-test-inputs-and-commands.md#outcome). The [four original changes](#q-96) are complete. The follow-up stays in [#878](https://github.com/kyleve/Stuff/pull/878). Execute [08.4a](08.4a-test-fixtures.md#resume-point) and check the results against the [wider audit](08.3-repository-structure.md#follow-up--what-do-the-tests-read-before-they-need-it). [08](08-affected-checks.md) remains an outline. Full validation continues.
+**December 29, 2026.** [#878](https://github.com/kyleve/Stuff/pull/878) delivers the [four original changes](08.4-test-inputs-and-commands.md#outcome) and [all three follow-up groups](08.4a-test-fixtures.md#outcome) requested after the [wider audit](08.3-repository-structure.md#follow-up--what-do-the-tests-read-before-they-need-it). [08](08-affected-checks.md#refinement-trigger-and-resume-point) remains an outline. Discuss whether to measure two native bundles against four or refine a prediction trial. Full validation continues.
 
 The [rollout checklist](#post-merge-cleanup-and-verification) still needs a real stack promotion and the first automatic Where publication after [the recovery](https://github.com/kyleve/Stuff/actions/runs/52500906306).
 
@@ -1346,7 +1346,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 | [08.2 · InstallerKit configuration and examples](08.2-installer-configuration.md) | [Complete](08.2-installer-configuration.md#outcome). Every enrolled app has independent validation. Moving the settings preserved all 28 files in the three-app comparison. |
 | [08.3 · Repository structure](08.3-repository-structure.md) | [Complete](#reviewing-the-repository-layout-results). The owner selected [all four cleanups](#q-96). |
 | [08.4 · Test inputs and commands](08.4-test-inputs-and-commands.md) | [Complete](08.4-test-inputs-and-commands.md#outcome) in [#878](https://github.com/kyleve/Stuff/pull/878). |
-| [08.4a · Test fixtures](08.4a-test-fixtures.md) | [Executing](08.4a-test-fixtures.md#resume-point). [Q-97](#q-97) selects all three groups in #878. |
+| [08.4a · Test fixtures](08.4a-test-fixtures.md) | [Complete](08.4a-test-fixtures.md#outcome) in [#878](https://github.com/kyleve/Stuff/pull/878). [Q-97](#q-97) covers all three groups. |
 | [08 · Affected checks](08-affected-checks.md) | Outline. If requested, compare predictions with forced results for one family and measure [the cost of root command changes](08-affected-checks.md#what-if-a-root-command-changes). Keep all required checks running. |
 
 [04](04-tools-and-delivery.md) needs 03. [04.1](04.1-python-boundaries.md) builds on 04. Its findings guide [04.2](04.2-python-fixtures.md), which supplies the fixture layout and lint checks for [04a](04a-signing-and-publication.md). The inserted numbers keep 04a’s reviewed filename and links stable.
@@ -1361,7 +1361,7 @@ We originally expected [06b](06b-web-tooling.md) to need only 06a. [The late wri
 
 The [original estimate proposal](https://github.com/kyleve/Stuff/blob/f35431217f57b6ec4519486c2644e25d4ead6818/Plans/2026-12-23-repository-boundaries/README.md#L1278) called for revisiting any early estimate after the migration. [07a](07a-ci-migration.md#after-the-switch) has now landed. [08.1](08.1-estimate-savings.md) used that layout. Neither [open rollout observation](#post-merge-cleanup-and-verification) changes the recorded runs. Keep [01](01-run-every-test.md) and [02](02-boundary-trials.md) as history.
 
-[08.2](08.2-installer-configuration.md#outcome) separated example data from real registrations while preserving [the setup checks from 06a.2](06a.2-signing-operations.md#who-can-enable-distribution) and [earlier installer work](#what-remains-for-installerkit). [08.3](08.3-repository-structure.md) compared the remaining inputs with [02a](02a-normalize-layout.md). [08.4](08.4-test-inputs-and-commands.md#outcome) delivered the [four requested changes](#q-96). [08.4a](08.4a-test-fixtures.md) addresses the additional evidence before [refining 08](08-affected-checks.md#refinement-trigger-and-resume-point). No timing run, selector prototype or skip is authorized.
+[08.2](08.2-installer-configuration.md#outcome) separated example data from real registrations while preserving [the setup checks from 06a.2](06a.2-signing-operations.md#who-can-enable-distribution) and [earlier installer work](#what-remains-for-installerkit). [08.3](08.3-repository-structure.md) compared the remaining inputs with [02a](02a-normalize-layout.md). [08.4](08.4-test-inputs-and-commands.md#outcome) delivered the [four requested changes](#q-96). [08.4a](08.4a-test-fixtures.md#outcome) removed unrelated inputs from test setup. The next decision is [how to refine 08](08-affected-checks.md#refinement-trigger-and-resume-point). No timing run, selector prototype or skip is authorized.
 
 ## Questions and resolutions
 
@@ -1588,7 +1588,7 @@ This updates the order in [07.3](07.3-ci-layouts.md#outcome), [the trial results
 
 #### When should a test read a real product file?
 
-**Closed.** R-12, R-23. On December 29 the owner asked for [controlled samples by default](../../.agents/references/test-design.md#which-data-should-a-test-use) in the shared test guide now. Keep product inputs when a sample would miss a specific failure. [08.3](08.3-repository-structure.md#what-would-adding-one-more-app-require) applies the rule. [Review](#reviewing-the-repository-layout-proposal) clarified the real artwork example. Existing tests stay unchanged.
+**Closed.** R-12, R-23. On December 29 the owner asked for [controlled samples by default](../../.agents/references/test-design.md#which-data-should-a-test-use) in the shared test guide now. Keep product inputs when a sample would miss a specific failure. [08.3](08.3-repository-structure.md#what-would-adding-one-more-app-require) applies the rule. [Review](#reviewing-the-repository-layout-proposal) clarified the real artwork example. The guidance change alone left tests unchanged. [Q-96](#q-96) and [Q-97](#q-97) cover the later edits.
 
 ### Q-96
 
@@ -1600,7 +1600,7 @@ This updates the order in [07.3](07.3-ci-layouts.md#outcome), [the trial results
 
 #### How much of the additional test setup should change in this PR?
 
-**Answered.** R-12, R-23, R-24. On December 29 the owner asked for a deeper investigation after the initial InstallerKit finding. [08.3](08.3-repository-structure.md#which-inputs-belong-in-narrower-checks) records the evidence. After the original four cleanups the owner approved [groups A–C](08.4-test-inputs-and-commands.md#what-else-did-the-deeper-audit-find) in this PR. The [review](#reviewing-the-additional-fixture-changes) covers [08.4a](08.4a-test-fixtures.md), the last prerequisite before refining 08. [Q-96](#q-96) already authorizes the four original cleanups, including the direct archive fixtures.
+**Closed.** R-12, R-23, R-24. On December 29 the owner asked for a deeper investigation after the initial InstallerKit finding. [08.3](08.3-repository-structure.md#which-inputs-belong-in-narrower-checks) records the evidence. After the four changes in [Q-96](#q-96) the owner approved [groups A–C](08.4-test-inputs-and-commands.md#what-else-did-the-deeper-audit-find) in the same PR. [Review](#reviewing-the-fixture-results) confirmed [08.4a](08.4a-test-fixtures.md#outcome) preserves the real checks. [Q-89](#q-89) keeps prediction a separate decision.
 
 ## Plan review
 
@@ -2209,9 +2209,9 @@ December 29, 2026. Independent architecture, simplicity, correctness and test de
 
 - **One decision per command.** A package move now needs one edit in [the Apple tool](../../Tools/Apple/mr_review.py). Export, dev and preview use the same [local default](../../Tools/Flyover/flyover_preview.py). The real default must be registered. The sample checks both an explicit app and a changed default so a command cannot quietly target a different app’s directory.
 - **A successful exit can leave a writer behind.** The first CI implementation replaced itself with the child to preserve status. A fake writer changed a file after that step had returned. The [correction](https://github.com/kyleve/Stuff/commit/e75d73a99be10b8d0113b4e7e0e03fc45fe854f4) uses the same supervised process group as the local command. Both paths stopped the writer even on cancellation. The [workflow test](https://github.com/kyleve/Stuff/commit/3aefdb15d7af2c534ee06d922998d1075b9d73e6) holds the writer’s input open until it checks for exit. Restoring direct execution failed that check. A separate mutation that skipped a missing runner also failed.
-- **Real checks stay narrow.** The [before and after counts](08.4-test-inputs-and-commands.md#outcome) show which fixtures stopped reading product files. A new app still has to supply valid artwork and a registered recorder still needs a real snapshot bundle. The [remaining setup candidates](08.4-test-inputs-and-commands.md#what-else-did-the-deeper-audit-find) need their own evidence before a narrower test run would be credible.
+- **Real checks stay narrow.** The [before and after counts](08.4-test-inputs-and-commands.md#outcome) show which fixtures stopped reading product files. A new app still has to supply valid artwork and a registered recorder still needs a real snapshot bundle. The [remaining setup candidates](08.4-test-inputs-and-commands.md#what-else-did-the-deeper-audit-find) prompted a [separate review](#reviewing-the-fixture-results).
 
-The [latest editor on main](https://github.com/kyleve/Stuff/tree/469c657f065e9c8cb9c2ce2dc6b5ff7fd4d4088c/Web/SubwayMosaic/src) changed while we reviewed the branch. All three Station Type builder cases passed against that source in the disposable checkout. No selector or job changes follow from those results.
+The [editor in #873](https://github.com/kyleve/Stuff/tree/469c657f065e9c8cb9c2ce2dc6b5ff7fd4d4088c/Web/SubwayMosaic/src) changed while we reviewed the branch. All three Station Type builder cases passed against that source in the disposable checkout. No selector or job changes follow from those results.
 
 ### Reviewing the additional fixture changes
 
@@ -2220,6 +2220,14 @@ December 29, 2026. Reviewed [08.4a](08.4a-test-fixtures.md) against [`39021991d`
 * The architecture review raised the risk of missing a numbered worker or using this checkout’s optional host in a shutdown test. The plan checks live assignments including intake and fixes the host input in the shutdown case.
 * A fresh reader asked which settings authorize signing and which RegionKit inputs the sample keeps. The plan separates the local and trusted settings, describes both source locks and counts each test once per file and stage.
 * The technical review retained a complete report handoff against the actual checkout and a comparison with the seven required test IDs. The plan names the distribution worker separately from its caller.
+
+### Reviewing the fixture results
+
+December 29, 2026. Independent architecture, correctness, simplicity and test design reviews covered [the PR against main](https://github.com/kyleve/Stuff/compare/c17de83e0609f8071200abe6fc01287c958ffa88...c13d44df9b1d57b2b2c360a0cdd64ed64c99ba87) and its callers. Correctness and simplicity reviewers rechecked [the final site fixture](https://github.com/kyleve/Stuff/commit/cf20f828ac397b493d536810a651ce537513dcdc).
+
+* **Could a real registration change a sample?** Enrolling two valid apps broke five tests. Using an empty list missed a different defect when the catalog contained history for a removed app. The [revised tests](08.4a-test-fixtures.md#execution-record) keep one sample registration. The public builder still checks real registration and artwork.
+* **Could the wrong behavior still pass?** A malformed signing file, a misplaced suite in a correctly labeled report and a missing Flyover dev launch each escaped a different assertion. Repeating those failures now catches all three.
+* **Which inputs remain necessary?** The [comparison](08.4a-test-fixtures.md#outcome) distinguishes the one live inventory check from report examples. Four RegionKit cases can run before preparing any release data. File reads alone cannot authorize a skip.
 
 ## Review and delivery
 
@@ -2323,4 +2331,4 @@ Revision `695bdd8d-2ba3-44b0-9908-ff17df44282f` in [#878](https://github.com/kyl
 
 Revision `2f5e45b5-a303-4aa2-99cf-ef4006400929` in [#878](https://github.com/kyleve/Stuff/pull/878) adds the [08.3 audit](https://github.com/kyleve/Stuff/blob/d247cefe62a4c62c78a3c8f6684332b1812ebbc4/Plans/2026-12-23-repository-boundaries/08.3-repository-structure.md#follow-up--what-do-the-tests-read-before-they-need-it) and [refines 08.4](https://github.com/kyleve/Stuff/blob/d247cefe62a4c62c78a3c8f6684332b1812ebbc4/Plans/2026-12-23-repository-boundaries/08.4-test-inputs-and-commands.md). It guides [InstallerKit discovery](https://github.com/kyleve/Stuff/commit/5916e18fb8a8c935e346edb3ee4e11b1141c59a2), [Flyover tests](https://github.com/kyleve/Stuff/commit/053d76de1e5f518ca302712f14bdb4bed9d9437f), [Mr Review host checks](https://github.com/kyleve/Stuff/commit/c391a7513bb2fde4d40c05ebb388bfe26e963790) and [the local default](https://github.com/kyleve/Stuff/commit/0114690c0ceefe24b67a202255fbbd0948741670). The [reviewed implementation](https://github.com/kyleve/Stuff/tree/3aefdb15d7af2c534ee06d922998d1075b9d73e6) includes [the corrections](#reviewing-the-four-cleanups). The [outcome](08.4-test-inputs-and-commands.md#outcome) supports [STU-407](https://linear.app/kve/issue/STU-407), which stays open.
 
-Revision `013df8ab-3cf1-44be-8aa3-f70b4972388b` in [#878](https://github.com/kyleve/Stuff/pull/878) covers [08.4a](08.4a-test-fixtures.md) after [the original four cleanups](https://github.com/kyleve/Stuff/blob/39021991d144992580b085ac0a08480a1b733f63/Plans/2026-12-23-repository-boundaries/08.4-test-inputs-and-commands.md#outcome). The [decision](#q-97) selects the three additional groups in the same PR.
+Revision `013df8ab-3cf1-44be-8aa3-f70b4972388b` in [#878](https://github.com/kyleve/Stuff/pull/878) covers [08.4a](https://github.com/kyleve/Stuff/blob/4f2f2039bfe9455859b83b64d9e937916e6b2009/Plans/2026-12-23-repository-boundaries/08.4a-test-fixtures.md) after [the original four cleanups](https://github.com/kyleve/Stuff/blob/39021991d144992580b085ac0a08480a1b733f63/Plans/2026-12-23-repository-boundaries/08.4-test-inputs-and-commands.md#outcome). The [reviewed implementation](https://github.com/kyleve/Stuff/tree/cf20f828ac397b493d536810a651ce537513dcdc) delivers [all three groups](#q-97). [Results](08.4a-test-fixtures.md#outcome) support [STU-407](https://linear.app/kve/issue/STU-407), which remains open.

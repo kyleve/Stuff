@@ -135,7 +135,7 @@ Use the [fifth InstallerKit test](#could-a-flyover-color-change-break-installerk
 
 ## Refinement trigger and resume point
 
-[08.4](08.4-test-inputs-and-commands.md#which-native-tests-can-see-the-original-edits) confirmed the [08.3 findings](08.3-repository-structure.md#does-this-change-the-two-versus-four-comparison) for [the original edits](08.1-estimate-savings.md#which-changes-are-we-comparing). [Q-97](README.md#q-97) selects [all three fixture groups](08.4a-test-fixtures.md) before refinement. Keep uncertain consumers together. Discuss [08.1’s results](08.1-estimate-savings.md#3-stop-for-discussion) under [Q-14](README.md#questions-and-resolutions).
+[08.4](08.4-test-inputs-and-commands.md#which-native-tests-can-see-the-original-edits) confirmed the [08.3 findings](08.3-repository-structure.md#does-this-change-the-two-versus-four-comparison) for [the original edits](08.1-estimate-savings.md#which-changes-are-we-comparing). [08.4a](08.4a-test-fixtures.md#outcome) completed [the remaining fixture work](README.md#q-97). Keep uncertain consumers together. Discuss [08.1’s results](08.1-estimate-savings.md#3-stop-for-discussion) under [Q-14](README.md#questions-and-resolutions).
 
 [Q-89](README.md#q-89) leaves two decisions with the owner. If the owner requests measurements, compare the two fixed sets on one build. If the owner requests a prediction trial, refine this outline before implementation and include [the cost of root command changes](#what-if-a-root-command-changes).
 
