@@ -451,7 +451,7 @@ Open **Station library → Collections → 81 St · Natural History**. On the [u
 
 <img src="docs/screenshots/museum-library.jpg" width="410" alt="Two museum exits, the original illustrated wall and the lizard in the 81 St collection"> <img src="docs/screenshots/museum-arrow.jpg" width="410" alt="A left arrow with six mosaic letters under the museum name and the Directions controls">
 
-The MTA Arts & Design Collaborative worked with the American Museum of Natural History on [For Want of a Nail](https://www.mta.info/agency/arts-design/collection/for-want-of-a-nail) in 2000. Compare the glass animals with the bronze [Coelophysis cast](https://www.amnh.org/explore/news-blogs/coelophysis-subway-display). These drawings interpret individual details of the installation. The first example in the collection brings the monarch and fossil reliefs together. The salamander wall places one editable number between the two animals.
+The MTA Arts & Design Collaborative worked with the American Museum of Natural History on [For Want of a Nail](https://www.mta.info/agency/arts-design/collection/for-want-of-a-nail) in 2000. Compare the glass animals with the bronze [Coelophysis cast](https://www.amnh.org/explore/news-blogs/coelophysis-subway-display). These drawings interpret individual details of the installation. The first example in the collection brings the [glass monarch](https://commons.wikimedia.org/wiki/File:For_Want_of_a_Nail_104.jpg) and fossil reliefs together. The salamander wall places one editable number between the two animals.
 
 Search for **81 St** in **Wall** to try seven settings with the same inscription. On the lizard wall, type a longer number and watch the tail follow it. To export just the number, uncheck **Include surrounding wall**.
 

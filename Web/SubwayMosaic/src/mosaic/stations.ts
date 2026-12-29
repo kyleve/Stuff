@@ -78,10 +78,10 @@ export const stations: Station[] = [
     {
         name: '81 St – Museum of Natural History',
         source: commons + '81_Street_wall_vc.jpg',
-        note: 'This interpretation brings the monarch and the fossil reliefs together. Compare the two exits for views of individual walls.',
+        note: 'This interpretation brings the glass monarch and bronze fossils together. Compare the two exits for views of individual walls.',
         design: {
-            background: 'museum',
-            style: 'ind', palette: 0, wear: 0.4,
+            background: 'museum', tablet: 'indMuseumGlass',
+            style: 'ind', palette: 0, wear: .34, grout: '#847565', gloss: .57,
             text: '81ST ST.·MUSEUM OF', line2: 'NATURAL HISTORY.', layout: 'equal',
             directions: [{ text: 'MUSEUM', arrow: 'left' }],
             motif: 'monarch',

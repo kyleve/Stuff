@@ -155,7 +155,7 @@ export function placeExtras(design: Design, layout: TabletLayout, tile: PlaceTil
     const cx = width / 2, top = height + inset;
     const band = captionGrid ? captionStrip(design, captionGrid) : strip(design, tabletWidth);
     const plaque = design.motif === 'beaver' || design.motif === 'stockade';
-    const size = plaque ? 48 : 32;
+    const size = plaque ? 48 : design.motif === 'monarch' ? 38 : 32;
     const course = band && captionGrid?.brickCourse;
     const gap = course ?? captionGrid?.gap ?? captionGrid?.height ?? 12;
     const below = Math.max(design.motif ? size / 2 + 4 : 0, gap + (band?.height ?? 0) / 2);

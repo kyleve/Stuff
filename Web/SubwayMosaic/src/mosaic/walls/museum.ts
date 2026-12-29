@@ -65,16 +65,18 @@ function lowerWall(subject: WallSubject, cast: boolean): Wall {
     const { bounds, sign } = subject;
     const margin = (cast ? 10 : 1) * pitch;
     const y = sign.y - 4 * pitch;
-    const bottom = cast ? stoneTop(subject, pitch) + 2 * pitch : bounds.y + bounds.height + pitch;
+    // Leave room for the tail when both the arrow and the monarch are removed.
+    const bottom = Math.max(bounds.y + bounds.height + pitch, sign.y + sign.height + (cast ? 4 : 1) * pitch);
     const area = { x: bounds.x - margin, y, width: bounds.width + 2 * margin, height: bottom - y };
     return { area, pitch, grid: 'square', draw(context) {
         band(context, 'lower');
         if (cast) {
             // Flank the entire composition, including long arrow strips.
-            fossil('left', area.x + 5 * pitch, sign.y + sign.height - pitch, 8.5 * pitch, context.tile);
-            fossil('right', area.x + area.width - 5 * pitch, sign.y + 3.5 * pitch, 8.5 * pitch, context.tile);
+            fossil('left', area.x + 5 * pitch, sign.y + sign.height - pitch, 8.5 * pitch, context);
+            fossil('right', area.x + area.width - 5 * pitch, sign.y + 3.5 * pitch, 8.5 * pitch, context);
         }
-        stoneBase(context, pitch);
+        if (cast) curb(context, stoneTop(subject, pitch));
+        else stoneBase(context, pitch);
     } };
 }
 

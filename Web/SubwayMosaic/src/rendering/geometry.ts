@@ -2,7 +2,7 @@ export type Point = [number, number];
 export type Polygon = Point[];
 export type Material =
     | 'wall' | 'outer' | 'rim' | 'trim' | 'accent' | 'field' | 'letter'
-    | 'ink' | 'mortar' | 'caption' | 'print' | 'ivory' | 'orange' | 'gold' | 'ocean' | 'sky' | 'leaf' | 'coral' | 'ochre' | 'umber' | 'porcelain';
+    | 'ink' | 'mortar' | 'caption' | 'print' | 'ivory' | 'orange' | 'gold' | 'ocean' | 'sky' | 'leaf' | 'coral' | 'ochre' | 'umber' | 'porcelain' | 'slate' | 'yellow';
 
 // Each glass joint spans a fraction of the distance between pieces.
 export type Glass = { pitch: number; joint: number };

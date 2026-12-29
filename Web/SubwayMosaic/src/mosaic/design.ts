@@ -184,7 +184,7 @@ export function overheadLevel({ overhead }: Design) {
 const enamel = {
     umber: '#865331', ochre: '#c09257', porcelain: '#edeae2',
     ink: '#191713', mortar: '#908473', caption: '#191713', print: '#f3eee1', ivory: '#fff1cd', orange: '#ee8321', gold: '#edb33d',
-    ocean: '#2c5982', sky: '#83bbca', leaf: '#42744c', coral: '#cc513c',
+    ocean: '#2c5982', sky: '#83bbca', leaf: '#42744c', coral: '#cc513c', slate: '#645f6a', yellow: '#f9d949',
 };
 
 function palette(

@@ -1,6 +1,7 @@
+import { monarch } from './monarch.ts';
 import { beaver, stockade } from './plaques.ts';
 import type { Motif } from './design.ts';
-import { rectangle, type Material, type PlaceTile, type Point } from '../rendering/geometry.ts';
+import { rectangle, type Material, type PlaceTile } from '../rendering/geometry.ts';
 import { patch } from './patch.ts';
 import { placeLine, typeset } from './lines.ts';
 
@@ -12,42 +13,6 @@ function disc(place: PlaceTile, x: number, y: number, radius: number, color: Mat
             const d = Math.min(r + v, radius);
             return [x + d * cos(2 * PI * u), y + d * sin(2 * PI * u)];
         }, color);
-    }
-}
-
-function monarch(place: PlaceTile) {
-    for (const side of [-1, 1]) {
-        const tile: PlaceTile = (shape, color) => place(shape.map(([x, y]) =>
-            [side * x * 0.79 + y * 0.23, y * 0.79 - side * x * 0.23 + 1.5]), color);
-
-        // Each pair of edge points bounds a panel between two dark veins.
-        function wing(edge: Point[], root: number, fore: boolean) {
-            const rows = fore ? 14 : 10;
-            for (let k = 1; k < edge.length; k++) {
-                const [x, y] = edge[k - 1];
-                const [a, b] = edge[k];
-                const panel = (u: number, v: number): Point => {
-                    const reach = v * (1 + 0.035 * sin(PI * u));
-                    return [0.4 + (x - 0.4 + (a - x) * u) * reach, root + (y - root + (b - y) * u) * reach];
-                };
-                // A single dark wedge avoids squeezing five slivers into the root.
-                tile([panel(0, 0), panel(0, 0.23), panel(1, 0.23)], 'ink');
-                patch(tile, 5, rows, (u, v) => panel(u, 0.23 + 0.77 * v), (i, j) => {
-                    if (j === rows - 2 && i === 3) return 'ivory';
-                    if (j === rows - 1 && i === 1 && k % 2) return 'ivory';
-                    if (fore && k <= 4 && j === rows - 4 && i > 1) return 'ivory';
-                    if (i === 0 || j >= rows - 2) return 'ink';
-                    return j < 5 || i < 3 ? 'orange' : 'gold';
-                });
-            }
-        }
-        wing([[0.4, 7], [3.6, 10.5], [7.6, 10], [10.7, 7.5], [11.7, 4.3], [11.8, 0.6], [9, -2]], 0.65, false);
-        wing([[0.5, -2.6], [5, -8.7], [11, -12.2], [16.2, -12.6], [16, -8.7],
-            [14.8, -5.4], [12.8, -2.5], [10.4, 0.5], [6, 1.5], [0.45, 1.4]], -0.4, true);
-
-        patch(tile, 1, 10, (u, v) => [u * (1.1 - Math.abs(v - 0.3)), -3.7 + v * 10.7], 'ink');
-        patch(tile, 1, 6, (u, v) => [0.25 + v + 1.9 * v * v + 0.33 * u, -3 - 4.6 * v], 'ink');
-        tile([[2.8, -7.4], [3.45, -8.1], [3.8, -7.45], [3.14, -7.1]], 'ink');
     }
 }
 
@@ -161,12 +126,12 @@ function monogram(place: PlaceTile, text: string) {
 
 export function placeMotif(motif: Motif, cx: number, cy: number, size: number, place: PlaceTile, text = '') {
     const scale = size / 32;
-    const local: PlaceTile = (points, material, elevation) =>
-        place(points.map(([x, y]) => [cx + x * scale, cy + y * scale]), material, elevation);
+    const local: PlaceTile = (points, material, elevation, face) =>
+        place(points.map(([x, y]) => [cx + x * scale, cy + y * scale]), material, elevation, face);
     switch (motif) {
         case 'beaver': return beaver(local);
         case 'stockade': return stockade(local);
-        case 'monarch': return monarch(local);
+        case 'monarch': return monarch(local, scale);
         case 'whale': return whale(local);
         case 'flower': return flower(local);
         case 'bridge': return bridge(local);

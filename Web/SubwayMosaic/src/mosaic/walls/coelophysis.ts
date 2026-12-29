@@ -1,5 +1,5 @@
 import { curve, random, type Point, type Polygon } from '../../rendering/geometry.ts';
-import { noise } from '../../rendering/noise.ts';
+import { eroded } from './bronze.ts';
 import { indSquare as pitch, type Wall, type WallSubject, type WallTile } from './geometry.ts';
 
 // AMNH's photograph shows the neck tucked under the 81. The tail
@@ -15,23 +15,6 @@ export function coelophysis({ bounds, sign }: WallSubject): Wall {
         cast((shape, color, elevation) => tile(eroded(shape).map(([u, v]) =>
             [center + (u - 974) * scale, bottom + (v - 113) * scale]), color, elevation, 'bronze'));
     } };
-}
-
-// The matrix and the skeleton share the same irregular surface. Move
-// coincident cuts together, sampling long edges as well as the corners.
-function eroded(shape: Polygon) {
-    const result: Polygon = [];
-    const shift = (x: number, y: number) =>
-        4.8 * noise(.044 * x, .044 * y) + 2.7 * noise(.121 * x, .121 * y) + 1.26 * noise(.31 * x, .31 * y);
-    shape.forEach(([x, y], i) => {
-        const [u, v] = shape[(i + 1) % shape.length];
-        const steps = Math.ceil(Math.hypot(u - x, v - y) / 2.1);
-        for (let j = 0; j < steps; j++) {
-            const a = x + (u - x) * j / steps, b = y + (v - y) * j / steps;
-            result.push([a + shift(a, b), b + shift(b + 124, a - 47)]);
-        }
-    });
-    return result;
 }
 
 const rock = '#59503a', recess = '#302419', bronze = '#58482f', polished = '#897146', oxide = '#556451';
