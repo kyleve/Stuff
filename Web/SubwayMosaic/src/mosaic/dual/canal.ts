@@ -1,8 +1,7 @@
 import { glassTile, random, rectangle, type Material, type PlaceTile } from '../../rendering/geometry.ts';
 import type { CanalTablet, Design } from '../design.ts';
-import { placeLine } from '../lines.ts';
+import { nameLine, placeLine } from '../lines.ts';
 import { inscription, sideBand } from './canal-inlay.ts';
-import { canalLine } from './canal-letters.ts';
 
 // Seven glass courses meet each white square on the platform.
 // Keep the end panels and their inscriptions at the original scale.
@@ -77,8 +76,8 @@ function endPanel(left: boolean, braid: boolean, rows: number, roll: () => numbe
 }
 
 export function canalTablet(frame: CanalTablet, design: Design, place: PlaceTile) {
-    const first = canalLine(design.text);
-    const second = design.line2 ? canalLine(design.line2) : undefined;
+    const first = nameLine(design.text, design);
+    const second = design.line2 ? nameLine(design.line2, design) : undefined;
     const subtitle = !!second && design.layout === 'subtitle';
     const scale = cap / 16, small = subtitle ? 7 / 16 : scale;
     const run = Math.max(first.width * scale, second ? second.width * small : 0);

@@ -1,7 +1,7 @@
 import { glassTile, random, rectangle, type Material, type PlaceTile } from '../../rendering/geometry.ts';
 import type { Design } from '../design.ts';
-import { placeLine } from '../lines.ts';
-import { sheridanLine } from './sheridan-letters.ts';
+import { nameLine, placeLine } from '../lines.ts';
+import { surround } from '../surround.ts';
 
 const pitch = 9 / 7;
 const cap = 11.6;
@@ -12,16 +12,8 @@ const edge = 7.5;
 function frame(width: number, height: number, tile: PlaceTile) {
     let inset = 0;
     function course(depth: number, length: number, color: Material) {
+        surround(width, height, inset, depth, length, color, tile);
         inset += depth;
-        const x = -inset, y = -inset;
-        const span = width + 2 * inset, rise = height + 2 * (inset - depth);
-        const across = Math.round(span / length), down = Math.round(rise / length);
-        for (const top of [y, height + inset - depth]) {
-            for (let i = 0; i < across; i++) tile(rectangle(x + i * span / across, top, span / across, depth), color);
-        }
-        for (const left of [x, width + inset - depth]) {
-            for (let i = 0; i < down; i++) tile(rectangle(left, y + depth + i * rise / down, depth, rise / down), color);
-        }
     }
     course(.76, 1.02, 'accent');
     course(1.08, 1.25, 'rim');
@@ -31,8 +23,8 @@ function frame(width: number, height: number, tile: PlaceTile) {
 }
 
 export function sheridanTablet(design: Design, place: PlaceTile) {
-    const first = sheridanLine(design.text);
-    const second = design.line2 ? sheridanLine(design.line2) : undefined;
+    const first = nameLine(design.text, design);
+    const second = design.line2 ? nameLine(design.line2, design) : undefined;
     const subtitle = !!second && design.layout === 'subtitle';
     const scale = cap / 16, small = subtitle ? 7.4 / 16 : scale;
     const run = Math.max(first.width * scale, second ? second.width * small : 0);
