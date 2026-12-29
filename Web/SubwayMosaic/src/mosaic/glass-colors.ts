@@ -21,8 +21,19 @@ function canarsieColors(
     const shade = blend(field, black, .32);
     const mid = blend(field, accent, .35);
     const highlight = blend(field, letter, .12);
-    const close = frame === 'interlocked';
     const glass = [field, shade, black, mid, highlight, accent];
+    if (frame === 'interlocked') {
+        // At Montrose an olive block often sits next to a red one, with
+        // much brighter cobalt glass in the fine course just inside it.
+        const cobalt = blend(field, '#23268a', .61);
+        return {
+            field: [...glass, cobalt, highlight, mid, blend(black, accent, .57), black, accent],
+            outer: [outer, rim, accent, rim, blend(rim, letter, .21), blend(outer, trim, .36), blend(accent, outer, .48)],
+            rim: [cobalt, field, black, cobalt, mid, shade],
+            trim: [trim, trim, rim, outer, blend(trim, letter, .28), blend(outer, rim, .43), blend(outer, trim, .68)],
+            accent: [field, black, accent, black, shade],
+        };
+    }
     const panel = trackPanelFrame(frame);
     return panel ? {
         field: [field, shade, highlight, shade, field, blend(field, outer, .2)],
@@ -32,11 +43,11 @@ function canarsieColors(
         accent: [accent, blend(accent, '#72332b', .72), blend(accent, field, .61), blend(trim, accent, .6), blend(accent, '#89a8b4', .67)],
     } : {
         field: frame === 'mosaicPier' ? [black, accent, shade, rim, outer, field, black, highlight, field] :
-            [...glass, field, shade, mid, blend(black, accent, .57), ...(close ? [black, accent] : [field, shade, mid, field, field])],
+            [...glass, field, shade, mid, blend(black, accent, .57), field, shade, mid, field, field],
         outer: [outer, outer, blend(outer, '#1e1711', .15), blend(outer, rim, .23), blend(outer, trim, .22), blend(outer, accent, .4)],
-        rim: close ? glass : [rim, rim, rim, blend(rim, trim, .45), blend(rim, letter, .35)],
+        rim: [rim, rim, rim, blend(rim, trim, .45), blend(rim, letter, .35)],
         trim: [trim, trim, trim, blend(trim, letter, .24), blend(rim, trim, .4), blend(outer, trim, .58)],
-        accent: close ? [field, black, accent, black, shade] : [black, shade, shade, mid, field],
+        accent: [black, shade, shade, mid, field],
     };
 }
 

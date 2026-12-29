@@ -172,7 +172,7 @@ function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 
     const satin = classic || irtExit(design.tablet) || frame?.rimFinish === 'satin';
     const mix = classic ? 'dual' : isCanal(design.tablet) ? 'canal'
         : design.tablet === 'sheridan' || design.tablet === 'springVine' || isCanarsie(design.tablet) ? design.tablet : undefined;
-    const irregularity = design.style === 'ind' || early ? .42 : design.style === 'dual' && !isCanarsie(design.tablet) ? .69 : 1;
+    const irregularity = design.style === 'ind' || early ? .42 : design.style === 'dual' && (!isCanarsie(design.tablet) || design.tablet === 'interlocked') ? .69 : 1;
     const batch = !backdrop && mix ? mixedGlass(colors, mix) : undefined;
     // Distorting shared corners in world space keeps adjacent pieces together.
     const cut = (points: Polygon) => points.map(([x, y]): Point => [

@@ -5,8 +5,8 @@ const platform = 'https://secretsofthesubway.com/wp-content/uploads/2020/08/';
 
 // The larger shards within the frieze have their own glazes. They stay
 // on the wall when the editor changes the palette of the name tablet.
-function wall(title: string, badge: string, file: string, border: string[], glass: string[], base: string) {
-    return { title, badge, photo: file.startsWith('https:') ? file : commons + file, border, glass, base };
+function wall(title: string, badge: string, file: string, border: string[], glass: string[], stripe: string) {
+    return { title, badge, photo: file.startsWith('https:') ? file : commons + file, border, glass, stripe };
 }
 
 export function glass(field: string, accent: string, outer: string, rim: string, trim: string) {
@@ -48,8 +48,23 @@ export const canarsieWalls = {
         ['#24355a', '#484752', '#c6a055', '#826950'], ['#59667f', '#283857', '#b9a87a', '#8895a4', '#354666'], '#867349'),
     grand: wall('Grand St · L', 'G', 'Grand_Street;_BMT_Canarsie_Line;_G_Mosaics_and_MTA_Help_Point.jpg',
         ['#103c44', '#24556a', '#ca8244', '#64422e'], ['#a55e35', '#8d7458', '#548276', '#62634e', '#ce8256'], '#325550'),
-    montrose: wall('Montrose Av', 'M', 'Montrose_Av_mosaic_vc.jpg',
-        ['#242134', '#743f42', '#74a0ae', '#35468b'], ['#50869b', '#86aabe', '#d3a4a2', '#f0cf78', '#efe6cd', '#d3b383'], '#334963'),
+    montrose: {
+        title: 'Montrose Av', badge: 'M', photo: commons + 'Montrose_Av_mosaic_vc.jpg',
+        base: { kind: 'platform', frame: 'caption' }, glaze: '#f3eee0', surface: 'satin',
+        // The reflected tubes cross at the top of the glass. The
+        // ceiling casts a shadow over the little blue M above them.
+        reflection: {
+            target: 'platform', tint: [.98, 1, 1.05], nearTubeSeparation: .195,
+            main: { course: .87, heightScale: 1.37, power: 1.53, slope: -.018, span: { center: -.8, radius: 6.62 } },
+            second: { course: -.24, heightScale: 1.35, power: 1.58, slope: .017, span: { center: -4, radius: 5.86 } },
+        },
+        illumination: {
+            ambient: .31,
+            key: { x: -7.12, y: .41, spreadX: 7.19, spreadY: 2.3, color: [.48, .54, .64] },
+            fill: { x: 6.55, y: 1.26, spreadX: 7.86, spreadY: 3.55, color: [.44, .47, .51] },
+            bounce: { x: -4.55, y: 6.61, spreadX: 13, spreadY: 4.4, color: [.6, .6, .55] },
+        },
+    } as const,
     morgan: wall('Morgan Av', 'M', 'Morgan_Avenue_BMT_003.JPG',
         ['#b99050', '#814626', '#d9c796', '#754429'], ['#c8bda6', '#b89462', '#8a7157', '#ede2c9', '#d1b782'], '#8c693e'),
     jefferson: wall('Jefferson St', 'J', 'NYC,_Jefferson_St.jpg',

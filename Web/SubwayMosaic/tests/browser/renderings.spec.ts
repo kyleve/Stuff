@@ -304,6 +304,7 @@ renderings('Platform tablet details', {
     circleShips: 'mosaic/Columbus Circle · Vine cornice',
     canalBroadway: 'mosaic/Canal St',
     canalBridge: 'mosaic/Canal St · Manhattan Bridge',
+    montrose: 'mosaic/Montrose Av',
     sheridan: 'mosaic/Christopher St – Sheridan Sq',
     sheridanPlatform: { id: 'mosaic/Christopher St – Sheridan Sq', fullPlatform: true },
 });

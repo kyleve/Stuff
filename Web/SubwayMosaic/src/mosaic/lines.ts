@@ -1,5 +1,6 @@
 import { indFrame, isIndTablet, type IndTablet, type Spacing } from './ind/frames.ts';
 import { pairedLetters } from './eighth-letters.ts';
+import { montroseLine } from './dual/montrose-letters.ts';
 import { sheridanLine } from './dual/sheridan-letters.ts';
 import { canalLine } from './dual/canal-letters.ts';
 import { universityGlyph } from './irt/university-letters.ts';
@@ -180,14 +181,13 @@ export function typeset(text: string, style: Style | IndTablet | IrtGlass | 'car
 }
 
 function canarsieLine(text: string, frame: CanarsieTablet) {
+    if (frame === 'interlocked') return montroseLine(text);
     const line = typeset(text, 'dual');
-    // At Montrose the A and V nest. The flared tips of V and E
-    // almost touch. The rest of the name keeps its usual spacing.
     let kern = 0;
     for (const [i, letter] of line.letters.entries()) {
         const pair = text.slice(i - 1, i + 1);
-        if (pair === 'AV') kern += frame === 'interlocked' ? 8.2 : 4;
-        if (pair === 'VE') kern += frame === 'interlocked' ? 2.8 : 1.4;
+        if (pair === 'AV') kern += 4;
+        if (pair === 'VE') kern += 1.4;
         if (pair === 'ST') kern += 1.25;
         letter.x -= kern;
         if (letter.key !== ' ') continue;

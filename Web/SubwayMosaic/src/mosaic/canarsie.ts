@@ -36,9 +36,13 @@ export function canarsieTablet(frame: CanarsieTablet, design: Design, place: Pla
     const first = nameLine(design.text, design);
     const second = design.line2 ? nameLine(design.line2, design) : undefined;
     const scale = design.layout === 'subtitle' ? .65 : 1;
-    const stretch = second ? 1.39 : frame === 'interlocked' ? 1.07 : 1.06;
+    const close = frame === 'interlocked';
+    const stretch = second ? 1.39 : close ? 1.026 : 1.06;
     const run = Math.max(first.width, (second?.width ?? 0) * scale);
-    const width = Math.ceil(Math.max(arrow ? 48 : 28, run * stretch + (arrow ? 7 : 13)));
+    // Leave ten pieces of blue glass after the tiny stop at Montrose.
+    // The full tablet ends on a joint between white wall squares.
+    const width = close ? 7 * Math.ceil((run * stretch + 24) / 7)
+        : Math.ceil(Math.max(arrow ? 48 : 28, run * stretch + (arrow ? 7 : 13)));
     const height = 21 + (second ? Math.round(5 + 16 * scale) : 0) + (arrow ? 8 : 0);
     const inset = arrow ? 2 : 7;
     if (arrow) {
@@ -47,9 +51,9 @@ export function canarsieTablet(frame: CanarsieTablet, design: Design, place: Pla
     } else {
         // One broad colored cube lies between two fine glass courses.
         // The rectangular glazed blocks turn vertically at the ends.
-        surround(width, height, 0, 1, 1, frame === 'interlocked' ? 'accent' : 'rim', place);
+        surround(width, height, 0, 1, 1, close ? 'accent' : 'rim', place);
         surround(width, height, 1, 2, 2, 'trim', place);
-        surround(width, height, 3, 1, 1, frame === 'interlocked' ? 'rim' : 'accent', place);
+        surround(width, height, 3, 1, 1, close ? 'rim' : 'accent', place);
         surround(width, height, 4, 3, 6, 'outer', place);
     }
     const roll = random(167);
@@ -61,12 +65,14 @@ export function canarsieTablet(frame: CanarsieTablet, design: Design, place: Pla
             x += w;
         }
     }
-    const letters: PlaceTile = (piece, material) => place(piece.map(([x, y]) =>
-        [width / 2 + (x - width / 2) * stretch, y]), material === 'field' ? 'accent' : material);
+    const letters: PlaceTile = (piece, material) => place(piece.map(([x, y]) => [
+        width / 2 + (x - width / 2) * stretch,
+        close && !second ? 10.5 + .91 * (y - 10.5) : y,
+    ]), material === 'field' ? 'accent' : material);
     placeLine(first, width / 2, 10.5, 1, letters);
     if (second) placeLine(second, width / 2, 24 + 8 * scale, scale, letters);
     if (arrow) inlay(width / 2, height - 4.2, width * .73, frame === 'arrowLeft', place);
-    return { width, height, inset };
+    return { width, height, inset, glass: close ? { pitch: 1, joints: { field: .071, letter: .081 } } : undefined };
 }
 
 // On the Bushwick pillars the glass is coarse. Five full pieces stand
