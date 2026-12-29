@@ -1,6 +1,6 @@
 ---
 name: code-review
-description: Select independent reviewers for substantial design work and review Stuff PRs, branches or local diffs, including the completed diff before publication.
+description: Select independent reviewers for substantial or performance-sensitive design work and review Stuff PRs, branches or local diffs, including the completed diff before publication or handoff.
 ---
 
 # Code review
@@ -19,11 +19,15 @@ Use the table for planned and ad hoc work. Give each reviewer the link to their 
 | [Architecture](reviewers/architecture.md) | Before choosing a substantial design and again after major phases or substantial implementation | What would the next similar change require? |
 | [Simplicity](reviewers/simplicity.md) | After major phases or substantial implementation, separately from architecture | What could disappear while preserving the guarantees? |
 | [State and lifecycle](reviewers/state-and-lifecycle.md) | Complex state or risks around ownership, lifetime or timing | Which states can exist, and who can move between them? |
+| [Performance](reviewers/performance.md) | Reported slowdowns, optimization work or changes that could materially affect latency, throughput or memory use | What work grows with each edit, frame or item, and what could we avoid? |
 | [Test design](reviewers/test-design.md) | Significant test or harness changes, including test-only work | Which defects could escape and which dependencies does the test need? |
 | [Readability and style](reviewers/readability-and-style.md) | Consequential API or convention changes | What could a maintainer reasonably misunderstand? |
 
-Choose state, test design and readability specialists by risk. Mechanical and documentation-only changes are exempt from independent diff review by default.
-Early architecture input leaves the [planning](../planning/SKILL.md) readability and technical passes intact. A final phase review can also cover the whole delivery when it examines both.
+Choose state, performance, test design and readability specialists by risk. Mechanical and documentation-only changes are exempt from independent diff review by default.
+
+Assess performance risk from the workload. A small change can block startup, repeat I/O for every record or add shading to every pixel on each edit. Assign a performance reviewer for qualifying changes before publication or handoff. If cost could shape the design, also get early input and use the same workload for both reviews.
+
+Early design input leaves the [planning](../planning/SKILL.md) readability and technical passes intact. A final phase review can also cover the whole delivery when it examines both.
 
 Use independent subagents when available. Otherwise follow each selected brief separately and report the limitation. Reconcile disagreements against the same case and constraints. Flag product tradeoffs for decision.
 
