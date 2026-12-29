@@ -1,5 +1,5 @@
 import type { Mosaic, Tile, View } from './layout.ts';
-import { clearPigment, seamless, smaltiPitch, stencilWear, wooden } from './walls/geometry.ts';
+import { clearPigment, continuousFinish, smaltiPitch, stencilWear, wooden } from './walls/geometry.ts';
 import { noise } from '../rendering/noise.ts';
 import { groutColor, type Design } from './design.ts';
 
@@ -70,7 +70,7 @@ function outline(tile: Tile) {
     // independently editable without adding cover strokes.
     // Preserve smooth edges on arches painted in the same coat.
     if (tile.paintEdge === 'panel') return ' stroke="none" shape-rendering="crispEdges"';
-    if (tile.material === 'print' || tile.material === 'mortar' || tile.stencil || tile.wallSurface === 'ink' || seamless(tile)) return ' stroke="none"';
+    if (tile.material === 'print' || tile.material === 'mortar' || tile.stencil || tile.wallSurface === 'ink' || continuousFinish(tile)) return ' stroke="none"';
     if (tile.ceramicJoint) return ` stroke-width="${round(tile.ceramicJoint)}"`;
     if (tile.glass) return ` stroke-width="${round(tile.glass.joint * tile.glass.pitch)}"`;
     const color = tile.grout ? ' stroke="' + hex(...tile.grout) + '"' : '';

@@ -15,14 +15,14 @@ export const reliefReach = .4;
 // vertical variation of a hand-cut joint in layout.ts.
 export const jointOverlap = .18;
 
-export function faience(tile: Tile) {
-    return tile.cast === 'faience' || tile.wallSurface === 'faience';
-}
-
 // Pieces in these reliefs model changes of depth in a continuous surface.
-export function seamless(tile: Tile) {
+// Both the paint pass and SVG omit grout between adjacent pieces.
+export function continuousFinish(tile: Tile) {
     const surface = tile.wallSurface;
-    return faience(tile) || plastered(surface) || surface === 'cement' || surface === 'steel' || surface === 'bronze' || wooden(surface);
+    if (tile.cast === 'faience' || surface === 'faience') return 'faience';
+    if (surface === 'cement' || surface === 'steel' || surface === 'bronze') return surface;
+    if (plastered(surface)) return 'plaster';
+    if (wooden(surface)) return 'wood';
 }
 
 export function plastered(surface: WallSurface | undefined) {

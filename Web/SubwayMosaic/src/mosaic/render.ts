@@ -8,13 +8,15 @@ import { grout, packIDs, pixelGrid, rasterize, type PixelGrid } from './raster.t
 import { isTrackWall } from './walls/canarsie-catalog.ts';
 import { backgroundFor, isExpressWall, wallInfo, type WallInfo } from './walls/catalog.ts';
 import { overheadShade, softenDistance, wallLighting } from './walls/platform-depth.ts';
-import { clearPigment, faience, indSquare, plastered, seamless, smaltiPitch, stencilWear, wooden } from './walls/geometry.ts';
+import { clearPigment, continuousFinish, indSquare, smaltiPitch, stencilWear } from './walls/geometry.ts';
 import { limewash } from './walls/vault.ts';
 import { grain, oakGrain, rubbedVarnish, scuffedTimber, varnish } from './walls/wood.ts';
 import { platformGlint, reflectionMap } from './walls/platform-light.ts';
 import { bandLight, reflectedStrip } from './walls/band-light.ts';
 import { periodFinish } from './walls/period-finish.ts';
 import { noise, noiseRow } from '../rendering/noise.ts';
+
+type SolidFinish = Exclude<ReturnType<typeof continuousFinish>, 'cement' | undefined>;
 
 const { abs, min, max } = Math;
 const ordinary = glassTile(1);
@@ -76,7 +78,7 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
     // The vector file contains the colored polygons, without the
     // sunbeams and depth of field of the photographed platform.
     const shade = relief && wallVisible && overheadShade(mosaic, view.x, width, pitch);
-    const finish = relief && periodFinish(mosaic, pixels, relief);
+    const paintPeriod = relief && periodFinish(mosaic, pixels, relief);
     const { wear, style } = mosaic.design;
     const gloss = (mosaic.design.gloss ?? 0.5) * 2;
     const exposure = 0.6 + (mosaic.design.light ?? 0.5) * 0.8;
@@ -157,10 +159,11 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
             end = first + 1;
             while (end < width && layer[offset + end] === id) end++;
             const tile = id === grout ? undefined : mosaic.tiles[id];
-            if (!tile || tile.material === 'mortar' || tile.wallSurface === 'cement') {
+            const continuous = tile && continuousFinish(tile);
+            if (!tile || tile.material === 'mortar' || continuous === 'cement') {
                 paintBed(tile, row, first, end, y);
             } else {
-                paintRun(tile, row, first, end, y, overhead);
+                paintRun(tile, continuous, row, first, end, y, overhead);
             }
         }
     }
@@ -189,7 +192,7 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
         }
     }
     const ids = packIDs(field, width, height);
-    if (realistic && finish && wallVisible) softenDistance(mosaic, ids, pixels, width, height, pitch);
+    if (realistic && paintPeriod && wallVisible) softenDistance(mosaic, ids, pixels, width, height, pitch);
     return { pixels, width, height, ids };
 
     // Keep the fine grain on the wall when a crop adds rows above
@@ -236,7 +239,9 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
         }
     }
 
-    function paintRun(tile: Tile, row: number, first: number, end: number, y: number, overhead: number) {
+    function paintRun(
+        tile: Tile, continuous: SolidFinish | undefined, row: number, first: number, end: number, y: number, overhead: number,
+    ) {
         const wall = tile.material === 'wall' || tile.material === 'porcelain';
         const caption = tile.material === 'caption' || tile.material === 'print';
         // Smalti are small pieces of colored glass inset in the wall.
@@ -267,13 +272,12 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
         const fine = unglazed || fineGlass && !!tile.glass;
         const jointWidth = streaked ? .071 : satin ? .028 : flush ? .034 : glass ? (tile.glass ?? ordinary).joint / 2
             : large ? (tile.ceramicJoint ?? .12) / 2 : .03;
-        const steel = tile.wallSurface === 'steel';
-        const bronze = tile.wallSurface === 'bronze';
-        const plaster = plastered(tile.wallSurface);
-        const wood = wooden(tile.wallSurface);
+        const steel = continuous === 'steel';
+        const bronze = continuous === 'bronze';
+        const plaster = continuous === 'plaster';
+        const wood = continuous === 'wood';
         const polishedWood = tile.wallSurface === 'varnishedWood';
-        const clay = faience(tile);
-        const continuous = seamless(tile);
+        const clay = continuous === 'faience';
         const cushioned = profile?.rimFinish === 'cushioned' && tile.material === 'outer';
         const bevelWidth = clay ? .78 : cast ? 0.25 : cushioned ? .26 : large ? 0.125 : fine ? .045 : 0.065;
         const span = cast ? 24 : large ? 6 : unit;
@@ -323,7 +327,7 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
                 const normal = (d[k + stride] - d[k - stride]) * 0.51 + (d[k + 1] - d[k - 1]) * 0.21;
                 bevel = edge * (normal * (normal > 0 ? 67 : 30) - 16);
             }
-            if (finish?.(tile, i, x, y, edge, bevel, cloud, rough, fleck, dust, offCenter)) continue;
+            if (paintPeriod?.(tile, i, x, y, edge, bevel, cloud, rough, fleck, dust, offCenter)) continue;
             const dx = (x - tile.x) / span;
             const u = cast || smalti ? clamp(dx + .5) - .5 : dx;
             const light = (overhead - .06 * offCenter ** 2 + (satin ? .036 : .071) * diffusion.values[col])
@@ -423,10 +427,10 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
                 if (above !== grout) face -= 19 * max(0, mosaic.tiles[above].elevation - tile.elevation);
             }
             if (continuous) {
-                shadeSurface(tile, x, y, v, rim, edge, cloud, rough, fleck, dust, face, bevel);
-                face = coating.face;
-                bevel = coating.bevel;
-                glaze = coating.glaze;
+                const surface = shadeSurface(continuous, tile, x, y, v, rim, edge, cloud, rough, fleck, dust, face, bevel);
+                face = surface.face;
+                bevel = surface.bevel;
+                glaze = surface.glaze;
             }
             if (unglazed) {
                 glaze = 0;
@@ -565,59 +569,66 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
         return rowLight * band * strength * (glass ? .16 + .82 * spot ** 2 : .054 + 2.2 * spot ** 3) * (1 - .85 * edge);
     }
 
-    // A continuous surface can span many adjoining polygons. Read
-    // its finish before the next pixel reuses the same three values.
-    function shadeSurface(
-        tile: Tile, x: number, y: number, v: number, rim: number, edge: number,
-        cloud: number, rough: number, fleck: number, dust: number, face: number, bevel: number,
-    ) {
-        let glaze = 0;
-        if (tile.wallSurface === 'steel') {
-            // The brushing runs the length of the metal cover.
-            face = 6 * rough + 19 * noise(3.1 * x, .055 * y) + 8 * dust;
-            bevel = 0;
-        }
-        if (faience(tile)) {
-            // The raised figures share a clay body. Roll each edge
-            // into the lower surface without a line of recessed grout.
-            // The enamel spans all the strokes of a raised capital.
-            const rimLight = tile.material === 'letter' ? 0 : max(0, bevel) / 54;
-            glaze = min(.47, .52 * rimLight ** 2 * (.83 + cloud) + .036 * max(0, 1 - v));
-            face += 7 * cloud + 3 * fleck + 6 * noise(x * .31, y * .37);
-            bevel *= tile.material === 'letter' ? 0 : .69;
-        }
-        if (tile.wallSurface === 'bronze') {
-            const grain = 21 * rough + 18 * fleck + 20 * cloud + 12 * dust;
-            const oxide = clamp((cloud + fleck - .35) * 3) * wear;
-            face = grain + 24 * noise(1.7 * x, 1.7 * y) + 14 * noise(.34 * x, .34 * y) - oxide * 24;
-            bevel *= .77;
-            glaze = .075 * max(0, grain * .045 + edge - .28);
-        }
-        if (plastered(tile.wallSurface)) {
-            // Paint on the tunnel piers has a grain even on the broad
-            // flat faces. Small pits show through the upper coat.
-            face = 12 * dust + 9 * rough + 11 * cloud + 13 * noise(.13 * x, .13 * y)
-                - wear * 136 * max(0, rough + cloud - .34)
-                - wear * 115 * max(0, noise(x * 1.4, y * 15) + noise(x * .29, y * .81) - .5);
-            if (ceiling && tile.wallSurface === 'vault') face += ceiling(x, y, cloud, rough);
-            bevel = 0;
-            glaze = 0;
-        }
-        if (wooden(tile.wallSurface)) {
-            const upright = tile.wallSurface === 'uprightWood';
-            face = grain(upright ? y : x, upright ? x : y, wear, rim) + 8 * rough + 12 * dust;
-            if (tile.wallSurface === 'matteWood') face = .47 * face + 14 * fleck + 18 * dust;
-            if (tile.wallSurface === 'scuffedWood') face = scuffedTimber(x, y, wear, face, fleck);
-            if (tile.wallSurface === 'oak') face += oakGrain(x - tile.x, y - tile.y, pitch);
-            if (tile.wallSurface === 'rubbedWood') face += rubbedVarnish(x - tile.x, y - tile.y, wear);
-            bevel *= .4;
-            if (tile.wallSurface === 'varnishedWood') {
-                face *= .46;
-                glaze = energy * varnish(tile, x, y, wear, rim, pitch);
-            } else glaze = 0;
-        }
+    // Reuse one result for the row loop instead of allocating a
+    // color, edge and highlight record at every pixel.
+    function coat(face: number, bevel: number, glaze = 0) {
         coating.face = face;
         coating.bevel = bevel;
         coating.glaze = glaze;
+        return coating;
+    }
+
+    function shadeSurface(
+        finish: SolidFinish, tile: Tile, x: number, y: number, v: number, rim: number, edge: number,
+        cloud: number, rough: number, fleck: number, dust: number, face: number, bevel: number,
+    ) {
+        switch (finish) {
+            case 'steel': {
+                // The brushing runs the length of the metal cover.
+                face = 6 * rough + 19 * noise(3.1 * x, .055 * y) + 8 * dust;
+                return coat(face, 0);
+            }
+            case 'faience': {
+                // The raised figures share a clay body. Roll each edge
+                // into the lower surface without a line of recessed grout.
+                // The enamel spans all the strokes of a raised capital.
+                const rimLight = tile.material === 'letter' ? 0 : max(0, bevel) / 54;
+                const glaze = min(.47, .52 * rimLight ** 2 * (.83 + cloud) + .036 * max(0, 1 - v));
+                face += 7 * cloud + 3 * fleck + 6 * noise(x * .31, y * .37);
+                bevel *= tile.material === 'letter' ? 0 : .69;
+                return coat(face, bevel, glaze);
+            }
+            case 'bronze': {
+                const grain = 21 * rough + 18 * fleck + 20 * cloud + 12 * dust;
+                const oxide = clamp((cloud + fleck - .35) * 3) * wear;
+                face = grain + 24 * noise(1.7 * x, 1.7 * y) + 14 * noise(.34 * x, .34 * y) - oxide * 24;
+                bevel *= .77;
+                const glaze = .075 * max(0, grain * .045 + edge - .28);
+                return coat(face, bevel, glaze);
+            }
+            case 'plaster': {
+                // Paint on the tunnel piers has a grain even on the broad
+                // flat faces. Small pits show through the upper coat.
+                face = 12 * dust + 9 * rough + 11 * cloud + 13 * noise(.13 * x, .13 * y)
+                    - wear * 136 * max(0, rough + cloud - .34)
+                    - wear * 115 * max(0, noise(x * 1.4, y * 15) + noise(x * .29, y * .81) - .5);
+                if (ceiling && tile.wallSurface === 'vault') face += ceiling(x, y, cloud, rough);
+                return coat(face, 0);
+            }
+            case 'wood': {
+                const upright = tile.wallSurface === 'uprightWood';
+                face = grain(upright ? y : x, upright ? x : y, wear, rim) + 8 * rough + 12 * dust;
+                if (tile.wallSurface === 'matteWood') face = .47 * face + 14 * fleck + 18 * dust;
+                if (tile.wallSurface === 'scuffedWood') face = scuffedTimber(x, y, wear, face, fleck);
+                if (tile.wallSurface === 'oak') face += oakGrain(x - tile.x, y - tile.y, pitch);
+                if (tile.wallSurface === 'rubbedWood') face += rubbedVarnish(x - tile.x, y - tile.y, wear);
+                bevel *= .4;
+                if (tile.wallSurface === 'varnishedWood') {
+                    face *= .46;
+                    return coat(face, bevel, energy * varnish(tile, x, y, wear, rim, pitch));
+                }
+                return coat(face, bevel);
+            }
+        }
     }
 }
