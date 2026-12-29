@@ -6,9 +6,6 @@ const photos: Record<string, string> = {
     'https://www.nycsubway.org/perl/show?88712': 'https://images.cf.nycsubway.org/images/i88000/img_88712.jpg',
 };
 
-const caravel = 'https://forgotten-ny.com/wp-content/gallery/original-28-2-columbus-tablets/columbusterracotta.jpg';
-photos[caravel] = caravel;
-
 const museum = 'https://www.nytransitmuseum.org/wp-content/uploads/2025/11/';
 for (const file of [
     'Browse-File-St001-1536x1300-1-1200x1016.webp',
@@ -34,11 +31,6 @@ for (const file of [
 const commons: CommonsPhoto[] = [
     // Mosaics
     ['2d', 'Pacific_Street_BMT_4th_Avenue_Mosaics_One.jpg'],
-    ['3e', '81_Street_wall_vc.jpg'],
-    ['d4', 'Prince_Street_BMT_002.JPG'],
-    ['36', '72nd_Street_IRT_Broadway_001.JPG'],
-    ['3d', '72nd_Street_IRT_9263.JPG'],
-    ['ec', 'Christopher_Street_Sheridan_Square_Mosaic_Tile.jpg'],
     ['e0', 'NYCS_IRT_LexAve_AstorPl_WallTiles01.jpg'],
     ['c6', 'Bleecker_Street_IRT_001.JPG'],
     ['14', 'NYC_subway_Union_Square_49.JPG'],

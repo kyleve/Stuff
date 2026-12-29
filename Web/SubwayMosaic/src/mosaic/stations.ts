@@ -53,6 +53,8 @@ const canal: Design = {
     },
 };
 
+const caravel = 'https://forgotten-ny.com/wp-content/gallery/original-28-2-columbus-tablets/columbusterracotta.jpg';
+
 const columbus: Design = {
     background: 'circleBeam', tablet: 'columbusVine',
     style: 'irt', palette: 0, wear: .18, text: 'COLUMBUS CIRCLE', grout: '#625345',
@@ -76,41 +78,24 @@ const wallStreet: Design = {
 };
 
 export const stations: Station[] = [
-    {
-        name: '81 St – Museum of Natural History',
-        source: commons + '81_Street_wall_vc.jpg',
-        note: 'This interpretation brings the glass monarch and bronze fossils together. Compare the two exits for views of individual walls.',
-        design: {
-            background: 'museum', tablet: 'indMuseumGlass',
-            style: 'ind', palette: 0, wear: .34, grout: '#847565', gloss: .57,
-            text: '81ST ST.·MUSEUM OF', line2: 'NATURAL HISTORY.', layout: 'equal',
-            directions: [{ text: 'MUSEUM', arrow: 'left' }],
-            motif: 'monarch',
-            colors: { field: '#221f4b', outer: '#101314', letter: '#f6ebd3' },
-        },
-    },
-    {
-        name: 'Prince St',
-        source: commons + 'Prince_Street_BMT_002.JPG',
-        note: 'Two diamond pendants interrupt the white surround. Two brick courses separate the name and the checked line.',
-        design: princeStreet,
-    },
+    study('A21', '81 St – Museum of Natural History', ['3e', '81_Street_wall_vc.jpg'], {
+        background: 'museum', tablet: 'indMuseumGlass',
+        style: 'ind', palette: 0, wear: .34, grout: '#847565', gloss: .57,
+        text: '81ST ST.·MUSEUM OF', line2: 'NATURAL HISTORY.', layout: 'equal',
+        directions: [{ text: 'MUSEUM', arrow: 'left' }],
+        motif: 'monarch',
+        colors: { field: '#221f4b', outer: '#101314', letter: '#f6ebd3' },
+    }, 'This interpretation brings the glass monarch and bronze fossils together. Compare the two exits for views of individual walls.'),
+    study('R22', 'Prince St', ['d4', 'Prince_Street_BMT_002.JPG'], princeStreet,
+        'Two diamond pendants interrupt the white surround. Two brick courses separate the name and the checked line.'),
     study('R22', 'Prince St · Bench', ['00', 'NYC_Subway_-_Prince_Street_Station_-_Sign_2.jpg'], {
         ...princeStreet, text: 'PRINCE ST.', tablet: 'princeStop', background: 'princeBench', fullPlatform: true,
         colors: { field: '#172752', trim: '#909659', accent: '#db9d4d', letter: '#f3ddb4' },
     }, 'A single ivory piece follows the T. Two original figures recall the steel and stone inlays along the checked line.'),
-    {
-        name: '72 St · Historic panel',
-        note: 'Follow the cream line around five blue squares. The original has no name. Full platform view adds the riveted posts.',
-        source: commons + '72nd_Street_IRT_Broadway_001.JPG',
-        design: { ...broadway, tablet: 'panel' },
-    },
-    {
-        name: '72 St · Lettering adaptation',
-        note: 'An imagined name tablet between two panels. The twisted ropes and gold flowers come from the original wall.',
-        source: commons + '72nd_Street_IRT_9263.JPG',
-        design: { ...broadway, tablet: 'broadway' },
-    },
+    study('123', '72 St · Historic panel', ['36', '72nd_Street_IRT_Broadway_001.JPG'], { ...broadway, tablet: 'panel' },
+        'Follow the cream line around five blue squares. The original has no name. Full platform view adds the riveted posts.'),
+    study('123', '72 St · Lettering adaptation', ['3d', '72nd_Street_IRT_9263.JPG'], { ...broadway, tablet: 'broadway' },
+        'An imagined name tablet between two panels. The twisted ropes and gold flowers come from the original wall.'),
     study('125', 'Columbus Circle', ['1f', '2026-11-18_10_57_06_The_tile_sign_next_to_the_platform_of_the_59th_Street_-_Columbus_Circle_stop_on_the_IRT_Broadway_-_Seventh_Avenue_Line_in_Manhattan,_New_York_City,_New_York.jpg'], columbus,
         'Two four-petal rosettes flank the vine. Full platform view shows the beam that shades the green glass.'),
     study('125', 'Columbus Circle · Number pier', ['ab', 'Columbus_Circle_IRT_004.JPG'], {
@@ -120,19 +105,14 @@ export const stations: Station[] = [
     study('125', 'Columbus Circle · Vine cornice', ['13', 'Columbus_Circle_Mosaic_Tile.jpg'], {
         ...columbus, background: 'caravels',
     }, 'The green glass interrupts a continuous band. The carved cornice above it has urns and coiling vines.'),
-    {
-        name: 'Columbus Circle · Faience',
-        note: 'A cast panel with semicircular fans. The wider setting interprets an early drawing of the ship plaques.',
-        source: 'https://forgotten-ny.com/wp-content/gallery/original-28-2-columbus-tablets/columbusterracotta.jpg',
-        design: {
-            style: 'irt', background: 'caravels', tablet: 'caravel',
-            text: 'COLUMBUS', line2: 'CIRCLE', layout: 'equal', wear: .27, gloss: .72, palette: 0, grout: '#706850',
-            colors: {
-                outer: '#1f2b15', field: '#102919', trim: '#4e613a', rim: '#7f905d',
-                accent: '#506b43', letter: '#f2eacc',
-            },
+    study('125', 'Columbus Circle · Faience', { source: caravel, photoUrl: caravel }, {
+        style: 'irt', background: 'caravels', tablet: 'caravel',
+        text: 'COLUMBUS', line2: 'CIRCLE', layout: 'equal', wear: .27, gloss: .72, palette: 0, grout: '#706850',
+        colors: {
+            outer: '#1f2b15', field: '#102919', trim: '#4e613a', rim: '#7f905d',
+            accent: '#506b43', letter: '#f2eacc',
         },
-    },
+    }, 'A cast panel with semicircular fans. The wider setting interprets an early drawing of the ship plaques.'),
     originalChelsea,
     study('117', 'Columbia University', ['eb', '116th_Street_Columbia_University_Mosaic_Tile.jpg'], {
         ...columbia, directions: [{ text: '116TH ST', arrow: 'left' }],
@@ -150,17 +130,12 @@ export const stations: Station[] = [
         ...wallStreet, background: 'stockade',
         colors: { ...wallStreet.colors, outer: '#999979', rim: '#a4a794', trim: '#374863', accent: '#c59957' },
     }, 'The blue border meets a pair of gold flowers. Full platform view shows the stockade reliefs and the W panels below them.'),
-    {
-        name: 'Christopher St – Sheridan Sq',
-        note: 'The tail of the Q loops back into the letter. Turn on Full platform view to see the wooden bench against the pink tiles.',
-        source: commons + 'Christopher_Street_Sheridan_Square_Mosaic_Tile.jpg',
-        design: {
-            background: 'sheridan', tablet: 'sheridan',
-            style: 'dual', palette: 1, wear: .27, grout: '#716c60',
-            text: 'CHRISTOPHER ST.', line2: 'SHERIDAN SQ.', layout: 'equal',
-            colors: { field: '#242922', outer: '#323d4b', rim: '#4b5149', trim: '#656d61', accent: '#bba77d', letter: '#dcc38d' },
-        },
-    },
+    study('133', 'Christopher St – Sheridan Sq', ['ec', 'Christopher_Street_Sheridan_Square_Mosaic_Tile.jpg'], {
+        background: 'sheridan', tablet: 'sheridan',
+        style: 'dual', palette: 1, wear: .27, grout: '#716c60',
+        text: 'CHRISTOPHER ST.', line2: 'SHERIDAN SQ.', layout: 'equal',
+        colors: { field: '#242922', outer: '#323d4b', rim: '#4b5149', trim: '#656d61', accent: '#bba77d', letter: '#dcc38d' },
+    }, 'The tail of the Q loops back into the letter. Turn on Full platform view to see the wooden bench against the pink tiles.'),
     study('638', 'Spring St', ['d2', 'Spring_Street_Station_Mosaic_Tile_007.jpg'], {
         background: 'spring1904', tablet: 'springVine', text: 'SPRING ST',
         style: 'irt', palette: 1, wear: .26, grout: '#695c51',
