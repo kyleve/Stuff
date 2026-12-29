@@ -251,6 +251,7 @@ export function setupArchive({ load, render }: LibraryActions) {
 
     function highlight(stop: Stop | undefined, action: MapAction) {
         const previous = selected && rows.get(selected);
+        const retained = action === 'date' && stop === selected && previous?.hasAttribute('aria-current');
         if (previous) {
             previous.removeAttribute('aria-current');
             previous.tabIndex = -1;
@@ -263,6 +264,7 @@ export function setupArchive({ load, render }: LibraryActions) {
             row.tabIndex = 0;
             row.setAttribute('aria-current', 'true');
         }
+        if (retained) return;
         position.list = undefined;
         positionPanels();
     }
@@ -361,6 +363,7 @@ export function setupArchive({ load, render }: LibraryActions) {
         }
         const target = preferred && visible.includes(preferred) ? preferred
             : selected && visible.includes(selected) ? selected : visible[0];
+        preferred ??= target;
         highlight(target, action);
     }
 
@@ -397,6 +400,7 @@ export function setupArchive({ load, render }: LibraryActions) {
         detail.focus({ preventScroll: true });
     };
     nearby.onclick = () => {
+        preferred = selected;
         query.value = '';
         update('keep');
     };
@@ -435,6 +439,11 @@ export function setupArchive({ load, render }: LibraryActions) {
     listToggle.onclick = () => layout(view === 'list' ? 'split' : 'list');
     byId('archive-reset').onclick = () => reset();
     list.onscroll = rememberList;
+    for (const panel of [list, detail]) {
+        panel.addEventListener('focusin', history.pause);
+        panel.addEventListener('pointerdown', history.pause);
+        panel.addEventListener('wheel', history.pause, { passive: true });
+    }
     detail.onscroll = () => {
         if (detail.clientHeight) position.detail = detail.scrollTop;
     };

@@ -124,6 +124,8 @@
     margin: 0 10px;
     height: 66px;
     position: relative;
+    cursor: pointer;
+    touch-action: pan-y;
 }
 
 .history-track::before, .history-track::after {
@@ -150,9 +152,8 @@
     width: var(--thumb);
     display: grid;
     place-items: end center;
-    z-index: 2;
+    z-index: 1;
     cursor: grab;
-    touch-action: pan-y;
 }
 
 #history-fleet::before {
@@ -191,35 +192,25 @@
 #history-years span {
     position: absolute;
     transform: translateX(-50%);
+    width: 44px;
+    text-align: center;
+    line-height: 17px;
+}
+
+#history-years span:hover {
+    text-decoration: underline;
 }
 
 #history-range {
     position: absolute;
-    z-index: 1;
     inset: 0;
-    appearance: none;
     height: 100%;
-    cursor: grab;
-    touch-action: pan-y;
     opacity: 0;
-    padding: 0;
-    border: 0;
+    pointer-events: none;
 }
 
-#history-range:active, #history-fleet:active {
+.history-track:active, #history-fleet:active {
     cursor: grabbing;
-}
-
-#history-range::-webkit-slider-thumb {
-    appearance: none;
-    width: var(--thumb);
-    height: 54px;
-}
-
-#history-range::-moz-range-thumb {
-    width: var(--thumb);
-    height: 54px;
-    border: 0;
 }
 
 .history-track:has(:focus-visible) #history-fleet {

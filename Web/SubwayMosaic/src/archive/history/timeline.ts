@@ -25,6 +25,7 @@ export function timeline(present: Network, change: (fit: boolean) => void) {
     const panel = byId('subway-history');
     const fleet = byId('history-fleet');
     const range = byId<HTMLInputElement>('history-range');
+    const track = byId('history-track');
     const play = byId('history-play');
     const next = byId('history-next');
     const previous = byId('history-previous');
@@ -42,8 +43,10 @@ export function timeline(present: Network, change: (fit: boolean) => void) {
 
     for (const year of [firstYear, 1920, 1940, 1960, 1980, 2000, today]) {
         const mark = document.createElement('span');
+        const tick = year === firstYear ? 0 : tickFor(year);
         mark.textContent = year === today ? 'Today' : String(year);
-        mark.style.left = (year === firstYear ? 0 : 100 * tickFor(year) / lastTick) + '%';
+        mark.dataset.tick = String(tick);
+        mark.style.left = 100 * tick / lastTick + '%';
         years.append(mark);
     }
 
@@ -74,16 +77,23 @@ export function timeline(present: Network, change: (fit: boolean) => void) {
         byId('archive-count').ariaLive = byId('archive-name').ariaLive = active ? 'off' : 'polite';
     }
 
-    function pause() {
+    function pausePlayback() {
         if (timer === undefined) return;
         window.clearInterval(timer);
         timer = undefined;
         playing(false);
     }
 
+    // A captured pointer can keep sending moves after Escape or a
+    // switch to the phone list. End the gesture even if playback is off.
+    function pause() {
+        track.onpointermove = null;
+        pausePlayback();
+    }
+
     function seek(tick: number, fit = false) {
         if (tick < 0 || tick > lastTick) return;
-        if (tick === lastTick) pause();
+        if (tick === lastTick) pausePlayback();
         range.valueAsNumber = tick;
         panel.style.setProperty('--distance', String(tick / lastTick));
         previous.ariaDisabled = String(tick === 0);
@@ -122,6 +132,7 @@ export function timeline(present: Network, change: (fit: boolean) => void) {
     };
     play.onclick = () => {
         if (timer !== undefined) return pause();
+        track.onpointermove = null;
         if (range.valueAsNumber === lastTick) seek(0);
         playing(true);
         timer = window.setInterval(() => {
@@ -133,26 +144,29 @@ export function timeline(present: Network, change: (fit: boolean) => void) {
         pause();
         seek(tick);
     }
-    // A browser moves the center of a native thumb to the pointer.
-    // Grabbing a coach at the door would jump several decades. Keep
-    // the point the rider grabbed under their finger throughout a drag.
-    range.onpointerdown = pause;
-    fleet.onpointerdown = event => {
+    // Keep native range semantics and keyboard input. A browser centers
+    // a slider thumb on the pointer, which would jump decades when a
+    // rider grabs the car by a door. Use the initial grip for the drag.
+    track.onpointerdown = event => {
         if (event.button !== 0 || !event.isPrimary) return;
         pause();
         event.preventDefault();
-        const start = range.valueAsNumber;
-        const step = (range.clientWidth - fleet.clientWidth) / lastTick;
-        range.focus({ preventScroll: true });
-        fleet.setPointerCapture(event.pointerId);
-        fleet.onpointermove = move => {
-            if (move.pointerId !== event.pointerId) return;
-            const delta = Math.round((move.clientX - event.clientX) / step);
-            const tick = Math.min(lastTick, Math.max(0, start + delta));
+        const step = (track.clientWidth - fleet.clientWidth) / lastTick;
+        const origin = track.getBoundingClientRect().left + fleet.clientWidth / 2;
+        const mark = event.target instanceof HTMLElement ? event.target.dataset.tick : undefined;
+        const start = mark ? Number(mark) : event.target === fleet ? range.valueAsNumber : (event.clientX - origin) / step;
+        function moveTo(value: number) {
+            const tick = Math.min(lastTick, Math.max(0, Math.round(value)));
             if (tick !== range.valueAsNumber) seek(tick);
+        }
+        range.focus({ preventScroll: true });
+        track.setPointerCapture(event.pointerId);
+        moveTo(start);
+        track.onpointermove = move => {
+            if (move.pointerId === event.pointerId && dialog.open) moveTo(start + (move.clientX - event.clientX) / step);
         };
     };
-    fleet.onlostpointercapture = () => { fleet.onpointermove = null; };
+    track.onlostpointercapture = () => { track.onpointermove = null; };
     range.oninput = () => scrub(range.valueAsNumber);
     previous.onclick = () => scrub(range.valueAsNumber - 1);
     next.onclick = () => scrub(range.valueAsNumber + 1);
