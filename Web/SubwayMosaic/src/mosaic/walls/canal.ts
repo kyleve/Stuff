@@ -1,5 +1,5 @@
 import { glassTile, random, rectangle, type Point } from '../../rendering/geometry.ts';
-import { glassBed, type Wall, type WallContext, type WallSubject, type WallTile } from './geometry.ts';
+import { friezePanels, glassBed, type Wall, type WallContext, type WallSubject, type WallTile } from './geometry.ts';
 import { ceilingPanels } from './ceiling.ts';
 
 // The Broadway name interrupts the band. On the Manhattan Bridge
@@ -34,22 +34,15 @@ function install(bridge: boolean, context: WallContext) {
     ceilingPanels(context, ceiling, '#b7ad9d', .28);
     if (band + 3 * pitch > crop.y && band < bottom) {
         const start = bridge ? sign.x + (sign.width - span) / 2 : sign.x;
-        // A short name still gets a complete return on each side.
-        // Extend both halves outwards from the ends of the tablet.
-        const draw = (left: number, n: number) => {
+        const panels = friezePanels(crop, start, span, bridge ? 0 : sign.width);
+        for (const { left } of panels) glassBed(context, left, band, span, rows * unit);
+        for (const { left, index } of panels) {
             const put: WallTile = (shape, color) => {
                 const cut = shape.map(([x, y]): Point => [left + unit * x, band + unit * y]);
                 if (cut.every(([x]) => x < crop.x) || cut.every(([x]) => x > right)) return;
                 tile(cut, color, 0, glass);
             };
-            glassBed(context, left, band, span, rows * unit);
-            frieze(put, n);
-        };
-        if (bridge) {
-            for (let i = Math.floor((crop.x - start) / span); start + i * span < right; i++) draw(start + i * span, i);
-        } else {
-            for (let i = 0; sign.x - i * span > crop.x; i++) draw(sign.x - (i + 1) * span, -i - 1);
-            for (let i = 0; sign.x + sign.width + i * span < right; i++) draw(sign.x + sign.width + i * span, i);
+            frieze(put, index);
         }
     }
     const min = Math.max(sign.y + sign.height + (bridge ? 6 : 7) * pitch, bounds.y + bounds.height + pitch);

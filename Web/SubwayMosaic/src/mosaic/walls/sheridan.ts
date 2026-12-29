@@ -1,6 +1,6 @@
 import { glassTile, random, rectangle, type Point } from '../../rendering/geometry.ts';
 import { backgrounds } from './catalog.ts';
-import { glassBed, jointOverlap, type Wall, type WallContext, type WallSubject, type WallTile } from './geometry.ts';
+import { friezePanels, glassBed, jointOverlap, type Wall, type WallContext, type WallSubject, type WallTile } from './geometry.ts';
 import { ceilingPanels } from './ceiling.ts';
 import { closeBench } from './close-bench.ts';
 import { platformView } from './perspective.ts';
@@ -54,9 +54,10 @@ function frieze(context: WallContext, top: number) {
     const span = 96 * unit;
     const axis = sign.x + sign.width / 2;
     const end = crop.x + crop.width;
-    for (let i = Math.floor((crop.x - axis) / span); axis + i * span < end; i++) {
-        const center = axis + (i + .5) * span;
-        glassBed(context, center - span / 2, top, span, 23 * unit);
+    const panels = friezePanels(crop, axis, span);
+    for (const { left } of panels) glassBed(context, left, top, span, 23 * unit);
+    for (const { left, index: i } of panels) {
+        const center = left + span / 2;
         const roll = random(1918 + i);
         const sample = (glazes: string[]) => glazes[Math.floor(roll() * glazes.length)];
         const put: WallTile = (shape, color) => {

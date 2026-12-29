@@ -307,9 +307,24 @@ export interface WallContext extends WallSubject {
     customWall?: string;
 }
 
+// Anchor the repeats to a fixed point on the wall, with space
+// for a name between the two halves of an interrupted band.
+export function friezePanels(crop: View, start: number, width: number, opening = 0) {
+    const right = crop.x + crop.width;
+    const panels: { left: number; index: number }[] = [];
+    const first = Math.floor((crop.x - start - opening) / width);
+    for (let index = first; start + index * width < right; index++) {
+        const left = start + index * width + (index < 0 ? 0 : opening);
+        if (left + width > crop.x && left < right) panels.push({ left, index });
+    }
+    return panels;
+}
+
 // The hand-cut pieces in neighboring rows of a frieze have different
 // lengths. A narrow gap between them should expose the grout beneath
 // the glass, even when the rest of the wall is white porcelain.
+// Lay all beds before the first glass. A long bed edge cuts across
+// the small irregular pieces at the end of the neighboring panel.
 export function glassBed({ tile, mortar }: WallContext, left: number, top: number, width: number, height: number) {
     tile(rectangle(left, top + jointOverlap, width, height - 2 * jointOverlap), mortar, -.1, 'cement');
 }
