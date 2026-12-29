@@ -8,7 +8,7 @@ import type { Network, Platform } from './network.ts';
 
 const landmarks: Record<string, string> = {
     '127': 'Times Sq', '142': 'South Ferry', '701': 'Flushing', D43: 'Coney Island',
-    '101': 'Van Cortlandt Park', F01: 'Jamaica', '601': 'Pelham Bay Park',
+    '101': 'Van Cortlandt Park', F01: 'Jamaica-179 St', G05: 'Jamaica Center', '601': 'Pelham Bay Park',
     '120': '96 St', '116': '125 St', A24: 'Columbus Circle', A02: 'Inwood',
     H11: 'Far Rockaway', H15: 'Rockaway Park', R45: 'Bay Ridge', R01: 'Astoria',
     D17: 'Herald Sq', '631': 'Grand Central', '235': 'Atlantic Av', G08: 'Forest Hills',
@@ -78,7 +78,7 @@ function landmarksInView(ctx: CanvasRenderingContext2D, frame: Frame, pitch: num
         if (type !== 'borough' && pitch < 7) continue;
         const p = toScreen(positionAt(position, frame.mix), frame);
         if (outside(p, frame)) continue;
-        const size = type === 'borough' ? Math.min(54, Math.max(11, pitch * 3))
+        const size = type === 'borough' ? Math.min(54, Math.max(12, pitch * 3))
             : type === 'water' ? Math.min(24, pitch * 1.08) : Math.min(18, Math.max(9, pitch * .68));
         const radians = (angle * (1 - frame.mix) + bearing * frame.mix) * Math.PI / 180;
         const cos = Math.abs(Math.cos(radians)), sin = Math.abs(Math.sin(radians));
@@ -159,7 +159,8 @@ function grid(frame: Frame, network: Network, pitch: number, screen: (p: Positio
     }
     for (const { links } of network.groups) for (const { a, b } of links) segment(screen(a), screen(b));
     return ({ x, y, w, h }: Box) => {
-        const u = w / 2 + pitch * .43, v = h / 2 + pitch * .43;
+        const clearance = Math.max(1, pitch * .43);
+        const u = w / 2 + clearance, v = h / 2 + clearance;
         for (let j = Math.max(0, Math.floor((y - v) / unit)); j <= Math.min(rows - 1, (y + v) / unit); j++) {
             for (let i = Math.max(0, Math.floor((x - u) / unit)); i <= Math.min(cols - 1, (x + u) / unit); i++) {
                 if (blocked[j * cols + i]) return true;
@@ -170,6 +171,7 @@ function grid(frame: Frame, network: Network, pitch: number, screen: (p: Positio
 }
 
 export function captions(ctx: CanvasRenderingContext2D, network: Network) {
+    const terminals = new Set(network.bullets.map(bullet => bullet.stop));
     const widths = new Map<string, number>();
     function measure(text: string) {
         if (!widths.has(text)) widths.set(text, ctx.measureText(text).width);
@@ -208,10 +210,23 @@ export function captions(ctx: CanvasRenderingContext2D, network: Network) {
         }
         if (card) callout(card);
         const blocked = grid(frame, network, pitch, screen);
-        const fits = (box: Box, fixed: boolean) => box.x - box.w / 2 > 1 && box.x + box.w / 2 < width - 1 &&
-            box.y - box.h / 2 > 1 && box.y + box.h / 2 < height - 1 &&
+        // A ribbon whose centerline falls just outside the grid can
+        // still cover the outer half of a lane along the canvas edge.
+        const inset = Math.max(2, pitch / 2);
+        const fits = (box: Box, fixed: boolean) => box.x - box.w / 2 > inset && box.x + box.w / 2 < width - inset &&
+            box.y - box.h / 2 > inset && box.y + box.h / 2 < height - inset &&
             !occupied.some(b => intersects(box, b)) && (fixed || !blocked(box));
-        const score = (p: Platform) => (selected === p ? 20 : 0) + (matches.has(p.station.gtfs) ? 10 : 0) +
+        // At city scale leave room for the boroughs before filling in
+        // individual streets. At neighborhood scale the streets win.
+        const overview = pitch < 4;
+        const labelPlaces = () => landmarksInView(ctx, frame, pitch, box => {
+            if (!fits(box, false)) return false;
+            occupied.push(box);
+            return true;
+        });
+        if (overview) labelPlaces();
+        const score = (p: Platform) => (selected === p ? 64 : 0) + (matches.has(p.station.gtfs) ? 32 : 0) +
+            (overview && terminals.has(p) ? 6 : 0) +
             (callouts[p.station.gtfs] ? 6 : 0) + (landmarks[p.station.gtfs] ? 4 : 0) + (p.covered ? 2 : 0) + (names[p.station.gtfs] ? 1 : 0);
         rows.sort((a, b) => score(b) - score(a));
         const identifier = ({ station }: Platform) => station.complex + '/' + station.name;
@@ -224,14 +239,15 @@ export function captions(ctx: CanvasRenderingContext2D, network: Network) {
             const { gtfs, name } = p.station;
             const active = matches.has(gtfs);
             if (named.has(identifier(p))) continue;
-            if (pitch < 4 && !landmarks[gtfs] && (matches.size > 32 || !active)) continue;
+            const terminal = overview && terminals.has(p);
+            if (overview && !landmarks[gtfs] && !terminal && (!active || frame.scale < 1.25 && matches.size > 32)) continue;
             const label = (pitch < 7 && landmarks[gtfs]) || names[gtfs] || name.replace(/-(?=[A-Z])/, '|');
             const parts = label.split('|');
             const note = callouts[gtfs];
             const fixed = note && mix === 0 && pitch >= 10;
             const stretch = fixed ? note[3] ?? 1 : 1;
             const w = Math.max(...parts.map(measure)) * size * stretch / 100 + 2;
-            const h = parts.length * line;
+            const h = parts.length * line + (overview ? 1.5 : 0);
             const points = Object.values(p.tracks).map(screen);
             const x = points.map(q => q.x), y = points.map(q => q.y);
             const a = screen(p);
@@ -241,12 +257,12 @@ export function captions(ctx: CanvasRenderingContext2D, network: Network) {
             const options = right.has(gtfs) ? [east, west] : [west, east];
             options.push({ x: a.x, y: Math.min(...y) - pad - h / 2, align: 'center' },
                 { x: a.x, y: Math.max(...y) + pad + h / 2, align: 'center' });
-            if (mix > .5 || pitch > 7) {
+            if (mix > .5 || pitch > 7 || terminal) {
                 // On slanting or tightly spaced tracks the nearest edge of
                 // the text can clip a stroke. Try a slightly wider gutter.
                 const gap = Math.min(24, h * .7 + 2);
                 options.push({ ...west, x: west.x - gap }, { ...east, x: east.x + gap });
-                if (mix > .5) {
+                if (mix > .5 || terminal) {
                     for (const direction of [-1, 1]) {
                         const y = a.y + direction * (h / 2 + pad);
                         options.push({ ...west, y }, { ...east, y });
@@ -263,7 +279,7 @@ export function captions(ctx: CanvasRenderingContext2D, network: Network) {
                 const box = { ...pos, w, h };
                 if (!fits(box, !!fixed && pos === options[0])) continue;
                 named.add(identifier(p));
-                occupied.push(box);
+                occupied.push(overview ? { ...box, w: w + 10, h: h + 1 } : box);
                 if (active) hits.push({ ...box, stop: p });
                 const mark = pitch >= 9 ? accessMark(gtfs) : undefined;
                 if (mark) access.push({ box, align: pos.align, note: mark.note, stop: network.platforms.get(mark.platform)! });
@@ -297,11 +313,7 @@ export function captions(ctx: CanvasRenderingContext2D, network: Network) {
                 break;
             }
         }
-        landmarksInView(ctx, frame, pitch, box => {
-            if (!fits(box, false)) return false;
-            occupied.push(box);
-            return true;
-        });
+        if (!overview) labelPlaces();
         // A callout must not move the label that the pointer just entered.
         if (hover && !named.has(identifier(hover))) callout(hover);
         ctx.restore();

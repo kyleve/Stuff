@@ -254,6 +254,12 @@ function symbols(ctx: CanvasRenderingContext2D, network: Network, frame: Frame, 
             if (stop !== selected && stop !== frame.hover) continue;
             const r = Math.max(8 / scale, radius * 1.5);
             const fill = stop === selected ? '#fccc0a' : '#fff';
+            if (stop === selected) {
+                const diameter = 2 * r * scale + 3;
+                for (const { point } of symbols) {
+                    reserved.push({ ...toScreen(point, frame), w: diameter, h: diameter });
+                }
+            }
             if (symbols.length === 1) {
                 circle(ctx, symbols[0].point, r + 1.5 / scale, ink);
                 circle(ctx, symbols[0].point, r, fill);
@@ -271,7 +277,7 @@ function symbols(ctx: CanvasRenderingContext2D, network: Network, frame: Frame, 
         }
         for (const { stop, symbols, color, closed } of markers) {
             for (const { key, point } of symbols) {
-                const min = stop === selected ? 3.5 : filtered ? 2.3 : 1.22;
+                const min = stop === selected ? 3.5 : filtered ? 2.3 : 1;
                 const size = key ? radius : Math.max(radius, min / scale);
                 disc(ctx, key, point, size, color);
                 if (closed) circle(ctx, point, size * .74, '#fff');
