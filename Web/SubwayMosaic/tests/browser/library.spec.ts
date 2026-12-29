@@ -44,6 +44,20 @@ test('compare networks using a custom name, open a sign and keep the original fa
     await expect(page.locator('.station-meta').getByText('Muni').first()).toBeAttached();
 });
 
+test('Try my text carries one destination from a single exit or a pair', async ({ page }) => {
+    await page.goto('./#v=1&name=FULTON&style=ind&palette=1&wear=0.3&tablet=indHighExitLeft');
+    for (const name of ['Jay St.', 'Pearl St.']) {
+        await page.fill('#name', name);
+        await page.click('#library-button');
+        await page.fill('#library-query', 'High St');
+        await page.check('#library-try');
+        await expect(page.locator('#library-text')).toHaveValue(name);
+        await page.getByRole('button', { name: /Use High St · Street exits in 2019/ }).click();
+        await expect(page.getByLabel('Left caption')).toHaveValue(name.toUpperCase());
+        await expect(page.getByRole('textbox', { name: 'Right caption' })).toHaveValue('ADAMS ST.');
+    }
+});
+
 test('search, preview and cancel leave the original name untouched', async ({ page }) => {
     await page.goto('./');
     const name = page.locator('#name');

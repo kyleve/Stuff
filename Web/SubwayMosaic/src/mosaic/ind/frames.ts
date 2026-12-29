@@ -50,7 +50,7 @@ export type Frame = {
     | { form: 'passage'; setting: PassageSetting; arrow: 'left' | 'right' }
     | { form: 'guide'; arrow: 'left' | 'right' }
     | { form: 'stair'; arrow: StairArrow }
-    | { form: 'transfer'; setting: 'below' | 'street' | 'inline' | 'steinway' | 'underpass'; arrow: 'left' | 'right' }
+    | { form: 'transfer'; setting: 'below' | 'street' | 'inline' | 'steinway' | 'underpass' | 'highExit'; arrow: 'left' | 'right' }
     | { form: 'museum' | 'marker' | 'ribbon' }
 );
 
@@ -66,6 +66,7 @@ const replacement = {
 } as const;
 const penn = { form: 'penn', finish: 'convex', captionFace: 'eighth' } as const;
 const passage = { form: 'passage', finish: 'convex', captionFace: 'eighth' } as const;
+const highExit = { form: 'transfer', setting: 'highExit', finish: 'fine', fieldFinish: 'smooth' } as const;
 const brick = {
     form: 'name', finish: 'uniform', exit: 'smallC', captionFace: 'street',
     captionColors: { field: '#090b0c', ink: '#e3e8e4' },
@@ -167,6 +168,8 @@ const frames = {
     indStairRight: { title: 'Stairway arrow right', form: 'stair', arrow: 'right' },
     indStairBoth: { title: 'Stairway double arrow', form: 'stair', arrow: 'both' },
     indStairShort: { title: 'Compact double arrow', form: 'stair', arrow: 'compact' },
+    indHighExitLeft: { ...highExit, title: 'High St · Left exit first', arrow: 'left' },
+    indHighExitRight: { ...highExit, title: 'High St · Right exit first', arrow: 'right' },
     indUnderpassLeft: { title: 'Underpass arrow left', form: 'transfer', setting: 'underpass', arrow: 'left', finish: 'fine' },
     indUnderpassRight: { title: 'Underpass arrow right', form: 'transfer', setting: 'underpass', arrow: 'right', finish: 'fine' },
     indTransferLeft: { title: 'Mezzanine arrow left', form: 'transfer', setting: 'below', arrow: 'left' },
@@ -185,6 +188,16 @@ export type IndTablet = keyof typeof frames;
 export const indTablets = Object.fromEntries(
     Object.entries(frames).map(([key, frame]) => [key, 'IND · ' + frame.title]),
 ) as Record<IndTablet, string>;
+
+// BWAY and NASSAU split one station name across two captions.
+// Each exit at High Street points to a different destination.
+export function independentExits(frame?: Frame) {
+    return frame?.form === 'transfer' && frame.setting === 'highExit';
+}
+
+export function pairedCaptions(frame?: Frame) {
+    return independentExits(frame) || frame?.form === 'squares' && typeof frame.arrangement === 'object';
+}
 
 export function hasRim(frame?: Frame) {
     return frame?.form === 'penn' && frame.border === 'double' || frame?.form === 'passage' && frame.setting === 'garden';

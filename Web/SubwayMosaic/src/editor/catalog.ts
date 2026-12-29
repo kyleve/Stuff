@@ -5,7 +5,7 @@ import { exampleStops } from '../archive/mappings.ts';
 import { routes } from '../mosaic/stations.ts';
 import { histories, lostCollections } from '../mosaic/history.ts';
 import { openingStops } from '../mosaic/opening.ts';
-import { indFrame } from '../mosaic/ind/frames.ts';
+import { independentExits, indFrame } from '../mosaic/ind/frames.ts';
 import { isHistoricTablet, trackPanelFrame, lettering, maxLength, styles, type Design } from '../mosaic/design.ts';
 import { balanceLines } from '../mosaic/lines.ts';
 import { systems, systemFor, allFamilies, bayStyle, examplesFor, familyKeys } from '../signs/agencies.ts';
@@ -30,6 +30,7 @@ function description(design: Artwork) {
             case 'museum': return 'Museum tablet';
             case 'downtown': return 'Lower Manhattan tablet';
             case 'transfer':
+                if (independentExits(frame)) return design.line2 ? 'Paired street exits' : 'Street exit';
                 if (frame.setting === 'underpass') return 'Underpass arrow';
                 if (frame.setting === 'inline') return 'Inline arrow';
                 return frame.setting === 'street' ? 'Street exit' : 'Mezzanine arrow';
@@ -156,7 +157,7 @@ export const collections: Collection[] = [
     },
     {
         name: 'High St · Brooklyn Bridge',
-        note: 'A C · Find the short crossbar on the G, the lamps above the tracks and the yellow markers on the wall.',
+        note: 'A C · Compare HIGH on the track wall with the blue arrows to Fulton and Adams Streets in the mezzanine.',
         history: true,
         includes: item => item.stop === 'A40',
     },
@@ -298,6 +299,9 @@ export function previewLettering(text: string) {
         if (!name) return design;
         if (!('kind' in design)) {
             if (input.error) return;
+            if (independentExits(indFrame(design.tablet))) {
+                return input.text.length <= maxLength ? { ...design, text: input.text } : undefined;
+            }
             const wrap = input.text.length > maxLength || (design.line2 && input.text.includes(' '));
             const [first, second] = wrap ? split(design) : [input.text, ''];
             return {

@@ -1,4 +1,5 @@
 import { study, subwayPhoto } from '../study.ts';
+import { highLanding } from './high-landing.ts';
 import { ind } from './ind.ts';
 
 export const highStreet = [
@@ -30,4 +31,5 @@ export const highStreet = [
         tablet: 'indHighStreet', wear: .11, gloss: .49, light: .32, grout: '#786e65',
         colors: { field: '#070610', letter: '#f6f6e6' },
     }), 'On this stretch the blue plate is brighter. A thin wire runs down the left edge of the yellow marker. Below the pipe, dark cables follow the curve of the wall.'),
+    ...highLanding,
 ];

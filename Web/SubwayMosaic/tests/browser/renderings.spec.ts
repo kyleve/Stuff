@@ -185,6 +185,13 @@ renderings('IND High St platform', {
     highClose: 'mosaic/High St · Close-up in 2021',
 });
 
+renderings('IND High St street exits', {
+    exitsEarly: 'mosaic/High St · Street exits in 2009',
+    exits: 'mosaic/High St · Street exits in 2019',
+    fulton: 'mosaic/High St · Fulton St close-up',
+    adams: 'mosaic/High St · Adams St close-up',
+});
+
 renderings('IND High St track markers', {
     high819: 'mosaic/High St · 819+00 in 2012',
     high818: 'mosaic/High St · 818+50 in 2024',

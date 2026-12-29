@@ -53,6 +53,17 @@ void test('Try my text balances the two lettering sizes independently of the equ
     assert.deepEqual([paired.text, paired.line2], ['125TH STREET', 'ST NICHOLAS AVE']);
 });
 
+void test('Try my text keeps each High Street destination on its own arrow', () => {
+    for (const background of ['highExits', 'highAdamsRight']) {
+        const { design } = catalog.find(({ design }) => !('kind' in design) && design.background === background)!;
+        assert.ok(!('kind' in design));
+        for (const text of ['JAY', 'JAY ST.']) {
+            assert.deepEqual(previewLettering(text)(design), { ...design, text });
+        }
+        assert.equal(previewLettering('125TH STREET ST NICHOLAS AVE')(design), undefined);
+    }
+});
+
 void test('preview lettering fits editable links and leaves the original untouched', () => {
     const address = 'https://example.org/';
     const preview = previewLettering('Sunset');

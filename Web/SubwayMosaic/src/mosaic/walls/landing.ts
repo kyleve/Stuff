@@ -3,6 +3,9 @@ import { disc, passagePitch as pitch, type Wall, type WallContext, type WallSubj
 import { landingWalls, type LandingWall } from './landing-catalog.ts';
 import { courtPassage, courtRamp } from './court.ts';
 import { grilleBounds, jamaicaStairs, manhattanStairs } from './steinway-landing.ts';
+import { platformView } from './perspective.ts';
+import { curbHeight, stoneBase, stoneTop } from './stone.ts';
+import { highPassage } from './high-passage.ts';
 import { tubeBays } from './tubes.ts';
 import { patchCenter, woodhaven } from './woodhaven.ts';
 
@@ -116,6 +119,7 @@ function vanAlst({ sign, crop, tile, white }: WallContext) {
 }
 
 interface Fittings {
+    flush?: boolean;
     draw?: (context: WallContext) => void;
     left?: number;
     right?: number;
@@ -133,6 +137,8 @@ function fittings(id: LandingWall, subject: WallSubject): Fittings {
         case 'vanAlstLanding': return { draw: vanAlst };
         case 'greenpointLanding': return { draw: greenpoint };
         case 'nassauLanding': return { draw: nassau };
+        case 'highExitsEarly': case 'highExits': case 'highFultonLeft': case 'highAdamsRight':
+            return { flush: true, draw: context => highPassage(context, id) };
         case 'sixtyFifthLanding': return {};
         case 'woodhavenLanding': {
             // On a short caption the patch can be wider than the entire sign.
@@ -149,6 +155,14 @@ function fittings(id: LandingWall, subject: WallSubject): Fittings {
     }
 }
 
+function paving(wall: typeof landingWalls[LandingWall], subject: WallSubject) {
+    if (!('base' in wall)) return;
+    const { courses, stone, view } = wall.base;
+    const curb = stoneTop(subject, pitch, courses);
+    const floor = curb + curbHeight(stone) * pitch;
+    return { curb, floor, stone, projection: platformView(subject, floor, pitch, view) };
+}
+
 export function landingWall(id: LandingWall, subject: WallSubject): Wall {
     const { sign, bounds } = subject;
     const wall = landingWalls[id];
@@ -162,14 +176,18 @@ export function landingWall(id: LandingWall, subject: WallSubject): Wall {
     // added direction or motif moves them farther down the wall.
     const end = bounds.y + bounds.height;
     const bottom = Math.max(end, room.bottom ?? end, ('followArtwork' in wall ? end : sign.y + sign.height) + below * pitch);
+    const area = { x: left, y, width: right - left, height: bottom - y };
+    const base = paving(wall, subject);
     return {
         grid: 'grid' in wall ? wall.grid : 'square', pitch,
-        area: { x: left, y, width: right - left, height: bottom - y },
+        area, horizon: base?.projection.horizon,
+        platform: base && { ...area, height: Math.max(base.floor, bottom) + 2.4 * pitch - y },
         draw(context) {
+            if (base) stoneBase(context, pitch, base.curb, base.stone, base.projection);
             room.draw?.(context);
             // A narrow seam of mortar closes the joint between the
             // outermost pieces of blue or green glass and the wall.
-            if (context.solid) {
+            if (context.solid && !room.flush) {
                 const rim = pitch * .048;
                 context.tile(rectangle(sign.x - rim, sign.y - rim, sign.width + 2 * rim, sign.height + 2 * rim),
                     '#8e795e', -.18, 'plaster');

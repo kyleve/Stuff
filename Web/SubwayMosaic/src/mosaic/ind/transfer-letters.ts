@@ -2,6 +2,7 @@ import type { Point } from '../../rendering/geometry.ts';
 import { ordinalKeys, type Design } from '../design.ts';
 import { letterCuts } from '../ind-cuts.ts';
 import type { Frame } from './frames.ts';
+import { highExitLine } from './high-letters.ts';
 import { inlineLetter, inlineLine } from './inline-letters.ts';
 import { apex, exitSuffix, fourRowLetter } from './short-letters.ts';
 import { underpassCapital, underpassGap } from './underpass-letters.ts';
@@ -147,7 +148,7 @@ function space(a: string, b: string, street: boolean) {
 
 // The three-row suffix and shorter R on a street exit belong to
 // the frame, so replacing a numbered street keeps the same alphabet.
-function transferLine(text: string, setting: Exclude<Setting, 'inline'>, stacked: boolean) {
+function transferLine(text: string, setting: Exclude<Setting, 'inline' | 'highExit'>, stacked: boolean) {
     const street = setting === 'street';
     const narrow = setting === 'below' && !stacked;
     const steinway = setting === 'steinway';
@@ -196,6 +197,13 @@ function transferLine(text: string, setting: Exclude<Setting, 'inline'>, stacked
 // a separate arrow, the letters themselves get smaller instead.
 export function transferRows(setting: Setting, { text, line2, layout }: Pick<Design, 'text' | 'line2' | 'layout'>) {
     const short = layout === 'subtitle';
+    if (setting === 'highExit') {
+        return {
+            upper: highExitLine(text),
+            lower: line2 ? highExitLine(line2) : undefined,
+            reserve: 0, scale: 1,
+        };
+    }
     if (setting === 'inline') {
         return {
             upper: inlineLine(text, 6),

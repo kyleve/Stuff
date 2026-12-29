@@ -447,6 +447,25 @@ void test('paired captions leave the wall exposed and keep right-hand paint when
     assert.equal(svg(painted, framing(painted, false), false), svg(other, framing(other, false), false));
 });
 
+void test('High St exits keep independent glass panels and an open gap in transparent exports', () => {
+    const { design } = stations.find(({ design }) => design.background === 'highExits')!;
+    const pair = compose(design, {}, false);
+    const single = compose({ ...design, line2: undefined, layout: undefined }, {}, false);
+    const pitch = pair.height / 2;
+    assert.equal(pair.backing.length, 2);
+    const [left, right] = pair.backing;
+    assert.ok(right.x - left.x - left.width >= pitch);
+    assert.deepEqual(pair.tiles.slice(0, single.tiles.length), single.tiles);
+    const tile = pair.tiles.findIndex(t => t.material === 'letter' && t.x > right.x);
+    assert.ok(tile >= 0);
+    const link = editableLink({ ...design, paint: [{ tile, color: '#14ab79' }] }, url);
+    const saved = readDesign(new URL(link).hash)!;
+    const painted = compose(saved, {}, false);
+    assert.deepEqual(painted.tiles[tile].rgb, [20, 171, 121]);
+    const full = compose({ ...saved, fullPlatform: true });
+    assert.equal(svg(painted, framing(painted, false), false), svg(full, framing(full, false), false));
+});
+
 void test('extending the wall leaves the shaded edges of arches and steelwork in place', () => {
     // A long beam crosses the whole picture. Cutting its ends at
     // the crop moves the highlights even in the middle of the wall.

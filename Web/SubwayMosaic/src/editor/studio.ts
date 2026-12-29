@@ -7,7 +7,7 @@ import { setupBayControls, visibleBay } from './bay-controls.ts';
 import { bayLink, readBay, validateBay } from '../signs/bay/bay-links.ts';
 import { reflectsTube } from '../mosaic/walls/platform-depth.ts';
 import { exitChoices, exitTilesFor } from '../mosaic/ind/exit-tiles.ts';
-import { hasRim, indFrame } from '../mosaic/ind/frames.ts';
+import { hasRim, independentExits, indFrame, pairedCaptions } from '../mosaic/ind/frames.ts';
 import { borderless, canarsieArrow, colorsFor, finishKeys, groutColor, overheadLevel, initial, printed, isHistoricTablet, princeStreet, lettering, maxLength, maxPaint, panelName, styles, tablets, tabletStyle, type Design, type Direction, type Motif, type Style, type Tablet, type TileColor } from '../mosaic/design.ts';
 import { mosaicDisplay } from './mosaic-display.ts';
 import { fullscreenFrame, setupFullscreen, shadePanel } from './fullscreen.ts';
@@ -315,9 +315,9 @@ function edit(changes: Partial<Design> = {}) {
     const panel = next.tablet === 'panel';
     const input = lettering(panel ? panelName : name.value, name.maxLength);
     const frame = indFrame(next.tablet);
-    const paired = frame?.form === 'squares' && typeof frame.arrangement === 'object';
+    const paired = pairedCaptions(frame);
     const secondLabel = captionLabels(paired);
-    layout.hidden = secondWrap.hidden || printed(next.tablet);
+    layout.hidden = secondWrap.hidden || paired || printed(next.tablet);
     const auto = secondWrap.hidden && input.text.length > maxLength;
     const [text, last] = auto ? balanceLines(input.text, next) : [input.text, panel ? '' : second.value];
     const { error } = input;
@@ -538,6 +538,10 @@ function customName() {
     // Use the validated draft even if the worker hasn't painted it yet.
     if (!('kind' in active)) {
         if (active.tablet === 'panel' || !active.text) return '';
+        if (independentExits(indFrame(active.tablet))) {
+            // Only an automatic split puts both destinations in the same input.
+            return secondWrap.hidden && active.line2 ? balanceLines(name.value, active)[0] : name.value.trim();
+        }
         return [name.value, second.value].join(' ').trim();
     }
     if (active.kind === 'street') return validateStreet(active) ? '' : active.name;

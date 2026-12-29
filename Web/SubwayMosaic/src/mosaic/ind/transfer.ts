@@ -101,10 +101,39 @@ function underpass(
     return { ...bounds, glass: { pitch: bounds.glass.pitch, joints } };
 }
 
+// The two High Street destinations are separate installations with
+// one column of exposed wall between them. A second caption adds a
+// whole panel with its own arrow instead of widening the first one.
+// https://commons.wikimedia.org/wiki/File:High_St_IND_td_(2019-07-04)_03.jpg
+function highExits(
+    { upper, lower }: ReturnType<typeof transferRows>, arrow: 'left' | 'right', pitch: number, tile: PlaceTile,
+) {
+    function exit(line: typeof upper, direction: 'left' | 'right', place: PlaceTile) {
+        const across = Math.max(4, Math.round((line.width + 6) / 5.4));
+        const cols = Math.round(across * 5.4);
+        const { cut, bounds } = field({ across, courses: 2, cols, rows: 11 }, pitch, place);
+        inlay(cols, 1, cut, Math.round)(line, 1);
+        glassArrow({
+            left: 3, right: cols - (direction === 'left' ? 3 : 4), y: 9, point: 7,
+            tail: direction === 'left' ? 8 : 7, cut: 'split',
+        }, direction, cut);
+        return { x: 0, y: 0, width: bounds.width, height: bounds.height };
+    }
+    const first = exit(upper, arrow, tile);
+    const glass = { pitch: first.height / 11, joints: { field: .078, letter: .072 } };
+    const bounds = { width: first.width, height: first.height, inset: 0, glass };
+    if (!lower) return bounds;
+    const x = first.width + pitch;
+    const second = exit(lower, arrow === 'left' ? 'right' : 'left', (shape, material) =>
+        tile(shape.map(([u, v]) => [u + x, v]), material));
+    return { ...bounds, width: x + second.width, beds: [first, { ...second, x }] };
+}
+
 export function transfer(
     design: Design, { arrow, setting }: Extract<Frame, { form: 'transfer' }>, pitch: number, tile: PlaceTile,
 ) {
     const rows = transferRows(setting, design);
+    if (setting === 'highExit') return highExits(rows, arrow, pitch, tile);
     if (setting === 'underpass') return underpass(rows, arrow, pitch, tile);
     if (setting === 'inline') return inline(rows, design.layout === 'subtitle', arrow, pitch, tile);
     if (setting === 'steinway') return steinway(rows, arrow, pitch, tile);

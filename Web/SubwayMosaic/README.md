@@ -172,7 +172,7 @@ Earlier shared designs keep their original letter spacing and tile numbering so 
 
 Choose **IND mezzanines** in the station library or the NYC archive. At [65 St](https://commons.wikimedia.org/wiki/File:Manhattan_%26_Brooklyn_Mosaic_at_65th_Street_Queens_Blvd-2.jpg), four rows of glass spell AND beside the six-row BROOKLYN. On the [other panel](https://www.nycsubway.org/perl/show?1015), AND ends the first line. Searching the library for **Brooklyn** finds the arrow. The archive lists the installation at 65 St in Queens.
 
-<img src="docs/screenshots/mezzanine-library.jpg" width="410" alt="Three Steinway stair views above the 65 St and Woodhaven arrows"> <img src="docs/screenshots/court-archive.jpg" width="410" alt="Court Square selected among seven stops in the IND mezzanines archive">
+<img src="docs/screenshots/mezzanine-library.jpg" width="410" alt="Three Steinway stair views above the 65 St and Woodhaven arrows"> <img src="docs/screenshots/court-archive.jpg" width="410" alt="Court Square selected in the IND mezzanines archive, with High St in Brooklyn near the bottom of the map">
 
 Compare [MANHATTAN AND BROOKLYN at Steinway](https://www.nycsubway.org/perl/show?130079) with the same words at 65 St. Both inscriptions fit twelve wall squares. At Steinway, the two Ts share a stroke across the top.
 
@@ -358,6 +358,16 @@ Compare the yellow A3 marker at [819+00 in 2012](https://commons.wikimedia.org/w
 Try **DUMBO** in **Station name**. Each copy follows your text. Paint applies only to the central name, which you can export on its own by turning off the wall.
 
 ![DUMBO repeating along the 820+00 wall in the editor](docs/screenshots/high-edit.jpg)
+
+### Follow the street exits
+
+In the same collection, open **Street exits in 2009** or **Street exits in 2019**. Look for the dark patch below the gap in [both the earlier photograph](https://forgotten-ny.com/2012/03/high-street-station/) and the [later view](https://commons.wikimedia.org/wiki/File:High_St_IND_td_%282019-07-04%29_03.jpg). The [Fulton panel](https://commons.wikimedia.org/wiki/File:High_St_IND_td_%282019-07-04%29_05.jpg) spans ten wall tiles. [Adams](https://commons.wikimedia.org/wiki/File:High_St_IND_td_%282019-07-04%29_04.jpg) spans nine. Zoom in and drag along the arrows to see the joint down the middle of each shaft.
+
+In the library, **Try my text** replaces only the first destination. In the editor, try **JAY ST.** in **Left caption** and **PEARL ST.** in **Right caption**. Each arrow fits its own name. Turn off **Include surrounding wall** to leave one tile of transparent space between the panels. To export a single arrow, remove the right caption or start from either close-up.
+
+<img src="docs/screenshots/high-gap.jpg" width="210" alt="One tile between the two blue panels in a zoomed phone preview"> <img src="docs/screenshots/high-custom.jpg" width="586" alt="Illustrative edit with Jay St on the left and Pearl St on the right">
+
+**Wall → Full platform view** shows the passage down to the floor. The fourteen white courses come from a [wider photograph](https://commons.wikimedia.org/wiki/File:High_St_IND_td_%282019-07-04%29_07.jpg). The depth of the pipes, the floor and the lighting are estimates.
 
 ## Compare Penn Station across the years
 

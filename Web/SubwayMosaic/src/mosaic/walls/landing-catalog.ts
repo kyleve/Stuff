@@ -1,3 +1,4 @@
+import { highLandings } from './high-landing-catalog.ts';
 import { passagePitch as pitch } from './geometry.ts';
 
 const commons = 'https://commons.wikimedia.org/wiki/File:';
@@ -108,6 +109,7 @@ export const landingWalls = {
         },
         reflection: { target: 'rail', course: .06, falloff: 2.6 },
     },
+    ...highLandings,
 } as const;
 
 export type LandingWall = keyof typeof landingWalls;
