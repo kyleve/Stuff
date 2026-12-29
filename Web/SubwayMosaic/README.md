@@ -92,7 +92,7 @@ Open **Station library → NYC archive**. Select a point or choose a row with th
 
 <img src="docs/screenshots/archive-phone.jpg" width="260" alt="Columbus Circle station search and its route circles on a phone">
 
-Search for **Wall Street** to compare the two stops with that name. The archive opens the Lexington Avenue platform with its mosaic. Choose the **2 3** row to see the other station or **Filters → Route** to narrow the results.
+Search for **Wall Street** to compare the two stops with that name. The archive opens the Lexington Avenue platform with its two mosaics. Choose the **2 3** row to see the other station or **Filters → Route** to narrow the results.
 
 <img src="docs/screenshots/search-wall-st.jpg" width="620" alt="Two Wall St stations above the results for wall details, with the 4 and 5 station selected">
 
@@ -453,13 +453,13 @@ The arrow runs through the second line on the [Garden panels](https://commons.wi
 
 Open **Station library → Collections → 81 St · Natural History**. On the [upper level](https://commons.wikimedia.org/wiki/File:81st_Street-Museum_of_Natural_History_station_mosaic,_New_York_City,_November_2024.jpg), look for a short underline beneath the raised ST and a separate 81 in the arrow. On the [lower level](https://commons.wikimedia.org/wiki/File:81st_Street_Museum_of_Natural_History_Mosaic_Tile_005.jpg), small pieces of glass spell MUSEUM between the black end tiles. Use **Directions** to edit either exit. On **81 St · Museum exit**, turn on **Wall → Full platform view** to see the [tail below the arrow](https://www.nycsubway.org/perl/show?130233) and the [open jaws beyond the tablet](https://www.nycsubway.org/perl/show?40895).
 
-<img src="docs/screenshots/museum-library.jpg" width="410" alt="Two museum exits, the original illustrated wall and the lizard in the 81 St collection"> <img src="docs/screenshots/museum-arrow.jpg" width="410" alt="A left arrow with six mosaic letters under the museum name and the Directions controls">
+<img src="docs/screenshots/museum-library.jpg" width="410" alt="The two museum exits, the composite wall and the lizard in the 81 St collection"> <img src="docs/screenshots/museum-arrow.jpg" width="410" alt="A left arrow with six mosaic letters under the museum name and the Directions controls">
 
 The MTA Arts & Design Collaborative worked with the American Museum of Natural History on [For Want of a Nail](https://www.mta.info/agency/arts-design/collection/for-want-of-a-nail) in 2000. Compare the glass animals with the bronze [Coelophysis cast](https://www.amnh.org/explore/news-blogs/coelophysis-subway-display). These drawings interpret individual details of the installation. The first example in the collection brings the [glass monarch](https://commons.wikimedia.org/wiki/File:For_Want_of_a_Nail_104.jpg) and fossil reliefs together. The salamander wall places one editable number between the two animals.
 
 Search for **81 St** in **Wall** to try seven settings with the same inscription. On the lizard wall, type a longer number and watch the tail follow it. To export just the number, uncheck **Include surrounding wall**.
 
-<img src="docs/screenshots/museum-archive.jpg" width="410" alt="The archive locates the glass lizard and quail at 81 St on Central Park West"> <img src="docs/screenshots/museum-wall.jpg" width="410" alt="A lizard loops its tail around 81 above seven wall choices">
+<img src="docs/screenshots/museum-archive.jpg" width="410" alt="The archive locates 81 St on Central Park West beside the Museum of Natural History mosaic"> <img src="docs/screenshots/museum-wall.jpg" width="410" alt="A lizard loops its tail around 81 above seven wall choices">
 
 ## Explore early New York tilework
 
@@ -475,7 +475,7 @@ Choose **Wall → Full platform view** to see the bowed brickwork, the [brackets
 
 **Add lettering** places your words between two copies of the historic panel. This arrangement is an illustration. For a different shape, choose **Early IRT** in **Design** and change **Frame**. The frame follows the width of one or two lines. Choosing a named frame loads its matching wall when available and keeps your custom colors. To get the station’s own palette, start from **Historic tilework** in the library.
 
-![The Historic tilework collection, including Bleecker Street, Old City Hall, Union Square, Wall Street and Astor Place](docs/screenshots/heritage.jpg)
+![The Historic tilework collection includes both 72 St designs, the ceramic tablet at Columbus Circle, Wall Street and Astor Place](docs/screenshots/heritage.jpg)
 
 Compare the cobalt oval and scrolls at [Bleecker Street](https://commons.wikimedia.org/wiki/File:Bleecker_Street_IRT_001.JPG) with the amber frame at [Old City Hall](https://commons.wikimedia.org/wiki/File:City_Hall_Station_(32092)b.jpg). Open **Artwork** to add the [Astor Place beaver](https://commons.wikimedia.org/wiki/File:Astor_Place_IRT_004_crop.jpg) or the [Wall Street stockade](https://commons.wikimedia.org/wiki/File:Wall_Street_IRT_008b.JPG) below a name. These arrangements are illustrations based on station details. The lettering, frames and ornaments share their outlines across the editor and exports. SVG keeps editable colored shapes. PNG includes the light and shadows on the raised surfaces.
 
@@ -614,11 +614,23 @@ Choose **Flat** to print the lettering and stripe on white boards. **PNG** and *
 
 Open **MTA → Mosaic → Wall**. Search by station or plaque, then select a thumbnail to change the setting around your name. Try moving Prince St from its hanging diamonds to the green arch at Old City Hall, then select **Plain tile** to see the tablet on its own. The photo link above the choices opens a view of the selected station.
 
-![Prince Street with a hanging diamond frieze and filtered choices under Wall](docs/screenshots/walls.jpg)
+![Prince Street with a hanging diamond frieze and both Prince St settings under Wall](docs/screenshots/walls.jpg)
+
+### Compare installations
+
+These six examples use **Realistic**. The Prince St and Wall St pairs show the full platform.
+
+![Two settings each for Prince St, Canal St and Wall St. Compare the white courses above the checked stripe, the position of the blue band and the stockade reliefs.](docs/screenshots/station-walls.jpg)
 
 In **Collections → Prince Street**, compare the two-course gap below [Prince St](https://commons.wikimedia.org/wiki/File:Prince_Street_BMT_002.JPG) with the single course over the [four-seat bench](https://commons.wikimedia.org/wiki/File:NYC_Subway_-_Prince_Street_Station_-_Sign_2.jpg). The second name ends with [one ivory square after the T](https://commons.wikimedia.org/wiki/File:Prince_Street_Station_Mosaic_Tile_001.jpg). The two pedestrians are original studies inspired by [*Carrying On* by Janet Zweig and Edward del Rosario](https://www.janetzweig.com/public/CarryingOn.html).
 
 Turn on **Full platform view** to see both plaques. **Plaque lettering** changes both initials while leaving the name alone. Clear it to restore the [P with curved courses of glass](https://commons.wikimedia.org/wiki/File:Prince_Street_BMT_001.JPG).
+
+Search the library for **Canal St**. On the [Broadway local platforms](https://commons.wikimedia.org/wiki/File:Canal_Street_Mosaic_Tile.jpg), the blue band meets the characters 華埠 at the ends of the name. In [Canal St · Manhattan Bridge](https://www.nycsubway.org/perl/show?1662), the band runs above the name and the glass around the characters forms a braid.
+
+At **Wall St**, follow the eight gold diamonds along the bottom of the [green tablet](https://commons.wikimedia.org/wiki/File:Wall_Street_Mosaic_Tile.jpg). In [Wall St · Stockade](https://commons.wikimedia.org/wiki/File:Wall_Street_IRT_003.JPG), look for blue glass and the W below each relief.
+
+### Customize a wall
 
 Each photo-based mosaic starts on its station wall. For **South Ferry (loop)** the [ship relief](https://commons.wikimedia.org/wiki/File:South_Ferry_ship_relief_2_vc.jpg) sits above the tablet. Change **Plaque lettering** to put your initials under both boats.
 
@@ -632,11 +644,13 @@ The [two-line ceramic tablet](https://forgotten-ny.com/wp-content/gallery/origin
 
 **137 St · Broadway** pairs the earlier shield with the later [City College relief](https://commons.wikimedia.org/wiki/File:137th_Street_City_College_Mosaic_Tile.jpg).
 
-![The two Columbus Circle tablets above the entrance and exit signs](docs/screenshots/columbus.jpg)
+![Four Columbus Circle settings with the numbered pier, carved vine cornice and two-line ceramic name tablet](docs/screenshots/columbus.jpg)
 
 On Eighth Avenue at 23 St, compare the [gold glass below the reflected light](https://commons.wikimedia.org/wiki/File:IND_Eighth_23rd_Street_Mosaic_Name_Tablet.jpg) with a [darker view of the same exit](https://commons.wikimedia.org/wiki/File:23rd_Street_Mosaic_Tile_003.jpg). Look for one white course between the tablet and the six black squares below it. **23 St · Iron gate** opens in **Full platform view**. Look for the [bent pipe above the glass](https://commons.wikimedia.org/wiki/File:23rd_St_IND_Eighth_Av_td_(2018-11-23)_06.jpg) and the [WOMEN mosaic next to the gate](https://commons.wikimedia.org/wiki/File:23rd_St_IND_Eighth_Av_td_(2018-11-23)_07_-_Women%27s_Bathroom.jpg).
 
 The original 50 St example combines the [tablet](https://commons.wikimedia.org/wiki/File:50th_St_IND_8th_Av_04.jpg) with [details elsewhere on the platform](https://commons.wikimedia.org/wiki/File:50th_St_IND_8th_Av_15.jpg).
+
+If an edited plaque falls outside the preview, choose **Wall → Full platform view**. Try it with the S at **Spring St** or the 116 at **Columbia University · Seal**.
 
 Your words, directions, artwork and painted pieces stay in place when you change walls. Under **Materials**, the **Wall** color overrides the base tile or brick color. **Restore palette and finish** brings back the station colors for the wall. An editable link remembers your choice. Older links keep their original tile or Broadway panel.
 
