@@ -132,11 +132,11 @@ class Checkout(unittest.TestCase):
         self.resources = self.root / "Sources/Resources"
         self.resources.mkdir(parents=True)
         (self.resources / "Localizable.xcstrings").write_text("unrelated")
-        shutil.copytree(
-            TOOLS,
-            self.tools,
-            ignore=shutil.ignore_patterns("source", "Tests", "__pycache__"),
-        )
+        for package in (TOOLS, TOOLS / "bundle"):
+            destination = self.tools / package.relative_to(TOOLS)
+            destination.mkdir()
+            for module in package.glob("*.py"):
+                shutil.copy2(module, destination)
         self.launcher = self.root / "regions"
         shutil.copy2(TOOLS.parent / "regions", self.launcher)
         europe(self.tools)
