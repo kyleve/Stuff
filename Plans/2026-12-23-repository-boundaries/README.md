@@ -11,11 +11,13 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-**December 29, 2026.** [#878](https://github.com/kyleve/Stuff/pull/878) delivers the [four original changes](08.4-test-inputs-and-commands.md#outcome) and [all three follow-up groups](08.4a-test-fixtures.md#outcome) requested after the [wider audit](08.3-repository-structure.md#follow-up--what-do-the-tests-read-before-they-need-it). [08](08-affected-checks.md#refinement-trigger-and-resume-point) remains an outline. Discuss whether to measure two native bundles against four or refine a prediction trial. Full validation continues.
+**December 29, 2026.** After [#878](https://github.com/kyleve/Stuff/pull/878) merged, the owner requested a plan for native app builds and test selection. [08.5 is ready](#reviewing-the-native-selection-plan). On an execution request, [prepare the local comparison](08.5-native-selection.md#resume-point) before any [hosted trials](#q-99). [08](08-affected-checks.md#refinement-trigger-and-resume-point) remains an outline. Full validation continues.
 
 The [rollout checklist](#post-merge-cleanup-and-verification) still needs a real stack promotion and the first automatic Where publication after [the recovery](https://github.com/kyleve/Stuff/actions/runs/52500906306).
 
 ### Earlier checkpoints
+
+**December 29, 2026.** [#878](https://github.com/kyleve/Stuff/pull/878) delivered the [four original changes](08.4-test-inputs-and-commands.md#outcome) and [all three follow-up groups](08.4a-test-fixtures.md#outcome) requested after the [wider audit](08.3-repository-structure.md#follow-up--what-do-the-tests-read-before-they-need-it). [08](08-affected-checks.md#refinement-trigger-and-resume-point) remained an outline.
 
 **December 29, 2026.** [08.3](08.3-repository-structure.md) is complete in [#878](https://github.com/kyleve/Stuff/pull/878). See the [inventory](inventory.md#december-29-inventory), [eight edits](08.3-repository-structure.md#where-did-each-edit-lead), [two local trials](08.3-repository-structure.md#what-did-the-two-local-trials-show) and [review](#reviewing-the-repository-layout-results).
 
@@ -161,6 +163,7 @@ December 25. The owner requested execution of [04a](04a-signing-and-publication.
 | R-22 | Separate repository settings, app registrations and InstallerKit’s implementation. Render fictional apps through the ordinary website pipeline. Validate all real registrations and their declared artwork separately. Preserve signing eligibility and published contracts. | US-02, US-03 | [08.2](08.2-installer-configuration.md), [08](08-affected-checks.md) |
 | R-23 | Review ownership across the repository before predicting checks. Trace representative edits to real consumers. Justify prework by the dependency or duplicated app decision it removes and the behavior it preserves. | US-02, US-03 | [08.3](08.3-repository-structure.md), [08](08-affected-checks.md) |
 | R-24 | Keep unrelated settings, assets and workflows out of test setup. Check real product wiring separately. Decide optional host coverage and the default Flyover export location once each. | US-01–03 | [08.4](08.4-test-inputs-and-commands.md) and [08.4a](08.4a-test-fixtures.md) |
+| R-25 | Predict app builds and whole test bundles separately. Explain the diff and reasons on the target and merge. Distinguish broad impact, policy and missing information. Compare matched coverage, wait and compute before enabling any reduction. | US-01–03, US-05 | [08.5 · Native comparison](08.5-native-selection.md), [08 · Cross-language checks](08-affected-checks.md) |
 
 ## Not required and explicitly avoided
 
@@ -215,6 +218,10 @@ Trace an ordinary command from setup to the result someone uses. Ask what inform
 - **Keep the remaining dependencies visible.** Source imports and actual build inputs are distinct. A shared runner can schedule independent checks together. Permission to publish is a separate decision. Let the existing build or producer declare a real input. When readers cannot be bounded, run them together and explain why. Avoid a second list of paths for a selector.
 
 ### What can a selector request?
+
+**Each check owns its inputs. The selector follows those definitions. CI decides where to run the work.** On December 29 the owner chose [native builds and tests first](#q-98). Being required to compile a shared library for one app does not make every other app a consumer of the edit. [08.5](08.5-native-selection.md#why-can-where-stay-out-of-a-mr-review-build) separates these two decisions.
+
+Aim to run everything on very few ordinary bottom PRs. [Explain the exceptions](08-affected-checks.md#what-can-invalidate-a-check) so a missing input can be fixed without weakening coverage. Keep full main and manual validation as controls. Changing a root command still [predicts full validation](08-affected-checks.md#what-if-a-root-command-changes).
 
 **Every independently selectable check should also be independently executable.**
 
@@ -359,6 +366,14 @@ A phase can be complete on this stack while `main` still runs older code. On Dec
 - [x] **[Retire the temporary Ruby preflight](06a.5-ruby-scope.md#retiring-the-ruby-fallback).** [Main](https://app.circleci.com/workflow/f7469b1a-ed14-4eda-a12b-0abe61bea04b/job/ebee1a52-bf61-4ec0-87a6-6ffe7eaa7f85) passed the Python check. [Removed the Ruby branch and transition fixtures](https://github.com/kyleve/Stuff/commit/4842d121d5a03975619e6830f9adb2427e30ae13). Both controllers still check the same unsigned source independently.
 
 ## Research and evidence
+
+### What did the first Mr Review comparison measure?
+
+In [#814’s matched run](https://github.com/kyleve/Stuff/blob/234062e862f356d2603dbcf98a566bffca14488d/Plans/2026-12-22-repository-ownership/07c-focused-native.md#outcome), both routes passed the same 513 tests and rendered 86 images. A focused Mac took 459.53 seconds. The full builder and workers took 524.76 seconds and used 13.05 Mac minutes versus 7.66. The clocks exclude queues. That trial changed the product set, machine size and transfers together. It cannot tell us which change mattered.
+
+On December 29 [main](https://github.com/kyleve/Stuff/tree/4a08e43a0097b503e714d6c144a36d0dfe44ee6f) still had only Mr Review’s installer files. [The app branch](https://github.com/kyleve/Stuff/blob/42382a2b73407af6cf36910c3fd67a1faec89f1b/Workspace.swift#L39-L70) has two focused schemes selected by name prefix. [The current runner](../../Tools/Apple/native.py#L15-L57) also lists the names, but uses aggregate schemes for artifacts. [The verifier](../../.circleci/verify_coverage.py#L88-L111) expects both full schemes. [08.5](08.5-native-selection.md#4-compare-the-same-tests-three-ways) tests whether the target definitions can replace this special case.
+
+There is a reason to measure the workers too. For [#860](08.1-estimate-savings.md#what-if-860-needed-no-ios-build), the builder consumed 1,572 credits and the five test Macs used 6,969. At [the recorded rate](../../CI_COST.md#machines-and-rates) that is about $0.94 and $4.18 of the $6.98 total. This was a full run on a documentation change. It cannot predict Mr Review’s bill.
 
 ### Can bad settings prevent discovery?
 
@@ -1314,6 +1329,8 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 
 ## Execution order and planning horizon
 
+**Current horizon.** [08.5](08.5-native-selection.md) is the next experiment. The owner wants to know whether a change confined to Mr Review can leave Where out of the build, and what that saves. [08](08-affected-checks.md#refinement-trigger-and-resume-point) retains InstallerKit as the next cross-language example.
+
 [01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04.1](04.1-python-boundaries.md), [04.2](04.2-python-fixtures.md#outcome) and [04a](04a-signing-and-publication.md#outcome) are also complete. [05](05-flyover-and-pages.md#outcome), [05.1](05.1-installer-and-editor.md#outcome) and [05.2](05.2-offline-assembly.md#outcome) complete the Pages work. [06](06-region-release.md#outcome) completed the RegionKit work. [06a](06a-command-ownership.md) completed the [command split](06a-command-ownership.md#outcome). [06a.1](06a.1-fastlane-gem.md#outcome) completed the Fastlane boundary. [06a.2](06a.2-signing-operations.md#outcome) completed the signing command and temporary keychain migration. [06a.3](06a.3-python-tools.md#outcome) completed the four tool migrations. [06a.4](06a.4-agent-bootstrap.md#outcome) separated setup from workspace generation and moved agent tools to Python. [06a.5](06a.5-ruby-scope.md#outcome) separated general tests from Fastlane. [06b](06b-web-tooling.md#outcome) gave each workspace its own browser suite and verified the [worker inputs and results](06b-web-tooling.md#4-discover-suites-and-check-their-results) for [07](07-circleci-macos.md). [07.1](07.1-measure-ci.md#outcome) completed the survey and measured the first full run after #819 merged. [07.2](07.2-test-performance.md#outcome) completed the search for a quick win. [07.3](07.3-ci-layouts.md#outcome) compared three layouts. [07.4](07.4-ci-modes.md#outcome) completed the schedule comparison. [07](07-circleci-macos.md#outcome) settled the layout. [07a](07a-ci-migration.md#outcome) delivered the migration. The [rollout checklist](#post-merge-cleanup-and-verification) tracks remaining observations. [08.1](08.1-estimate-savings.md#execution-record) estimated savings on the adopted layout. [05a](05a-pages-deployment.md) is superseded.
 
 | Proposed order | Stopping point |
@@ -1347,7 +1364,8 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 | [08.3 · Repository structure](08.3-repository-structure.md) | [Complete](#reviewing-the-repository-layout-results). The owner selected [all four cleanups](#q-96). |
 | [08.4 · Test inputs and commands](08.4-test-inputs-and-commands.md) | [Complete](08.4-test-inputs-and-commands.md#outcome) in [#878](https://github.com/kyleve/Stuff/pull/878). |
 | [08.4a · Test fixtures](08.4a-test-fixtures.md) | [Complete](08.4a-test-fixtures.md#outcome) in [#878](https://github.com/kyleve/Stuff/pull/878). [Q-97](#q-97) covers all three groups. |
-| [08 · Affected checks](08-affected-checks.md) | Outline. If requested, compare predictions with forced results for one family and measure [the cost of root command changes](08-affected-checks.md#what-if-a-root-command-changes). Keep all required checks running. |
+| [08.5 · Native selection](08.5-native-selection.md) | Compare predictions against real consumers, then measure the same iOS tests on full and focused builds. Review [the results](#q-100) before expanding. |
+| [08 · Affected checks](08-affected-checks.md) | Outline. Revisit the two InstallerKit changes and measure [the cost of root command changes](08-affected-checks.md#what-if-a-root-command-changes) on representative PRs. Keep required checks running. |
 
 [04](04-tools-and-delivery.md) needs 03. [04.1](04.1-python-boundaries.md) builds on 04. Its findings guide [04.2](04.2-python-fixtures.md), which supplies the fixture layout and lint checks for [04a](04a-signing-and-publication.md). The inserted numbers keep 04a’s reviewed filename and links stable.
 
@@ -1361,7 +1379,7 @@ We originally expected [06b](06b-web-tooling.md) to need only 06a. [The late wri
 
 The [original estimate proposal](https://github.com/kyleve/Stuff/blob/f35431217f57b6ec4519486c2644e25d4ead6818/Plans/2026-12-23-repository-boundaries/README.md#L1278) called for revisiting any early estimate after the migration. [07a](07a-ci-migration.md#after-the-switch) has now landed. [08.1](08.1-estimate-savings.md) used that layout. Neither [open rollout observation](#post-merge-cleanup-and-verification) changes the recorded runs. Keep [01](01-run-every-test.md) and [02](02-boundary-trials.md) as history.
 
-[08.2](08.2-installer-configuration.md#outcome) separated example data from real registrations while preserving [the setup checks from 06a.2](06a.2-signing-operations.md#who-can-enable-distribution) and [earlier installer work](#what-remains-for-installerkit). [08.3](08.3-repository-structure.md) compared the remaining inputs with [02a](02a-normalize-layout.md). [08.4](08.4-test-inputs-and-commands.md#outcome) delivered the [four requested changes](#q-96). [08.4a](08.4a-test-fixtures.md#outcome) removed unrelated inputs from test setup. The next decision is [how to refine 08](08-affected-checks.md#refinement-trigger-and-resume-point). No timing run, selector prototype or skip is authorized.
+[08.2](08.2-installer-configuration.md#outcome) separated example data from real registrations while preserving [the setup checks from 06a.2](06a.2-signing-operations.md#who-can-enable-distribution) and [earlier installer work](#what-remains-for-installerkit). [08.3](08.3-repository-structure.md) compared the remaining inputs with [02a](02a-normalize-layout.md). [08.4](08.4-test-inputs-and-commands.md#outcome) delivered the [four requested changes](#q-96). [08.4a](08.4a-test-fixtures.md#outcome) removed unrelated inputs from test setup before [08.5](08.5-native-selection.md).
 
 ## Questions and resolutions
 
@@ -1380,7 +1398,7 @@ The [original estimate proposal](https://github.com/kyleve/Stuff/blob/f35431217f
 | Q-11 | closed | What older atlas and viewer combinations must be served? | R-06, R-10. After 03a proved one pairing, we planned a replay of retained releases. On December 26 the owner waived support for pre-change Flyover archives. Start with [the new capture family](05-flyover-and-pages.md#what-happens-on-the-first-day). The later [whole-site decision](#why-publish-everything-together) removed the proposed website rollback copies. |
 | Q-12 | closed | Can a smaller generator remove a language crossing and still reproduce the release? | R-06, R-17. Deferred to [06](06-region-release.md). The [first trial](#which-language-crossings-earn-their-keep) duplicated the encoder. Reopened December 26 when the owner proposed Python for the [whole build](#can-one-python-writer-serve-both-builds), then again for [fixed outlines](#can-python-generate-all-the-outlines). After matching both the release and an edit, the owner chose Python for both. |
 | Q-13 | open | Which trigger and required check names work across real stack events? | R-01, R-06, R-16. Reopened December 28 after [#820’s upper checks](02a-normalize-layout.md#hosted-verification). [The comparison](07a-ci-migration.md#comparison-on-820) observed `PR validation - 5f599fdc` from app `18001`. [Main, #855 and upper lint](07a-ci-migration.md#after-the-switch) passed. Under [Q-86](#q-86) verify the [first genuine promotion](#post-merge-cleanup-and-verification). Push again if a current result is missing. Pause merges if an old pass qualifies. New triggers need owner coordination. |
-| Q-14 | open | How much time and spend can a safe installer-only decision actually save? | R-06–07, R-21. Reopened December 28 after [07a](07a-ci-migration.md#after-the-switch) supplied a full run. [08.1](08.1-estimate-savings.md#how-wide-is-the-uncertainty) bounds the savings. Discuss whether to measure fixed bundle sets before [08](08-affected-checks.md#refinement-trigger-and-resume-point). Safe omissions and actual savings remain unproven. |
+| Q-14 | deferred | How much time and spend can a safe installer-only decision actually save? | R-06–07, R-21. Reopened December 28 after [07a](07a-ci-migration.md#after-the-switch) supplied a full run. [08.1](08.1-estimate-savings.md#how-wide-is-the-uncertainty) bounds the savings. On December 29 the owner chose to measure native build scope first. After [08.5](08.5-native-selection.md), revisit which build to use for [the two installer requests](08-affected-checks.md#refinement-trigger-and-resume-point). |
 | Q-15 | closed | Owner, December 23. After the trial, extend Q-01 to implement the focused layout from Q-05 above #819. | R-08. [02a](02a-normalize-layout.md) covers the host and private helpers. [03](03-installer-handoff.md) still owns packaging. |
 | Q-16 | closed | Owner, December 23. Keep the per-app updater and the cross-app website. | R-09. [Ownership](#who-owns-an-installer-release), [03](03-installer-handoff.md) and [04](04-tools-and-delivery.md). |
 | Q-17 | closed | Should a working website go live when another build is broken? | R-10–11. The owner chose independent releases on December 23. On December 26 the owner accepted one [whole-site deployment](#why-publish-everything-together). Keep the builders independent. A missing required output blocks the refresh. |
@@ -1601,6 +1619,24 @@ This updates the order in [07.3](07.3-ci-layouts.md#outcome), [the trial results
 #### How much of the additional test setup should change in this PR?
 
 **Closed.** R-12, R-23, R-24. On December 29 the owner asked for a deeper investigation after the initial InstallerKit finding. [08.3](08.3-repository-structure.md#which-inputs-belong-in-narrower-checks) records the evidence. After the four changes in [Q-96](#q-96) the owner approved [groups A–C](08.4-test-inputs-and-commands.md#what-else-did-the-deeper-audit-find) in the same PR. [Review](#reviewing-the-fixture-results) confirmed [08.4a](08.4a-test-fixtures.md#outcome) preserves the real checks. [Q-89](#q-89) keeps prediction a separate decision.
+
+### Q-98
+
+#### Should we select native builds as well as tests from the outset?
+
+**Closed.** R-06–07, R-21, R-25. On December 29 the owner chose app-level builds and whole test bundles, starting with Mr Review and Where. Include both the target and prospective merge. Explain every decision. The app branch can adapt before landing. [Review](#reviewing-the-native-selection-plan) confirmed [08.5](08.5-native-selection.md) can use disposable inputs without changing that branch. Keep [Q-89](#q-89) for the separate adoption decision.
+
+### Q-99
+
+#### How much hosted work can the native comparison use?
+
+**Closed.** R-16, R-21. On December 29 the owner chose [local proof first, then up to $50 in extra CircleCI compute](08.5-native-selection.md#5-price-only-locally-verified-work) when execution is requested. [Review](#reviewing-the-native-selection-plan) included failed attempts and verification in that limit. The Phase 07 allowances do not carry over.
+
+### Q-100
+
+#### Can a private app edit avoid unrelated builds? How do build scope and scheduling each affect cost and wait?
+
+**Open.** R-12, R-21, R-25. [08.5](08.5-native-selection.md#acceptance-and-verification) investigates this question. Adoption depends on the answer. Review the explanations, forced failures and matched results with the owner before [refining the cross-language comparison](08-affected-checks.md#refinement-trigger-and-resume-point).
 
 ## Plan review
 
@@ -2229,6 +2265,14 @@ December 29, 2026. Independent architecture, correctness, simplicity and test de
 * **Could the wrong behavior still pass?** A malformed signing file, a misplaced suite in a correctly labeled report and a missing Flyover dev launch each escaped a different assertion. Repeating those failures now catches all three.
 * **Which inputs remain necessary?** The [comparison](08.4a-test-fixtures.md#outcome) distinguishes the one live inventory check from report examples. Four RegionKit cases can run before preparing any release data. File reads alone cannot authorize a skip.
 
+### Reviewing the native selection plan
+
+December 29. Reviewed [08.5](08.5-native-selection.md) and its place before [08](08-affected-checks.md) against [main](https://github.com/kyleve/Stuff/tree/4a08e43a0097b503e714d6c144a36d0dfe44ee6f), [Mr Review](https://github.com/kyleve/Stuff/tree/42382a2b73407af6cf36910c3fd67a1faec89f1b) and [the earlier comparison](#what-did-the-first-mr-review-comparison-measure). At 16:58 UTC [#878](https://github.com/kyleve/Stuff/pull/878) at `ed5315d95` had no comments, reviews or inline threads.
+
+* Independent architecture and performance reviewers separated app builds from test requests and build scope from scheduling. A fresh readability reviewer found that the local reference and A sounded identical. The reviewer rechecked the [four rows](08.5-native-selection.md#4-compare-the-same-tests-three-ways), [drawing](08.5-native-selection.md#why-can-where-stay-out-of-a-mr-review-build) and revised controls.
+* Independent technical and test reviewers found that a merge-only prediction could pass and a green test report could hide missing argument runs or images. They rechecked [the controls](08.5-native-selection.md#3-try-to-break-the-prediction), [worker setup](08.5-native-selection.md#can-a-clean-worker-reproduce-the-run) and [comparison evidence](08.5-native-selection.md#how-will-we-detect-missing-work). Performance review confirmed the [budget calculation](08.5-native-selection.md#5-price-only-locally-verified-work).
+* Checked the plan links, dependency order, command options and figure at narrow and wide sizes. Source review leaves the actual builds, coverage and costs open under [Q-100](#q-100).
+
 ## Review and delivery
 
 Revision `6f1f72e0-a81f-455c-9fd7-27ae8f5392a9` began in [the reviewed plan](https://github.com/kyleve/Stuff/commit/fcc478d6ba4799ba765a4ef4c7d57801a4627b0d). [PR #819](https://github.com/kyleve/Stuff/pull/819) delivers 01 and 02. The [first verified head](https://github.com/kyleve/Stuff/tree/95005b342c42ccafa4a69abc844c18e290f707e8) contains the reset and proposal. The PR stays open as a base for further work. [STU-407](https://linear.app/kve/issue/STU-407) remains In Review because selective execution is still an open problem.
@@ -2332,3 +2376,5 @@ Revision `695bdd8d-2ba3-44b0-9908-ff17df44282f` in [#878](https://github.com/kyl
 Revision `2f5e45b5-a303-4aa2-99cf-ef4006400929` in [#878](https://github.com/kyleve/Stuff/pull/878) adds the [08.3 audit](https://github.com/kyleve/Stuff/blob/d247cefe62a4c62c78a3c8f6684332b1812ebbc4/Plans/2026-12-23-repository-boundaries/08.3-repository-structure.md#follow-up--what-do-the-tests-read-before-they-need-it) and [refines 08.4](https://github.com/kyleve/Stuff/blob/d247cefe62a4c62c78a3c8f6684332b1812ebbc4/Plans/2026-12-23-repository-boundaries/08.4-test-inputs-and-commands.md). It guides [InstallerKit discovery](https://github.com/kyleve/Stuff/commit/5916e18fb8a8c935e346edb3ee4e11b1141c59a2), [Flyover tests](https://github.com/kyleve/Stuff/commit/053d76de1e5f518ca302712f14bdb4bed9d9437f), [Mr Review host checks](https://github.com/kyleve/Stuff/commit/c391a7513bb2fde4d40c05ebb388bfe26e963790) and [the local default](https://github.com/kyleve/Stuff/commit/0114690c0ceefe24b67a202255fbbd0948741670). The [reviewed implementation](https://github.com/kyleve/Stuff/tree/3aefdb15d7af2c534ee06d922998d1075b9d73e6) includes [the corrections](#reviewing-the-four-cleanups). The [outcome](08.4-test-inputs-and-commands.md#outcome) supports [STU-407](https://linear.app/kve/issue/STU-407), which stays open.
 
 Revision `013df8ab-3cf1-44be-8aa3-f70b4972388b` in [#878](https://github.com/kyleve/Stuff/pull/878) covers [08.4a](https://github.com/kyleve/Stuff/blob/4f2f2039bfe9455859b83b64d9e937916e6b2009/Plans/2026-12-23-repository-boundaries/08.4a-test-fixtures.md) after [the original four cleanups](https://github.com/kyleve/Stuff/blob/39021991d144992580b085ac0a08480a1b733f63/Plans/2026-12-23-repository-boundaries/08.4-test-inputs-and-commands.md#outcome). The [reviewed implementation](https://github.com/kyleve/Stuff/tree/cf20f828ac397b493d536810a651ce537513dcdc) delivers [all three groups](#q-97). [Results](08.4a-test-fixtures.md#outcome) support [STU-407](https://linear.app/kve/issue/STU-407), which remains open.
+
+Revision `41c7a338-7760-4f94-8b49-c2e5debf589a` follows [#878](https://github.com/kyleve/Stuff/pull/878). It proposes [08.5](08.5-native-selection.md) and moves the [InstallerKit comparison](08-affected-checks.md#would-a-smaller-run-help) after it. [STU-407](https://linear.app/kve/issue/STU-407) stays open. The owner requested planning only.

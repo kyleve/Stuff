@@ -1,21 +1,20 @@
 # 08 · Prove useful selection before skipping anything
 
 - Status: outline
-- Depends on: [01](01-run-every-test.md), [02](02-boundary-trials.md), [03](03-installer-handoff.md), [07a · Verified full layout](07a-ci-migration.md), [08.1 · Estimate savings](08.1-estimate-savings.md), [08.4a · Test fixtures](08.4a-test-fixtures.md)
-- Shared context: [Overview](README.md)
+- Depends on: [01](01-run-every-test.md), [02](02-boundary-trials.md), [03](03-installer-handoff.md), [07a · Verified full layout](07a-ci-migration.md), [08.1 · Estimate savings](08.1-estimate-savings.md), [08.5 · Native comparison](08.5-native-selection.md)
+- Shared context: [Overview](README.md) · [Native first](README.md#q-98) · [STU-407](https://linear.app/kve/issue/STU-407)
 
 ## Summary
 
-A shorter test run only helps if it catches the failures a full run would find.
+Most of the cost and wait is in native validation, but even a web edit can require an iOS test.
 
-1. **Decide whether to [time two bundles against four](08.1-estimate-savings.md#which-changes-are-we-comparing).** The [recheck after cleanup](08.4-test-inputs-and-commands.md#which-native-tests-can-see-the-original-edits) confirmed that the homepage heading and catalog both reach WebKit. Only the catalog also reaches the Swift feed tests. The larger set adds both native UI bundles.
-2. **Identify [what can invalidate each check](#what-can-invalidate-a-check).** Follow dependencies, match files the check reads or include the check in every validation run.
-3. **If requested, predict which InstallerKit checks a change needs.** Consider whole native bundles, site workspaces and tool package suites. If we cannot rule out a [shared color](#could-a-flyover-color-change-break-installerkit), predict both site suites. On PRs targeting `main` that run validation, predict a full run if [any root command changes](#what-if-a-root-command-changes).
-4. **Test predictions while every check still runs.** Compare the results with deliberately introduced failures. Enabling any reduction requires a separate decision.
+1. **Start with [native builds and tests in 08.5](08.5-native-selection.md).** Explain which apps must compile and which whole bundles must run. Measure compute and wait separately.
+2. **Then revisit the language boundaries with InstallerKit.** Decide whether to compare [two bundles against four](#would-a-smaller-run-help) for both a homepage edit and a catalog edit. Include whole site workspaces and tool package suites. Keep uncertain consumers together.
+3. **Explain every prediction while full validation continues.** Account for [file rules and permanent checks](#what-can-invalidate-a-check) alongside the graph. Check predictions against deliberately introduced failures. Enabling any reduction requires a separate decision.
 
 ## What can invalidate a check?
 
-**Every check should declare what can invalidate it.** The dependency graph is one way to answer that question. Keep the rule with the check’s owner, independent of which CI job runs it.
+**[Each check owns its inputs](README.md#what-can-a-selector-request).** An app build is a check in its own right. Use the same rule for a test, a generator or a source check, independently of which CI job runs it.
 
 | Reason to run a check | How to decide | Example |
 | --- | --- | --- |
@@ -24,6 +23,8 @@ A shorter test run only helps if it catches the failures a full run would find.
 | Repository-wide | Include the check whenever validation runs. | Check agent guidance and [verify that the expected checks ran](../../Tools/CI/validation.py). |
 
 Evaluate the rules on [both the target and the proposed merge](#what-has-to-be-true-before-a-skip). Include a check if any rule requires it on either side. A file match can add work even when no package changed. Keep uncertain consumers together. Use the owner’s existing rules to avoid synthetic packages and a second list of paths.
+
+**Full runs should be rare on ordinary bottom PRs.** Before proposing a skip, replay a representative set of eligible PRs. Report the denominator, how many would still run everything and how many Macs, credits and minutes each choice costs. Separate genuine impact, [deliberate policy](#what-if-a-root-command-changes) and missing evidence. Retain overlapping reasons, counting each PR revision once. Invalid evidence must stay visible. [08.5’s controlled examples](08.5-native-selection.md#3-try-to-break-the-prediction) test the explanation but cannot estimate that frequency.
 
 ### Could a documentation-only PR avoid starting a Mac?
 
@@ -73,9 +74,16 @@ For example, [the web prototype rename](06a-command-ownership.md#which-command-r
 
 ## Would a smaller run help?
 
-[08.1](08.1-estimate-savings.md#how-much-does-distinguishing-the-two-installer-edits-matter) found that both installer examples need WebKit. Only the catalog edit also needs the Swift feed reader. One fixed request for those two bundles covers the known native readers. A second fixed request keeps all four bundles, adding the native UI tests and UI snapshots. The [timing ranges](08.1-estimate-savings.md#how-wide-is-the-uncertainty) overlap. [#860’s separate limit](08.1-estimate-savings.md#what-if-860-needed-no-ios-build) assumes no iOS build and cannot apply to either edit.
+[08.1](08.1-estimate-savings.md#how-much-does-distinguishing-the-two-installer-edits-matter) found that the homepage heading and duplicate-commit rule both reach WebKit. Only the rule also reaches the Swift feed reader. Would choosing one group for both edits be simpler? Compare these fixed requests on the same build if the owner chooses to measure them.
 
-If the owner requests measurements, compare both fixed sets on the same full build first. Record elapsed test time on each worker, including the cost of running only one case. A timing comparison alone cannot prove an omission safe. Include the cost of setup, verification and maintaining input declarations. Keep the [adopted CI layout](07-circleci-macos.md#where-does-each-required-check-go) fixed when attributing savings to selection. [Local profiling](README.md#what-did-the-command-traces-show) uses a different build arrangement.
+| Apply to both installer edits | Two bundles | Four bundles |
+| --- | --- | --- |
+| WebKit and Swift feed reader | Run both | Run both |
+| Native updater UI tests and UI snapshots | Omit both | Run both |
+
+The [timing ranges](08.1-estimate-savings.md#how-wide-is-the-uncertainty) overlap. [#860’s separate limit](08.1-estimate-savings.md#what-if-860-needed-no-ios-build) assumes no iOS build and cannot apply to either edit.
+
+Record elapsed test time on each worker, including the cost of running only one case. A timing comparison alone cannot prove an omission safe. Include the cost of setup, verification and maintaining input declarations. Keep the [adopted CI layout](07-circleci-macos.md#where-does-each-required-check-go) fixed when attributing savings to selection. [Local profiling](README.md#what-did-the-command-traces-show) uses a different build arrangement.
 
 When a proposed rule needs an exception, retrace the command first. A shared snapshot scheme can prepare an unrelated fixture. Separate the preparation where possible and prove the change with that fixture unavailable. A shared wire example is a real dependency. Keep all its readers. Until the proof exists, keep the full group.
 
@@ -93,7 +101,7 @@ After [04](04-tools-and-delivery.md#what-happens-when-a-pr-loses-its-label), `in
 
 ## Could we record only changed apps?
 
-[05](05-flyover-and-pages.md#what-can-retry) gives the daily loop a list of registered apps and a one-app operation. Keep the full list in 05. A future experiment can change which apps enter the loop without changing how a test records them. Keep the InstallerKit trial first. Selective recording needs its own evidence and approval.
+[05](05-flyover-and-pages.md#what-can-retry) gives the daily loop a list of registered apps and a one-app operation. Keep the full list in 05. A future experiment can change which apps enter the loop without changing how a test records them. Leave recording until after native validation and InstallerKit. Selective recording needs its own evidence and approval.
 
 Compare each app to **its own last verified published capture**. A valid ZIP whose upload failed cannot supply the website. Suppose Mr Review changes at B and its recording fails. At C only Where changes. Looking just at B to C would miss the outstanding Mr Review change since A. A new app, missing history or uncertain inputs require recording. Use the complete input set, including registration, native dependencies, assets, fixtures, profiles, renderer and toolchain. A shared renderer change can require both apps. A viewer-only change should need no new images once isolation is proven.
 
@@ -110,6 +118,8 @@ A file can affect a check through compilation, a resource, generated data, comma
 5. **Explain each decision.** Show the changed input and its dependency path or the file rule it matched. Identify checks that always run and explain any broader fallback. Reconcile the intended checks against the actual worker results. Keep the small existing inventory checks. No second registry of paths, cost-based exemptions or reuse of prior PR successes.
 
 ## A bounded trial
+
+This section describes the **later InstallerKit trial**. [08.5](08.5-native-selection.md) owns the first, native-only comparison.
 
 A prediction trial is a dry run. Before looking at outcomes, a prototype lists the checks it would request and the reason for each. Run full validation anyway. If the [new reader](#could-a-flyover-color-change-break-installerkit) fails and the list omits its suite, reject that prediction even if every listed check passed.
 
@@ -135,12 +145,12 @@ Use the [fifth InstallerKit test](#could-a-flyover-color-change-break-installerk
 
 ## Refinement trigger and resume point
 
-[08.4](08.4-test-inputs-and-commands.md#which-native-tests-can-see-the-original-edits) confirmed the [08.3 findings](08.3-repository-structure.md#does-this-change-the-two-versus-four-comparison) for [the original edits](08.1-estimate-savings.md#which-changes-are-we-comparing). [08.4a](08.4a-test-fixtures.md#outcome) completed [the remaining fixture work](README.md#q-97). Keep uncertain consumers together. Discuss [08.1’s results](08.1-estimate-savings.md#3-stop-for-discussion) under [Q-14](README.md#questions-and-resolutions).
+[08.4](08.4-test-inputs-and-commands.md#which-native-tests-can-see-the-original-edits) confirmed the [08.3 findings](08.3-repository-structure.md#does-this-change-the-two-versus-four-comparison) for [the original edits](08.1-estimate-savings.md#which-changes-are-we-comparing). [08.4a](08.4a-test-fixtures.md#outcome) completed [the remaining fixture work](README.md#q-97).
 
-[Q-89](README.md#q-89) leaves two decisions with the owner. If the owner requests measurements, compare the two fixed sets on one build. If the owner requests a prediction trial, refine this outline before implementation and include [the cost of root command changes](#what-if-a-root-command-changes).
+On December 29 the owner chose [08.5](08.5-native-selection.md#resume-point) ahead of the installer timings. After reviewing [the native evidence](README.md#q-100), revisit [Q-14](README.md#questions-and-resolutions) with the owner. Which build would the two fixed requests share? Can the native comparison be reused across the site generator, WebKit and the feed reader? If 08.5 exposes a missing input or a poor tradeoff, resolve that before expanding. Retain [Q-89’s separate decision](README.md#q-89) and [the root command cost comparison](#what-if-a-root-command-changes).
 
 During an approved prediction trial, replay the **same** inputs with the simplest command that runs the whole family and with an existing runner. Keep the required run complete. Count installation, declaration upkeep, special cases, Mac allocations, transfer time and end-to-end cost. Reject a candidate on any missed required consumer. Cut scope if another parser or provider-specific discovery service appears.
 
 Only after review of measured savings and correctness should a separate change enable one class of skips, with an immediate switch back to full execution. Keep full main validation and explicit manual full runs as controls. The product and provider changes can proceed independently of this experiment.
 
-[US-01–05 and R-01, R-05–07, R-09–12, R-15–16 and R-21–24](README.md#requirements) apply. [X-01–03](README.md#not-required-and-explicitly-avoided) apply to the reset. No forecasting, selection or adoption started in production.
+[US-01–05 and R-01, R-05–07, R-09–12, R-15–16 and R-21–25](README.md#requirements) apply. [X-01–03](README.md#not-required-and-explicitly-avoided) apply to the reset. No forecasting, selection or adoption started in production.
