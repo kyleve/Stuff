@@ -77,7 +77,7 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
     const centerSample = { variation: 0, amount: 0, edge: 0, bevel: 0, mix: 0 };
     // The vector file contains the colored polygons, without the
     // sunbeams and depth of field of the photographed platform.
-    const shade = relief && wallVisible && overheadShade(mosaic, view.x, width, pitch);
+    const shade = relief && wallVisible && overheadShade(mosaic, view);
     const paintPeriod = relief && periodFinish(mosaic, pixels, relief);
     const { wear, style } = mosaic.design;
     const gloss = (mosaic.design.gloss ?? 0.5) * 2;

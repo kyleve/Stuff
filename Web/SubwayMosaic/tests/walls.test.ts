@@ -50,8 +50,8 @@ void test('station examples cover every wall and keep the full composition in bo
 void test('cropping out a stairway leaves its shadow in place on the glass', () => {
     const station = stations.find(({ design }) => design.background === 'woodhavenLanding')!;
     const mosaic = compose(station.design);
-    const whole = overheadShade(mosaic, -20, 440, 2);
-    const detail = overheadShade(mosaic, 0, 180, 2);
+    const whole = overheadShade(mosaic, { x: -20, y: 1, columns: 440, pitch: 2 });
+    const detail = overheadShade(mosaic, { x: 0, y: 1, columns: 180, pitch: 2 });
     assert.ok(whole && detail);
     // Compare the same wall coordinates, including beneath the
     // support where the sloping edge of the stairs changes height.
@@ -59,12 +59,22 @@ void test('cropping out a stairway leaves its shadow in place on the glass', () 
     assert.ok(detail(1, 1) < detail(1, mosaic.height));
 });
 
+void test('a beam outside a narrow column still shades the top of a tall crop', () => {
+    const scene = { overhangs: [{
+        shape: rectangle(0, -1, 1, 6), shadow: { kind: 'soffit' as const, reach: 3 },
+    }] };
+    const full = overheadShade(scene, { x: -1, y: -6, columns: 44, pitch: 2 })!;
+    const column = overheadShade(scene, { x: 10, y: -6, columns: 10, pitch: 2 })!;
+    assert.ok(full(22, -6) < 1);
+    for (let i = 0; i < 10; i++) assert.equal(column(i, -6), full(i + 22, -6));
+});
+
 void test('a tilted upright casts its shadow from the near edge at each height', () => {
     // The left edge moves from x = 2 at the top to x = 8 at the foot.
     // At y = 6 the first shaded half unit belongs beside x = 6.5.
     const shade = overheadShade({ overhangs: [{
         shape: [[2, 0], [3, 0], [9, 8], [8, 8]], shadow: { kind: 'upright', reach: 1 },
-    }] }, 0, 20, 2)!;
+    }] }, { x: 0, y: 0, columns: 20, pitch: 2 })!;
     assert.ok(shade(12, 6) < 1);
     assert.equal(shade(3, 6), 1);
     assert.equal(shade(6, 2), shade(12, 6));
@@ -75,16 +85,17 @@ void test('the channel and vaulted ceiling can both shade the top of a tablet', 
     const mosaic = compose(design);
     const across = Math.round(mosaic.width);
     const top = -mosaic.inset;
-    const shade = overheadShade(mosaic, 0, 2 * across, 2)!;
+    const view = { x: 0, y: top, columns: 2 * across, pitch: 2 };
+    const shade = overheadShade(mosaic, view)!;
     for (const kind of ['rail', 'soffit']) {
         const overhangs = mosaic.overhangs.filter(o => o.shadow.kind === kind);
-        const alone = overheadShade({ ...mosaic, overhangs }, 0, 2 * across, 2)!;
+        const alone = overheadShade({ ...mosaic, overhangs }, view)!;
         assert.ok(shade(across, top) < alone(across, top));
     }
     // The edges of a rendered section need the same penumbra as
     // the full image, even with both obstructions outside that section.
     const wide = compose(design, { exact: { width: 4096, height: 512 } });
-    const detail = overheadShade(wide, across / 2, 80, 2)!;
+    const detail = overheadShade(wide, { ...view, x: across / 2, columns: 80 })!;
     for (let i = 0; i < 80; i++) {
         assert.equal(shade(across + i, top), detail(i, top));
     }
@@ -160,7 +171,7 @@ void test('changing the export width never makes a continuing rail cast an end s
     function profile(width: number) {
         const mosaic = compose(design, { margin: 1, exact: { width, height: 1000 } });
         const view = framing(mosaic, true);
-        const shade = overheadShade(mosaic, view.x, width, width / view.width);
+        const shade = overheadShade(mosaic, { ...view, columns: width, pitch: width / view.width });
         assert.ok(shade);
         const col = (width - 2470) / 2;
         return Array.from({ length: 1000 }, (_, row) => shade(col, view.y + (row + .5) * view.height / 1000));
@@ -584,7 +595,7 @@ void test('extending a Fulton St export preserves the pipe shadows at all three 
         const view = framing(close, true);
         const y = view.y + (row + .5) * view.height / height;
         const profile = (wall: typeof close) => {
-            const shade = overheadShade(wall, view.x, width, width / view.width)!;
+            const shade = overheadShade(wall, { ...view, columns: width, pitch: width / view.width })!;
             return Array.from({ length: width }, (_, col) => shade(col, y));
         };
         const shadow = profile(close);

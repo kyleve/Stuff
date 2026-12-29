@@ -1,6 +1,7 @@
 import type { LightPool, Overhang, PlatformLight, WallLighting } from './geometry.ts';
 import { mosaicLook, type Design } from '../design.ts';
 import type { Mosaic, Origin } from '../layout.ts';
+import type { PixelGrid } from '../raster.ts';
 import { wallInfo, type WallInfo } from './catalog.ts';
 
 export function reflectsTube(design: Design) {
@@ -102,7 +103,10 @@ function uprightEdge(shape: Overhang['shape'], row: number, direction: number) {
     return side;
 }
 
-export function overheadShade({ overhangs }: Pick<Mosaic, 'overhangs'>, left: number, width: number, pitch: number) {
+type ShadowView = Pick<PixelGrid, 'x' | 'y' | 'columns' | 'pitch'>;
+
+export function overheadShade({ overhangs }: Pick<Mosaic, 'overhangs'>, view: ShadowView) {
+    const { x: left, pitch } = view;
     if (!overhangs.length) return;
     // A seat and its back cast shadows at different heights in
     // the same column. Preserve both edges, even in a narrow crop.
@@ -120,7 +124,7 @@ export function overheadShade({ overhangs }: Pick<Mosaic, 'overhangs'>, left: nu
             bottom, upright, direction, shape, low, high, floor: upright ? undefined : shadow.floor, diffuse: !upright && shadow.light === 'diffuse',
         }];
     });
-    const shade = projectedShade(overhangs.filter(o => o.shadow.kind === 'soffit' || o.shadow.kind === 'rail'), left, width, pitch);
+    const shade = projectedShade(overhangs.filter(o => o.shadow.kind === 'soffit' || o.shadow.kind === 'rail'), view);
     if (!edges.length) return shade;
     const uprights = edges.filter(edge => edge.upright);
     let lastRow: number;
@@ -162,13 +166,21 @@ export function overheadShade({ overhangs }: Pick<Mosaic, 'overhangs'>, left: nu
 // Project the lower silhouette once per column, including beams that
 // sit outside the visible crop. A wide stair soffit cuts off more of
 // the ambient light than a shallow pipe against the same wall.
-function projectedShade(overhangs: Overhang[], left: number, width: number, pitch: number) {
+function projectedShade(overhangs: Overhang[], { x: left, y: top, columns: width, pitch }: ShadowView) {
     if (!overhangs.length) return;
-    let span = 0;
-    for (const { shadow } of overhangs) {
-        span = Math.max(span, shadow.kind === 'rail' ? 1.5 * shadow.drop : shadow.reach);
+    // The silhouette rises toward the sides. A beam well outside a column
+    // can still shade its top row, especially in a tall view. Trace the
+    // slope back from that row through the entire falloff below the beam.
+    const slope = 1.5, falloff = 3;
+    let railSpan = 0, reachBelow = 0, bottom = top;
+    for (const { shadow, shape } of overhangs) {
+        if (shadow.kind === 'rail') railSpan = Math.max(railSpan, 1.5 * shadow.drop);
+        else {
+            reachBelow = Math.max(reachBelow, falloff * shadow.reach);
+            for (const [, y] of shape) bottom = Math.max(bottom, y);
+        }
     }
-    const margin = Math.ceil(span * pitch);
+    const margin = Math.ceil(Math.max(railSpan, (bottom - top + reachBelow) / slope) * pitch);
     const count = width + 2 * margin;
     const startX = left - margin / pitch;
     const silhouette = () => ({
@@ -217,8 +229,8 @@ function projectedShade(overhangs: Overhang[], left: number, width: number, pitc
                 if (drop) opacity[i] = Math.min(opacity[i], distance / (1.5 * drop));
             }
             const side = i - step;
-            if (edge[side] - 1.5 / pitch > edge[i]) {
-                edge[i] = edge[side] - 1.5 / pitch;
+            if (edge[side] - slope / pitch > edge[i]) {
+                edge[i] = edge[side] - slope / pitch;
                 reach[i] = reach[side];
             }
         }
@@ -241,9 +253,9 @@ function projectedShade(overhangs: Overhang[], left: number, width: number, pitc
         }
         const gap = Math.max(0, y - edge[col]);
         // A short penumbra outside the lip, fading toward the floor.
-        if (gap > 3 * reach[col]) return transmission;
+        if (gap > falloff * reach[col]) return transmission;
         const t = gap / reach[col];
-        return transmission * (1 - .32 * ((1 - t / 3) ** 2 / (1 + .36 * t * t)));
+        return transmission * (1 - .32 * ((1 - t / falloff) ** 2 / (1 + .36 * t * t)));
     };
 }
 
