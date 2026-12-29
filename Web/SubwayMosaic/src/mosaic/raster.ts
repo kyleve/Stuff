@@ -3,7 +3,10 @@ import type { Mosaic, Origin, Tile, View } from './layout.ts';
 
 const { min, max, ceil } = Math;
 const distanceLimit = 64;
-export const grout = 0xffffffff;
+
+// Grout sorts after every tile. Keeping its ID in the signed 32-bit
+// range speeds up WebKit’s distance pass on columns with exposed grout.
+export const grout = 0x7fffffff;
 
 // A larger texture moves the origin by whole pixels. Carry the
 // original pitch through every pass. Recomputing it after padding
