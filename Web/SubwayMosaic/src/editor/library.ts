@@ -32,7 +32,9 @@ export function setupLibrary(editor: Library) {
         load(design, entry) {
             // A pick from either view can change the editor family. Keep
             // the gallery's filters until the user changes it in the editor.
-            if (gallery) galleryFamily = entry.family;
+            // A direct jump from another editor can skip the gallery
+            // entirely. Its old search belongs to the previous family.
+            galleryFamily = galleryFamily === editor.currentFamily() ? entry.family : undefined;
             dialog.close();
             editor.load(design, entry);
         },

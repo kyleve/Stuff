@@ -212,6 +212,11 @@ test('change platforms in a complex, explore nearby and return to the same map a
     await expect(platforms).toHaveCount(4);
     const bridge = page.getByRole('button', { name: /Platform N Q · Canal St/ });
     await bridge.click();
+    // The search centered R/W. Picking a nearby platform leaves that
+    // marker in place, so tapping the map center should return to it.
+    await page.locator('canvas.station-map').click();
+    await expect(page.getByRole('button', { name: /Platform R W · Canal St/ })).toHaveAttribute('aria-pressed', 'true');
+    await bridge.click();
     await page.getByRole('button', { name: 'Map key', exact: true }).click();
     await expect(page.locator('#map-key')).toBeVisible();
     await page.keyboard.press('Escape');
@@ -239,6 +244,11 @@ test('change platforms in a complex, explore nearby and return to the same map a
 
 test('undoing a station switch restores unfinished lettering and the active mosaic tool', async ({ page }) => {
     await page.goto('./');
+    await page.click('#streets');
+    await page.click('#library-button');
+    await expect(page.locator('#library-title')).toHaveText('Street library');
+    await page.getByRole('button', { name: 'Close library' }).click();
+    await page.click('#transit');
     await page.fill('#name', 'My stop');
     await page.click('#directions-tab');
     await page.fill('#direction-1', 'Exit 🗽');
@@ -252,6 +262,7 @@ test('undoing a station switch restores unfinished lettering and the active mosa
     await expect(page.locator('#name')).toHaveValue('My stop');
     await expect(page.locator('#export-button')).toBeDisabled();
     await page.click('#library-button');
+    await expect(page.locator('#library-family')).toHaveValue('mosaic');
     await page.fill('#library-query', 'Bleecker');
     await page.locator('.station-choice').first().click();
     await expect(undo).toBeVisible();
@@ -294,15 +305,26 @@ test('changing map layout and opening a modern station sign preserves the mosaic
     await page.fill('#library-query', 'Steinway');
     await page.click('#archive-toggle');
     await page.fill('#station-query', 'Columbus Circle');
+    const matchesDiagram = await page.locator('canvas.station-map').evaluateHandle(async (canvas: HTMLCanvasElement) => {
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        const diagram = canvas.toDataURL();
+        return () => canvas.toDataURL() === diagram;
+    });
     await page.getByRole('button', { name: 'Geographic', exact: true }).click();
+    await expect.poll(() => matchesDiagram.evaluate(check => check())).toBe(false);
     await page.getByRole('button', { name: 'Diagram', exact: true }).click();
+    await expect.poll(() => matchesDiagram.evaluate(check => check())).toBe(true);
+    await matchesDiagram.dispose();
     await page.getByRole('button', { name: /Edit 59 St · Columbus Circle/ }).click();
+    await page.check('#flat-mode');
     await page.click('#library-button');
     await expect(page.locator('#library-family')).toHaveValue('mosaic');
     await expect(page.locator('#library-query')).toHaveValue('Steinway');
     await page.click('#archive-toggle');
     await expect(page.getByRole('button', { name: 'Diagram', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#station-query')).toHaveValue('Columbus Circle');
+    await page.getByRole('button', { name: /Edit 59 St · Columbus Circle/ }).click();
+    await expect(page.locator('#flat-mode')).toBeChecked();
 });
 
 test('closed stops, list navigation and returning to the library keep separate search state', async ({ page }) => {

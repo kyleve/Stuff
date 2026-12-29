@@ -166,17 +166,19 @@ export function setupGallery({ load, render }: LibraryActions, currentName: () =
         const mosaics = family.value === 'mosaic';
         mode.parentElement!.hidden = mosaics;
         feature.parentElement!.hidden = !mosaics;
-        if (mosaics) mode.value = '3d';
-        else feature.value = '';
+        // A saved mosaic search can be open while the editor is on a
+        // Flat sign. Only this search requires 3D, not the map alongside it.
+        const rendering = mosaics ? '3d' : mode.value;
+        if (!mosaics) feature.value = '';
         const lettering = custom.checked ? text.value.trim() : '';
         const { choices, skipped, flatUnavailable, available } = selectDesigns({
-            family: family.value, group, query: query.value, route: trains.value, feature: feature.value, mode: mode.value,
+            family: family.value, group, query: query.value, route: trains.value, feature: feature.value, mode: rendering,
             lettering, stars: onlySaved() ? stars : undefined,
         });
         trains.showRoutes(available);
         // Search and favorites can reuse cards. Lettering and collection
         // captions change their contents.
-        const next = JSON.stringify([lettering, mode.value, collection.value]);
+        const next = JSON.stringify([lettering, rendering, collection.value]);
         if (presentation !== next) clearCards();
         presentation = next;
         display(choices, group, restorePosition);

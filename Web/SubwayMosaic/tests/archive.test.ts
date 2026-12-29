@@ -21,7 +21,9 @@ void test('the gallery combines the platform’s current name and service with f
     assert.deepEqual(matches('Canal St', 'N'), ['Canal St · Manhattan Bridge']);
     assert.ok(matches('Prince', 'W', 'wide').includes('Prince St · Bench'));
     assert.ok(matches('Prince', 'R', 'plaque').includes('Prince St'));
-    assert.ok(matches('Steinway', 'M', 'arrows').includes('Steinway St · Broadway right'));
+    const arrows = matches('Steinway', 'M', 'arrows');
+    assert.ok(arrows.includes('Steinway St · Broadway right'));
+    assert.ok(!arrows.includes('Steinway St · Name tablet'));
     assert.ok(matches('Museum', 'C', 'art').includes('81 St – Museum of Natural History'));
 });
 
@@ -46,8 +48,10 @@ void test('Canal Street keeps separate complexes and a single station type limit
     const broadway = canal.find(s => s.gtfs === 'R23')!;
     assert.deepEqual(new Set(platforms(broadway).map(s => s.gtfs)), new Set(['R23', 'Q01', '639', 'M20']));
     for (const status of ['Mosaics', 'Modern signs']) {
-        const entries = findStops({ status }).flatMap(stop => atStop(stop, { status }));
+        const rows = findStops({ status });
         const expected = works.filter(work => (work.entry.family === 'mosaic') === (status === 'Mosaics'));
+        assert.deepEqual(new Set(rows.map(s => s.gtfs)), new Set(expected.map(work => work.code)));
+        const entries = rows.flatMap(stop => atStop(stop, { status }));
         assert.deepEqual(new Set(entries), new Set(expected));
     }
 });
