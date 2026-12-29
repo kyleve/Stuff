@@ -142,6 +142,8 @@ function irtGap(previous: string, key: string, style: IrtGlass) {
     return previous === 'I' ? 2.55 : 2.08;
 }
 
+const dualGap = 2.86;
+
 export function typeset(text: string, style: Style | IndTablet | IrtGlass | 'caravel', cast = false, ordinals: boolean | 'enamel' = false) {
     const irtGlass = isIrtGlass(style);
     const ind = style === 'ind' || isIndTablet(style);
@@ -150,7 +152,7 @@ export function typeset(text: string, style: Style | IndTablet | IrtGlass | 'car
     const cut = frame ? name?.face ?? 'tablet' : 'standard';
     const spacing = name?.spacing ?? name?.face ?? 'tablet';
     const early = style === 'irt' || irtGlass;
-    const gap = ind ? 2 * indPitch : early ? 2.15 : 2.86;
+    const gap = ind ? 2 * indPitch : early ? 2.15 : dualGap;
     const keys = ind || ordinals ? ordinalKeys(text) : Array.from(text);
     let width = 0;
     const letters = keys.map((key, i) => {
@@ -181,6 +183,13 @@ export function typeset(text: string, style: Style | IndTablet | IrtGlass | 'car
     return { letters, width };
 }
 
+function smallWedge(glyph: Glyph, gap = false) {
+    const taper = (pieces: Polygon[]) => gap ? [] : pieces.map(piece => piece.map(([x, y]): Point =>
+        [3.25 + (x - 3.25) * .72, 8 + (y - 8) * .72]));
+    glyph.face = taper(glyph.face);
+    glyph.outline = taper(glyph.outline);
+}
+
 function canarsieLine(text: string, frame: CanarsieTablet) {
     if (frame === 'interlocked') return montroseLine(text);
     const line = typeset(text, 'dual');
@@ -195,18 +204,37 @@ function canarsieLine(text: string, frame: CanarsieTablet) {
         // First and Third Avenues omit the wedge. The arrows have a
         // gap after TO but retain the separator within the street name.
         const gap = frame === 'openWords' || (canarsieArrow(frame) && i === text.indexOf(' '));
-        const wedge = (pieces: Polygon[]) => gap ? [] : pieces.map(piece => piece.map(([x, y]): Point =>
-            [3.25 + (x - 3.25) * .72, 8 + (y - 8) * .72]));
-        letter.glyph.face = wedge(letter.glyph.face);
-        letter.glyph.outline = wedge(letter.glyph.outline);
+        smallWedge(letter.glyph, gap);
     }
     return { ...line, width: line.width - kern };
+}
+
+// The second Prince Street tablet uses a smaller wedge and a
+// single piece of ivory glass tight against the end of the T.
+// https://commons.wikimedia.org/wiki/File:Prince_Street_Station_Mosaic_Tile_001.jpg
+function princeLine(text: string, ordinals = false) {
+    const line = typeset(text, 'dual', false, ordinals);
+    let width = 0;
+    for (const [i, letter] of line.letters.entries()) {
+        if (letter.key === '.') {
+            letter.glyph = { width: 1, face: [rectangle(0, 15, 1, 1)], outline: [] };
+        }
+        if (letter.key === ' ') smallWedge(letter.glyph);
+        if (i) {
+            const pair = line.letters[i - 1].key + letter.key;
+            width += pair === 'T.' ? -.42 : pair === 'ST' ? 2.55 : '.,'.includes(letter.key) ? 1 : dualGap;
+        }
+        letter.x = width;
+        width += letter.glyph.width;
+    }
+    return { ...line, width };
 }
 
 type Lettering = Pick<Design, 'style' | 'tablet' | 'ordinals'>;
 
 export function nameLine(text: string, { style, tablet, ordinals }: Lettering) {
     if (tablet === 'caravel') return typeset(text, 'caravel', true, ordinals);
+    if (tablet === 'princeStop') return princeLine(text, ordinals);
     if (tablet === 'sheridan') return sheridanLine(text);
     if (isCanal(tablet)) return canalLine(text);
     if (isCanarsie(tablet) && !trackPanelFrame(tablet) && tablet !== 'mosaicPier') return canarsieLine(text, tablet);

@@ -25,6 +25,28 @@ export function isExpressWall(id: string): id is ExpressWall {
     return Object.hasOwn(expressWalls, id);
 }
 
+const prince = {
+    badge: 'P', pairedInitials: true,
+    base: {
+        kind: 'platform', frame: 'caption',
+        view: { distance: 57, paving: '#807963', eyeHeight: 18.4, light: 'diffuse' },
+    },
+    // The tubes break up on the white course between the pendants,
+    // above the miter. A warmer bounce reaches the lettering below.
+    // https://commons.wikimedia.org/wiki/File:Prince_Street_BMT_002.JPG
+    reflection: {
+        target: 'platform', tint: [.97, .99, 1.06], nearTubeSeparation: .21,
+        main: { course: -1.42, heightScale: 1.34, power: 6.8, slope: -.018, span: { center: .12, radius: 3.5 } },
+        second: { course: -1.42, heightScale: 1.35, power: 3, slope: -.003, span: { center: -.31, separation: 13.9, radius: 1.93 } },
+    },
+    illumination: {
+        ambient: .235,
+        key: { x: -2.9, y: -3.7, spreadX: 7.45, spreadY: 2.73, color: [.51, .58, .66] },
+        fill: { x: -2.9, y: 6.6, spreadX: 23.5, spreadY: 3.1, color: [.8, .86, 1] },
+        bounce: { x: 1.1, y: .16, spreadX: 10.4, spreadY: 1.79, color: [.28, .19, .064] },
+    },
+} as const;
+
 export const backgrounds = {
     plain: { title: 'Plain tile', photo: '' },
     broadway: {
@@ -77,26 +99,15 @@ export const backgrounds = {
     },
     city: { title: 'Old City Hall', glaze: '#b47b56', photo: commons + 'City_Hall_subway_NYC_3109146936_a4c41446bc.jpg' },
     prince: {
-        title: 'Prince St', photo: commons + 'NYC_Subway_-_Prince_Street_Station_-_Sign.jpg',
-        defaultLook: 'illustration', badge: 'P',
+        ...prince, title: 'Prince St', photo: commons + 'Prince_Street_BMT_002.JPG',
+        defaultLook: 'illustration',
+    },
+    princeBench: {
+        ...prince, title: 'Prince St · Bench', photo: commons + 'NYC_Subway_-_Prince_Street_Station_-_Sign_2.jpg',
+        defaultLook: 'realistic',
         base: {
-            kind: 'platform', frame: 'caption',
-            view: { distance: 57, paving: '#807963', eyeHeight: 18.4, light: 'diffuse' },
+            ...prince.base,
             bench: { offset: 2.6, finish: 'flaked', timber: 'fourSeats' },
-        },
-        // The tubes break up on the white course between the pendants,
-        // above the miter. A warmer bounce reaches the lettering below.
-        // https://commons.wikimedia.org/wiki/File:Prince_Street_BMT_002.JPG
-        reflection: {
-            target: 'platform', tint: [.97, .99, 1.06], nearTubeSeparation: .21,
-            main: { course: -1.42, heightScale: 1.34, power: 6.8, slope: -.018, span: { center: .12, radius: 3.5 } },
-            second: { course: -1.42, heightScale: 1.35, power: 3, slope: -.003, span: { center: -.31, separation: 13.9, radius: 1.93 } },
-        },
-        illumination: {
-            ambient: .235,
-            key: { x: -2.9, y: -3.7, spreadX: 7.45, spreadY: 2.73, color: [.51, .58, .66] },
-            fill: { x: -2.9, y: 6.6, spreadX: 23.5, spreadY: 3.1, color: [.8, .86, 1] },
-            bounce: { x: 1.1, y: .16, spreadX: 10.4, spreadY: 1.79, color: [.28, .19, .064] },
         },
     },
     canal: {

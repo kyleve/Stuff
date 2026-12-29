@@ -616,7 +616,9 @@ Open **MTA → Mosaic → Wall**. Search by station or plaque, then select a thu
 
 ![Prince Street with a hanging diamond frieze and filtered choices under Wall](docs/screenshots/walls.jpg)
 
-At **Prince St**, turn on **Full platform view** to see the [four-seat bench and paired plaques](https://commons.wikimedia.org/wiki/File:NYC_Subway_-_Prince_Street_Station_-_Sign_2.jpg). **Plaque lettering** changes both initials while leaving the name alone. Clear it to restore the [P with curved courses of glass](https://commons.wikimedia.org/wiki/File:Prince_Street_BMT_001.JPG). The [lower stripe](https://commons.wikimedia.org/wiki/File:Prince_Street_Station_Mosaic_Tile_001.jpg) has two small blue squares for every green one.
+In **Collections → Prince Street**, compare the two-course gap below [Prince St](https://commons.wikimedia.org/wiki/File:Prince_Street_BMT_002.JPG) with the single course over the [four-seat bench](https://commons.wikimedia.org/wiki/File:NYC_Subway_-_Prince_Street_Station_-_Sign_2.jpg). The second name ends with [one ivory square after the T](https://commons.wikimedia.org/wiki/File:Prince_Street_Station_Mosaic_Tile_001.jpg). The two pedestrians are original studies inspired by [*Carrying On* by Janet Zweig and Edward del Rosario](https://www.janetzweig.com/public/CarryingOn.html).
+
+Turn on **Full platform view** to see both plaques. **Plaque lettering** changes both initials while leaving the name alone. Clear it to restore the [P with curved courses of glass](https://commons.wikimedia.org/wiki/File:Prince_Street_BMT_001.JPG).
 
 Each photo-based mosaic starts on its station wall. For **South Ferry (loop)** the [ship relief](https://commons.wikimedia.org/wiki/File:South_Ferry_ship_relief_2_vc.jpg) sits above the tablet. Change **Plaque lettering** to put your initials under both boats.
 

@@ -28,6 +28,7 @@ function description(design: Artwork) {
         if (design.tablet === 'springTile') return 'Blue tile frame';
         if (design.tablet === 'wallVine') return 'Gold diamonds';
         if (design.tablet === 'indChelsea') return 'Gold glass';
+        if (design.tablet === 'princeStop') return 'Small wedge';
         if (design.tablet === 'sheridan') return 'Two-tone glass';
         if (design.tablet === 'canal') return 'Stepped panels';
         if (design.tablet === 'canalBraid') return 'Braided panels';
@@ -202,7 +203,7 @@ export const collections: Collection[] = [
     },
     {
         name: 'Prince Street',
-        note: 'SoHo · Compare the serif lettering in the mosaic with the street entrance.',
+        note: 'SoHo · Find the single ivory period over the bench. Compare both mosaics with the street entrance.',
         includes: item => item.name.startsWith('Prince St'),
     },
 ];

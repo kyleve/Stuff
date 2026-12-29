@@ -4,6 +4,7 @@ import { backgrounds } from './catalog.ts';
 import { closeBench } from './close-bench.ts';
 import { platformView, type Projection } from './perspective.ts';
 import { prince } from './prince-frieze.ts';
+import { pedestrians } from './prince-inlays.ts';
 import { stoneBase, stoneTop } from './stone.ts';
 import { boards } from './wood.ts';
 import {
@@ -19,11 +20,11 @@ const bands = {
 type DualWall = keyof typeof bands;
 const pitch = 4.5;
 
-export function dualWall(id: DualWall, subject: WallSubject): Wall {
+export function dualWall(id: DualWall | 'princeBench', subject: WallSubject): Wall {
     const { sign, bounds } = subject;
-    const { unit, rows, gap } = bands[id];
+    const { unit, rows, gap } = bands[id === 'cypress' ? 'cypress' : 'prince'];
     const y = sign.y - gap - rows * unit;
-    const bottom = bounds.y + bounds.height + (id === 'prince' ? 10 : 4.5);
+    const bottom = bounds.y + bounds.height + (id === 'cypress' ? 4.5 : 10);
     const area = { x: bounds.x - gap, y, width: bounds.width + 2 * gap, height: bottom - y };
     if (id === 'cypress') return { area, grid: 'square', pitch: 9, draw: context => frieze(id, context) };
 
@@ -33,28 +34,30 @@ export function dualWall(id: DualWall, subject: WallSubject): Wall {
     const band = stoneTop(subject, pitch, 12, 6);
     const base = band + 6 + 2 * pitch;
     const stone = { height: 2, granite: '#887d6a' };
-    const { view, bench } = backgrounds.prince.base;
+    const platform = backgrounds[id].base;
+    const bench = 'bench' in platform ? platform.bench : undefined;
     const floor = base + stone.height * pitch;
-    const projection = platformView(subject, floor, pitch, view);
-    const seat = closeBench(projection, bench.offset, boards[bench.finish], bench.timber);
+    const projection = platformView(subject, floor, pitch, platform.view);
+    const seat = bench && closeBench(projection, bench.offset, boards[bench.finish], bench.timber);
     const span = bands.prince.columns * unit;
     const center = sign.x + sign.width / 2;
     // Leave the paired initial plaques, one and a half repeats
     // from the center, inside the narrowest full platform crop.
-    const left = Math.min(area.x, center - span * 1.78);
-    const right = Math.max(area.x + area.width, center + span * 1.78);
+    const clearance = bench ? 22 * pitch : gap;
+    const left = Math.min(bounds.x - clearance, center - span * 1.78);
+    const right = Math.max(bounds.x + bounds.width + clearance, center + span * 1.78);
     const top = y - 4.55 * pitch;
     return {
         area, grid: 'brick', pitch, horizon: projection.horizon,
-        platform: { x: left, y: top, width: right - left, height: seat.bottom + 1.5 * pitch - top },
+        platform: { x: left, y: top, width: right - left, height: (seat?.bottom ?? floor + 2 * pitch) + 1.5 * pitch - top },
         draw(context) {
             // The diamond pendants interrupt the white mitered frame.
-            princeFrame(context);
+            princeFrame(context, id);
             princeCeiling(context, span, projection, floor);
-            frieze(id, context);
+            frieze('prince', context);
             princeBand(context, band);
             stoneBase(context, pitch, base, stone, projection);
-            if (context.crop.y + context.crop.height >= seat.top - jointOverlap) seat.draw(context);
+            if (seat && context.crop.y + context.crop.height >= seat.top - jointOverlap) seat.draw(context);
         },
     };
 }
@@ -80,7 +83,8 @@ function frieze(id: DualWall, context: WallContext) {
 
 // Prince St, nycsubway.org/perl/show?127025. White corner joints run at
 // 45 degrees into the tablet. The checked line is a separate inlay below.
-function princeFrame({ tile, crop, sign, bounds, white }: WallContext) {
+function princeFrame(context: WallContext, id: 'prince' | 'princeBench') {
+    const { tile, crop, sign, bounds, white } = context;
     const { x, y, width, height } = sign;
     const h = pitch;
     const across = Math.round(width / (2 * h)), down = Math.round(height / (2 * h));
@@ -98,8 +102,12 @@ function princeFrame({ tile, crop, sign, bounds, white }: WallContext) {
                 [col + side * h, a - (i === 0 ? h : 0)]], white);
         }
     }
+    // In the bay above the bench the checked line touches the
+    // miter. The other tablet has another course of white bricks.
+    const line = bounds.y + bounds.height + (id === 'princeBench' ? h : 2 * h) - .375;
+    if (id === 'princeBench') pedestrians(context, pitch, line);
     for (let i = Math.floor(crop.x / 0.75); i * 0.75 < crop.x + crop.width; i++) {
-        tile(rectangle(i * 0.75, bounds.y + bounds.height + 2 * h - 0.375, 0.75, 0.75), i % 2 ? '#2b2632' : '#f9efdc');
+        tile(rectangle(i * 0.75, line, 0.75, 0.75), i % 2 ? '#2b2632' : '#f9efdc');
     }
 }
 

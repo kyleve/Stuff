@@ -169,7 +169,7 @@ function placer(
     const backdrop = layer === 'wall';
     const finish = random(156);
     const frame = indFrame(design.tablet);
-    const classic = design.style === 'dual' && !design.tablet;
+    const classic = design.style === 'dual' && (!design.tablet || design.tablet === 'princeStop');
     const irtGlass = isIrtGlass(design.tablet);
     const early = irtGlass || design.tablet === 'caravel' || design.tablet === 'panel' || design.tablet === 'broadway';
     const fieldTint = early ? .34 : classic || design.tablet === 'sheridan' ? .53
@@ -331,7 +331,7 @@ function nameTablet(design: Design, place: PlaceTile) {
 }
 
 function placeTablet(design: Design, place: PlaceTile): TabletLayout {
-    if (!design.tablet) return nameTablet(design, place);
+    if (!design.tablet || design.tablet === 'princeStop') return nameTablet(design, place);
     if (isIrtGlass(design.tablet)) return irtGlassTablet(design.tablet, design, place);
     if (isHistoricTablet(design.tablet)) return historicTablet(design.tablet, design, place);
     if (design.tablet === 'sheridan') return sheridanTablet(design, place);

@@ -92,9 +92,13 @@ export const stations: Station[] = [
     {
         name: 'Prince St',
         source: commons + 'Prince_Street_BMT_002.JPG',
-        note: 'Two diamond pendants interrupt the white surround. Full platform view reveals the paired P plaques and four-seat bench.',
+        note: 'Two diamond pendants interrupt the white surround. Two brick courses separate the name and the checked line.',
         design: princeStreet,
     },
+    study('R22', 'Prince St · Bench', ['00', 'NYC_Subway_-_Prince_Street_Station_-_Sign_2.jpg'], {
+        ...princeStreet, text: 'PRINCE ST.', tablet: 'princeStop', background: 'princeBench', fullPlatform: true,
+        colors: { field: '#172752', trim: '#909659', accent: '#db9d4d', letter: '#f3ddb4' },
+    }, 'A single ivory piece follows the T. Two original figures recall the steel and stone inlays along the checked line.'),
     {
         name: '72 St · Historic panel',
         note: 'Follow the cream line around five blue squares. The original has no name. Full platform view adds the riveted posts.',

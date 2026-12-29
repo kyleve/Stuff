@@ -112,7 +112,7 @@ export function stationWall(design: Design, subject: WallSubject): Wall {
         case 'circleBeam': return columbusWall(subject);
         case 'sheridan': return sheridanWall(subject);
         case 'canal': case 'canalBridge': return canalWall(id, subject);
-        case 'prince': case 'cypress':
+        case 'prince': case 'princeBench': case 'cypress':
             return dualWall(id, subject);
         default:
             return indWall(id, subject);
