@@ -252,6 +252,46 @@ export const queensWalls = {
             fill: { x: 6.53, y: 5.24, spreadX: 8.34, spreadY: 5.17, color: [.42, .45, .46] },
         },
     }),
+    grandBroadway: band('Grand Av · Broadway left', 'Grand_Avenue-Newtown_-_Manhattan_Bound_Platform.jpg', '#466787', 1, {
+        glaze: '#ece7dc', surface: 'satin', bandSurface: 'satin', edge: '#110e15', tubeHeight: 4.72,
+        repeat: { group: 'four', first: 21.5, columns: 29, spacing: 20, name: 'GRAND', posters: 'newtown' },
+        base: {
+            kind: 'platform', frame: 'caption', courses: 8, stone: { height: 2.5, granite: '#a7937b' },
+            view: { distance: 30, eyeHeight: 10.36, paving: '#62554b' },
+        },
+        reflection: {
+            target: 'platform', nearTubeSeparation: .28, tint: [1, 1, 1.05],
+            main: { course: 2.61, power: 4.29, heightScale: 1.36, slope: .004, span: { center: -2.5, radius: 45.24 } },
+            second: {
+                course: 3.92, power: 2.81, heightScale: 2.24, span: { center: 8.28, radius: 1.88 },
+                panelColor: [.058, .14, 1.17],
+            },
+        },
+        illumination: {
+            ambient: .38,
+            key: { x: -5.12, y: 1.71, spreadX: 13.54, spreadY: 6.46, color: [.39, .4, .375] },
+            fill: { x: 9.11, y: 5.91, spreadX: 15.72, spreadY: 5.13, color: [.29, .344, .304] },
+        },
+    }),
+    grandBench: band('Grand Av · Broadway bench', 'IND_Queens_Boulevard_Grand_Avenue-Newton_Northbound_Platform.jpg', '#515970', 1, {
+        glaze: '#d5c7b0', surface: 'satin', bandSurface: 'satin', edge: '#18121a', above: 6.75, tubeHeight: 5.84,
+        base: {
+            kind: 'platform', frame: 'caption', courses: 9, stone: { height: 2.47, granite: '#8b7b70' },
+            view: { distance: 27, eyeHeight: 10.33, paving: '#826c5e', light: 'diffuse' },
+            bench: { offset: 3.11, finish: 'chestnut', timber: 'fullBack' },
+        },
+        reflection: {
+            target: 'platform', nearTubeSeparation: .18, tint: [1, .96, 1.21],
+            main: { course: 1.62, power: 7.87, heightScale: .95, slope: -.118, span: { center: -.18, radius: 12.91 } },
+            second: { course: 10.51, power: .67, heightScale: 1.15, slope: -.031, span: { center: 2.11, radius: 13.35 } },
+        },
+        illumination: {
+            ambient: .15,
+            key: { x: -6.7, y: -1.15, spreadX: 11.72, spreadY: 3.74, color: [.34, .287, .228] },
+            fill: { x: 9.16, y: .22, spreadX: 9.78, spreadY: 3.91, color: [.371, .307, .284] },
+            bounce: { x: 4.89, y: 13.84, spreadX: 10.72, spreadY: 3.19, color: [.62, .571, .64] },
+        },
+    }),
     grandStep: band('Grand Av · Stepped band', 'Grand_Av_Newtown_td_(2019-11-02)_01.jpg', '#40587b', 1, {
         step: { after: 1, direction: 'up', stagger: 3 }, above: 7.3, sides: 7, below: 6,
         surface: 'satin', bandSurface: 'satin', edge: '#11121d', glaze: '#f4e8d3', tubeHeight: 6.25,

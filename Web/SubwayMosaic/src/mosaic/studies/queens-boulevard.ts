@@ -185,6 +185,18 @@ export const queensBoulevard = [
             colors: { field: '#2b292c', outer: '#60758f', letter: '#c6bfb5' },
         }),
         'A paler blue rim surrounds the second 54th Avenue exit. The right arrow starts a square to the left of its counterpart.'),
+    study('G12', 'Grand Av · Broadway left', ['5d', 'Grand_Avenue-Newtown_-_Manhattan_Bound_Platform.jpg'],
+        ind('grandBroadway', 'GRAND AVE.', {
+            ...grand, ...exit('BROADWAY', 'left'), grout: '#817667', gloss: .49,
+            colors: { field: '#212227', outer: '#3c618f', letter: '#c6c6c1' },
+        }),
+        'On the Manhattan side the arrow points left. In Full platform view look for GRAND alone above the advertising frames.'),
+    study('G12', 'Grand Av · Broadway bench', ['02', 'IND_Queens_Boulevard_Grand_Avenue-Newton_Northbound_Platform.jpg'],
+        ind('grandBench', 'GRAND AVE.', {
+            ...grand, ...exit('BROADWAY', 'right'), grout: '#948575', gloss: .52,
+            colors: { field: '#241d27', outer: '#4e6489', letter: '#dbd5c8' },
+        }),
+        'Facing the other way, the same eight letters sit between a broad tail and a right arrow. Switch on Full platform view to see the wooden bench.'),
     study('G12', 'Grand Av · Stepped band', ['ac', 'Grand_Av_Newtown_td_(2019-11-02)_01.jpg'],
         ind('grandStep', 'GRAND AVE.', {
             ...grand, grout: '#988565', gloss: .2, colors: { field: '#1f1b1b', letter: '#f5ead9', outer: '#718ca5' },

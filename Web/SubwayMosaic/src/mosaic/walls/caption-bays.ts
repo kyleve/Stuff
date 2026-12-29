@@ -5,6 +5,7 @@ import { chambersBays, type ChambersBay } from './chambers.ts';
 import { canalJoint, canalPosts } from './canal-wall.ts';
 import { accessCovers } from './access.ts';
 import { vaultJoint, type Vault } from './vault.ts';
+import { newtownSheets } from './newtown.ts';
 import { posterTrace, steinwayPosters } from './steinway-posters.ts';
 import { servicePipe } from './service-pipe.ts';
 import { squarePlaques, type SquarePlaques } from './square-plaques.ts';
@@ -24,7 +25,7 @@ interface RepeatedCaption {
 type GroupedPosters = { columns: number } & (
     | { group: 'row'; partner?: { text: string; board: 'wide' | 'narrow' } }
     | { group: 'sides' | 'left'; name: string; first: number; middle?: 'covers' }
-    | { group: 'four'; name: string; first: number; spacing: number }
+    | { group: 'four'; name: string; first: number; spacing: number; posters?: 'newtown' }
 );
 
 interface CaptionPair {
@@ -350,6 +351,9 @@ function posterGroup(
                 accessCovers(context, x, top - .45 * pitch, 12);
             } else if (left < crop.x + crop.width && left + cols * pitch > crop.x) {
                 board(context, left, top, cols, rows);
+                if (bays.group === 'four' && bays.posters === 'newtown') {
+                    newtownSheets(context, left, top, cols, rows, offset);
+                }
             }
         }
     }

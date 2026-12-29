@@ -30,8 +30,8 @@ Use this index to see which signs you can edit at each station. In [Station Type
 | [Queens](#queens) | 82 | 26 | 1 | 55 |
 | **Citywide** | 472 | 138 | 15 | 319 |
 
-Across 475 active platform groups and 5 closed platforms, the archive contains **427 editable designs**.
-The mosaic editor has 392 examples. The modern sign editors have 20 station signs and 15 wayfinding boards.
+Across 475 active platform groups and 5 closed platforms, the archive contains **429 editable designs**.
+The mosaic editor has 394 examples. The modern sign editors have 20 station signs and 15 wayfinding boards.
 
 ## Manhattan
 
@@ -500,7 +500,7 @@ The mosaic editor has 392 examples. The modern sign editors have 20 station sign
 | **Forest Av** · M<br>`M05` · BMT Myrtle Av | No design yet |
 | **Forest Hills-71 Av** · E F M R<br>`G08` · IND Queens Blvd | [Continental Av · Forest Hills](<https://forgotten-ny.com/2024/07/continental-avenue/>) · Stacked enamel plate<br>[Forest Hills · 71 Av](<https://commons.wikimedia.org/wiki/File:IND_Queens_Boulevard_71st_Avenue_Tile_Caption.jpg>) · IND tile caption |
 | **Fresh Pond Rd** · M<br>`M04` · BMT Myrtle Av | No design yet |
-| **Grand Av-Newtown** · M R<br>`G12` · IND Queens Blvd | [Grand Av – Newtown](<https://commons.wikimedia.org/wiki/File:IND_Queens_Boulevard_Grand_Avenue-Newton_Mosaic.jpg>) · Newtown tablet<br>[Grand Av · 54 Av right](<https://commons.wikimedia.org/wiki/File:Grand_Avenue_Newtown_Mosaic_Tile_002.jpg>) · Newtown tablet<br>[Grand Av · Stepped band](<https://commons.wikimedia.org/wiki/File:Grand_Av_Newtown_td_(2019-11-02)_01.jpg>) · Newtown tablet<br>[Grand Av · Name tablet](<https://commons.wikimedia.org/wiki/File:Grand_Avenue_Newtown_Mosaic_Tile.jpg>) · Newtown tablet |
+| **Grand Av-Newtown** · M R<br>`G12` · IND Queens Blvd | [Grand Av – Newtown](<https://commons.wikimedia.org/wiki/File:IND_Queens_Boulevard_Grand_Avenue-Newton_Mosaic.jpg>) · Newtown tablet<br>[Grand Av · 54 Av right](<https://commons.wikimedia.org/wiki/File:Grand_Avenue_Newtown_Mosaic_Tile_002.jpg>) · Newtown tablet<br>[Grand Av · Broadway left](<https://commons.wikimedia.org/wiki/File:Grand_Avenue-Newtown_-_Manhattan_Bound_Platform.jpg>) · Newtown tablet · **Wide**<br>[Grand Av · Broadway bench](<https://commons.wikimedia.org/wiki/File:IND_Queens_Boulevard_Grand_Avenue-Newton_Northbound_Platform.jpg>) · Newtown tablet · **Wide**<br>[Grand Av · Stepped band](<https://commons.wikimedia.org/wiki/File:Grand_Av_Newtown_td_(2019-11-02)_01.jpg>) · Newtown tablet<br>[Grand Av · Name tablet](<https://commons.wikimedia.org/wiki/File:Grand_Avenue_Newtown_Mosaic_Tile.jpg>) · Newtown tablet |
 | **Halsey St** · L<br>`L19` · BMT Canarsie | [Halsey St · L](<https://commons.wikimedia.org/wiki/File:Halsey_BMT_tile_jeh.JPG>) · Dual Contracts<br>[Halsey St · George St exit](<https://commons.wikimedia.org/wiki/File:Halsey_St_vc.jpg>) · Dual Contracts |
 | **Howard Beach-JFK Airport** · A<br>`H03` · IND Rockaway | No design yet |
 | **Hunters Point Av** · 7<br>`720` · IRT Flushing | No design yet |

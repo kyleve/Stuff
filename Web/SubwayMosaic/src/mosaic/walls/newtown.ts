@@ -1,4 +1,7 @@
 import { random, rectangle, type Point } from '../../rendering/geometry.ts';
+import { fittedMarker } from '../ind-marker.ts';
+import { firedNumber } from './eighth-marker.ts';
+import { conduit } from './track-pipe.ts';
 import { disc, indSquare as pitch, type WallContext } from './geometry.ts';
 
 // This arrow sits beside a rectangular trace on the white tile.
@@ -152,4 +155,74 @@ export function steppedBand({ crop, sign, stencil, tile }: WallContext) {
         stencil([trace(u, v), trace(u + .038, v - .08), trace(u + .07, v + .08), trace(u + .21, v + .24),
             trace(u + .027, v + .14)], '#6e6259');
     }
+}
+
+// The Manhattan wall has a small scar under the left third of the
+// name. Across the station the strongest scuffs are over the glass.
+// https://commons.wikimedia.org/wiki/File:Grand_Avenue-Newtown_-_Manhattan_Bound_Platform.jpg
+// https://commons.wikimedia.org/wiki/File:IND_Queens_Boulevard_Grand_Avenue-Newton_Northbound_Platform.jpg
+export function broadwayExits(context: WallContext, wall: 'grandBench' | 'grandBroadway') {
+    const { sign, crop, stencil } = context;
+    const center = sign.x + sign.width / 2;
+    const roll = random(5426);
+    if (wall === 'grandBench') {
+        conduit(context, sign.y, ['silver', 5.84, 6.15, 14.17]);
+        const x = sign.x + sign.width + 20.5 * pitch;
+        if (x - 2.5 * pitch < crop.x + crop.width) firedNumber(context, 'GRAND', x, sign.y, 'indCrosstownCaption');
+        for (let i = 0; i < 42; i++) {
+            const u = center + (-6.36 + .63 * roll()) * pitch;
+            const v = sign.y - (.41 + .58 * roll()) * pitch;
+            stencil(disc(u, v, (.036 + .087 * roll()) * pitch), '#d5cfc8');
+        }
+        return;
+    }
+    const foot = sign.y + sign.height;
+    for (let i = 0; i < 112; i++) {
+        const x = center + (-13.56 + roll() * 12.94) * pitch;
+        const y = foot + (2.27 + roll() * 4.58) * pitch;
+        stencil(disc(x, y, (.012 + .027 * roll()) * pitch), i % 5 ? '#bbb2a5' : '#645a51');
+    }
+    for (let i = 0; i < 15; i++) {
+        const x = center - (4.45 + .11 * roll()) * pitch;
+        const y = foot + (.39 + .21 * roll()) * pitch;
+        stencil(disc(x, y, (.016 + .035 * roll()) * pitch), '#937e71');
+    }
+}
+
+// A narrow dark pair and four smaller patches of color are visible
+// under GRAND. Retain the title, paper colors and narrow center seam.
+// https://commons.wikimedia.org/wiki/File:Grand_Avenue-Newtown_-_Manhattan_Bound_Platform.jpg
+export function newtownSheets(
+    { fired, tile, crop }: WallContext, x: number, y: number, cols: number, rows: number, offset: number,
+) {
+    const count = offset ? 2 : 4;
+    const width = (cols - .22) / count;
+    const paper = offset < 0 ? ['#28252d', '#19161e']
+        : offset > 0 ? ['#c6bfba', '#363139'] : ['#ddd7cd', '#33262b', '#221f26', '#d8d8d3'];
+    for (let i = 0; i < count; i++) {
+        const left = x + (.13 + width * i) * pitch;
+        if (left > crop.x + crop.width || left + width * pitch < crop.x) continue;
+        const sheet = rectangle(left, y + .105 * pitch, (width - .038) * pitch, (rows - .21) * pitch);
+        // Glancing light catches two narrow folds in the paper.
+        const dark = offset ? offset < 0 || i === 1 : i === 1 || i === 2;
+        const ink = [
+            { color: dark ? '#37303a' : '#96948d',
+                marks: [rectangle(.603, 0, .019, 1), rectangle(.781, 0, .006, 1)] },
+        ];
+        if (offset < 0 && i === 0) {
+            ink.push({ color: '#adaea5', marks: fittedMarker('SINISTER', .177, .352, .646, .068) });
+            ink.push({ color: '#514c49', marks: [rectangle(.12, .662, .75, .013), rectangle(.28, .727, .44, .014)] });
+        } else if (offset > 0) {
+            const color = i ? '#464042' : '#5c5350';
+            ink.push({ color, marks: [rectangle(.04, .43, .92, .018), rectangle(.04, .476, .92, .015),
+                rectangle(.324, .52, .17, .38), rectangle(.61, .24, .18, .66)] });
+            ink.push({ color: i ? '#6e635f' : '#a79b86', marks: [rectangle(.13, .131, .67, .023)] });
+        } else if (!offset && i === 3) {
+            ink.push({ color: '#1e1e28', marks: fittedMarker('1,2', .08, .146, .52, .284) });
+            ink.push({ color: '#7a8f5d', marks: [disc(.75, .26, .106)] });
+        }
+        fired(sheet, paper[i], ink, .53);
+        tile(rectangle(left + .1 * pitch, y + (rows + .08) * pitch, .41 * pitch, .18 * pitch), '#514435', .42, 'steel');
+    }
+    tile(rectangle(x, y + (rows - .064) * pitch, cols * pitch, .064 * pitch), '#8c877d', .56, 'plaster');
 }
