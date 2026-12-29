@@ -11,7 +11,7 @@ const glass = { glass: glassTile(1, .059) };
 // Each pendant straddles two columns of white glass. A fleur-de-lis
 // sits in a dark lozenge above the worn, forked stem.
 // https://commons.wikimedia.org/wiki/File:72nd_Street_IRT_9263.JPG
-function pendant(center: number, tile: PlaceTile) {
+export function pendant(center: number, tile: PlaceTile) {
     const at = (u: number, v: number): Point => [center + u, v];
     squares(center - 4.5, 2, 9, 23, 'accent', tile);
     squares(center - 3.5, 3, 7, 12, 'trim', tile);
@@ -82,10 +82,21 @@ export function ornament(middle: number, tile: PlaceTile) {
     broadwayPanel((shape, material, elevation) => tile(shape.map(([x, y]) => [x + left, y + top]), material, elevation));
 }
 
+// The brickwork recedes between the posts. Bend the inner edges
+// of the two stripes with the adjacent white courses. Leave the
+// edges of the panel straight so it can also stand on its own.
+// https://commons.wikimedia.org/wiki/File:72nd_Street_IRT_Broadway_001.JPG
+export function bayFace([x, y]: Point): Point {
+    if (y <= 0 || y >= broadwaySize.height) return [x, y];
+    const t = 2 * (x / bay - Math.floor(x / bay)) - 1;
+    const bend = Math.min(1, y / 22, (broadwaySize.height - y) / 14);
+    return [x, y + (72 - y) * .021 * bend * (1 - t * t)];
+}
+
 export function broadway(width: number, height: number, panel: boolean, place: PlaceTile) {
-    const tile: PlaceTile = (shape, material, elevation) => place(shape, material, elevation, glass);
+    const tile: PlaceTile = (shape, material, elevation) => place(panel ? shape.map(bayFace) : shape, material, elevation, glass);
     if (!panel) return broadwayFrame(width, height, tile);
-    whiteCourses(0, 60, 4, 35, place);
+    whiteCourses(0, 60, 4, 35, (shape, material) => place(shape.map(bayFace), material));
     frieze(0, width, tile);
     for (const side of [-1, 1]) pendant(width / 2 + bay * side, tile);
     ornament(width / 2, tile);

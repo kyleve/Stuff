@@ -396,6 +396,24 @@ test('the 72 St panel can become a named tablet and keep its frame in an editabl
     await other.close();
 });
 
+test('a brush tap on the steel post at 72 St leaves the glass underneath alone', async ({ page }) => {
+    await page.goto('./#v=1&name=72+ST&style=irt&palette=1&wear=0.32&tablet=panel&background=broadway&platform=1');
+    await ready(page);
+    await panel(page, 'Materials');
+    await page.check('#paint');
+    const sign = page.locator('#sign');
+    await sign.scrollIntoViewIfNeeded();
+    const box = (await sign.boundingBox())!;
+    const x = box.x + box.width / 2, y = box.y + box.height / 2;
+    // The post sits half a bay from the center. Wide previews
+    // show more bays but both cameras show the same wall height.
+    await page.mouse.click(x + box.height * .188, y);
+    await expect(page.locator('#paint-tip')).toContainText('Choose a tile');
+    await expect(page.locator('#undo')).toBeDisabled();
+    await page.mouse.click(x, y);
+    await expect(page.locator('#undo')).toBeEnabled();
+});
+
 test('legacy 72 St links keep their wall through lettering and a named frame selects its matching wall', async ({ page }) => {
     await page.goto('./#v=1&name=72+ST&style=irt&palette=1&wear=0.4&tablet=panel');
     await ready(page);

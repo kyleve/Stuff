@@ -188,12 +188,12 @@ function paintTile(x: number, y: number) {
     const frame = display.current;
     if (!frame?.tileMap || (design.paint?.length ?? 0) >= maxPaint) return;
     const { width, height } = frame;
-    const { ids, first } = frame.tileMap;
+    const { ids, first, last } = frame.tileMap;
     const column = Math.floor(x * width);
     const row = Math.floor(y * height);
     if (column < 0 || column >= width || row < 0 || row >= height) return;
     const id = ids[row * width + column];
-    if (id === undefined || id === 0xffffffff || id < first) {
+    if (id === undefined || id < first || id > last) {
         tip.textContent = 'Choose a tile on the sign or artwork. Use Wall to change the surrounding tiles.';
         return;
     }

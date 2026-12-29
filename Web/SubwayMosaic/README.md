@@ -469,6 +469,8 @@ Choose **Collections** → **72 St · Broadway** for the 1, 2 and 3. Look for th
 
 The [Landmarks Preservation Commission report](https://s-media.nyc.gov/agencies/lpc/lp/1096.pdf#page=9) describes a five-by-eight-foot panel in blue, buff and cream. Look for the gold curls between the squares and the loose ends of the ropes. The station name appeared on platform signs. Compare the [five central squares and floral ropes](https://commons.wikimedia.org/wiki/File:72nd_Street_IRT_Broadway_001.JPG) with the [smaller pendants along the wall](https://commons.wikimedia.org/wiki/File:72nd_Street_IRT_9263.JPG).
 
+Choose **Wall → Full platform view** to see the bowed brickwork, the [brackets above the glass](https://commons.wikimedia.org/wiki/File:72nd_Street_IRT_9259.JPG) and the [handholds between bays](https://commons.wikimedia.org/wiki/File:72nd_Street_IRT_9262.JPG). In a phone wallpaper the view extends to the tracks. Their depth is estimated. A transparent export keeps the panel flat and leaves off the steelwork.
+
 ![The unlettered Broadway panel in the editor, with the Add lettering button and Early IRT frame menu](docs/screenshots/broadway.jpg)
 
 **Add lettering** places your words between two copies of the historic panel. This arrangement is an illustration. For a different shape, choose **Early IRT** in **Design** and change **Frame**. The frame follows the width of one or two lines. Choosing a named frame loads its matching wall when available and keeps your custom colors. To get the station’s own palette, start from **Historic tilework** in the library.

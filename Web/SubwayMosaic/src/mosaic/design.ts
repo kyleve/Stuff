@@ -244,7 +244,7 @@ export const styles = {
 export const broadway: Design = {
     background: 'broadway', style: 'irt', palette: 1, text: panelName, wear: 0.32, gloss: 0.65,
     colors: {
-        field: '#394251', rim: '#c8b58d', outer: '#4d5039', trim: '#81909a',
+        field: '#404752', rim: '#c8b58d', outer: '#585944', trim: '#919aa0',
         accent: '#ae8137', letter: '#fff1ce',
     },
 };

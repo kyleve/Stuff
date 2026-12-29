@@ -227,6 +227,9 @@ export interface Wall {
     // The floor, platform and rails still have their own perspective.
     tiledFace?: (context: WallContext) => WallContext;
     draw?: (context: WallContext, face: WallContext) => void;
+    // The beams across a decorated wall belong in front of the
+    // panel, but a transparent export still needs the glass behind them.
+    mount?: (context: WallContext) => void;
 }
 
 // Chambers' caption starts halfway across the white tile above it.

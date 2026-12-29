@@ -29,10 +29,10 @@ export const backgrounds = {
     plain: { title: 'Plain tile', photo: '' },
     broadway: {
         title: '72 St · Broadway', photo: commons + '72nd_Street_IRT_Broadway_001.JPG',
-        glaze: '#f1f2f1', tubeHeight: 4.14,
+        glaze: '#f1f2f1', tubeHeight: 4.14, base: { kind: 'platform', frame: 'caption' },
         reflection: {
             target: 'platform', nearTubeSeparation: .26,
-            main: { course: 3.91, power: 2.22, slope: -.02, heightScale: .55,
+            main: { course: 3.91, power: 1.99, slope: -.02, heightScale: .55,
                 span: { center: .17, separation: 40.53, radius: 8.61 } },
         },
         illumination: {
@@ -40,7 +40,7 @@ export const backgrounds = {
             key: { x: -7.12, y: 1.16, spreadX: 4.01, spreadY: 6.72, color: [.433, .47, .492] },
             fill: { x: 7.38, y: 1.11, spreadX: 4.03, spreadY: 6.68, color: [.447, .463, .486] },
             bounce: { x: .23, y: 4.7, spreadX: 18.4, spreadY: 2.06, color: [.218, .214, .207] },
-            shade: { y: -3.29, radius: .89, transmission: [.365, .35, .325] },
+            shade: { y: -3.58, radius: .62, transmission: [.403, .391, .373] },
         },
     },
     astor: { title: 'Astor Place', photo: commons + 'Astor_Place_IRT_009.JPG' },

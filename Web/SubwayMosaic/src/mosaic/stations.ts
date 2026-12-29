@@ -97,7 +97,7 @@ export const stations: Station[] = [
     },
     {
         name: '72 St · Historic panel',
-        note: 'Follow the cream line around the five blue squares. The tiled wall across the tracks has no lettering.',
+        note: 'Follow the cream line around five blue squares. The original has no name. Full platform view adds the riveted posts.',
         source: commons + '72nd_Street_IRT_Broadway_001.JPG',
         design: { ...broadway, tablet: 'panel' },
     },

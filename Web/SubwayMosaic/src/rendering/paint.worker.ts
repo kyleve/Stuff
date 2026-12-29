@@ -23,6 +23,7 @@ interface TileMap {
     tablet: Origin;
     ids: Uint32Array<ArrayBuffer>;
     first: number;
+    last: number;
 }
 
 interface Framing {
@@ -49,7 +50,11 @@ self.onmessage = ({ data }: MessageEvent<WorkerRequest>) => {
                 ? renderForCamera(mosaic, grid, wall, data.textureLimit, pickTiles)
                 : renderProof(mosaic, grid, wall);
             const tileMap = pickTiles && ids ? {
-                ids, first: mosaic.tiles.findIndex(t => t.material !== 'wall'), view: extent, tablet: focus,
+                ids, view: extent, tablet: focus,
+                // Steelwork can hide the face. Only the contiguous
+                // artwork between the two wall layers takes a stroke.
+                first: mosaic.tiles.findIndex(t => t.material !== 'wall'),
+                last: mosaic.tiles.findLastIndex(t => t.material !== 'wall'),
             } : undefined;
             const transfer = tileMap ? [tileMap.ids.buffer] : [];
             if ('parts' in image) {

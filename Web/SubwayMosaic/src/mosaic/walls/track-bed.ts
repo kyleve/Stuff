@@ -1,6 +1,6 @@
 import { random } from '../../rendering/geometry.ts';
 import { noise } from '../../rendering/noise.ts';
-import { indSquare as pitch, type WallContext, type WallSubject } from './geometry.ts';
+import type { WallContext, WallSubject } from './geometry.ts';
 import { platformView, type PlatformView, type Projection } from './perspective.ts';
 import { platformEdge, edge, platformHeight } from './platform-edge.ts';
 import { platformPiers, type Piers } from './platform-piers.ts';
@@ -17,8 +17,7 @@ export interface TrackBed extends Pick<PlatformView, 'distance' | 'paving' | 'ac
 // At the edge, look down past the foot of the near rail. Farther
 // back, the platform projects in front of it. Frame the pavement
 // instead. Use the same projection when extending a crop.
-export function trackBed(subject: WallSubject, skirt: number, bed: TrackBed) {
-    const floor = skirt + 11.6 * pitch;
+export function trackBed(subject: WallSubject, floor: number, pitch: number, bed: TrackBed) {
     // The platform stands 10.5 courses above the bed. A standing
     // observer sees the opposite wall another 7.6 courses above it.
     const view = platformView(subject, floor, pitch, { ...bed, eyeHeight: platformHeight + 7.6 });
@@ -44,7 +43,7 @@ export function trackBed(subject: WallSubject, skirt: number, bed: TrackBed) {
 // https://commons.wikimedia.org/wiki/File:West_4th_Street_Station_View_013.jpg
 // https://commons.wikimedia.org/wiki/File:NYC,_W4_St_2.jpg
 function drawBed({ tile, crop }: WallContext, view: Projection, channel: TrackBed['channel'], end: number) {
-    const { project, middle, distance } = view;
+    const { project, middle, distance, pitch } = view;
     // Bound the visible part of each row back on the wall plane.
     // Keep whole lengths of rail so changing margins cannot move a joint.
     const left = (crop.x - middle) / pitch;

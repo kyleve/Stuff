@@ -1,5 +1,5 @@
 import { mountFixture, wallInfo } from './walls/catalog.ts';
-import { plastered, wallTile, type MountedFixture, type Overhang, type PaintCoat, type Stencil, type WallSurface } from './walls/geometry.ts';
+import { plastered, wallTile, type MountedFixture, type Overhang, type PaintCoat, type Stencil, type WallContext, type WallSurface } from './walls/geometry.ts';
 import { layWall, stationWall } from './walls/wall.ts';
 import { historicTablet } from './heritage.ts';
 import {
@@ -403,38 +403,43 @@ export function prepareMosaic(design: Design, frame: ExportFrame = {}) {
         const overhangs: Overhang[] = [];
         const wall: Tile[] = [];
         const backdrop = placer(wall, colors, design, 'wall', pattern.upperBrick?.bottom);
-        const deposits: Tile[] = [];
-        let coat: ReturnType<typeof placer> | undefined;
-        layWall(pattern, design, {
-            ...subject, fixture, solid: !tablet.beds, area: pattern.area, crop,
-            white: colors.wall, customWall: design.colors?.wall,
-            tile(shape, color, elevation, finish) {
-                const surface = typeof finish === 'object' ? finish.surface : finish;
-                const piece = backdrop(shape, 'wall', elevation, undefined, { color, surface });
-                if (typeof finish === 'object') {
-                    if ('grout' in finish) piece.grout = finish.grout;
-                    else if ('glass' in finish) {
-                        piece.glass = finish.glass;
-                        // The upright frieze only catches a few points of
-                        // light above the reflective white subway tile.
-                        piece.gloss *= .32;
-                    } else piece.paintEdge = finish.edge;
-                }
-            },
-            overhang(shape, color, elevation, shadow) {
-                const piece = backdrop(shape, 'wall', elevation, undefined, { color, surface: 'plaster' });
-                overhangs.push({ shape: piece.shape, shadow });
-            },
-            fired(shape, color, layers, level) {
-                const face = backdrop(shape, 'wall', level, undefined, { color });
-                for (const layer of layers) fire(wall, face, layer.marks, layer.color);
-            },
-            stencil(shape, color, finish = 'multiply') {
-                const draw = finish === 'multiply' ? backdrop : coat ??= placer(deposits, colors, design, 'wall');
-                draw(shape, 'print', 0, undefined, { color }).stencil = finish;
-            },
-        }, backdrop);
-        return { ...foreground, tiles: wall.concat(tiles, deposits), overhangs };
+        const fittings: Tile[] = [];
+        let front: ReturnType<typeof placer> | undefined;
+        const mounted = () => front ??= placer(fittings, colors, design, 'wall');
+        function context(target: Tile[], place: ReturnType<typeof placer>): WallContext {
+            return {
+                ...subject, fixture, solid: !tablet.beds, area: pattern.area, crop,
+                white: colors.wall, customWall: design.colors?.wall,
+                tile(shape, color, elevation, finish) {
+                    const surface = typeof finish === 'object' ? finish.surface : finish;
+                    const piece = place(shape, 'wall', elevation, undefined, { color, surface });
+                    if (typeof finish === 'object') {
+                        if ('grout' in finish) piece.grout = finish.grout;
+                        else if ('glass' in finish) {
+                            piece.glass = finish.glass;
+                            // The upright frieze only catches a few points of
+                            // light above the reflective white subway tile.
+                            piece.gloss *= .32;
+                        } else piece.paintEdge = finish.edge;
+                    }
+                },
+                overhang(shape, color, elevation, shadow) {
+                    const piece = place(shape, 'wall', elevation, undefined, { color, surface: 'plaster' });
+                    overhangs.push({ shape: piece.shape, shadow });
+                },
+                fired(shape, color, layers, level) {
+                    const face = place(shape, 'wall', level, undefined, { color });
+                    for (const layer of layers) fire(target, face, layer.marks, layer.color);
+                },
+                stencil(shape, color, finish = 'multiply') {
+                    const draw = finish === 'multiply' ? place : mounted();
+                    draw(shape, 'print', 0, undefined, { color }).stencil = finish;
+                },
+            };
+        }
+        layWall(pattern, design, context(wall, backdrop), backdrop);
+        pattern.mount?.(context(fittings, mounted()));
+        return { ...foreground, tiles: wall.concat(tiles, fittings), overhangs };
     }
     return { foreground, withWall, focus };
 }

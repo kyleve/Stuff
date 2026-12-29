@@ -18,6 +18,7 @@ export interface Vault {
 }
 
 const finishes = {
+    black: { wall: '#100f0d', reveal: '#1f1d1b', ceiling: '#464642', rib: '#262725', edge: '#555550' },
     iron: { wall: '#130e12', reveal: '#24131c', ceiling: '#38323a', rib: '#342d36', edge: '#494350' },
     amber: { wall: '#43331c', reveal: '#80622a', ceiling: '#9c7c37', rib: '#a88941', edge: '#c49d55' },
     cream: { wall: '#41302a', reveal: '#6a5646', ceiling: '#98825f', rib: '#b39d78', edge: '#cbb391' },
@@ -119,6 +120,9 @@ export function vault(context: WallContext, roof: Vault, sightLine?: number) {
         across(y + .071 * step, .008 * step, paint.edge, 1.11);
     }
     if (tray) wireway(context, tray, width, center, foot - rise - .54 * pitch);
+    // A brace starts on the wall and meets the first transverse
+    // beam. Use the same projection as the ribs for this connection.
+    return { atBeam: (x: number): Point => [at(x, beam), beam] };
 }
 
 // Whitewash darkens into the crown's joint and flakes in irregular
