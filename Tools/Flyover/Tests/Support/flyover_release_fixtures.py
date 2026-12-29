@@ -79,15 +79,7 @@ class ReleaseStore(GitHub):
         ]
 
     def _run(self, *args, output=subprocess.PIPE):
-        if args[:2] == ("release", "create"):
-            assert (
-                "--verify-tag" in args
-                and "--draft" in args
-                and "--prerelease" in args
-                and "--latest=false" in args
-            )
-            self._draft(args[2], args[args.index("--notes") + 1])
-        elif args[0] == "api" and args[1].startswith("https://uploads.github.com/"):
+        if args[0] == "api" and args[1].startswith("https://uploads.github.com/"):
             assert args[1].endswith("/assets?name=capture.zip")
             row = self.rows[int(args[1].split("/")[-2])]
             assert row["draft"] and not row["assets"] and "POST" in args
@@ -121,6 +113,18 @@ class ReleaseStore(GitHub):
         if path.startswith("git/refs/tags/") and "DELETE" in options:
             del self.refs[path.removeprefix("git/refs/tags/")]
             return
+        if path == "releases" and "POST" in options:
+            fields = {}
+            for index in range(0, len(options), 2):
+                flag, value = options[index : index + 2]
+                if flag in ("-f", "-F"):
+                    key, text = value.split("=", 1)
+                    fields[key] = json.loads(text) if flag == "-F" else text
+            tag = fields["tag_name"]
+            assert self.refs[tag] == fields["target_commitish"]
+            assert fields["draft"] is True and fields["prerelease"] is True
+            assert fields["make_latest"] == "false"
+            return deepcopy(self._draft(tag, fields["body"]))
         if path == "releases?per_page=100":
             assert "--paginate" in options and "--slurp" in options
             rows = deepcopy(list(self.rows.values()))
