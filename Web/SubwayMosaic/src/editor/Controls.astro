@@ -32,39 +32,46 @@ const tabs = [
 <p role="alert" id="validation"></p>
 <div id="mosaic-controls">
 <section id="design" role="tabpanel" aria-labelledby="design-tab" class="controls">
-    <div class="text-controls" id="lettering">
+    <div class="text-controls">
         <div class="caption">
             <label id="name-label" for="name">Station name</label>
+            <span id="panel-label" hidden>Decorative panel</span>
+            <button id="undo-switch" hidden title="Restore your previous mosaic">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m8 4-6 6 6 6M2 10h12a7 7 0 0 1 7 7v3"/></svg>
+                Undo switch
+            </button>
             <span id="length"></span>
         </div>
-        <div class="input-wrap">
-            <input id="name" maxlength={maxLength * 2} value={initial.text} autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Enter a name" aria-describedby="validation" />
-            <button id="shuffle" title="Try another station" aria-label="Try another station">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h2c5 0 7 12 12 12h3m-3-3 3 3-3 3M4 18h2c2 0 3-1 5-3m2-6c2-2 3-3 5-3h3m-3-3 3 3-3 3"/></svg>
-            </button>
-        </div>
-        <div id="second-wrap" hidden>
-            <div class="caption" id="second-caption" hidden>
-                <label for="second">Right caption</label>
-                <small id="second-length"></small>
-            </div>
+        <div id="lettering">
             <div class="input-wrap">
-                <input id="second" maxlength={maxLength} autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Second line" placeholder="Second line" aria-describedby="validation" />
-                <button id="remove-line" title="Remove second line" aria-label="Remove second line">×</button>
+                <input id="name" maxlength={maxLength * 2} value={initial.text} autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Enter a name" aria-describedby="validation" />
+                <button id="shuffle" title="Try another station" aria-label="Try another station">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h2c5 0 7 12 12 12h3m-3-3 3 3-3 3M4 18h2c2 0 3-1 5-3m2-6c2-2 3-3 5-3h3m-3-3 3 3-3 3"/></svg>
+                </button>
+            </div>
+            <div id="second-wrap" hidden>
+                <div class="caption" id="second-caption" hidden>
+                    <label for="second">Right caption</label>
+                    <small id="second-length"></small>
+                </div>
+                <div class="input-wrap">
+                    <input id="second" maxlength={maxLength} autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Second line" placeholder="Second line" aria-describedby="validation" />
+                    <button id="remove-line" title="Remove second line" aria-label="Remove second line">×</button>
+                </div>
+            </div>
+            <div class="line-options">
+                <button id="add-line">+ Add a line</button>
+                <select id="layout" aria-label="Line layout" hidden>
+                    <option value="equal">Equal lines</option>
+                    <option value="subtitle">Subtitle</option>
+                </select>
+                <button id="balance" title="Balance lines by letter width">Balance lines</button>
             </div>
         </div>
-        <div class="line-options">
-            <button id="add-line">+ Add a line</button>
-            <select id="layout" aria-label="Line layout" hidden>
-                <option value="equal">Equal lines</option>
-                <option value="subtitle">Subtitle</option>
-            </select>
-            <button id="balance" title="Balance lines by letter width">Balance lines</button>
+        <div id="panel-note" hidden>
+            <p>The 72 St wall on the 1, 2 and 3 has decorative panels without lettering. Add a name to make your own version.</p>
+            <button id="add-name" class="primary">Add lettering</button>
         </div>
-    </div>
-    <div id="panel-note" hidden>
-        <p>The 72 St wall on the 1, 2 and 3 has decorative panels without lettering. Add a name to make your own version.</p>
-        <button id="add-name" class="primary">Add lettering</button>
     </div>
     <fieldset id="era">
         <legend>Station style</legend>

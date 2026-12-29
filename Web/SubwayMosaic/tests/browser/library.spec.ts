@@ -237,6 +237,28 @@ test('change platforms in a complex, explore nearby and return to the same map a
     await expect(edit).toBeVisible();
 });
 
+test('undoing a station switch restores unfinished lettering and the active mosaic tool', async ({ page }) => {
+    await page.goto('./');
+    await page.fill('#name', 'My stop');
+    await page.click('#directions-tab');
+    await page.fill('#direction-1', 'Exit 🗽');
+    await page.click('#wall-map');
+    await page.getByRole('button', { name: /Edit Prince St · Bench/ }).click();
+    const undo = page.getByRole('button', { name: 'Undo switch' });
+    await expect(page.locator('#name')).toHaveValue('PRINCE ST.');
+    await undo.click();
+    await expect(page.locator('#directions-tab')).toBeFocused();
+    await expect(page.locator('#direction-1')).toHaveValue('Exit 🗽');
+    await expect(page.locator('#name')).toHaveValue('My stop');
+    await expect(page.locator('#export-button')).toBeDisabled();
+    await page.click('#library-button');
+    await page.fill('#library-query', 'Bleecker');
+    await page.locator('.station-choice').first().click();
+    await expect(undo).toBeVisible();
+    await page.fill('#name', 'My other stop');
+    await expect(undo).toBeHidden();
+});
+
 test('a renamed mosaic opens the right platform even after sharing a wall used by several stations', async ({ page }) => {
     await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
     await page.goto('./');

@@ -412,6 +412,22 @@ small {
     letter-spacing: 0;
 }
 
+#undo-switch {
+    background: var(--soft);
+    color: #174b80;
+    font-weight: 600;
+    font-size: 14px;
+    gap: 5px;
+    padding-inline: 8px;
+    min-height: 32px;
+    margin-block: -5px;
+}
+
+#undo-switch:hover { background: var(--yellow); }
+
+#undo-switch:not([hidden]) ~ #length,
+#panel-label:not([hidden]) ~ #length { display: none; }
+
 .input-wrap {
     display: flex;
     align-items: center;
@@ -587,6 +603,7 @@ input[type='range'] {
     stroke-width: 1;
 }
 
+#undo-switch svg,
 #reset svg {
     width: 16px;
     height: 16px;
