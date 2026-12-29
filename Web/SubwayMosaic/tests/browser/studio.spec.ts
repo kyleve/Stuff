@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { webGLTimeout, prepareWebGL, requireWebGL } from './webgl.ts';
 import { AxeBuilder } from '@axe-core/playwright';
-import { draftExportProof, interactionPreview, waitForPreview } from './preview.ts';
+import { draftExportProof, interactionPreview, losePreviewReply, waitForPreview } from './preview.ts';
 
 async function ready(page: Page, timeout?: number) {
     await waitForPreview(page, timeout);
@@ -213,14 +213,7 @@ test('a failed first worker leaves the editor and style samples recoverable on t
 
 test('an unreadable reply clears the busy state and the next edit can paint', async ({ page }) => {
     await expect(page.locator('canvas[data-style][width="390"]')).toHaveCount(3);
-    await page.evaluate(() => {
-        // A reply that cannot be decoded fires messageerror instead of message.
-        const send = Object.getOwnPropertyDescriptor(Worker.prototype, 'postMessage')!.value as typeof Worker.prototype.postMessage;
-        Worker.prototype.postMessage = function () {
-            Worker.prototype.postMessage = send;
-            queueMicrotask(() => this.dispatchEvent(new MessageEvent('messageerror')));
-        };
-    });
+    await losePreviewReply(page, 0);
     await page.locator('#name').fill('Grand St');
     await expect(page.locator('#message')).toContainText('Could not render');
     await expect(page.locator('#preview')).toHaveAttribute('aria-busy', 'false');

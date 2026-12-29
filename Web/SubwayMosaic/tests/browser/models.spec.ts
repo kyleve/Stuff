@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { webGLTimeout, prepareWebGL } from './webgl.ts';
-import { hasPinkTile, waitForPreview } from './preview.ts';
+import { hasPinkTile, losePreviewReply, waitForPreview } from './preview.ts';
 
 const boeing = './#v=3&style=boeing&name=Ocean+Beach&line=N&detail=Judah&option=&wear=0.1';
 const stationLink = './#v=2&kind=station&wear=0.1&placement=platform&name=Prospect+Park&detail=&routes=&accessible=0&elevator=';
@@ -116,16 +116,20 @@ test('switching mosaic looks preserves unfinished fields and shared paint', { ta
     await expect(page.locator('#direction-0')).toHaveValue('');
     await expect(page.locator('#direction-1')).toHaveValue('A?');
     await expect(page.locator('#export-button')).toBeDisabled();
-    // Put the brush tap on the boundary between two workers.
+    expect(page.workers()).toHaveLength(2);
+    // Lose the second worker's reply. The first worker must fill the
+    // missing column, with the brush tap right at the join.
+    await losePreviewReply(page, 1);
     await page.locator('#direction-1').fill('EXIT');
     await ready(page);
-    expect(page.workers()).toHaveLength(2);
+    await expect.poll(() => page.workers().length).toBe(1);
     if (project.name === 'desktop') await checkJoin(page, 'columns');
     await page.locator('#materials-tab').click();
     await page.locator('#paint').check();
     await page.locator('#brush').fill('#ff0077');
     await page.locator('#sign').click();
     await ready(page);
+    expect(page.workers()).toHaveLength(2);
     const url = await copyLink(page);
     expect(url).toContain('view=model');
     expect(url).toContain('look=realistic');

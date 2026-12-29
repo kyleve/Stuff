@@ -1,4 +1,5 @@
 import type { BrowserContext, Page } from '@playwright/test';
+import type { WorkerRequest } from '../../src/rendering/paint.worker.ts';
 
 type Target = Page | BrowserContext;
 
@@ -19,6 +20,22 @@ export async function limitPreview(target: Target, width: number, draft = false)
 // unless the test samples them. The export sheet controls its proof separately.
 export async function interactionPreview(target: Target, { finish = false, width = 522 } = {}) {
     await limitPreview(target, width, !finish);
+}
+
+// A reply that cannot be decoded fires messageerror instead of message.
+// Target the editor so a late style sample cannot consume the failure.
+export function losePreviewReply(page: Page, column: number) {
+    return page.evaluate(column => {
+        const send = Object.getOwnPropertyDescriptor(Worker.prototype, 'postMessage')!.value as typeof Worker.prototype.postMessage;
+        Worker.prototype.postMessage = function (job: WorkerRequest, options) {
+            if (job.pickTiles && (job.format === 'raster' ? job.column.index : 0) === column) {
+                Worker.prototype.postMessage = send;
+                queueMicrotask(() => this.dispatchEvent(new MessageEvent('messageerror')));
+                return;
+            }
+            send.call(this, job, Array.isArray(options) ? { transfer: options } : options);
+        };
+    }, column);
 }
 
 // A brush tap can straddle a joint. Look for the pink brush color

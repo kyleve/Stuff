@@ -30,12 +30,12 @@ export function progressIndicator(status: HTMLElement, label: string | (() => st
 // queue. Resolve its callers together and start fresh on the next request.
 function startArtist(index: number) {
     const worker = new Worker(new URL('./paint.worker.ts', import.meta.url), { type: 'module' });
-    const replies: ((result: WorkerResult) => void)[] = [];
-    worker.onmessage = ({ data }: MessageEvent<WorkerResult>) => replies.shift()?.(data);
+    const replies: { receive: (result: WorkerResult) => void; lost: () => void }[] = [];
+    worker.onmessage = ({ data }: MessageEvent<WorkerResult>) => replies.shift()?.receive(data);
     function fail() {
         worker.terminate();
         if (artists[index]?.worker === worker) artists[index] = undefined;
-        for (const reply of replies.splice(0)) reply(null);
+        for (const reply of replies.splice(0)) reply.lost();
     }
     // Some Chromium builds dispatch messageerror without exposing an
     // onmessageerror property. A missed event would leave the frame pending.
@@ -47,16 +47,21 @@ function startArtist(index: number) {
 const artists: (ReturnType<typeof startArtist> | undefined)[] = [];
 export type StudioRequest = Omit<PaintRequest, 'design'> & { design: Artwork };
 
-function submit(job: WorkerRequest) {
-    const index = job.format === 'raster' ? job.column.index : 0;
-    return new Promise<WorkerResult>(resolve => {
+function submit(job: WorkerRequest, index = 0): Promise<WorkerResult> {
+    return new Promise(resolve => {
+        // A browser can start the first worker but refuse a second.
+        // Retry just that column on the first worker. A failure there
+        // or a real reply reporting a paint error ends the request.
+        function lost() {
+            resolve(index && artists[0] ? submit(job) : null);
+        }
         try {
             const { worker, replies } = artists[index] ??= startArtist(index);
             worker.postMessage(job);
-            replies.push(resolve);
+            replies.push({ receive: resolve, lost });
         } catch (error) {
             console.error(error);
-            resolve(null);
+            lost();
         }
     });
 }
@@ -102,7 +107,7 @@ export async function request(job: StudioRequest, obsolete?: () => boolean) {
     const count = previewColumns(job);
     const painting = Promise.all(Array.from({ length: count }, (_, index) => submit({
         ...fields, format: 'raster', textureLimit: surface.textureLimit, column: { index, count },
-    })));
+    }, index)));
     // Start both requests together. Always drain every worker, even if
     // another column or the camera fails, so edits cannot pile up.
     const camera = import('../mosaic/mosaic-scene.ts').catch((error: unknown) => {
