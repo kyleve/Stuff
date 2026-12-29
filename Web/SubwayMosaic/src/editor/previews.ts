@@ -68,6 +68,10 @@ export function previews(root: HTMLElement | null) {
             jobs.set(canvas, design);
             observer.observe(canvas);
         },
+        unwatch(canvas: HTMLCanvasElement) {
+            queue.delete(canvas);
+            observer.unobserve(canvas);
+        },
         clear() {
             queue.clear();
             observer.disconnect();
