@@ -10,6 +10,12 @@ import { collections, series, type Collection, type Entry } from './catalog.ts';
 
 const storageKey = 'station-type.favorites';
 
+interface Place {
+    entry: Entry;
+    index: number;
+    center: number;
+}
+
 function favorites() {
     try {
         const ids: unknown = JSON.parse(localStorage.getItem(storageKey) ?? '[]');
@@ -54,7 +60,10 @@ export function setupGallery({ load, render }: LibraryActions, currentName: () =
         const button = node.querySelector('button')!;
         button.querySelector('span')!.textContent = entry.name;
         button.setAttribute('aria-label', 'Use ' + entry.name + ' · ' + entry.detail);
-        button.onclick = () => load(design, entry);
+        button.onclick = () => {
+            place = bookmark(node, entry);
+            load(design, entry);
+        };
         const star = node.querySelector<HTMLButtonElement>('.station-star')!;
         star.setAttribute('aria-label', 'Favorite ' + entry.name + ' · ' + entry.detail);
         star.setAttribute('aria-pressed', String(stars.has(entry.id)));
@@ -67,9 +76,9 @@ export function setupGallery({ load, render }: LibraryActions, currentName: () =
                 saved.title = 'Favorites are available for this visit only.';
             }
             if (onlySaved()) {
-                const index = Array.from(grid.children).indexOf(node);
-                renderResults(results.scrollTop);
-                const next = grid.children[Math.min(index, grid.childElementCount - 1)];
+                const here = bookmark(node, entry);
+                renderResults(here);
+                const next = grid.children[Math.min(here.index, grid.childElementCount - 1)];
                 (next?.querySelector<HTMLButtonElement>('.station-star') ?? saved).focus();
             }
         };
@@ -105,12 +114,20 @@ export function setupGallery({ load, render }: LibraryActions, currentName: () =
         grid.replaceChildren();
     }
 
-    let position = 0;
-    results.onscroll = () => {
-        if (!gallery.hidden && results.clientHeight) position = results.scrollTop;
-    };
+    // A phone can rotate while the editor is open, changing both the
+    // column count and the row heights. Keep the chosen design at the
+    // same relative height, even when Try my text had hidden some cards.
+    let place: Place | undefined;
+    function designCenter(node: Element) {
+        const image = node.querySelector('.station-choice')!.getBoundingClientRect();
+        return (image.top + image.height / 2 - results.getBoundingClientRect().top) / results.clientHeight;
+    }
 
-    function display(choices: ReturnType<typeof selectDesigns>['choices'], group: Collection | undefined, restorePosition: number) {
+    function bookmark(node: Element, entry: Entry, index = Array.from(grid.children).indexOf(node)): Place {
+        return { entry, index, center: designCenter(node) };
+    }
+
+    function display(choices: ReturnType<typeof selectDesigns>['choices'], group: Collection | undefined, index: number) {
         // Mount enough for the first viewport, then yield between rows of
         // thumbnails. A new search or a closed dialog cancels the rest.
         cancelAnimationFrame(batch);
@@ -118,11 +135,10 @@ export function setupGallery({ load, render }: LibraryActions, currentName: () =
         visible = new Map();
         const sequence = group?.sequence;
         grid.classList.toggle('collection', Boolean(group && collections.includes(group)));
-        const pages = restorePosition ? 1 + Math.ceil(restorePosition / Math.max(1, results.clientHeight)) : 1;
         let at = 0;
         function append() {
             const first = at === 0;
-            const end = Math.min(choices.length, at + (first ? 24 * pages : 48));
+            const end = Math.min(choices.length, first ? index + 24 : at + 48);
             const nodes = [];
             for (; at < end; at++) {
                 const { entry, design } = choices[at];
@@ -155,13 +171,30 @@ export function setupGallery({ load, render }: LibraryActions, currentName: () =
             if (at < choices.length) batch = requestAnimationFrame(append);
         }
         append();
+        results.onscroll = () => {
+            if (!at || !results.clientHeight) return;
+            if (!results.scrollTop) {
+                place = undefined;
+                return;
+            }
+            // A dialog can close without a selection. Remember the middle
+            // row while it is still laid out, without reading every card.
+            const middle = results.getBoundingClientRect().top + results.clientHeight / 2;
+            let first = 0, last = at - 1;
+            while (first < last) {
+                const mid = Math.floor((first + last + 1) / 2);
+                if (grid.children[mid].getBoundingClientRect().top <= middle) first = mid;
+                else last = mid - 1;
+            }
+            place = bookmark(grid.children[first], choices[first].entry, first);
+        };
     }
 
     function browse() {
-        renderResults(0);
+        renderResults();
     }
 
-    function renderResults(restorePosition: number) {
+    function renderResults(restore?: Place) {
         const group = groups.find(item => item.name === collection.value);
         const mosaics = family.value === 'mosaic';
         mode.parentElement!.hidden = mosaics;
@@ -181,8 +214,6 @@ export function setupGallery({ load, render }: LibraryActions, currentName: () =
         const next = JSON.stringify([lettering, rendering, collection.value]);
         if (presentation !== next) clearCards();
         presentation = next;
-        display(choices, group, restorePosition);
-        results.scrollTop = restorePosition;
         const count = choices.length + (mosaics ? ' mosaic' : ' design') + (choices.length === 1 ? '' : 's');
         byId('library-title').textContent = ['street', 'sf'].includes(family.value) ? 'Street library' : 'Station library';
         const note = flatUnavailable ? 'Switch to 3D to see all sign types.'
@@ -197,6 +228,17 @@ export function setupGallery({ load, render }: LibraryActions, currentName: () =
         empty.querySelector('p')!.textContent = onlySaved() && !stars.size
             ? 'Tap a star to keep a favorite on this device.' : skipped
                 ? 'Try a shorter name or simpler characters.' : 'No designs match your filters.';
+        let index = 0;
+        if (restore) {
+            index = choices.findIndex(choice => choice.entry === restore.entry);
+            // Removing a favorite leaves its successor at the old index.
+            if (index < 0) index = Math.min(restore.index, choices.length - 1);
+        }
+        display(choices, group, index);
+        place = restore;
+        if (restore && index >= 0) {
+            results.scrollTop += (designCenter(grid.children[index]) - restore.center) * results.clientHeight;
+        } else results.scrollTop = 0;
     }
 
     function clearFilters(filter: string) {
@@ -248,13 +290,13 @@ export function setupGallery({ load, render }: LibraryActions, currentName: () =
             gallery.hidden = saved.hidden = false;
             if (resetTo) {
                 clearFilters(resetTo);
-                position = 0;
+                place = undefined;
             }
-            renderResults(position);
+            renderResults(place);
             if (matchMedia('(pointer: fine)').matches) query.focus({ preventScroll: true });
         },
         hide: () => {
-            if (results.clientHeight) position = results.scrollTop;
+            results.onscroll = null;
             gallery.hidden = saved.hidden = true;
             clearCards();
         },

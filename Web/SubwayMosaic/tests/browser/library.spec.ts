@@ -152,6 +152,17 @@ test('Original 28 follows the route and supports a separate editable shield', as
     await expect(page.locator('#name')).toHaveValue('33RD ST');
 });
 
+test('the last chosen design stays in view after the gallery changes column count', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('./');
+    await page.click('#library-button');
+    const card = page.getByRole('button', { name: /^Use Jefferson St ·/ }).first();
+    await card.click();
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.click('#library-button');
+    await expect(card).toBeInViewport();
+});
+
 test('browse the subway by line and date, inspect a source on demand and edit a tablet', async ({ page }) => {
     let photos = 0;
     await page.route('https://**/*', route => {

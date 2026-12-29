@@ -59,6 +59,7 @@ export function setupLibrary(editor: Library) {
                 const { setupGallery } = await import('./gallery.ts');
                 if (!dialog.open || request !== visit) return;
                 gallery ??= setupGallery(actions, editor.currentName);
+                note.textContent = '';
                 dispose = gallery.hide;
                 const family = editor.currentFamily();
                 gallery.show(galleryFamily === family ? undefined : family);
@@ -66,12 +67,12 @@ export function setupLibrary(editor: Library) {
             } else {
                 const { setupArchive } = await import('../archive/browser.ts');
                 if (!dialog.open || request !== visit) return;
+                note.textContent = '';
                 byId('library-title').textContent = 'Station library';
                 archive ??= setupArchive(actions);
                 archive.show(stop);
                 dispose = archive.hide;
             }
-            note.textContent = '';
         } catch {
             if (!dialog.open || request !== visit) return;
             byId('archive').hidden = true;
