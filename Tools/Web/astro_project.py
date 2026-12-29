@@ -5,7 +5,6 @@ from contextlib import contextmanager
 from dataclasses import dataclass, replace
 import fcntl
 import http.client
-import ipaddress
 import json
 import os
 from pathlib import Path
@@ -16,7 +15,7 @@ import sys
 import time
 from urllib.parse import urlsplit
 
-from Tools.Web.astro_site import SOURCE_ROOT, astro_command, resolve_mise
+from Tools.Web.astro_site import SOURCE_ROOT, astro_command, node_command
 from Tools.repository import repository_root
 
 
@@ -182,38 +181,30 @@ def live_server(project):
 
 def current_addresses():
     """Discover current IPv4 interfaces rather than Astro's cached startup URLs."""
-    command = [
-        resolve_mise(),
-        "exec",
-        "node",
-        "--",
-        "node",
-        "-e",
-        "process.stdout.write(JSON.stringify(require('node:os').networkInterfaces()))",
-    ]
+    command = node_command(str(Path(__file__).with_name("preview-network.mjs")))
     result = subprocess.run(
         command, cwd=SOURCE_ROOT, text=True, capture_output=True, timeout=10
     )
     if result.returncode:
         raise ValueError(f"Cannot discover network interfaces: {result.stderr.strip()}")
-    addresses = []
-    for name, interfaces in json.loads(result.stdout).items():
-        for interface in interfaces or []:
-            if interface["family"] != "IPv4" or interface["internal"]:
-                continue
-            address = str(ipaddress.IPv4Address(interface["address"]))
-            if (name, address) not in addresses:
-                addresses.append((name, address))
-    return addresses
+    network = json.loads(result.stdout)
+    return network["addresses"], network["tailnet"]
 
 
-def responds(host, server):
+def responds(host, server, *, require_lan=False):
     # Direct connections bypass proxy variables and never follow redirects.
     connection = http.client.HTTPConnection(host, server.port, timeout=2)
     try:
-        connection.request("GET", server.path)
+        # Another service can own the same port on a different interface.
+        local = host == "127.0.0.1"
+        headers = {} if local else {"X-Stuff-Probe": "1"}
+        connection.request("GET", server.path, headers=headers)
         response = connection.getresponse()
-        return 200 <= response.status < 300
+        if not 200 <= response.status < 300:
+            return False
+        if require_lan and response.getheader("X-Stuff-LAN") != "1":
+            return False
+        return local or response.getheader("X-Stuff-Preview") == str(server.pid)
     except (OSError, http.client.HTTPException):
         return False
     finally:
@@ -233,18 +224,25 @@ def report(project, server, *, path="/", lan_required=False, wait_seconds=0):
     print(
         f"Project: {project}\nPID: {server.pid}\nLocal: http://localhost:{server.port}{server.path}"
     )
-    reachable = []
-    for name, address in current_addresses():
-        if responds(address, server):
-            reachable.append(address)
+    addresses, tailnet = current_addresses()
+    if not tailnet:
+        print("Tailscale unavailable. Skipping tailnet preview.")
+    elif responds(tailnet, server):
+        print(f"Tailscale: http://{tailnet}:{server.port}{server.path}")
+    else:
+        print(
+            "Tailscale link unavailable. The listener may still be active. Check the route and logs or restart the server."
+        )
+    lan_available = False
+    for name, address in addresses:
+        if address != tailnet and responds(address, server, require_lan=True):
+            lan_available = True
             print(f"Network ({name}): http://{address}:{server.port}{server.path}")
-    if not reachable:
-        print("Network: no current IPv4 interface returned a successful HTTP response.")
-        if lan_required:
-            raise ValueError(
-                "LAN preview is unavailable. If this server was started without --lan, "
-                "stop it and start again with --lan."
-            )
+    if lan_required and not lan_available:
+        raise ValueError(
+            "LAN preview is unavailable. If this server was started without --lan, "
+            "stop it and start again with --lan."
+        )
     print(f"Log: {project / '.astro/dev.log'}")
 
 
@@ -361,7 +359,7 @@ def main(argv=None, *, prog="astro-project"):
         prog=prog,
         description="Manage one Astro project with the repository's pinned tools.",
         epilog="PROJECT is relative to your current directory (or absolute). Requires astro.config.mjs. "
-        "Start leaves Astro running in the background. --lan allows same-network device review.",
+        "Start runs Astro in the background on localhost and Tailscale when available. --lan also allows local network access.",
     )
     commands = parser.add_subparsers(dest="command", required=True)
     for name in ("start", "status", "stop", "logs", "check", "build"):
@@ -376,7 +374,9 @@ def main(argv=None, *, prog="astro-project"):
             )
         if name == "start":
             command.add_argument(
-                "--lan", action="store_true", help="listen on all IPv4 interfaces"
+                "--lan",
+                action="store_true",
+                help="also listen on all IPv4 interfaces (default: localhost and available Tailscale IPv4)",
             )
             command.add_argument(
                 "--port",

@@ -241,6 +241,21 @@ sys.exit(int(os.environ.get('PROTOTYPE_TEST_EXIT', '0')))
         self.assertEqual(result.stdout, "No Astro server is running.\n")
         self.assertFalse((self.project / ".astro").exists())
 
+    def test_default_start_keeps_astro_on_loopback_with_shared_preview_config(self):
+        self.fake_tools()
+        self.environment["PROTOTYPE_TEST_EXIT"] = "23"
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        result = self.run_command("start", "Example ü", "--port", str(port))
+        self.assertEqual(result.returncode, 23, result.stderr)
+        argv = json.loads(self.trace.read_text())["argv"]
+        self.assertEqual(argv[argv.index("--host") + 1], "127.0.0.1")
+        config = self.project / argv[argv.index("--config") + 1]
+        self.assertEqual(
+            config.resolve(), self.checkout / "Tools/Web/astro-dev.config.mjs"
+        )
+
     def test_start_preserves_native_failure(self):
         self.fake_tools()
         self.environment["PROTOTYPE_TEST_EXIT"] = "23"

@@ -30,7 +30,7 @@ Start the development server with the following command.
 mise exec -- npm run dev --prefix Web/InstallerKit
 ```
 
-Open `http://localhost:4321/Stuff/apps/`. Astro refreshes the page after a template or stylesheet change.
+Use the printed local URL (normally `http://localhost:4321/Stuff/apps/`) or the [Tailscale link](../../Tools/README.md#astro-development-previews) when available. Astro refreshes the page after a template or stylesheet change.
 The default catalog contains two apps, main builds, and PR builds.
 Install links refer to synthetic fixture releases.
 
