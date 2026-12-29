@@ -158,9 +158,17 @@ async function holdRender(page: Page) {
     });
 }
 
-test('switching to Flat before the mosaic worker returns skips the superseded GPU capture', { tag: '@mosaic' }, async ({ page }) => {
+test('Flat finishes before a pending mosaic and skips its superseded GPU capture', { tag: '@mosaic' }, async ({ page }) => {
     const render = await holdRender(page);
     await page.evaluate(() => {
+        // Releasing the worker only posts its reply. Observe delivery on
+        // the page before checking that the old edit skipped the GPU.
+        const send = Object.getOwnPropertyDescriptor(Worker.prototype, 'postMessage')!.value as typeof Worker.prototype.postMessage;
+        Worker.prototype.postMessage = function (message: unknown, options) {
+            Worker.prototype.postMessage = send;
+            this.addEventListener('message', () => { document.body.dataset.replied = 'yes'; }, { once: true });
+            send.call(this, message, Array.isArray(options) ? { transfer: options } : options);
+        };
         const gl = WebGL2RenderingContext.prototype;
         const original = Object.getOwnPropertyDescriptor(gl, 'drawElements')!.value as typeof gl.drawElements;
         gl.drawElements = function (...args) {
@@ -171,15 +179,17 @@ test('switching to Flat before the mosaic worker returns skips the superseded GP
     await page.locator('#name').fill('Bowery');
     await render.evaluate(r => r.started);
     await page.locator('[data-family=station]').click();
-    await page.locator('#flat-mode').check();
     // The previous mosaic stays zoomable while the replacement is pending.
     // Its wall coordinates have no meaning on the station sign.
     await page.locator('#sign').click();
     await expect(page.locator('#zoom')).toHaveAttribute('aria-pressed', 'true');
-    await render.evaluate(r => r.release());
+    await page.locator('#flat-mode').check();
     await ready(page);
     await expect(page.locator('#zoom')).toHaveAttribute('aria-pressed', 'false');
+    await render.evaluate(r => r.release());
+    await expect(page.locator('body')).toHaveAttribute('data-replied', 'yes');
     await expect(page.locator('body')).not.toHaveAttribute('data-captured', 'yes');
+    await expect(page.locator('#sign')).toHaveAttribute('aria-label', /^Entrance, /);
     await expect(page.locator('#flat-mode')).toBeChecked();
     await expect(page.locator('#notice')).toBeEmpty();
 });

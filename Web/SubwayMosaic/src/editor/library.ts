@@ -42,7 +42,9 @@ export function setupLibrary(
     window.addEventListener('storage', event => {
         if (event.key !== storageKey && event.key !== null) return;
         stars = favorites();
-        if (dialog.open && archive.hidden) browse();
+        if (!dialog.open || !archive.hidden) return;
+        if (onlySaved()) browse();
+        else for (const [entry, { star }] of visible) star.setAttribute('aria-pressed', String(stars.has(entry.id)));
     });
     const groups = [...collections, ...series];
     const onlySaved = () => saved.getAttribute('aria-pressed') === 'true';
@@ -86,15 +88,24 @@ export function setupLibrary(
         } else {
             link.replaceWith('Imagined design');
         }
-        images.watch(node.querySelector('canvas')!, design);
-        return node;
+        const canvas = node.querySelector('canvas')!;
+        images.watch(canvas, design);
+        return { node, star, canvas };
+    }
+
+    let visible = new Map<Entry, ReturnType<typeof card>>();
+    let presentation: string;
+
+    function clearCards() {
+        images.clear();
+        visible.clear();
+        grid.replaceChildren();
     }
 
     function browse() {
-        images.clear();
         const terms = stationWords(query.value);
         const group = groups.find(item => item.name === collection.value);
-        const cards = [];
+        const cards = new Map<Entry, ReturnType<typeof card>>();
         let skipped = 0;
         let flatUnavailable = false;
         const matchesQuery = catalog.filter(entry =>
@@ -106,6 +117,11 @@ export function setupLibrary(
             ? matchesQuery.sort((a, b) => sequence.indexOf(a.name) - sequence.indexOf(b.name))
             : namesFirst(matchesQuery, terms);
         const lettering = custom.checked ? text.value.trim() : '';
+        // Search, agency and favorites only filter and reorder the cards.
+        // Rebuild when the artwork or a collection's captions change.
+        const next = JSON.stringify([lettering, mode.value, rendering().look, collection.value]);
+        if (presentation !== next) clearCards();
+        presentation = next;
         const preview = previewLettering(lettering);
         const hasAdaptation = lettering && filtered.some(({ design }) =>
             !('kind' in design) && design.tablet === 'broadway');
@@ -117,9 +133,17 @@ export function setupLibrary(
                 flatUnavailable = true;
                 continue;
             }
+            const existing = visible.get(entry);
+            // A failed thumbnail was replaced with a message. Give it
+            // another chance instead of keeping the error across searches.
+            if (existing?.canvas.isConnected) {
+                cards.set(entry, existing);
+                continue;
+            }
             const design = preview(entry.design);
             if (design) {
-                const node = card(entry, render(design));
+                const item = card(entry, render(design));
+                const { node } = item;
                 if (group?.history && entry.note) {
                     const caption = document.createElement('p');
                     caption.className = 'station-history';
@@ -129,19 +153,23 @@ export function setupLibrary(
                     const stop = sequence.indexOf(entry.name) + 1;
                     node.querySelector('.station-meta span')!.textContent = 'Stop ' + stop + ' of ' + sequence.length;
                 }
-                cards.push(node);
+                cards.set(entry, item);
             } else skipped++;
         }
-        grid.replaceChildren(...cards);
+        for (const [entry, { canvas }] of visible) {
+            if (!cards.has(entry)) images.unwatch(canvas);
+        }
+        visible = cards;
+        grid.replaceChildren(...Array.from(cards.values(), item => item.node));
         grid.classList.toggle('collection', Boolean(group && collections.includes(group)));
         results.scrollTop = 0;
-        const count = cards.length + (cards.length === 1 ? ' design' : ' designs');
+        const count = cards.size + (cards.size === 1 ? ' design' : ' designs');
         byId('library-title').textContent = group?.name ?? (['street', 'sf'].includes(family.value) ? 'Street library' : 'Station library');
         const note = flatUnavailable ? 'Flat is available for MTA signs and street names. Switch off Flat to include other designs.'
             : skipped ? skipped + ' hidden because the lettering doesn’t fit. Try a shorter name or simpler characters.'
             : group?.note ?? 'Choose a design to edit. Open a photo to see the original.';
         byId('library-count').textContent = count + ' · ' + note;
-        empty.hidden = Boolean(cards.length);
+        empty.hidden = Boolean(cards.size);
         empty.querySelector('p')!.textContent = onlySaved() && !stars.size
             ? 'Tap a star to keep a favorite on this device.' : 'No designs match your filters.';
     }
@@ -215,8 +243,7 @@ export function setupLibrary(
         try {
             const { openArchive } = await import('../archive/browser.ts');
             if (!dialog.open || request !== visit) return;
-            images.clear();
-            grid.replaceChildren();
+            clearCards();
             showArchive(true);
             byId('library-title').textContent = 'NYC archive';
             dispose = openArchive(design => {
@@ -236,8 +263,7 @@ export function setupLibrary(
     dialog.onclose = () => {
         visit++;
         showArchive(false);
-        images.clear();
-        grid.replaceChildren();
+        clearCards();
     };
     byId('library-button').onclick = () => {
         mode.value = rendering().mode;

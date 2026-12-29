@@ -19,6 +19,11 @@ export function previews(root: HTMLElement | null) {
         void thumbnails();
     }, { root, rootMargin: '160px 0px' });
 
+    function unwatch(canvas: HTMLCanvasElement) {
+        queue.delete(canvas);
+        observer.unobserve(canvas);
+    }
+
     async function thumbnails() {
         if (loading) return;
         loading = true;
@@ -34,8 +39,7 @@ export function previews(root: HTMLElement | null) {
                     await new Promise(resolve => requestAnimationFrame(resolve));
                     if (!queue.has(canvas)) continue;
                 }
-                queue.delete(canvas);
-                observer.unobserve(canvas);
+                unwatch(canvas);
                 if (!root) {
                     // Unlike the library cards, picker canvases persist across
                     // visits. Register them for retry if the worker restarts.
@@ -68,6 +72,7 @@ export function previews(root: HTMLElement | null) {
             jobs.set(canvas, design);
             observer.observe(canvas);
         },
+        unwatch,
         clear() {
             queue.clear();
             observer.disconnect();

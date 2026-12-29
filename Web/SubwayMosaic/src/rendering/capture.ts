@@ -13,14 +13,19 @@ function setup() {
     const environment = generator.fromScene(room, .04);
     room.dispose();
     generator.dispose();
-    const materials = new Set<THREE.Material>();
+    // A library search can alternate mosaics and station signs. Keep the
+    // most recent program set for each projection so opening a sign does
+    // not evict the only ceramic shader, or vice versa.
+    const orthographic = new Set<THREE.Material>();
+    const perspective = new Set<THREE.Material>();
     canvas.addEventListener('webglcontextlost', () => {
-        disposeMaterials(materials);
+        disposeMaterials(orthographic);
+        disposeMaterials(perspective);
         environment.dispose();
         renderer.dispose();
         studio = undefined;
     }, { once: true });
-    return { renderer, context, environment, materials };
+    return { renderer, context, environment, orthographic, perspective };
 }
 
 let studio: ReturnType<typeof setup>;
@@ -33,7 +38,7 @@ function disposeMaterials(materials: Set<THREE.Material>) {
 function release(scene: THREE.Scene, materials: Set<THREE.Material>) {
     // Three.js deletes a compiled program with its last material. Wait until
     // the next capture has acquired matching programs before dropping the
-    // previous materials. Only the latest capture keeps programs alive.
+    // previous materials for this projection. Drop textures immediately.
     disposeMaterials(materials);
     scene.traverse(object => {
         if (object instanceof THREE.InstancedMesh) object.dispose();
@@ -69,7 +74,8 @@ export function capture(
 ) {
     studio ??= setup();
     if (!studio) return false;
-    const { renderer, context, environment, materials } = studio;
+    const { renderer, context, environment } = studio;
+    const materials = camera instanceof THREE.OrthographicCamera ? studio.orthographic : studio.perspective;
     const { width, height } = area;
     const scene = new THREE.Scene();
     scene.environment = environment.texture;

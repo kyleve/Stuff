@@ -6,12 +6,15 @@ import { validDimensions, type Size } from './size.ts';
 
 export interface PaintRequest extends FrameRequest {
     vectorProof?: boolean;
+    // Library cards and the editor can share a crop. Only the editor
+    // should retain the per-pixel tile indices for the paintbrush.
+    pickTiles?: true;
     format: 'raster' | 'svg';
 }
 
 // Only physical mosaics have a GPU texture to fit. The proof and
 // vector paths can run without opening a WebGL context.
-export type WorkerRequest = FrameRequest & (
+export type WorkerRequest = Omit<PaintRequest, 'format' | 'vectorProof'> & (
     { format: 'svg' | 'proof' } | { format: 'raster'; textureLimit: number }
 );
 
@@ -34,7 +37,7 @@ export type WorkerResult = PaintResult | Photograph;
 
 self.onmessage = ({ data }: MessageEvent<WorkerRequest>) => {
     try {
-        const { design, wall, format, preview, frame } = data;
+        const { design, wall, format, preview, frame, pickTiles } = data;
         const exact = frame?.exact;
         if (exact && !validDimensions(exact)) throw new Error('Invalid image dimensions');
         if (format === 'svg') {
@@ -43,9 +46,9 @@ self.onmessage = ({ data }: MessageEvent<WorkerRequest>) => {
         } else {
             const { mosaic, grid, aspect, extent, focus } = frameRaster(data, format);
             const { ids, ...image } = data.format === 'raster'
-                ? renderForCamera(mosaic, grid, wall, data.textureLimit, !!preview)
+                ? renderForCamera(mosaic, grid, wall, data.textureLimit, pickTiles)
                 : renderProof(mosaic, grid, wall);
-            const tileMap = preview && ids ? {
+            const tileMap = pickTiles && ids ? {
                 ids, first: mosaic.tiles.findIndex(t => t.material !== 'wall'), view: extent, tablet: focus,
             } : undefined;
             const transfer = tileMap ? [tileMap.ids.buffer] : [];
