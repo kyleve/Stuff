@@ -6,7 +6,7 @@ from Tools.Testing.workflows import load_workflows
 
 class FlyoverWorkflowTests(unittest.TestCase):
     def test_credential_diagnostic_does_not_read_header_values(self):
-        text = (repository_root(__file__) / ".circleci/config.yml").read_text()
+        text = (repository_root(__file__) / ".circleci/continue.yml").read_text()
         diagnostic = text.split("  validate_build_environment:", 1)[1].split(
             "  validate_simulator_environment:", 1
         )[0]
@@ -17,24 +17,26 @@ class FlyoverWorkflowTests(unittest.TestCase):
         self.assertNotIn("sed -E", diagnostic)
 
     def test_publication_jobs_never_restore_or_save_shared_caches(self):
-        (config,) = load_workflows(".circleci/config.yml")
+        setup, config = load_workflows(".circleci/config.yml", ".circleci/continue.yml")
+        self.assertNotIn("cache", str(setup["jobs"]))
+        self.assertNotIn("context", str(setup))
 
         def cache_steps(steps, parameters):
             found = []
             for step in steps:
-                if not isinstance(step, dict):
-                    continue
+                if isinstance(step, str):
+                    step = {step: {}}
                 for name, value in step.items():
                     if name in ("restore_cache", "save_cache"):
                         found.append(name)
-                    elif name == "when":
-                        parameter = (
-                            value["condition"]
-                            .removeprefix("<< parameters.")
-                            .removesuffix(" >>")
-                        )
-                        if parameters[parameter]:
-                            found.extend(cache_steps(value["steps"], parameters))
+                    elif name in ("when", "unless"):
+                        # Only the literal cache switch can prove a step is
+                        # unreachable. Inspect both sides of other conditions.
+                        if value["condition"] == "<< parameters.use_caches >>" and (
+                            parameters["use_caches"] == (name == "unless")
+                        ):
+                            continue
+                        found.extend(cache_steps(value["steps"], parameters))
                     elif name in config["commands"]:
                         command = config["commands"][name]
                         arguments = {

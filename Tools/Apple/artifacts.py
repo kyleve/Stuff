@@ -94,8 +94,8 @@ class Manifest:
     def resolve(self, request: Scheme) -> Product:
         paths = self.paths
         name, identifiers = request.name, request.identifiers
-        # A focused build has individual modules. The full build groups them.
-        # Both satisfy a unit request, but Xcode needs the actual suite names.
+        # FULL identifies the grouped binary even on a focused CI run. Resolve
+        # the actual scheme before translating logical bundles to suite names.
         if name == UNIT and UNIT not in paths and FULL in paths:
             name = FULL
         elif name == FULL and FULL not in paths and not identifiers and UNIT in paths:

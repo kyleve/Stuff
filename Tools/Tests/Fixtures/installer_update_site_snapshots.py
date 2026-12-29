@@ -16,7 +16,17 @@ from Tools.Web.astro_site import build_environment, resolve_mise
 def stage_inputs(root, stage):
     # repository_root locates the *staged* project without Git metadata.
     (stage / ".git").touch()
+    # Until a local rename is staged, the index still lists the old name.
+    # CI must reject a checkout missing any of its declared inputs.
+    deleted = set()
+    if not os.environ.get("CI"):
+        paths = subprocess.check_output(
+            ["git", "ls-files", "--deleted", "-z"], cwd=root, text=True
+        )
+        deleted.update(paths.split("\0"))
     for name in fixture_inputs(checkout_files(root)):
+        if name in deleted:
+            continue
         source = root / name
         if source.resolve() != source or not source.is_file():
             raise ValueError(f"Missing or linked fixture input: {name}")

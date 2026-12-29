@@ -16,15 +16,11 @@ from Tools.Testing.test_targets import declarations
 def roles(layout):
     """The verifier checks job membership and the per-index receipts independently."""
     if layout == "none":
-        return {}
+        return set()
     if layout == "serial":
-        return {"build-ios-tests": 1}
+        return {"build-ios-tests"}
     if layout in ("split", "sharded"):
-        return {
-            "build-ios-tests": 1,
-            "test-ios": 1,
-            "snapshot": 1 if layout == "split" else 4,
-        }
+        return {"build-ios-tests", "test-ios", "snapshot"}
     raise ValueError(f"Unknown iOS layout: {layout}")
 
 
@@ -39,6 +35,7 @@ class Scope:
     units: set[str]
     images: set[str]
     members: set[str]
+    install_npm: bool
 
     @property
     def grouped(self):
@@ -89,8 +86,6 @@ class Scope:
             ]
             if layout != "sharded":
                 images = [sum(images, [])]
-            if len(images) != roles(layout).get("snapshot", 1):
-                raise ValueError("Snapshot partitions disagree with scheduled workers")
             suites = unique(s for shard in images for s in shard)
             if {s.partition("/")[0] for s in suites} != selected:
                 raise ValueError("Incomplete snapshot inventory")
@@ -119,7 +114,7 @@ def inventory(root):
     if not (apps and units and images and members <= units):
         raise ValueError("Incomplete or inconsistent native inventory")
     names(units | images)
-    return Scope(apps, extensions, units, images, members)
+    return Scope(apps, extensions, units, images, members, install_npm=True)
 
 
 def resolve(root, work, layout):
@@ -143,7 +138,7 @@ def resolve(root, work, layout):
             )
         ):
             raise ValueError("Invalid zero-build proof")
-        return Scope(set(), set(), set(), set(), set())
+        return Scope(set(), set(), set(), set(), set(), install_npm=False)
     if mode != "focused":
         raise ValueError("Invalid iOS scope")
 
@@ -159,6 +154,7 @@ def resolve(root, work, layout):
         selected("units", source.units),
         selected("images", source.images),
         source.members,
+        install_npm=work["installNpm"],
     )
     if not scope.apps or scope.products != work["products"].keys():
         raise ValueError("Inconsistent native products")

@@ -4,6 +4,7 @@ from contextlib import redirect_stdout
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -12,7 +13,7 @@ from xml.etree import ElementTree as ET
 
 from Tools.Apple import artifacts
 from Tools.Apple.ios_inputs import GROUP
-from Tools.CI import ios, ios_coverage, ios_scope
+from Tools.CI import ios, ios_coverage, ios_run, ios_scope
 
 
 HOST = "Tests/Host"
@@ -20,6 +21,17 @@ A = "Tests/OrchardTests"
 B = "Tests/BasketTests"
 OWNERS = {"Pear": "OrchardTests", "Apple": "OrchardTests", "Fruit": "BasketTests"}
 SCHEME = artifacts.FULL
+IMAGE = "Tests/ArtSnapshotTests"
+
+
+def listing(scheme, identifiers):
+    tests = [{"identifier": name} for name in identifiers]
+    return {
+        scheme: dict(
+            errors=[],
+            values=[dict(testPlan=scheme, enabledTests=tests, disabledTests=[])],
+        )
+    }
 
 
 class CoverageTests(unittest.TestCase):
@@ -30,22 +42,42 @@ class CoverageTests(unittest.TestCase):
         self.directory = self.root / ".build/ci-test-build"
         self.results = self.directory / "results"
         self.results.mkdir(parents=True)
-        inventory = ios_scope.Scope({HOST}, set(), {A, B}, set(), {A, B})
+        inventory = ios_scope.Scope(
+            {HOST}, set(), {A, B}, {IMAGE}, {A, B}, install_npm=True
+        )
         declaration = patch.object(ios_scope, "inventory", return_value=inventory)
         declaration.start()
         self.addCleanup(declaration.stop)
         products = {HOST: {"bundleId": "host"}, GROUP: {"bundleId": "tests"}}
-        self.request = {
-            "merge": "tested",
-            "work": {
-                "mode": "focused",
-                "apps": [HOST],
-                "units": [A],
-                "images": [],
-                "products": products,
-                "owners": OWNERS,
-            },
-        }
+        self.prepare(
+            dict(units=[A], images=[], products=products, owners=OWNERS),
+            {SCHEME: "unit.xctestrun"},
+            "serial",
+        )
+        cases = [f"GroupedLibraryTests/{name}/ripens()" for name in OWNERS]
+        self.receipt = dict(
+            job="mac",
+            compiled=listing(SCHEME, cases),
+            invocation=dict(
+                scheme=SCHEME,
+                product="/mac/.build/ci-test-build/unit.xctestrun",
+                filters=[
+                    f"-only-testing:GroupedLibraryTests/{name}"
+                    for name in ("Apple", "Pear")
+                ],
+                response=None,
+            ),
+        )
+        self.report = ET.Element("testsuites")
+        for name in ("Apple", "Pear"):
+            suite = f"OrchardTests/{name}"
+            ET.SubElement(self.report, "testcase", file=suite, id=suite + "/ripens()")
+
+    def prepare(self, work, schemes, layout):
+        self.request = dict(
+            merge="tested",
+            work=dict(work, mode="focused", apps=[HOST], installNpm=False),
+        )
         self.write("request.json", self.request)
         self.write(
             "manifest.json",
@@ -57,73 +89,55 @@ class CoverageTests(unittest.TestCase):
                 "checkout": "/mac",
                 "workflow": "current",
                 "commit": "tested",
-                "schemes": {SCHEME: "unit.xctestrun"},
-                "groupedSuiteOwners": OWNERS,
+                "schemes": schemes,
+                "groupedSuiteOwners": work.get("owners", {}),
             },
         )
         self.build = {
             "workflow": "current",
             "job": "mac",
             "commit": "tested",
-            "layout": "serial",
+            "layout": layout,
             "request": ios.digest(self.request),
             "manifest": ios_coverage.manifest_id(self.directory),
             "swiftChecks": ["layout", "implicit"],
-            "products": json.loads(json.dumps(products)),
+            "products": json.loads(json.dumps(work["products"])),
         }
         self.write("build.json", self.build)
-        self.receipt = {
-            "worker": "units",
-            "job": "mac",
-            "build": ios.digest(self.build),
-            "compiled": {
-                SCHEME: {
-                    "errors": [],
-                    "values": [
-                        {
-                            "testPlan": SCHEME,
-                            "enabledTests": [
-                                {"identifier": f"GroupedLibraryTests/{name}/ripens()"}
-                                for name in OWNERS
-                            ],
-                            "disabledTests": [],
-                        }
-                    ],
-                }
-            },
-            "invocation": {
-                "scheme": SCHEME,
-                "product": "/mac/.build/ci-test-build/unit.xctestrun",
-                "filters": [
-                    f"-only-testing:GroupedLibraryTests/{name}"
-                    for name in ("Apple", "Pear")
-                ],
-                "response": None,
-            },
-        }
-        self.report = ET.Element("testsuites")
-        for name in ("Apple", "Pear"):
-            suite = f"OrchardTests/{name}"
-            ET.SubElement(self.report, "testcase", file=suite, id=suite + "/ripens()")
 
     def write(self, name, value):
         (self.directory / name).write_bytes(ios.canonical(value))
 
-    def verify(self):
-        xml = ET.tostring(self.report)
-        (self.results / "units.xml").write_bytes(xml)
+    def record(self, worker, receipt, report):
+        xml = ET.tostring(report)
+        (self.results / f"{worker}.xml").write_bytes(xml)
         self.write(
-            "results/units.json",
-            dict(self.receipt, xml=hashlib.sha256(xml).hexdigest()),
+            f"results/{worker}.json",
+            dict(
+                receipt,
+                worker=worker,
+                build=ios.digest(self.build),
+                xml=hashlib.sha256(xml).hexdigest(),
+            ),
         )
+
+    def verify(self):
+        self.record("units", self.receipt, self.report)
+        self.verify_results()
+
+    def verify_results(self):
         with redirect_stdout(io.StringIO()):
             ios_coverage.verify(
                 self.root,
                 self.directory,
                 self.request,
-                "serial",
+                self.build["layout"],
                 workflow="current",
-                jobs={"build-ios-tests": "mac"},
+                jobs={
+                    "build-ios-tests": "mac",
+                    "test-ios": "list",
+                    "snapshot": "images",
+                },
             )
 
     def test_compile_the_group_and_run_every_case_of_the_selected_member(self):
@@ -157,30 +171,83 @@ class CoverageTests(unittest.TestCase):
             self.verify()
 
     def test_snapshots_alone_still_require_listing_and_empty_intake(self):
-        scope = ios_scope.Scope(
-            {HOST}, set(), set(), {"Tests/ArtSnapshotTests"}, {A, B}
+        case = "ArtSnapshotTests/Scene/paints()"
+        scene = "ArtSnapshotTests/Scene"
+        partition = [["OtherSnapshotTests/Scene"], [scene], [], []]
+        image = artifacts.SNAPSHOTS
+        self.prepare(
+            dict(units=[], images=[IMAGE], products={HOST: {}, IMAGE: {}}),
+            {image: "image.xctestrun"},
+            "sharded",
         )
-        partition = [["OtherSnapshotTests/Scene"], ["ArtSnapshotTests/Scene"], [], []]
+
+        def enumerate_images(folder, *args):
+            self.assertIn("--snapshots", args)
+            output = args[args.index("--enumerate-cases") + 1]
+            folder.mkdir(parents=True)
+            output.write_bytes(ios.canonical(listing(image, [case])[image]))
+
+        def run_images(directory, work, scheme, flags, common, output):
+            assignment = flags[flags.index("--only-file") + 1]
+            hydrate.assert_called_once_with(
+                ["./snapshot-shards", "hydrate", "--assignment", assignment], check=True
+            )
+            self.assertEqual(flags[flags.index("--record") + 1], "never")
+            self.assertTrue({"--snapshots", "--review", "--timings"} <= set(flags))
+            painted = ET.Element("testsuites")
+            ET.SubElement(painted, "testcase", file=scene, id=case)
+            output.parent.mkdir()
+            output.write_bytes(ET.tostring(painted))
+            return dict(
+                scheme=scheme,
+                product="/mac/.build/ci-test-build/image.xctestrun",
+                filters=["-only-testing", "@assignment"],
+                response=assignment.read_text().splitlines(),
+            )
+
         with (
             patch.object(ios_scope, "load_plan"),
             patch.object(
                 ios_scope, "execution_partition", return_value=([], partition)
             ),
+            patch.object(ios, "ROOT", self.root),
+            patch.object(ios_run.subprocess, "run") as hydrate,
+            patch.object(ios_run, "invoke", side_effect=enumerate_images),
+            patch.object(ios_run, "run_tests", side_effect=run_images) as runner,
         ):
-            self.assertEqual(
-                scope.assignments(self.root, "sharded"),
-                {
-                    "units": set(),
-                    "snapshots-0": set(),
-                    "snapshots-1": {"ArtSnapshotTests/Scene"},
-                    "snapshots-2": set(),
-                    "snapshots-3": set(),
-                },
-            )
-            self.assertEqual(
-                scope.assignments(self.root, "serial"),
-                {"units": set(), "snapshots-0": {"ArtSnapshotTests/Scene"}},
-            )
+            scope = ios_scope.resolve(self.root, self.request["work"], "sharded")
+            for name, assigned in scope.assignments(self.root, "sharded").items():
+                folder = self.root / name
+                folder.mkdir()
+                job = "list" if name == "units" else "images"
+                with patch.dict(os.environ, CIRCLE_WORKFLOW_JOB_ID=job):
+                    ios_run.execute(
+                        self.directory,
+                        folder,
+                        scope,
+                        self.build,
+                        name,
+                        assigned,
+                        full=False,
+                        shared=True,
+                    )
+            self.verify_results()
+            hydrate.assert_called_once()
+            runner.assert_called_once()
+            listed = ios_coverage.read(self.results / "units.json")
+            self.write("results/units.json", dict(listed, compiled={}))
+            with self.assertRaisesRegex(ValueError, "Missing compiled inventory"):
+                self.verify_results()
+            self.write("results/units.json", listed)
+            result = ios_coverage.read(self.results / "snapshots-1.json")
+            with patch.dict(result["invocation"], response=partition[0]):
+                self.write("results/snapshots-1.json", result)
+                with self.assertRaisesRegex(ValueError, "Wrong test assignment"):
+                    self.verify_results()
+            self.write("results/snapshots-1.json", result)
+            (self.results / "snapshots-3.json").unlink()
+            with self.assertRaisesRegex(ValueError, "Missing or unexpected worker"):
+                self.verify_results()
 
     def test_zero_build_requires_both_swift_checks_and_no_products(self):
         request = {
@@ -193,8 +260,8 @@ class CoverageTests(unittest.TestCase):
                 "prerequisites": [],
                 "inputs": ["matching", "matching"],
                 "paths": ["Plans/Example.md"],
+                "swiftChecks": ["layout", "implicit"],
             },
-            "swiftChecks": ["layout", "implicit"],
         }
         path = self.root / "empty"
         (path / "checks").mkdir(parents=True)
@@ -205,10 +272,10 @@ class CoverageTests(unittest.TestCase):
             )
 
         verify()
-        request["swiftChecks"].pop()
+        request["work"]["swiftChecks"].pop()
         with self.assertRaisesRegex(ValueError, "Swift"):
             verify()
-        request["swiftChecks"].append("implicit")
+        request["work"]["swiftChecks"].append("implicit")
         (path / "manifest.json").touch()
         with self.assertRaisesRegex(ValueError, "unexpected products"):
             verify()

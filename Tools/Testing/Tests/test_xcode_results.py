@@ -1,7 +1,7 @@
 import unittest
 
 
-from Tools.Testing.xcode_results import test_cases, test_duration
+from Tools.Testing.xcode_results import measured_duration, test_cases, test_duration
 
 
 class XcodeResultsTests(unittest.TestCase):
@@ -41,6 +41,16 @@ class XcodeResultsTests(unittest.TestCase):
         for value in [None, True, "bad", float("nan"), float("inf"), -1, 10**500]:
             with self.subTest(value=value):
                 self.assertEqual(test_duration({"durationInSeconds": value}), 0)
+
+    def test_partial_timing_is_only_useful_as_a_local_summary(self):
+        node = {
+            "children": [
+                {"nodeType": "Arguments", "durationInSeconds": 2.5},
+                {"nodeType": "Arguments"},
+            ]
+        }
+        self.assertEqual(test_duration(node), 2.5)
+        self.assertIsNone(measured_duration(node))
 
     def test_skipped_arguments_do_not_add_execution_time(self):
         self.assertEqual(

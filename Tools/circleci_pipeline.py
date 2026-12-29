@@ -171,32 +171,39 @@ class CircleCI:
                 "CircleCI pipeline failed configuration or project validation"
             )
         try:
-            workflows = [
-                item
-                for item in self.items(f"pipeline/{pipeline}/workflow")
-                if item["name"] == self.workflow
-            ]
+            workflows = self.items(f"pipeline/{pipeline}/workflow")
         except HTTPError as error:
             if error.code != 404:
                 raise
             error.close()
             return PendingArchive.WORKFLOWS_404
-        if not workflows:
+        # A successful package cannot replace a failed or ambiguous setup.
+        # Discovery can briefly show either one without the other.
+        completed = {}
+        for name in ("Prepare workflow", self.workflow):
+            matches = [item for item in workflows if item["name"] == name]
+            if len(matches) > 1 or any(
+                item["pipeline_id"] != pipeline for item in matches
+            ):
+                raise ValueError(
+                    "CircleCI workflow is ambiguous; rerun the GitHub controller"
+                )
+            if matches:
+                [item] = matches
+                status = item["status"]
+                if status not in ("running", "on_hold", "success"):
+                    raise ValueError(f"CircleCI workflow ended with status {status}")
+                completed[name] = (uuid(item["id"]), status)
+        if len(completed) != 2:
             return PendingArchive.MISSING
-        if len(workflows) != 1 or workflows[0]["pipeline_id"] != pipeline:
-            raise ValueError(
-                "CircleCI workflow is ambiguous; rerun the GitHub controller"
-            )
-        workflow = workflows[0]
-        if workflow["status"] == "running":
-            return PendingArchive.RUNNING
-        if workflow["status"] == "on_hold":
-            return PendingArchive.ON_HOLD
-        if workflow["status"] != "success":
-            raise ValueError(
-                f"CircleCI workflow ended with status {workflow['status']}"
-            )
-        return uuid(workflow["id"])
+        if len({key for key, _ in completed.values()}) != 2:
+            raise ValueError("CircleCI workflow is ambiguous")
+        for _, status in completed.values():
+            if status == "running":
+                return PendingArchive.RUNNING
+            if status == "on_hold":
+                return PendingArchive.ON_HOLD
+        return completed[self.workflow][0]
 
     def artifact(self, pipeline):
         """Return the archive location, a consumer marker, or the reason to keep polling."""

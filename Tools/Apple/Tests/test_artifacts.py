@@ -3,8 +3,10 @@
 
 import json
 import pathlib
+import plistlib
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from Tools.Apple import artifacts, ios_products
 from Tools.Apple.xcode import Scheme
@@ -34,6 +36,29 @@ class ArtifactTests(unittest.TestCase):
             [file] = (root / artifacts.PRODUCTS).glob("*.xctestrun")
             file.write_text("OnlyTestIdentifiers = [OneMethod]")
             self.assertNotEqual(ios_products.fingerprint(root), expected)
+
+    def test_where_must_identify_its_clean_checkout_even_if_the_stamp_phase_is_missing(
+        self,
+    ):
+        required = {
+            "Apps/Where": dict(bundleId="example", productName="Example", product="app")
+        }
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.object(
+                ios_products, "declared_products", return_value=(required, {})
+            ),
+        ):
+            root = self.make_artifacts(directory)
+            app = root / artifacts.BUILT_PRODUCTS / "Example.app"
+            app.mkdir()
+            (app / "Example").touch()
+            info = dict(CFBundleIdentifier="example", CFBundleExecutable="Example")
+            (app / "Info.plist").write_bytes(plistlib.dumps(info))
+            with self.assertRaisesRegex(ValueError, "revision in Apps/Where"):
+                ios_products.inspect(
+                    root, root, required=set(required), schemes={}, commit="a" * 40
+                )
 
     def test_manifest_resolves_verified_paths_without_rereading_the_file(self):
         with tempfile.TemporaryDirectory() as directory:

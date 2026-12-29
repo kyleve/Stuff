@@ -22,7 +22,6 @@ class ValidationTests(unittest.TestCase):
         self.items[validation.VERIFIER]["status"] = "running"
         self.workflow = str(uuid4())
         self.verifier = ids[validation.VERIFIER]
-        self.native = {"units": ids["test-ios"], "snapshots": ids["snapshot"]}
         for name, checks in validation.CHECKS.items():
             for check in checks:
                 (self.directory / check).write_text(
@@ -35,7 +34,7 @@ class ValidationTests(unittest.TestCase):
         validation.verify(
             self.directory,
             items,
-            self.native,
+            layout="sharded",
             workflow=self.workflow,
             verifier=self.verifier,
             commit="merge",
@@ -82,7 +81,7 @@ class ValidationTests(unittest.TestCase):
         items = list(self.items.values())
         for name, changes in (
             ("test-tools", {"status": "canceled"}),
-            ("snapshot", {"id": str(uuid4())}),
+            ("snapshot", {"id": self.verifier}),
             ("models", {"id": str(uuid4())}),
             (validation.VERIFIER, {"id": str(uuid4())}),
             ("architecture", {"name": "architecture (api)"}),

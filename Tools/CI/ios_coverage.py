@@ -142,7 +142,7 @@ def verify_build(directory, request, scope, workflow, builder, layout):
     ):
         raise ValueError("Wrong build revision, job, request or layout")
     work = request["work"]
-    if set(record["swiftChecks"]) != {"layout", "implicit"}:
+    if record["swiftChecks"] != ["layout", "implicit"]:
         raise ValueError("Missing Swift checks in the build")
     if record["products"].keys() != scope.products or (
         work["mode"] == "focused" and record["products"] != work["products"]
@@ -177,7 +177,7 @@ def verify(root, directory, request, layout, *, workflow, jobs):
     scope = ios_scope.resolve(root, work, layout)
     assignments = scope.assignments(root, layout)
     if not scope.products:
-        if set(request["swiftChecks"]) != {"layout", "implicit"} or set(
+        if work.get("swiftChecks") != ["layout", "implicit"] or set(
             p.name for p in directory.iterdir()
         ) != {"checks"}:
             raise ValueError(

@@ -46,6 +46,21 @@ def graph():
 
 
 class SelectionTests(unittest.TestCase):
+    def test_checkout_readers_match_the_audited_input_boundaries(self):
+        # Otherwise a change to a shared helper can silently disable every
+        # later selection, including those on unrelated branches.
+        ios_inputs.check_readers(ios.ROOT, ios.files_at(ios.ROOT, "HEAD"))
+
+    def test_source_paths_can_hide_runtime_inputs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            reader = root / "Reader.swift"
+            reader.write_text("let id = #fileID")
+            ios_inputs.check_runtime_inputs(root, [reader.name])
+            reader.write_text("let root = URL(fileURLWithPath: #filePath)")
+            with self.assertRaisesRegex(ios_inputs.UnknownInput, reader.name):
+                ios_inputs.check_runtime_inputs(root, [reader.name])
+
     def test_a_preexisting_scheme_script_can_read_outside_the_graph(self):
         def action():
             return {"preActions": [], "postActions": []}
@@ -79,6 +94,26 @@ class SelectionTests(unittest.TestCase):
             self.assertEqual(result["images"], [])
             self.assertIn("Apps/Other", result["omitted"])
 
+    def test_unchanged_sources_can_have_new_evaluated_inputs(self):
+        old, new = graph(), graph()
+        new.configuration[APP] = ios_inputs.build_settings(
+            {"settings": {"base": {"SWIFT_ACTIVE_COMPILATION_CONDITIONS": "REVIEW"}}}
+        )
+        self.assertEqual(
+            self.select(old, new, {"Plans/Notes.md": "a"}, {"Plans/Notes.md": "b"})[
+                "mode"
+            ],
+            "full",
+        )
+        with self.assertRaises(ios_inputs.UnknownInput):
+            ios_inputs.build_settings(
+                {
+                    "settings": {
+                        "configurations": [{"name": "Debug"}, {"xcconfig": "outside"}]
+                    }
+                }
+            )
+
     def test_removing_an_input_still_obligates_its_old_readers(self):
         old, new = graph(), graph()
         old.owners[EDIT] = {APP, IMAGE}
@@ -89,6 +124,19 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(result["apps"], [APP, HOST])
         new.apps.remove(APP)
         self.assertEqual(self.select(old, new, new={})["mode"], "full")
+
+    def test_settings_can_embed_a_file_missing_from_the_resource_list(self):
+        flags = {
+            "string": {
+                "_0": "-Wl,-sectcreate,__TEXT,__notes,$(SRCROOT)/../Plans/Notes.md"
+            }
+        }
+        for name, content in (
+            ("OTHER_LDFLAGS[sdk=iphonesimulator*]", flags),
+            ("INFOPLIST_PREFIX_HEADER", {"string": {"_0": "../Plans/Notes.md"}}),
+        ):
+            with self.subTest(name), self.assertRaises(ios_inputs.UnknownInput):
+                ios_inputs.build_settings({"settings": {"base": {name: content}}})
 
     def test_shared_compile_survives_an_isolated_execution(self):
         both = graph()
@@ -138,6 +186,24 @@ class SelectionTests(unittest.TestCase):
                 with self.subTest(name=name):
                     self.assertIn(name, ios.preflight(old, new))
         self.assertIn("link", ios.preflight({}, {"Plans/example.md": "120000 blob x"}))
+
+    def test_a_plan_illustration_can_also_be_an_app_resource(self):
+        path = "Plans/Example/diagram.svg"
+        initial = {EDIT: "100644 blob source", path: "100644 blob a"}
+        diff = (initial, {**initial, path: "100644 blob b"})
+        self.assertFalse(ios.preflight(*diff))
+        source = graph()
+        self.assertEqual(self.select(source, source, *diff)["mode"], "empty")
+        source.owners[path] = {APP}
+        self.assertEqual(self.select(source, source, *diff)["apps"], [APP])
+
+    def test_site_install_follows_the_lockfile_consumer_through_the_build(self):
+        source = graph()
+        old, new = [{EDIT: v, "package-lock.json": "pin"} for v in ("a", "b")]
+        source.owners["package-lock.json"] = {IMAGE}
+        self.assertFalse(self.select(source, source, old, new)["installNpm"])
+        source.owners["package-lock.json"] = {HOST}
+        self.assertTrue(self.select(source, source, old, new)["installNpm"])
 
     def test_workspace_inputs_use_one_boundary_at_any_depth(self):
         manifest = "Web/Editor/package.json"

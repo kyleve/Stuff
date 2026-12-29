@@ -5,7 +5,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
 
 from Tools.Apple import artifacts
 from Tools.CI import ios_schedule, ios_scope, ios_timings
@@ -15,7 +14,12 @@ UNIT = "SampleTests"
 IMAGE = "ArtSnapshotTests"
 ART = IMAGE + "/Gallery"
 SCOPE = ios_scope.Scope(
-    {"Tests/Host"}, set(), {"Tests/" + UNIT}, {"Tests/" + IMAGE}, set()
+    {"Tests/Host"},
+    set(),
+    {"Tests/" + UNIT},
+    {"Tests/" + IMAGE},
+    set(),
+    install_npm=False,
 )
 ASSIGNED = {
     "units": {UNIT},
@@ -24,12 +28,11 @@ ASSIGNED = {
     "snapshots-2": set(),
     "snapshots-3": set(),
 }
-WORK = {"mode": "focused", "images": ["Tests/" + IMAGE]}
 
 
 def sample(revision, *, images=30, other=300):
     jobs = {}
-    for name, count in ios_scope.roles("sharded").items():
+    for name, count in (("build-ios-tests", 1), ("test-ios", 1), ("snapshot", 4)):
         large = name == "build-ios-tests"
         jobs[name] = {
             "id": name,
@@ -37,7 +40,7 @@ def sample(revision, *, images=30, other=300):
             "transfers": [10] * count,
             "class": "m4pro-large" if large else "m4pro-medium",
         }
-    jobs["test-web"] = {"id": "web", "wall": other}
+    jobs["test-web"] = {"id": "web", "wall": other, "class": "m4pro-medium"}
 
     def phase(name, elapsed):
         return dict(phase=name, seconds=elapsed, status=0)
@@ -71,6 +74,8 @@ def sample(revision, *, images=30, other=300):
             "config": revision,
             "event": "push",
             "pipeline": "pipeline",
+            "setupWorkflow": "preparation",
+            "setupJob": "route",
             "createdAt": "2026-10-01T01:00:00Z",
         },
         "workflow": revision,
@@ -79,8 +84,10 @@ def sample(revision, *, images=30, other=300):
         "toolchain": "pinned",
         "inventory": "inventory",
         "unitProducts": 1,
+        "products": {name: {} for name in SCOPE.products},
+        "setup": {"id": "route"},
         "jobs": jobs,
-        "build": dict(wall=101, build=90, bytes=800000, generate=11),
+        "build": dict(wall=111, build=90, bytes=800000, generate=11, npm=10),
         "workers": workers,
     }
 
@@ -107,10 +114,14 @@ class SchedulingTests(unittest.TestCase):
         def compatible(record):
             return ios_timings.compatible(
                 record,
-                revision="rev",
-                workflow="rev",
-                pipeline="pipeline",
-                job_ids={n: j["id"] for n, j in valid["jobs"].items()},
+                proof=dict(
+                    revision="rev",
+                    workflow="rev",
+                    pipeline="pipeline",
+                    setupWorkflow="preparation",
+                    jobs={n: j["id"] for n, j in valid["jobs"].items()},
+                ),
+                scope=SCOPE,
                 inventory_id="inventory",
                 tool="pinned",
                 assigned=ASSIGNED,
@@ -120,8 +131,17 @@ class SchedulingTests(unittest.TestCase):
         self.assertTrue(compatible(valid))
         for path, value in [
             (["source", "event"], "api"),
+            (["setup", "id"], "old"),
+            (["unitProducts"], 99),
+            (["products"], {}),
+            (["workers", "units", "enumeration", 0, "scheme"], artifacts.SNAPSHOTS),
+            (["workers", "units", "enumeration", 0, "seconds"], 120),
             (["source", "createdAt"], "2026-09-01T01:00:00Z"),
             (["jobs", "snapshot", "class"], "other"),
+            (["jobs", "snapshot", "transfers"], [10]),
+            (["jobs", "snapshot", "transfers"], [10, 10, 9999, 10]),
+            (["build", "npm"], 90),
+            (["jobs", "test-web", "wall"], 0),
             (["toolchain"], "old"),
             (["workers", "snapshots-0", "groups"], {}),
             (["workers", "units", "wall"], 0),
@@ -136,20 +156,13 @@ class SchedulingTests(unittest.TestCase):
                 self.assertFalse(compatible(changed))
 
     def decide(self, samples):
-        with (
-            patch.object(ios_scope, "resolve", return_value=SCOPE),
-            patch.object(ios_scope.Scope, "assignments", return_value=ASSIGNED),
-        ):
-            return ios_schedule.decide(Path("."), WORK, samples, 60)
+        return ios_schedule.decide(SCOPE, ASSIGNED, samples, 60, 0)
 
     def test_repeated_partial_and_short_histories_use_the_fixed_layout(self):
         a, b, c = map(sample, "abc")
         del c["workers"]["snapshots-0"]["groups"][ART]
         for history in ([], [a, b], [a, a, b], [a, b, c]):
             self.assertEqual(self.decide(history)["layout"], "sharded")
-        self.assertEqual(ios_schedule.fixed(dict(mode="focused", images=[])), "serial")
-        self.assertEqual(ios_schedule.fixed(dict(mode="full")), "sharded")
-        self.assertEqual(ios_schedule.fixed(dict(mode="empty")), "none")
 
     def test_a_single_outlier_cannot_turn_a_small_request_into_a_large_one(self):
         decision = self.decide(
@@ -161,11 +174,51 @@ class SchedulingTests(unittest.TestCase):
             self.decide([sample(s, images=700) for s in "abc"])["layout"], "sharded"
         )
 
+    def test_small_work_can_include_a_host_but_not_two_apps(self):
+        scope = deepcopy(SCOPE)
+        scope.apps.add("Apps/First")
+        history = [sample(s) for s in "abc"]
+        self.assertEqual(
+            ios_schedule.decide(scope, ASSIGNED, history, 40, 0)["layout"], "serial"
+        )
+        scope.apps.add("Apps/Second")
+        self.assertEqual(
+            ios_schedule.decide(scope, ASSIGNED, history, 40, 0)["layout"], "sharded"
+        )
+
     def test_overlapping_workers_still_cost_money_behind_slow_web_tests(self):
         decision = self.decide([sample(s, other=600) for s in "abc"])
         alternatives = decision["options"]
-        self.assertEqual({v["prSeconds"] for v in alternatives.values()}, {685})
+        self.assertEqual(
+            {v["prSeconds"] for v in alternatives.values()}, {660 + ios_schedule.VERIFY}
+        )
         self.assertEqual(decision["layout"], "serial")
         self.assertLess(
             alternatives["serial"]["computeUSD"], alternatives["sharded"]["computeUSD"]
         )
+
+    def test_parallel_shards_share_the_wait_and_never_pay_for_omitted_tests(self):
+        second = IMAGE + "/Preview"
+        selected = {**ASSIGNED, "snapshots-1": {second}}
+        records = [sample(name) for name in "abc"]
+        for record in records:
+            workers = record["workers"]
+            units = workers["units"]["groups"]
+            units[UNIT]["seconds"] = 4
+            units["UnrelatedTests"] = dict(seconds=200)
+            workers["snapshots-1"] = deepcopy(workers["snapshots-0"])
+            workers["snapshots-1"]["groups"] = {second: dict(seconds=9)}
+        choice = ios_schedule.decide(SCOPE, selected, records, 50, 0)
+        self.assertEqual(choice["estimates"]["units"], 4)
+        self.assertEqual(choice["estimates"]["images"], [30, 9, None, None])
+        queued = ios_schedule.decide(SCOPE, selected, records, 50, 60)
+        for layout, option in choice["options"].items():
+            later = queued["options"][layout]
+            self.assertEqual(later["prSeconds"], option["prSeconds"] + 60)
+            self.assertEqual(later["computeUSD"], option["computeUSD"])
+        first = ios_schedule.decide(SCOPE, ASSIGNED, records, 50, 0)["options"][
+            "sharded"
+        ]
+        both = choice["options"]["sharded"]
+        self.assertEqual(first["iosSeconds"], both["iosSeconds"])
+        self.assertLess(first["computeUSD"], both["computeUSD"])

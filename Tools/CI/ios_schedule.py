@@ -12,18 +12,10 @@ from Tools.CI.ios_timings import seconds
 # Seconds from 08.5's matched focused builds. Calibrate the class difference
 # on the same work, never by treating a full main build as a serial sample.
 FOCUSED_BUILD = {"serial": 67, "parallel": 53}
-VERIFY = 25
+VERIFY = 37
 MAC = 200
 LINUX = 10
 CREDIT_USD = 0.0006
-
-
-def fixed(work):
-    if work["mode"] == "empty":
-        return "none"
-    if work["mode"] == "full" or work["images"]:
-        return "sharded"
-    return "serial"
 
 
 def median_costs(samples, scope, shards):
@@ -102,6 +94,7 @@ def median_costs(samples, scope, shards):
             lambda s: (
                 s["jobs"]["build-ios-tests"]["wall"]
                 - s["build"]["build"]
+                - (0 if scope.install_npm else s["build"]["npm"])
                 - s["jobs"]["build-ios-tests"]["transfers"][0]
             )
         ),
@@ -123,7 +116,7 @@ def median_costs(samples, scope, shards):
     }
 
 
-def estimate(load, layout, planner):
+def estimate(load, layout, planner, queue):
     """Wall time follows the slowest dependency. All allocations accrue charges."""
     serial = layout == "serial"
     build = load["buildSetup"] + FOCUSED_BUILD["serial" if serial else "parallel"]
@@ -151,7 +144,7 @@ def estimate(load, layout, planner):
     )
     return {
         "iosSeconds": round(native),
-        "prSeconds": round(planner + max(native, load["otherWait"]) + VERIFY),
+        "prSeconds": round(queue + planner + max(native, load["otherWait"]) + VERIFY),
         "computeUSD": round(credits * CREDIT_USD, 3),
     }
 
@@ -160,34 +153,54 @@ def choose(options):
     fastest = min(item["prSeconds"] for item in options.values())
     limit = min(900, fastest + 120)
     if fastest > 900:
-        return min(options, key=lambda key: options[key]["prSeconds"])
+        name = min(options, key=lambda key: options[key]["prSeconds"])
+        return name, "All layouts exceed 15 minutes. Use the fastest."
     viable = [name for name, value in options.items() if value["prSeconds"] <= limit]
+    if len(viable) == 1:
+        return viable[0], "Only layout within 15 minutes and two minutes of the fastest"
     # Prefer the smaller fleet when the savings disappear between samples.
     chosen = viable[0]
     for name in viable[1:]:
         if options[name]["rangeUSD"][1] < options[chosen]["rangeUSD"][0]:
             chosen = name
-    return chosen
+    if any(
+        options[name]["rangeUSD"][0] <= options[chosen]["rangeUSD"][1]
+        for name in viable
+        if name != chosen
+    ):
+        return chosen, "Costs overlap within the wait target. Use fewer Macs."
+    return chosen, "Lowest compute within the wait target"
 
 
-def decide(root, work, samples, planner):
-    fallback = fixed(work)
-    if work["mode"] != "focused" or not work["images"]:
-        return {"layout": fallback, "reason": "No placement choice"}
+def fixed_for_apps(apps):
+    """A test host alone does not count as a second product build."""
+    if sum(app.startswith("Apps/") for app in apps) > 1:
+        return {
+            "layout": "sharded",
+            "reason": "Multiple apps need the full worker layout",
+        }
+    return None
+
+
+def decide(scope, partition, samples, planner, queue):
+    """Only focused requests with images admit more than one placement."""
+    fallback = "sharded"
+    if placement := fixed_for_apps(scope.apps):
+        return placement
     if len(samples) != 3 or len({s["source"]["merge"] for s in samples}) != 3:
         return {
             "layout": fallback,
             "reason": "Fewer than three compatible full main runs",
         }
-    scope = ios_scope.resolve(root, work, fallback)
-    partition = scope.assignments(root, fallback)
     try:
         costs = median_costs(samples, scope, partition)
         loads = [median_costs([s], scope, partition) for s in samples]
         options = {}
         for name in ("serial", "split", "sharded"):
-            option = estimate(costs, name, seconds(planner))
-            prices = [estimate(load, name, planner)["computeUSD"] for load in loads]
+            option = estimate(costs, name, seconds(planner), seconds(queue))
+            prices = [
+                estimate(load, name, planner, queue)["computeUSD"] for load in loads
+            ]
             options[name] = dict(option, rangeUSD=[min(prices), max(prices)])
     except (
         TypeError,
@@ -198,17 +211,14 @@ def decide(root, work, samples, planner):
         ZeroDivisionError,
     ):
         return {"layout": fallback, "reason": "Incomplete timing observations"}
-    choice = choose(options)
-    reason = "Lowest compute within the wait target"
-    if (
-        sum(filter(None, costs["images"])) > 90
-        or costs["units"] > 210
-        or len(scope.apps) > 1
-    ):
+    choice, reason = choose(options)
+    if sum(filter(None, costs["images"])) > 90 or costs["units"] > 210:
         choice = fallback
         reason = "Outside measured range for a smaller layout"
     return {
         "layout": choice,
+        "plannerSeconds": round(planner),
+        "queueSeconds": round(queue),
         "reason": reason,
         "options": options,
         "samples": [s["workflow"] for s in samples],

@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from functools import cache
 import hashlib
 import json
 import os
@@ -56,7 +57,7 @@ def outside_native(name):
     # still be absent from both graphs before a build can be omitted.
     path = Path(name)
     if name.startswith("Plans/"):
-        return path.suffix == ".md"
+        return path.suffix in {".md", ".svg"}
     if path.is_relative_to(MOSAIC_WORKSPACE):
         relative = path.relative_to(MOSAIC_WORKSPACE)
         return (
@@ -67,29 +68,30 @@ def outside_native(name):
 
 
 def policy(name):
-    if outside_native(name):
-        return None
     path = Path(name)
     if len(path.parts) == 1:
         return "root command" if not path.suffix else "root input"
-    if (
-        name.startswith(("Apple/", "Tools/SnapshotTests/"))
-        and path.suffix
-        in {
-            ".swift",
-            ".xcstrings",
-            ".json",
-            ".png",
-            ".twkb",
-            ".csv",
-            ".geojson",
-            ".jpg",
-            ".svg",
-            ".txt",
-        }
-        and path.name
-        not in {"Package.swift", "Project.swift", "Workspace.swift", "Tuist.swift"}
-    ):
+    if path.name in {
+        "Package.swift",
+        "Project.swift",
+        "Workspace.swift",
+        "Tuist.swift",
+    }:
+        return "project manifest"
+    if outside_native(name):
+        return None
+    if name.startswith(("Apple/", "Tools/SnapshotTests/")) and path.suffix in {
+        ".swift",
+        ".xcstrings",
+        ".json",
+        ".png",
+        ".twkb",
+        ".csv",
+        ".geojson",
+        ".jpg",
+        ".svg",
+        ".txt",
+    }:
         return None
     return "tool, configuration or unsupported input"
 
@@ -141,6 +143,8 @@ def select(before: Graph, after: Graph, base, merge, *, isolated):
                 group_edits.add(name)
     if not needed <= after.outputs or before.grouped != after.grouped:
         return full("A required product or group changed identity", paths)
+    if before.configuration != after.configuration:
+        return full("Evaluated native build settings or actions changed", paths)
     unchanged = (before.owners.keys() | after.owners.keys()) - set(paths)
     if (
         before.products != after.products
@@ -194,6 +198,9 @@ def select(before: Graph, after: Graph, base, merge, *, isolated):
         "apps": sorted(build.keys() & after.apps),
         "units": sorted(needed & after.units),
         "images": sorted(needed & after.images),
+        # A build can need the WebKit fixture through a prerequisite. Follow
+        # the producer's lockfile edge instead of naming a particular bundle.
+        "installNpm": bool(build.keys() & after.owners.get("package-lock.json", set())),
         "products": {
             name: after.products[name]
             for name in sorted(build.keys() & after.products.keys())
@@ -243,9 +250,12 @@ def evaluate(root, revision, files):
     return graph
 
 
-def predict(root, base, merge, *, swift_checks=False):
+def predict(root, base, merge, *, prepare=None, swift_checks=False):
+    """The same Git decision precedes local evaluation and CI-only preparation."""
     trees = [files_at(root, ref) for ref in (base, merge)]
     if reason := preflight(*trees):
+        return full(reason, changes(*trees))
+    if prepare and (reason := prepare()):
         return full(reason, changes(*trees))
     try:
         with checkout(root, base) as left, checkout(root, merge) as right:
@@ -256,31 +266,30 @@ def predict(root, base, merge, *, swift_checks=False):
             if before.links != after.links:
                 return full("Undeclared dependency change", changes(*trees))
 
+            @cache
+            def merge_suites():
+                return GroupedTestSuites.from_repository(right)
+
             def isolated(paths):
-                return only_expectations(
-                    left, right, paths
-                ) and GroupedTestSuites.from_repository(
-                    left
-                ) == GroupedTestSuites.from_repository(right)
+                return (
+                    only_expectations(left, right, paths)
+                    and GroupedTestSuites.from_repository(left) == merge_suites()
+                )
 
             work = select(before, after, *trees, isolated=isolated)
             if work["mode"] == "empty" and swift_checks:
-                check_swift(right)
+                work["swiftChecks"] = check_swift(right)
             if GROUP in work.get("products", {}):
-                work["owners"] = GroupedTestSuites.from_repository(right).owners
+                work["owners"] = merge_suites().owners
             return work
     except UnknownInput as error:
         return full(str(error), changes(*trees))
 
 
 def check_swift(root):
-    subprocess.run(
-        [sys.executable, "-B", "-m", "Tools.Architecture.swift_layout_lint"],
-        cwd=root,
-        check=True,
-    )
-    subprocess.run(
-        [
+    commands = {
+        "layout": [sys.executable, "-B", "-m", "Tools.Architecture.swift_layout_lint"],
+        "implicit": [
             "mise",
             "exec",
             "--",
@@ -290,10 +299,15 @@ def check_swift(root):
             "--only",
             "implicit",
         ],
-        cwd=root,
-        env=dict(os.environ, MISE_TRUSTED_CONFIG_PATHS=str(root)),
-        check=True,
-    )
+    }
+    for command in commands.values():
+        subprocess.run(
+            command,
+            cwd=root,
+            env=dict(os.environ, MISE_TRUSTED_CONFIG_PATHS=str(root)),
+            check=True,
+        )
+    return list(commands)
 
 
 def explain(work):
@@ -307,6 +321,8 @@ def explain(work):
     if work["mode"] == "full":
         yield "Build all iOS products and run all unit and image bundles. Omit nothing."
     else:
+        if work["installNpm"]:
+            yield "Install the locked npm dependencies for the site fixtures."
         for key in ("apps", "products", "units", "images", "prerequisites", "omitted"):
             yield f"{key}: " + (", ".join(work[key]) or "none")
     yield f"Retain: {RETAINED}"

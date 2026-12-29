@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 from collections import defaultdict, deque
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from graphlib import TopologicalSorter
+import hashlib
 import json
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 
@@ -16,6 +18,26 @@ from Tools.Testing.grouped_tests import GROUPED_BUNDLE
 from Tools.InstallerKit.Examples.fixture_files import fixture_inputs
 
 GROUP = f"Tests/{GROUPED_BUNDLE}"
+
+# An unchanged script name says nothing about what a new implementation
+# reads. Include the helpers which still run in the original checkout.
+WHERE_STAMP = "Apple/Apps/Where/App/Scripts/stamp-build-info.sh"
+INSTALLER_STAMP = "Tools/InstallerKit/stamp-installer-info.sh"
+FIXTURE = "Tools/Tests/Fixtures/installer-site.sh"
+STAGE = "Tools/Tests/Fixtures/installer_update_site_snapshots.py"
+AUDITED = {
+    WHERE_STAMP: "9cd0799fbd77982977135bb46fe7d8554a6a2f088b4e2cd0abc1dfa5cc7af431",
+    INSTALLER_STAMP: "a8be6e0ddc2e1cd3697b5266eb48729bd5b28a3cde84e8fe6b04d3bd36fefa63",
+    FIXTURE: "1224d3a4fafe49679e89a81366bf063ce23f809c8cf23a35e5b416d4ab81b9d7",
+    STAGE: "240cf133b078624575ba756eee5966a3996570f0bcad627c811a53128a850bbf",
+    "Tools/InstallerKit/Examples/fixture_files.py": "7d9005c606eb578c31297fb2a1b5c9d8456a19adab8731e1f244db1ca2b04bbd",
+    "Tools/repository.py": "99b167a0c4391c0b422042861f82923270b0d5fa2c343a8ff2ded120b0127112",
+    "Tools/Web/astro_site.py": "fce2dc88025e812efbfac4bdce8f4b5ecd5a2b16cb7bada7872ab9d3b19cc679",
+    # Snapshot assertions resolve references next to each suite. Their
+    # __Snapshots__ directories are included in the graph below.
+    "Apple/Shared/SnapshotKitTesting/Sources/AssertSnapshots.swift": "37a8826f34dcbae7b0e7679de2e10974954fa23aa80941f6264107584506a7f5",
+    "Apple/Shared/SnapshotKitTesting/Sources/AssertHTMLSnapshots.swift": "66230606f499e1843e562c25d980fb0a04c6edf0995497837430f8999944c883",
+}
 
 
 class UnknownInput(Exception):
@@ -42,6 +64,7 @@ class Graph:
     units: set[str]
     images: set[str]
     grouped: set[str]
+    configuration: dict = field(default_factory=dict)
 
     @property
     def outputs(self):
@@ -76,7 +99,9 @@ def walk(start, edges):
 
 
 def pairs(array):
-    return zip(array[::2], array[1::2], strict=True)
+    if len(array) % 2:
+        raise ValueError("Unpaired key in the Tuist graph")
+    return ((array[index], array[index + 1]) for index in range(0, len(array), 2))
 
 
 def aggregate_schemes(schemes):
@@ -89,8 +114,124 @@ def aggregate_schemes(schemes):
     return actions
 
 
+# A setting can read a file even if the setting itself never changes.
+# Review new keys before narrowing. For example, INFOPLIST_PREFIX_HEADER can
+# include a file even when the graph has no source or resource edge to it.
+VALUE_SETTINGS = {
+    "ALWAYS_SEARCH_USER_PATHS",
+    "APPLICATION_EXTENSION_API_ONLY",
+    "ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES",
+    "ASSETCATALOG_COMPILER_APPICON_NAME",
+    "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME",
+    "ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS",
+    "ASSETCATALOG_COMPILER_OPTIMIZATION",
+    "CLANG_ENABLE_OBJC_WEAK",
+    "CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER",
+    "CODE_SIGN_IDENTITY",
+    "DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER",
+    "ENABLE_STRICT_OBJC_MSGSEND",
+    "ENABLE_TESTING_SEARCH_PATHS",
+    "ENABLE_USER_SCRIPT_SANDBOXING",
+    "GCC_NO_COMMON_BLOCKS",
+    "GCC_WARN_INHIBIT_ALL_WARNINGS",
+    "INSTALLER_APP_ID",
+    "INSTALLER_CHANNEL",
+    "INSTALLER_FEED_URL",
+    "INSTALLER_REPOSITORY_URL",
+    "IPHONEOS_DEPLOYMENT_TARGET",
+    "PRODUCT_BUNDLE_IDENTIFIER",
+    "REMOVE_HEADER_DIRECTORIES",
+    "STRING_CATALOG_GENERATE_SYMBOLS",
+    "SWIFT_ACTIVE_COMPILATION_CONDITIONS",
+    "SWIFT_SUPPRESS_WARNINGS",
+    "SWIFT_VERSION",
+    "USE_HEADERMAP",
+    "WHERE_APP_GROUP_IDENTIFIER",
+    "WHERE_AUDIENCE",
+    "WHERE_DISPLAY_NAME",
+    "WHERE_PRIMARY_APP_ICON_NAME",
+}
+
+
+def build_settings(value):
+    """File-backed settings add readers outside the source/resource lists."""
+    raw = value.get("settings", {})
+    if raw.keys() - {
+        "base",
+        "baseDebug",
+        "configurations",
+        "defaultSettings",
+        "defaultConfiguration",
+    }:
+        raise UnknownInput("Additional build settings layer")
+    layers = {name: raw.get(name, {}) for name in ("base", "baseDebug")}
+    for key, config in pairs(raw.get("configurations", [])):
+        if config.keys() - {"settings"}:
+            raise UnknownInput("Unaccounted configuration file")
+        layers[key["name"]] = config.get("settings", {})
+    # Unchanged flags can still read a changed file. For example, ld can
+    # embed a file directly with -sectcreate without a resource declaration.
+    supported = {
+        "STUFF_ROOT": [{"string": {"_0": "$(PROJECT_DIR)/.."}}],
+        "GCC_PREPROCESSOR_DEFINITIONS": [
+            {"array": {"_0": ["$(inherited)", "SWIFT_PACKAGE=1"]}}
+        ],
+        "OTHER_LDFLAGS": [{"string": {"_0": "$(inherited) -ObjC"}}],
+        "OTHER_SWIFT_FLAGS": [
+            {"array": {"_0": ["$(inherited)"]}},
+            {"array": {"_0": ["$(inherited)", "-package-name", "Stuff"]}},
+        ],
+        "FRAMEWORK_SEARCH_PATHS": [
+            {
+                "array": {
+                    "_0": [
+                        "$(inherited)",
+                        "$(PLATFORM_DIR)/Developer/Library/Frameworks",
+                    ]
+                }
+            }
+        ],
+    }
+    for layer in layers.values():
+        for setting, content in layer.items():
+            name = setting.partition("[")[0]
+            if name not in VALUE_SETTINGS and content not in supported.get(name, ()):
+                raise UnknownInput(f"Unaccounted build setting {setting}")
+    return layers
+
+
+def check_readers(root, files):
+    """Full CI checks these at the change that would disable later reductions."""
+    for entry, expected in AUDITED.items():
+        if (
+            entry not in files
+            or hashlib.sha256((root / entry).read_bytes()).hexdigest() != expected
+        ):
+            raise UnknownInput(f"Review the build inputs of {entry}")
+        if entry.endswith(".py") and any(
+            str(folder / "__init__.py") in files for folder in Path(entry).parents
+        ):
+            raise UnknownInput(f"Review the package initializers for {entry}")
+
+
+def check_runtime_inputs(root, sources):
+    # A test can navigate from its source path to an undeclared fixture
+    # in a different target. Even unchanged readers matter on a later edit.
+    for name in sources:
+        if name in AUDITED:
+            continue
+        if not name.endswith(".swift") or re.search(
+            rb"#(?:file|filePath|sourceLocation)\b|\.\s*filePath\b|\bcurrentDirectoryPath\b",
+            (root / name).read_bytes(),
+        ):
+            raise UnknownInput(
+                f"Review checkout reads in {name}. Bundle runtime fixtures as resources"
+            )
+
+
 def read_graph(root, files, tuist, package, manifest):
     """Join evaluated inputs, preserving every owner of a file or folder."""
+    check_readers(root, files)
 
     def relative(path):
         # SwiftPM can spell the same temporary directory /var or /private/var.
@@ -122,14 +263,29 @@ def read_graph(root, files, tuist, package, manifest):
         raise ValueError("Native exports belong to another checkout")
 
     targets = {}
+    configuration = {}
     for directory, project in pairs(tuist["projects"]):
         if not local(relative(directory)):
             continue
+        configuration[relative(directory)] = build_settings(project)
         for name, value in project["targets"].items():
             key = target(directory, name)
             if value["name"] != name or project["path"] != directory or key in targets:
                 raise ValueError(f"Wrong or duplicate Tuist target: {key}")
             targets[key] = value
+            configuration[key] = {
+                "settings": build_settings(value),
+                **{
+                    field: value.get(field)
+                    for field in (
+                        "infoPlist",
+                        "entitlements",
+                        "deploymentTargets",
+                        "environmentVariables",
+                        "scripts",
+                    )
+                },
+            }
 
     def node(entry):
         item = entry["target"]
@@ -154,19 +310,26 @@ def read_graph(root, files, tuist, package, manifest):
                 declared.add(f"{key.rsplit('/', 1)[0]}/{link['target']['name']}")
             elif "project" in link:
                 declared.add(target(link["project"]["path"], link["project"]["target"]))
-            elif "xcframework" not in link:
+            elif "xcframework" not in link or local(
+                relative(link["xcframework"]["path"])
+            ):
                 raise UnknownInput(f"Unsupported dependency in {key}")
         if {name for name in declared if local(name)} != links[key] or not links[
             key
         ] <= targets.keys():
             raise UnknownInput(f"Unresolved local links in {key}")
-        if any(
-            value[field]
-            for field in (
-                "buildableFolders",
-                "coreDataModels",
-                "buildRules",
-                "rawScriptBuildPhases",
+        if (
+            value.get("infoPlist", {}).keys() - {"extendingDefault", "dictionary"}
+            or value.get("entitlements", {}).keys() - {"dictionary"}
+            or any(s.keys() != {"path"} for s in value["sources"])
+            or any(
+                value[field]
+                for field in (
+                    "buildableFolders",
+                    "coreDataModels",
+                    "buildRules",
+                    "rawScriptBuildPhases",
+                )
             )
         ):
             raise UnknownInput(f"Additional build phase in {key}")
@@ -194,17 +357,25 @@ def read_graph(root, files, tuist, package, manifest):
         for script in value["scripts"]:
             reader = script["script"].get("scriptPath")
             path = relative(reader["path"]) if reader else None
-            if path in {
-                "Apple/Apps/Where/App/Scripts/stamp-build-info.sh",
-                "Tools/InstallerKit/stamp-installer-info.sh",
-            }:
-                # Reads only Git identity, build settings and the pinned installer stamper.
-                continue
-            if path == "Tools/Tests/Fixtures/installer-site.sh":
+            if (
+                path not in (WHERE_STAMP, INSTALLER_STAMP, FIXTURE)
+                or reader.get("args")
+                or script["shellPath"] != "/bin/sh"
+                # Xcode resolves these files before it launches the script.
+                or any(
+                    script[field]
+                    for field in (
+                        "inputPaths",
+                        "outputPaths",
+                        "inputFileListPaths",
+                        "outputFileListPaths",
+                    )
+                )
+            ):
+                raise UnknownInput(f"Unaccounted reader on {key}: {script['name']}")
+            if path == FIXTURE:
                 for path in fixture_inputs(files):
                     owners[path].add(key)
-                continue
-            raise UnknownInput(f"Unaccounted reader on {key}: {script['name']}")
         if value["product"] in (
             "app",
             "app_extension",
@@ -282,6 +453,7 @@ def read_graph(root, files, tuist, package, manifest):
     for entries in (sources, resources, links):
         if entries[GROUP] != set().union(*(entries[n] for n in members)):
             raise UnknownInput(f"{GROUP} has independent inputs")
+    check_runtime_inputs(root, sorted(set().union(*sources.values())))
     for directory, bundle in snapshot_shards.snapshot_source_roots(root).items():
         owner = f"Tests/{bundle}"
         if owner not in images:
@@ -290,10 +462,33 @@ def read_graph(root, files, tuist, package, manifest):
             if path.startswith(directory + "/") and "/__Snapshots__/" in path:
                 owners[path].add(owner)
 
-    return Graph(links, dict(owners), products, apps, units, images, members)
+    # The same manifest can evaluate differently if it reads an edited file.
+    # Keep this comparison separate from source ownership and dependency walks.
+    configuration["actions"] = {name: schemes[name] for name in (UNIT, FULL, SNAPSHOTS)}
+    evaluated = json.dumps(configuration, sort_keys=True).replace(str(root) + "/", "./")
+    return Graph(
+        links,
+        dict(owners),
+        products,
+        apps,
+        units,
+        images,
+        members,
+        json.loads(evaluated),
+    )
 
 
 def export(root, files, environment):
+    # An optional export can be unavailable on the planner. Keep parsing,
+    # inventory checks and cycle detection outside this recovery path.
+    try:
+        graph, package, manifest = project_descriptions(root, environment)
+    except (FileNotFoundError, subprocess.CalledProcessError) as error:
+        raise UnknownInput(f"Native graph export unavailable: {error}") from error
+    return read_graph(root, files, graph, package, manifest)
+
+
+def project_descriptions(root, environment):
     with tempfile.TemporaryDirectory() as directory:
         subprocess.run(
             [
@@ -320,6 +515,4 @@ def export(root, files, environment):
             subprocess.check_output(["swift", "package", *args], cwd=root)
         )
 
-    return read_graph(
-        root, files, graph, swift("describe", "--type", "json"), swift("dump-package")
-    )
+    return graph, swift("describe", "--type", "json"), swift("dump-package")

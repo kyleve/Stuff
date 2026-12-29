@@ -41,9 +41,7 @@ def groups(path, worker):
     return rows
 
 
-def inventory(root):
-    source = ios_scope.inventory(root)
-    partition = source.assignments(root, "sharded")
+def inventory(root, source, partition):
     return digest(
         {
             "version": VERSION,
@@ -57,6 +55,7 @@ def inventory(root):
 
 
 def report(root, directory, request, layout, receipts, *, workflow, jobs, setup):
+    source = ios_scope.inventory(root)
     build = receipts.get("build", {})
     workers = {}
     for name, record in receipts.items():
@@ -71,7 +70,7 @@ def report(root, directory, request, layout, receipts, *, workflow, jobs, setup)
         }
     return {
         "version": VERSION,
-        "inventory": inventory(root),
+        "inventory": inventory(root, source, source.assignments(root, "sharded")),
         "source": {
             key: value for key, value in request.items() if key not in ("work", "proof")
         },
@@ -107,18 +106,21 @@ def toolchain(metadata):
     }
 
 
-def compatible(
-    sample, *, revision, workflow, pipeline, job_ids, inventory_id, tool, assigned, now
-):
+def compatible(sample, *, proof, inventory_id, scope, tool, assigned, now):
     """Reject old, partial, unmeasured or unrelated samples before estimating."""
     source = sample["source"]
+    job_ids = proof["jobs"]
     at = datetime.fromisoformat(source["createdAt"].replace("Z", "+00:00"))
     if not (
         timedelta(0) <= now - at <= timedelta(days=30)
         and source["event"] == "push"
-        and source["merge"] == source["config"] == revision
-        and source["pipeline"] == pipeline
-        and sample["workflow"] == workflow
+        and source["merge"] == source["config"] == proof["revision"]
+        and source["pipeline"] == proof["pipeline"]
+        and source["setupWorkflow"] == proof["setupWorkflow"]
+        and source["setupJob"] == sample["setup"]["id"]
+        and sample["workflow"] == proof["workflow"]
+        and sample["products"].keys() == scope.products
+        and sample["unitProducts"] == len(scope.unit_products)
         and sample["version"] == VERSION
         and sample["inventory"] == inventory_id
         and sample["toolchain"] == tool
@@ -128,18 +130,37 @@ def compatible(
         and {name: j["id"] for name, j in sample["jobs"].items()} == job_ids
     ):
         return False
-    for role, count in ios_scope.roles("sharded").items():
-        item = sample["jobs"][role]
-        expected = "m4pro-large" if role == "build-ios-tests" else "m4pro-medium"
-        if (
-            item["class"] != expected
-            or len(item["transfers"]) != count
-            or not seconds(item["wall"])
-            or not all(seconds(s) for s in item["transfers"])
+    roles = ios_scope.roles("sharded")
+    expected_classes = {
+        "lint-web": "medium",
+        "models": "medium",
+        "build-ios-tests": "m4pro-large",
+    }
+    for role, item in sample["jobs"].items():
+        if role == "verify-validation":
+            continue  # Still running when the verifier writes this report.
+        if item["class"] != expected_classes.get(role, "m4pro-medium") or not seconds(
+            item["wall"]
+        ):
+            return False
+        count = len(assigned.keys() - {"units"}) if role == "snapshot" else 1
+        if role in roles and (
+            len(item["transfers"]) != count
+            or not all(0 < seconds(s) <= item["wall"] for s in item["transfers"])
         ):
             return False
     build = sample["build"]
-    if not all(seconds(build[name]) for name in ("bytes", "generate", "build", "wall")):
+    if not all(
+        seconds(build[name]) for name in ("bytes", "npm", "generate", "build", "wall")
+    ):
+        return False
+    # Only add phases that cannot overlap. Rounded phase clocks can differ
+    # from their enclosing measurement by a few milliseconds.
+    builder = sample["jobs"]["build-ios-tests"]
+    if (
+        build["npm"] + build["generate"] + build["build"] > build["wall"] + 0.01
+        or build["wall"] + builder["transfers"][0] > builder["wall"] + 0.01
+    ):
         return False
     for worker, expected in assigned.items():
         record = sample["workers"][worker]
@@ -150,15 +171,19 @@ def compatible(
             or rows.keys() != expected
             or record["empty"] != (not expected)
             or not seconds(record["wall"])
+            or record["wall"] > sample["jobs"][job]["wall"] + 0.01
+            or seconds(record["prepare"]) > record["wall"]
         ):
             return False
-        seconds(record["prepare"])
         if worker == "units":
             checks = [
                 item for item in record["enumeration"] if item["phase"] == "enumerate"
             ]
-            if len(checks) != 2 or not all(
-                seconds(p["seconds"]) and p["status"] == 0 for p in checks
+            if (
+                len(checks) != len(scope.schemes)
+                or {p["scheme"] for p in checks} != scope.schemes.keys()
+                or not all(seconds(p["seconds"]) and p["status"] == 0 for p in checks)
+                or sum(p["seconds"] for p in checks) > record["prepare"] + 0.01
             ):
                 return False
         for row in rows.values():
@@ -172,7 +197,11 @@ def compatible(
         if expected:
             if sum(seconds(row["seconds"]) for row in rows.values()) > record["wall"]:
                 return False
-            if not all(seconds(phase(record, name)) for name in ("simulator", "test")):
+            phases = [seconds(phase(record, name)) for name in ("simulator", "test")]
+            if (
+                not all(phases)
+                or record["prepare"] + sum(phases) > record["wall"] + 0.01
+            ):
                 return False
     return True
 

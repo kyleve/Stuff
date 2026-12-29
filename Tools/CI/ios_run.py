@@ -61,6 +61,15 @@ def build(directory, work, request, scope, layout):
     selection = sorted(scope.apps | scope.units | scope.images)
     session = xcode.Session(work)
     started = time.monotonic()
+    npm = 0
+    if scope.install_npm:
+        # An install hook in a sibling workspace could copy an undeclared
+        # input into node_modules before the fixture generator isolates it.
+        npm = session.logged(
+            ["mise", "exec", "--", "npm", "ci", "--ignore-scripts"],
+            work / "npm.log",
+            "npm",
+        )
     generation = session.logged(
         ["./xcode", "--no-open"],
         work / "generate.log",
@@ -68,7 +77,7 @@ def build(directory, work, request, scope, layout):
         environment={"TUIST_IOS_SELECTION": ",".join(selection)} if focused else {},
     )
     ios_products.check_actions(ios.ROOT, scope.schemes, scope.apps)
-    ios.check_swift(ios.ROOT)
+    checks = ios.check_swift(ios.ROOT)
     compiled = time.monotonic()
     if scope.schemes:
         # The scheme contains all physical modules, even when execution
@@ -114,9 +123,10 @@ def build(directory, work, request, scope, layout):
         ),
         "fingerprint": ios_products.fingerprint(directory) if scope.schemes else None,
         "manifest": ios_coverage.manifest_id(directory) if scope.schemes else None,
-        "swiftChecks": ["layout", "implicit"],
+        "swiftChecks": checks,
         "metrics": {
             "wall": time.monotonic() - started,
+            "npm": npm,
             "generate": generation,
             "build": duration,
             "bytes": size,
@@ -174,7 +184,7 @@ def execute(directory, work, scope, record, worker, assigned, *, full, shared):
     listing = {}
     enumeration = []
     if units:
-        # This worker always lists both schemes, including on images-only PRs.
+        # List every requested scheme even when there are no unit tests to run.
         listing, enumeration = enumerate_cases(work, scope, common)
         scheme = scope.unit_scheme
         flags = ["--all"] if full else sorted(assigned)
@@ -245,10 +255,17 @@ def main():
         raise ValueError("Unexpected iOS request or checkout")
     scope = ios_scope.resolve(ios.ROOT, request["work"], layout)
     assignments = scope.assignments(ios.ROOT, layout)
+    if args.command == "snapshots":
+        # The source partition includes the intake worker, even when empty.
+        expected = len(assignments.keys() - {"units"})
+        if int(os.environ["CIRCLE_NODE_TOTAL"]) != expected:
+            raise ValueError(f"Expected {expected} snapshot workers for {layout}")
     if not scope.products or (not builder and layout == "serial"):
         raise ValueError("This job has no requested work")
     if builder:
         build(directory, work, request, scope, layout)
+        if layout == "serial":
+            (directory / "results").mkdir()
         workers = list(assignments) if layout == "serial" else []
         builder_id = os.environ["CIRCLE_WORKFLOW_JOB_ID"]
     else:

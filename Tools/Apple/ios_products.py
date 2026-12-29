@@ -77,7 +77,6 @@ def declared_products(root, required):
     """Read Debug overrides from the generated projects, including build-only apps."""
     products = {}
     hosts = {}
-    stamps = set()
     for folder in {key.split("/")[0] for key in required}:
         [file] = (root / folder).glob("*.xcodeproj/project.pbxproj")
         objects = json.loads(
@@ -107,18 +106,13 @@ def declared_products(root, required):
             }
             if name.suffix == ".xctest":
                 hosts[key] = Path(settings["TEST_HOST"]).parts[1]
-            if any(
-                "stamp-build-info.sh" in objects[k].get("shellScript", "")
-                for k in target["buildPhases"]
-            ):
-                stamps.add(key)
     if products.keys() != required:
         raise ValueError("Missing declared iOS product")
-    return products, hosts, stamps
+    return products, hosts
 
 
 def inspect(root, directory, *, required, schemes, commit):
-    products, hosts, stamps = declared_products(root, required)
+    products, hosts = declared_products(root, required)
     folder = directory / artifacts.BUILT_PRODUCTS
     identifiers = {p["bundleId"]: k for k, p in products.items()}
     seen = set()
@@ -145,7 +139,9 @@ def inspect(root, directory, *, required, schemes, commit):
             seen.add(key)
             if key in hosts and hosts[key] != app.name:
                 raise ValueError(f"Wrong test host for {key}")
-            if key in stamps and any(
+            # Both stamps are part of Where's product contract even if the
+            # build phase responsible for writing them was accidentally removed.
+            if key == "Apps/Where" and any(
                 info.get(k) != v
                 for k, v in {
                     "WhereGitSHA": commit[:12],

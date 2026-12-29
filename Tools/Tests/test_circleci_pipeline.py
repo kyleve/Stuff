@@ -6,6 +6,7 @@ from urllib.error import HTTPError
 from Tools.circleci_pipeline import (
     ArchiveTimeout,
     CircleCI,
+    PendingArchive,
     wait_for_archive,
 )
 from Tools.Testing.circleci_distribution_fixtures import (
@@ -22,9 +23,38 @@ def build_server():
 
 
 class CircleCIPipelineTests(unittest.TestCase):
+    def test_a_finished_archive_still_needs_one_successful_setup(self):
+        server = build_server()
+        client = self.client(server)
+        setup = server.workflows.pop()
+        self.assertEqual(client.artifact(PIPELINE), PendingArchive.MISSING)
+        server.workflows.insert(0, setup)
+        setup["status"] = "running"
+        self.assertEqual(client.artifact(PIPELINE), PendingArchive.RUNNING)
+        for status in ("failed", "canceled"):
+            setup["status"] = status
+            with self.assertRaisesRegex(ValueError, status):
+                client.artifact(PIPELINE)
+        setup["status"] = "success"
+        server.workflows.append(setup)
+        with self.assertRaisesRegex(ValueError, "ambiguous"):
+            client.artifact(PIPELINE)
+        self.assertTrue(
+            all(
+                r.method == "GET" and not r.full_url.endswith("/job")
+                for r in server.requests
+            )
+        )
+
+    def test_a_lost_submission_reply_does_not_start_a_second_archive(self):
+        transport = Mock(side_effect=TimeoutError("no reply"))
+        with self.assertRaises(TimeoutError):
+            self.client(transport).start(PIPELINE, Mock(parameters={}))
+        transport.assert_called_once()
+
     def test_workflow_can_appear_between_polls(self):
         server = build_server()
-        pending = server.workflows.pop()
+        pending = server.workflows.pop(0)
 
         def publish_workflow(_):
             server.workflows.append(pending)
