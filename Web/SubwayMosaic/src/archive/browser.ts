@@ -3,7 +3,10 @@ import type { LibraryActions } from '../editor/library.ts';
 import { byId } from '../rendering/painting.ts';
 import { bullets } from './bullets.ts';
 import { routePicker } from './routes.ts';
-import { atStop, coverage, covered, featured, findStops, platforms, stopByCode, stops, works, type Filters, type Stop, type Work } from './index.ts';
+import { atStop, coverage, covered, featured, findStops, platforms, stationIndex, stopByCode, stops, works, type Filters, type Stop, type Work } from './index.ts';
+import { retired } from './history/places.ts';
+import { rebuilt } from './history/railway.ts';
+import { timeline } from './history/timeline.ts';
 import type { Camera } from './projection.ts';
 import { network } from './network.ts';
 import { stationMap, type MapAction } from './map.ts';
@@ -91,9 +94,18 @@ export function setupArchive({ load, render }: LibraryActions) {
     });
     const initial = stopByCode.get('123')!;
     let selected: Stop | undefined = initial;
+    let preferred: Stop | undefined = selected;
+    let candidates: Stop[] = [];
+    const rows = new Map<Stop, HTMLButtonElement>();
     let visible: Stop[] = [];
     let displayed: { stop: Stop; examples: Work[] } | undefined;
     const data = network(stops, covered);
+    const historicStops = stops.concat(retired);
+    const historicIndex = stationIndex(historicStops);
+    const history = timeline(data, fit => {
+        if (fit) update('fit');
+        else showResults('date');
+    });
     let camera: Camera | undefined;
     let position: { list?: { top: number; width: number; height: number }; detail: number } = { detail: 0 };
     const desktop = matchMedia('(width > 1080px)');
@@ -108,7 +120,10 @@ export function setupArchive({ load, render }: LibraryActions) {
         const design = render(entry.design);
         const button = element('button', '', 'archive-edit');
         button.setAttribute('aria-description', entry.detail);
-        button.onclick = () => load(design, entry);
+        button.onclick = () => {
+            history.pause();
+            load(design, entry);
+        };
         const canvas = element('canvas');
         canvas.setAttribute('aria-hidden', 'true');
         images.watch(canvas, design);
@@ -139,6 +154,7 @@ export function setupArchive({ load, render }: LibraryActions) {
     }
 
     function showDetail() {
+        const { historical, platforms: open } = history.scene;
         const name = byId('archive-name');
         const place = byId('archive-place');
         const line = byId('archive-line-info');
@@ -148,8 +164,8 @@ export function setupArchive({ load, render }: LibraryActions) {
         byId('archive-credit').hidden = !stop;
         if (!stop) {
             clearWorks();
-            name.textContent = 'No matching stations';
-            place.textContent = 'Try a broader search or clear the filters.';
+            name.textContent = historical ? 'No matching stations this year' : 'No matching stations';
+            place.textContent = historical ? 'Choose another year or clear the filters.' : 'Try a broader search or clear the filters.';
             line.textContent = '';
             summary.textContent = name.textContent;
             return;
@@ -157,10 +173,13 @@ export function setupArchive({ load, render }: LibraryActions) {
 
         const examples = atStop(stop, filters);
         name.textContent = stop.name;
-        place.textContent = stop.borough + ' · Opened ' + stop.year + (stop.closed ? ' · Closed ' + stop.closed : '');
-        line.textContent = [stop.division, stop.line, stop.structure, platformAccess(stop.gtfs)].filter(Boolean).join(' · ');
-        summary.replaceChildren(bullets(stop.routes), element('strong', stop.name), element('span', designs(examples.length) + ' ↗'));
-        const complex = platforms(stop);
+        const date = historical && rebuilt.has(stop.gtfs) ? 'Rebuilt ' : 'Opened ';
+        place.textContent = stop.borough + ' · ' + date + stop.year + (stop.closed ? ' · Closed ' + stop.closed : '');
+        line.textContent = [stop.division, stop.line, historical ? '' : stop.structure, historical ? '' : platformAccess(stop.gtfs)]
+            .filter(Boolean).join(' · ');
+        summary.replaceChildren(element('strong', stop.name), element('span', designs(examples.length) + ' ↗'));
+        if (!historical) summary.prepend(bullets(stop.routes));
+        const complex = platforms(stop).filter(p => open.has(p.gtfs));
         const options = complex.filter(item => visible.includes(item));
         if (options.length > 1) {
             for (const platform of options) {
@@ -168,7 +187,7 @@ export function setupArchive({ load, render }: LibraryActions) {
                 const amount = atStop(platform, filters).length;
                 button.title = platform.name + ' · ' + platform.line;
                 button.setAttribute('aria-pressed', String(platform === stop));
-                button.append(bullets(platform.routes), designCount(amount));
+                button.append(historical ? platform.line : bullets(platform.routes), designCount(amount));
                 button.onclick = () => {
                     if (platform !== selected) select(platform);
                     connections.querySelector<HTMLButtonElement>('[aria-pressed=true]')!.focus({ preventScroll: true });
@@ -176,7 +195,7 @@ export function setupArchive({ load, render }: LibraryActions) {
                 connections.append(button);
             }
         } else {
-            if (stop.routes.length) connections.append(bullets(stop.routes));
+            if (stop.routes.length && !historical) connections.append(bullets(stop.routes));
             connections.append(element('span', designs(examples.length)));
         }
         if (complex.length > options.length) {
@@ -191,6 +210,7 @@ export function setupArchive({ load, render }: LibraryActions) {
     }
 
     function layout(next: typeof view) {
+        if (next === 'list') history.pause();
         view = next;
         const shown = desktop.matches && view !== 'map' ? sidebars : view;
         root.dataset.view = shown;
@@ -223,17 +243,23 @@ export function setupArchive({ load, render }: LibraryActions) {
         else list.querySelector<HTMLButtonElement>('[aria-current]')?.focus();
     }
 
-    function select(stop?: Stop, action: MapAction = 'reveal') {
-        const previous = list.querySelector<HTMLButtonElement>('[aria-current]');
+    function select(stop: Stop) {
+        history.pause();
+        preferred = stop;
+        highlight(stop, 'reveal');
+    }
+
+    function highlight(stop: Stop | undefined, action: MapAction) {
+        const previous = selected && rows.get(selected);
         if (previous) {
             previous.removeAttribute('aria-current');
             previous.tabIndex = -1;
         }
         selected = stop;
-        map?.update(data, visible, selected, action, filters.route);
+        map?.update(history.scene, visible, selected, action, filters.route);
         showDetail();
         if (stop) {
-            const row = list.children[visible.indexOf(stop)] as HTMLButtonElement;
+            const row = rows.get(stop)!;
             row.tabIndex = 0;
             row.setAttribute('aria-current', 'true');
         }
@@ -270,8 +296,11 @@ export function setupArchive({ load, render }: LibraryActions) {
         const n = atStop(stop, filters).length;
         const title = element('strong', stop.name, 'archive-row-title');
         const service = element('span', '', 'archive-service');
-        if (stop.routes.length) service.append(bullets(stop.routes));
-        service.append(stop.closed ? 'Closed · ' + stop.closed : stop.division + ' · ' + stop.year);
+        if (history.scene.historical) service.append(stop.division + ' · ' + stop.line);
+        else {
+            if (stop.routes.length) service.append(bullets(stop.routes));
+            service.append(stop.closed ? 'Closed · ' + stop.closed : stop.division + ' · ' + stop.year);
+        }
         row.append(title, service);
         if (n) row.append(designCount(n, 'archive-total'));
         row.onclick = () => {
@@ -282,6 +311,7 @@ export function setupArchive({ load, render }: LibraryActions) {
     }
 
     function update(action: MapAction = 'fit') {
+        history.pause();
         filters.query = query.value.trim();
         const active = [...root.querySelectorAll('select')].filter(input => input.value);
         const n = active.filter(input => fields.contains(input)).length;
@@ -292,16 +322,46 @@ export function setupArchive({ load, render }: LibraryActions) {
             : 'Station list';
         stationPanel.ariaDescription = active.length ? 'Filtered by ' + active.map(input => input.value).join(', ') : null;
         activeFilters.title = stationPanel.ariaDescription ?? '';
-        visible = findStops(filters);
+        updateCandidates();
+        showResults(action);
+    }
+
+    let historical = false;
+    function updateCandidates() {
+        historical = history.scene.historical;
+        trains.historical = historical;
+        candidates = historical ? historicIndex(filters) : findStops(filters);
+        list.replaceChildren();
+        rows.clear();
+    }
+
+    function showResults(action: MapAction) {
+        if (historical !== history.scene.historical) updateCandidates();
+        const visibleBefore = visible;
+        const platforms = history.scene.platforms;
+        visible = historical ? candidates.filter(stop => platforms.has(stop.gtfs)) : candidates;
         nearby.hidden = !filters.query || !visible.length;
         labelList();
-        count.textContent = visible.length === stops.length
+        count.textContent = !historical && visible.length === stops.length
             ? coverage.modeled + ' of ' + coverage.total + ' active stations with designs'
             : visible.length + (visible.length === 1 ? ' platform' : ' platforms') + ' · ' +
                 designs(visible.reduce((total, s) => total + atStop(s, filters).length, 0));
-        list.replaceChildren(...visible.map(rowFor));
-        if (!selected || !visible.includes(selected)) selected = visible[0];
-        select(selected, action);
+        // Dates only change membership. Keep the station order, existing
+        // buttons and their artwork while joining and retiring platforms.
+        for (const stop of visibleBefore) if (!platforms.has(stop.gtfs)) rows.get(stop)?.remove();
+        let before = list.firstElementChild;
+        for (const stop of visible) {
+            let row = rows.get(stop);
+            if (!row) {
+                row = rowFor(stop);
+                rows.set(stop, row);
+            }
+            if (row !== before) list.insertBefore(row, before);
+            else before = row.nextElementSibling;
+        }
+        const target = preferred && visible.includes(preferred) ? preferred
+            : selected && visible.includes(selected) ? selected : visible[0];
+        highlight(target, action);
     }
 
     function options(key: keyof Filters, values: string[]) {
@@ -319,8 +379,8 @@ export function setupArchive({ load, render }: LibraryActions) {
     for (const name of featured) collections.append(new Option(name, name));
     byId('archive-status').append(collections);
     options('borough', stops.map(stop => stop.borough).sort());
-    options('line', stops.map(stop => stop.line).sort());
-    options('year', stops.map(stop => String(stop.year)).sort());
+    options('line', historicStops.map(stop => stop.line).sort());
+    options('year', historicStops.map(stop => String(stop.year)).sort());
     options('era', works.map(work => work.era).sort());
     options('designer', works.map(work => work.designer).sort());
 
@@ -328,7 +388,7 @@ export function setupArchive({ load, render }: LibraryActions) {
         trains.value = query.value = '';
         for (const field of root.querySelectorAll('select')) field.value = '';
         for (const key of Object.keys(filters) as (keyof Filters)[]) delete filters[key];
-        selected = stop;
+        preferred = stop;
         layout('split');
         update(action);
     }
@@ -348,7 +408,7 @@ export function setupArchive({ load, render }: LibraryActions) {
     query.oninput = () => {
         // A previous selection can still match through a note or alias.
         // Follow the new first result only when entering a search.
-        if (query.value.trim()) selected = undefined;
+        if (query.value.trim()) selected = preferred = undefined;
         update();
     };
     list.onkeydown = event => {
@@ -384,6 +444,7 @@ export function setupArchive({ load, render }: LibraryActions) {
             map = stationMap(byId('archive-map'), byId('archive-projection'), select, data, camera);
             const target = code && stopByCode.get(code);
             if (target) {
+                history.close();
                 fields.hidden = true;
                 filterToggle.setAttribute('aria-expanded', 'false');
                 reset(target, 'center');
@@ -396,9 +457,11 @@ export function setupArchive({ load, render }: LibraryActions) {
             if (matchMedia('(pointer: fine)').matches) query.focus({ preventScroll: true });
         },
         hide: () => {
+            history.pause();
             camera = map?.destroy();
             map = undefined;
             clearWorks();
+            rows.clear();
             list.replaceChildren();
             root.hidden = true;
         },

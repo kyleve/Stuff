@@ -2,6 +2,7 @@
 import './archive.css';
 import './map.css';
 import MapKey from './MapKey.astro';
+import Timeline from './history/Timeline.astro';
 ---
 <div id="archive" hidden>
     <div class="archive-tools">
@@ -62,9 +63,13 @@ import MapKey from './MapKey.astro';
             </button>
             <div class="archive-key">
                 <div id="archive-projection" role="group" aria-label="Map layout"></div>
+                <button id="history-toggle" aria-expanded="false" aria-controls="subway-history">
+                    <img alt="" draggable="false" /> History
+                </button>
                 <button id="archive-nearby" hidden>Explore nearby</button>
                 <MapKey />
             </div>
+            <Timeline />
             <button id="archive-summary" hidden></button>
         </div>
         <section id="archive-detail" aria-label="Selected station" tabindex="0">
@@ -78,11 +83,12 @@ import MapKey from './MapKey.astro';
             <div id="archive-works"></div>
             <footer id="archive-credit">
                 Opening years refer to platforms. Designer names describe the design tradition.
-                Access information comes from the December 2026 station inventory.
-                <div>
+                <span class="service-info">Access information comes from the December 2026 station inventory.</span>
+                <div class="service-info">
                     <a href="https://data.ny.gov/Transportation/MTA-Subway-Stations/39hk-dx4f" target="_blank" rel="noreferrer">MTA station data ↗</a>
                     <a href="https://www.mta.info/elevator-escalator-status" target="_blank" rel="noreferrer">Live elevator status ↗</a>
                 </div>
+                <span class="history-info">The map uses modern names and colors. Designs can come from any year.</span>
             </footer>
         </section>
     </div>

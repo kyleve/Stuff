@@ -12,7 +12,7 @@ import type { Stop } from '../index.ts';
 // corridors. Represent their predecessors at the corresponding stations
 // on today's grid. See the stops on the pre-Dual Contracts BRT map.
 // https://images.cf.nycsubway.org/images/maps/bmt_1912.pdf
-const rebuilt = new Set('M01 M04 M05 M06 M08 M11 M12 M13 M14 J24 J27 J28 J29 J30 J31'.split(' '));
+export const rebuilt = new Set('M01 M04 M05 M06 M08 M11 M12 M13 M14 J24 J27 J28 J29 J30 J31'.split(' '));
 
 function served({ gtfs, closed, year }: Stop, date: DateMark) {
     if (date === 'opening') return true;

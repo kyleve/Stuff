@@ -60,18 +60,6 @@ const stationIds = (rows: Stop[]) => new Set(rows.map(s => s.id));
 const modeled = stationIds(inventory.filter(s => covered.has(s.gtfs)));
 export const coverage = { modeled: modeled.size, total: stationIds(inventory).size };
 
-const index = stops.map(stop => {
-    const examples = byStop.get(stop.gtfs) ?? [];
-    const terms = stationTerms([stop.name, stop.borough, stop.division, stop.line,
-        ...examples.map(w => stationAlias(w.entry))].join(' '));
-    return { stop, examples, terms };
-}).sort((a, b) => {
-    // A prefix like “Jay St” can match two platforms with the same
-    // name. Open the one with designs even before the whole name is typed.
-    return a.stop.name.localeCompare(b.stop.name, 'en', { numeric: true }) ||
-        Number(b.examples.length > 0) - Number(a.examples.length > 0);
-});
-
 export interface Filters {
     query?: string;
     borough?: string;
@@ -92,23 +80,39 @@ export function fits(work: Work, f: Filters) {
     return (!f.era || f.era === work.era) && (!f.designer || f.designer === work.designer);
 }
 
-export function findStops(f: Filters) {
-    const words = stationWords(f.query ?? '');
-    const withArtwork = f.era || f.designer || f.status === 'Mosaics' || f.status === 'Modern signs'
-        || featured.includes(f.status ?? '');
-    const results = index.filter(({ stop, terms, examples }) => {
-        if (f.status === 'Closed' && !stop.closed) return false;
-        if (f.status === 'With designs' && !examples.length) return false;
-        if (f.status === 'Still to model' && (stop.closed || modeled.has(stop.id))) return false;
-        if (f.borough && stop.borough !== f.borough) return false;
-        if (f.line && stop.line !== f.line) return false;
-        if (f.route && !stop.routes.includes(f.route)) return false;
-        if (f.year && stop.year !== Number(f.year)) return false;
-        if (withArtwork && !examples.some(w => fits(w, f))) return false;
-        return matchesStation(terms, words);
-    }).map(({ stop }) => stop);
-    return namesFirst(results, words, stop => covered.has(stop.gtfs));
+export function stationIndex(rows: Stop[]) {
+    const index = rows.map(stop => {
+        const examples = byStop.get(stop.gtfs) ?? [];
+        const terms = stationTerms([stop.name, stop.borough, stop.division, stop.line,
+            ...examples.map(w => stationAlias(w.entry))].join(' '));
+        return { stop, examples, terms };
+    }).sort((a, b) => {
+        // A prefix like “Jay St” can match two platforms with the same
+        // name. Open the one with designs even before the whole name is typed.
+        return a.stop.name.localeCompare(b.stop.name, 'en', { numeric: true }) ||
+            Number(b.examples.length > 0) - Number(a.examples.length > 0);
+    });
+
+    return function findStops(f: Filters) {
+        const words = stationWords(f.query ?? '');
+        const withArtwork = f.era || f.designer || f.status === 'Mosaics' || f.status === 'Modern signs'
+            || featured.includes(f.status ?? '');
+        const results = index.filter(({ stop, terms, examples }) => {
+            if (f.status === 'Closed' && !stop.closed) return false;
+            if (f.status === 'With designs' && !examples.length) return false;
+            if (f.status === 'Still to model' && (stop.closed || modeled.has(stop.id))) return false;
+            if (f.borough && stop.borough !== f.borough) return false;
+            if (f.line && stop.line !== f.line) return false;
+            if (f.route && !stop.routes.includes(f.route)) return false;
+            if (f.year && stop.year !== Number(f.year)) return false;
+            if (withArtwork && !examples.some(w => fits(w, f))) return false;
+            return matchesStation(terms, words);
+        }).map(({ stop }) => stop);
+        return namesFirst(results, words, stop => covered.has(stop.gtfs));
+    };
 }
+
+export const findStops = stationIndex(stops);
 
 export function atStop(stop: Stop, filters: Filters) {
     return byStop.get(stop.gtfs)?.filter(work => fits(work, filters)) ?? [];

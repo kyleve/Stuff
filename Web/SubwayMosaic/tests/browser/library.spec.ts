@@ -412,6 +412,66 @@ test('closed stops, list navigation and returning to the library keep separate s
     await expect(page.locator('#archive-detail h3')).toHaveText('72 St');
 });
 
+test('subway history follows a former branch in either layout and restores today’s service', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('./');
+    await page.click('#library-button');
+    await page.click('#archive-toggle');
+    await page.click('#history-toggle');
+    const year = page.getByRole('slider', { name: 'Subway year' });
+    const rows = page.locator('#archive-list button');
+    await expect(year).toHaveAttribute('aria-valuetext', 'Oct 27, 1904, 28 stations, Gibbs Hi-V');
+    await expect(rows).toHaveCount(28);
+    await year.press('ArrowRight');
+    await expect(year).toHaveAttribute('aria-valuetext', /Dec 1904/);
+    await year.fill(String(1939 - 1904 + 1));
+    await page.fill('#station-query', 'Worlds Fair');
+    await expect(rows).toHaveCount(1);
+    await expect(page.locator('#archive-name')).toHaveText('World’s Fair');
+    await page.getByRole('button', { name: 'Geographic' }).click();
+    await year.press('ArrowRight');
+    await expect(rows).toHaveCount(0);
+    await page.click('#history-previous');
+    await expect(page.locator('#archive-name')).toHaveText('World’s Fair');
+    await page.click('#archive-reset');
+    await expect(year).toHaveAttribute('aria-valuetext', /1939, .* R1$/);
+    await year.press('End');
+    await expect(year).toHaveAttribute('aria-valuetext', /Today, .* R211$/);
+    await expect(page.locator('#archive-line-info')).toContainText('Accessible');
+    await expect(page.locator('#archive-count')).toContainText('472 active stations');
+    await page.click('#history-toggle');
+    await expect(year).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Geographic' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('dragging by a door keeps the date under the car and leaving the map pauses playback', async ({ page }) => {
+    await page.goto('./');
+    await page.click('#library-button');
+    await page.click('#archive-toggle');
+    await page.click('#history-toggle');
+    const year = page.getByRole('slider', { name: 'Subway year' });
+    const car = page.locator('#history-fleet .running');
+    await expect(car).toBeVisible();
+    const { x, y, width, height } = (await car.boundingBox())!;
+    const door = x + width * .88;
+    await page.mouse.move(door, y + height / 2);
+    await page.mouse.down();
+    await page.mouse.move(door + 100, y + height / 2);
+    await expect(year).not.toHaveValue('0');
+    await page.mouse.move(door, y + height / 2);
+    await page.mouse.up();
+    await expect(year).toHaveValue('0');
+    const play = page.getByRole('button', { name: 'Play subway history' });
+    await play.click();
+    await expect(year).not.toHaveValue('0');
+    await page.click('#designs-toggle');
+    await page.click('#archive-toggle');
+    await expect(play).toBeVisible();
+    await expect(year).not.toHaveValue('0');
+    await year.press('Home');
+    await expect(page.locator('#archive-list button')).toHaveCount(28);
+});
+
 test('a selected look follows period signs from the library and renamed stops in the archive', async ({ page }) => {
     await page.goto('./');
     const illustration = page.getByRole('radio', { name: 'Illustration' });

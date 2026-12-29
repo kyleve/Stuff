@@ -1,0 +1,31 @@
+---
+import './timeline.css';
+---
+<div id="subway-history" role="group" aria-label="Subway history" hidden>
+    <div class="history-header">
+        <div class="history-transport">
+            <button id="history-previous" aria-label="Previous year" title="Previous year">
+                <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M13 4 7 10l6 6"/></svg>
+            </button>
+            <button id="history-play" aria-label="Play subway history" title="Play subway history">
+                <svg aria-hidden="true" viewBox="0 0 20 20">
+                    <path d="M5 2v16l13-8Z"/><path d="M4 3h4v14H4zM12 3h4v14h-4z"/>
+                </svg>
+            </button>
+            <button id="history-next" aria-label="Next year" title="Next year">
+                <svg aria-hidden="true" viewBox="0 0 20 20"><path d="m7 4 6 6-6 6"/></svg>
+            </button>
+        </div>
+        <div class="history-readout">
+            <strong id="history-date"></strong>
+            <span id="history-car"></span>
+            <span id="history-stations"></span>
+        </div>
+        <button id="history-today">Today <span aria-hidden="true">→</span></button>
+    </div>
+    <div class="history-track">
+        <span id="history-fleet" aria-hidden="true"></span>
+        <input id="history-range" type="range" aria-label="Subway year" min="0" value="0" />
+        <div id="history-years" aria-hidden="true"></div>
+    </div>
+</div>

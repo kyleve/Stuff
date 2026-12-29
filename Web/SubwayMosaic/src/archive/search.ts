@@ -4,7 +4,7 @@ import type { Entry } from '../editor/catalog.ts';
 export function searchTerms(text: string) {
     return text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
         .replace(/(\d+)(?:st|nd|rd|th)\b/g, '$1').replace(/\bstreet\b/g, 'st')
-        .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+        .replace(/['’]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 
 export function stationWords(text: string) {
