@@ -76,16 +76,24 @@ export async function request(job: StudioRequest, obsolete?: () => boolean) {
         }
     }
     const fields = { ...settings, design: job.design };
-    const result = await submit(surface
+    const painting = submit(surface
         ? { ...fields, format: 'raster', textureLimit: surface.textureLimit }
         : { ...fields, format: job.format === 'svg' ? 'svg' : 'proof' });
-    // An edit or a closed dialog can make the worker's result obsolete.
-    // Drop it before importing Three.js or starting a synchronous GPU pass.
+    // Start both requests together. Always drain the worker, even if the
+    // camera download fails, so edits cannot pile up in its queue.
+    const camera = surface && import('../mosaic/mosaic-scene.ts').catch((error: unknown) => {
+        console.error(error);
+        return null;
+    });
+    const result = await painting;
+    // A switch to Flat can supersede this job while the camera is
+    // still loading. Only a current photograph needs to wait for it.
     if (obsolete?.()) return null;
     if (!result || typeof result === 'string' || !('parts' in result)) return result;
+    const scene = await camera;
+    if (!scene || obsolete?.()) return null;
     try {
-        const { photographTiles } = await import('../mosaic/mosaic-scene.ts');
-        return obsolete?.() ? null : photographTiles(result);
+        return scene.photographTiles(result);
     } catch (error) {
         console.error(error);
         return null;

@@ -69,8 +69,14 @@ test('search, preview and cancel leave the original name untouched', async ({ pa
     await page.fill('#library-query', '72nd Street');
     await expect(page.locator('.station-choice')).toContainText(['72 St · Broadway', '72 St · Local & Express']);
     await page.fill('#library-query', 'Bleecker');
+    const image = page.locator('.station-choice canvas').first();
+    await expect(image).toHaveAttribute('data-loaded', '');
+    const original = await image.evaluateHandle(canvas => canvas);
+    await page.fill('#library-query', 'Bleecker St');
     await page.selectOption('#library-family', 'mosaic');
+    expect(await original.evaluate(canvas => canvas.isConnected)).toBe(true);
     await page.check('#library-try');
+    expect(await original.evaluate(canvas => canvas.isConnected)).toBe(false);
     await page.fill('#library-text', '東京');
     await expect(page.locator('#library-empty')).toBeVisible();
     await page.uncheck('#library-try');

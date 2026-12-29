@@ -21,8 +21,8 @@ import { readSign, signLink, validateSign } from '../signs/sign-links.ts';
 import { families, isFlat, placements, type Artwork, type TransitSign } from '../signs/signs.ts';
 import { draftPreview, previewLimit } from './previews.ts';
 import { setupLibrary } from './library.ts';
-import { backgroundFor, backgrounds, historicWalls, plaqueText, type Background } from '../mosaic/walls/catalog.ts';
-import { selectPanel, setupPickers, updateWall } from './pickers.ts';
+import { backgroundFor, backgrounds, historicWalls, plaqueText } from '../mosaic/walls/catalog.ts';
+import { setupPickers } from './pickers.ts';
 
 const second = byId<HTMLInputElement>('second');
 const layout = byId<HTMLSelectElement>('layout');
@@ -122,7 +122,7 @@ function describe(current: Artwork) {
 
 function updatePalette(look: MosaicLook) {
     for (const input of looks) input.checked = input.value === look;
-    updateWall(design);
+    updateWall();
     if (frameStyle !== design.style) {
         const options = (Object.keys(tablets) as Tablet[])
             .filter(key => tabletStyle(key) === design.style)
@@ -218,64 +218,66 @@ function startSamples() {
     }
 }
 
-// Keep only the latest edit while a render is in flight. A slow first frame
-// must never replace the new name or re-enable exporting invalid input.
 const compact = matchMedia('(max-width: 700px)');
-let painting = false;
+// A flat sign can finish while a mosaic is still downloading the 3D
+// camera. Let each path run once and keep only the latest pending edit.
+const inFlight = new Set<'flat' | 'model'>();
 let validDraft = false;
 let pending: Artwork | undefined;
 async function refresh() {
-    if (painting) return;
-    painting = true;
+    const current = pending;
+    if (!current) return;
+    const path = isFlat(current) ? 'flat' : 'model';
+    if (inFlight.has(path)) return;
+    inFlight.add(path);
+    pending = undefined;
+    const obsolete = () => current !== active || !!pending;
     try {
-        while (pending) {
-            const current = pending;
-            pending = undefined;
-            const obsolete = () => current !== active || !!pending;
-            const width = Math.min(previewLimit, Math.max(1600, Math.ceil(wall.clientWidth * 2.3)));
-            const frame = raster({
-                design: current, width, frame: fullscreenFrame(width),
-                wall: true, vectorProof: draftPreview,
-                preview: compact.matches ? 'compact' : 'wide',
-            }, obsolete);
-            if (!('kind' in current)) startSamples();
-            const image = await frame;
-            if (obsolete()) continue;
-            if (!image) {
-                const unavailable = current.view && !draftPreview && !modelSurface();
-                display.clear();
-                sign.hidden = true;
-                zoom.disabled = true;
-                exportButton.disabled = copy.disabled = !unavailable;
-                message.textContent = unavailable
-                    ? '3D rendering requires WebGL 2.\n' + (mode.hidden
-                        ? 'You can still copy a link or export an SVG.'
-                        : 'Switch to Flat to preview this sign or export a PNG.')
-                    : 'Could not render this design. Edit it to try again.';
-                break;
-            }
-            display.show(image);
-            shadePanel(sign);
-            retrySamples();
-            wall.classList.toggle('flat', isFlat(current));
-            message.textContent = '';
-            sign.hidden = false;
-            if ('kind' in current) sign.removeAttribute('aria-description');
-            else {
-                const id = backgroundFor(current);
-                const badge = current.badge ?? plaqueText(id);
-                const detail = badge ? ', plaque ' + badge : '';
-                const description = current.fullPlatform ? 'Full platform view, ' : 'Station wall, ';
-                sign.setAttribute('aria-description', description + backgrounds[id].title + detail);
-            }
-            sign.setAttribute('aria-label', (current.view === 'model' ? '3D scene, ' : '') + describe(current));
-            exportButton.disabled = zoom.disabled = copy.disabled = false;
-            break;
+        const width = Math.min(previewLimit, Math.max(1600, Math.ceil(wall.clientWidth * 2.3)));
+        const frame = raster({
+            design: current, width, frame: fullscreenFrame(width),
+            wall: true, vectorProof: draftPreview,
+            preview: compact.matches ? 'compact' : 'wide', pickTiles: true,
+        }, obsolete);
+        if (!('kind' in current)) startSamples();
+        const image = await frame;
+        if (obsolete()) return;
+        if (!image) {
+            const unavailable = current.view && !draftPreview && !modelSurface();
+            display.clear();
+            sign.hidden = true;
+            zoom.disabled = true;
+            exportButton.disabled = copy.disabled = !unavailable;
+            message.textContent = unavailable
+                ? '3D rendering requires WebGL 2.\n' + (mode.hidden
+                    ? 'You can still copy a link or export an SVG.'
+                    : 'Switch to Flat to preview this sign or export a PNG.')
+                : 'Could not render this design. Edit it to try again.';
+            return;
         }
+        display.show(image);
+        shadePanel(sign);
+        retrySamples();
+        wall.classList.toggle('flat', isFlat(current));
+        message.textContent = '';
+        sign.hidden = false;
+        if ('kind' in current) sign.removeAttribute('aria-description');
+        else {
+            const id = backgroundFor(current);
+            const badge = current.badge ?? plaqueText(id);
+            const detail = badge ? ', plaque ' + badge : '';
+            const description = current.fullPlatform ? 'Full platform view, ' : 'Station wall, ';
+            sign.setAttribute('aria-description', description + backgrounds[id].title + detail);
+        }
+        sign.setAttribute('aria-label', (current.view === 'model' ? '3D scene, ' : '') + describe(current));
+        exportButton.disabled = zoom.disabled = copy.disabled = false;
     } finally {
-        painting = false;
-        previewProgress(false);
-        stage.setAttribute('aria-busy', 'false');
+        inFlight.delete(path);
+        if (pending) void refresh();
+        else if (current === active) {
+            previewProgress(false);
+            stage.setAttribute('aria-busy', 'false');
+        }
     }
 }
 
@@ -632,7 +634,7 @@ function load(next: Artwork) {
     });
     for (const input of eras) input.checked = input.value === next.style;
     for (const input of artwork) input.checked = input.value === (next.motif ?? '');
-    selectPanel('design', design);
+    selectPanel('design');
     edit();
 }
 
@@ -664,12 +666,6 @@ for (const input of eras) input.onchange = () => recut({
     style: input.value as Style, palette: 0, colors: undefined, ordinals: undefined,
     tablet: input.value === 'ind' ? 'indName' : undefined,
 });
-for (const input of document.querySelectorAll<HTMLInputElement>('[name="background"]')) {
-    input.onchange = () => {
-        display.invalidate('layout');
-        edit({ background: input.value as Background });
-    };
-}
 ordinals.onchange = () => recut({ ordinals: ordinals.checked || undefined });
 const fullPlatform = byId<HTMLInputElement>('full-platform');
 fullPlatform.onchange = () => {
@@ -769,7 +765,7 @@ function beforeReset() {
         if ('kind' in draft) {
             if (draft.kind === 'bay') vehicle();
         } else {
-            selectPanel(panel, design);
+            selectPanel(panel);
             paint.checked = paintingTiles;
             paintTip();
         }
@@ -832,7 +828,10 @@ function openLink() {
     if (location.hash && !shared) notice.textContent = 'This link could not be read. Showing the original design.';
 }
 window.addEventListener('hashchange', openLink);
-setupPickers(() => design);
+const { selectPanel, updateWall } = setupPickers(() => design, background => {
+    display.invalidate('layout');
+    edit({ background });
+});
 setupLibrary(example => {
     load(example);
     changed.add(currentFamily());

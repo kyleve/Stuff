@@ -161,10 +161,10 @@ void test('an image split across textures preserves the blur behind the Bushwick
     const photo = renderForCamera(mosaic, grid, true, 128, true);
     const wide = render(mosaic, { x: -20, y: -26, width: 40.25, height: 48.75 }, 161);
     const visible = new Uint8ClampedArray(photo.width * photo.height * 4);
-    for (const { width, height, pixels, target, left, top } of photo.parts) {
+    for (const { width, height, pixels, target, margin } of photo.parts) {
         assert.ok(width <= 128 && height <= 128);
         for (let row = 0; row < target.height; row++) {
-            const start = 4 * ((row + top) * width + left);
+            const start = 4 * ((row + margin) * width + margin);
             visible.set(pixels.subarray(start, start + target.width * 4), 4 * ((row + target.y) * photo.width + target.x));
         }
     }
@@ -186,8 +186,8 @@ void test('widening a Canal Street export keeps the same fine glass samples at f
     }
     const tight = exposure(568), wide = exposure(572);
     for (let row = 0; row < 294; row++) {
-        const start = 4 * ((tight.top + row) * tight.width + tight.left);
-        const reference = 4 * ((wide.top + row) * wide.width + wide.left + 2);
+        const start = 4 * ((tight.margin + row) * tight.width + tight.margin);
+        const reference = 4 * ((wide.margin + row) * wide.width + wide.margin + 2);
         assert.deepEqual(tight.pixels.subarray(start, start + 568 * 4), wide.pixels.subarray(reference, reference + 568 * 4));
     }
 });

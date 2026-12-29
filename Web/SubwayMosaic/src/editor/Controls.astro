@@ -1,6 +1,5 @@
 ---
 import { finishKeys, overheadLevel, initial, styles, maxLength, motifs, tileColors, arrows } from '../mosaic/design.ts';
-import { backgrounds } from '../mosaic/walls/catalog.ts';
 import { stops, works } from '../archive/index.ts';
 import { stationAlias, stationWords } from '../archive/search.ts';
 
@@ -15,6 +14,8 @@ for (const { entry, code } of works) {
     for (const word of stationWords([stopNames.get(code), stationAlias(entry)].join(' '))) terms.add(word);
     wallNames.set(design.background, terms);
 }
+
+const aliases = Object.fromEntries(Array.from(wallNames, ([id, words]) => [id, Array.from(words).join(' ')]));
 
 const finishLabels = { gloss: 'Gloss', light: 'Brightness', overhead: 'Overhead light' };
 const tabs = [
@@ -137,15 +138,14 @@ const tabs = [
             <input id="wall-search" type="search" aria-label="Find a wall" placeholder="Find a station wall" autocomplete="off" />
             <span id="wall-count" role="status"></span>
         </div>
-        <div class="choices">
-            {Object.entries(backgrounds).map(([key, { title }]) => (
-                <label>
-                    <input type="radio" name="background" value={key}/>
-                    <span class="sample"><canvas aria-hidden="true" data-wall={key} data-stations={Array.from(wallNames.get(key) ?? []).join(' ')} width="400" height="160"></canvas></span>
-                    <span>{title}</span>
-                </label>
-            ))}
-        </div>
+        <div class="choices" data-stations={JSON.stringify(aliases)}></div>
+        <template id="wall-choice">
+            <label>
+                <input type="radio" name="background" />
+                <span class="sample"><canvas aria-hidden="true" width="400" height="160"></canvas></span>
+                <span></span>
+            </label>
+        </template>
     </fieldset>
 </section>
 <section id="directions" role="tabpanel" aria-labelledby="directions-tab" hidden>
