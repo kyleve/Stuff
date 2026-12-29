@@ -48,8 +48,13 @@ void test('recut tablets and artwork keep the design without replaying strokes o
         assert.ok(unpainted, fields);
         assert.deepEqual(readDesign(hash + '&paint=41cff0077'), unpainted, fields);
         const repainted = { ...unpainted, paint: [{ tile: 5232, color: '#ff0077' }] };
-        assert.deepEqual(readDesign(new URL(editableLink(repainted, address)).hash), repainted);
+        const shared = new URL(editableLink(repainted, address)).hash;
+        assert.ok(!new URLSearchParams(shared.slice(1)).has('paint'), fields);
+        assert.deepEqual(readDesign(shared), repainted);
     }
+    const ordinary = new URL(editableLink(initial, address)).hash;
+    assert.equal(readDesign(ordinary + '&paint2=0ff00ff'), undefined);
+    assert.deepEqual(readDesign(ordinary + '&paint=0ff00ff')?.paint, [{ tile: 0, color: '#ff00ff' }]);
 });
 
 void test('reject unknown, oversized and invalid settings before rendering', () => {
@@ -57,14 +62,14 @@ void test('reject unknown, oversized and invalid settings before rendering', () 
     for (const [key, value] of Object.entries({
         v: '3', name: 'x'.repeat(60), line: '<script>', style: '__proto__', palette: '5', wear: 'NaN',
         layout: 'unknown', art: 'constructor', sign: 'A'.repeat(25), arrow: 'up',
-        outer: 'url(test)', grout: 'red', light: '2', gloss: '-1', overhead: '1.01', paint: '00XYZ!', cuts: 'wrong',
+        outer: 'url(test)', grout: 'red', light: '2', gloss: '-1', overhead: '1.01', paint2: '00XYZ!',
     })) {
         const params = new URLSearchParams(hash.slice(1));
         params.set(key, value);
         assert.equal(readDesign('#' + params.toString()), undefined, key);
     }
     assert.equal(readDesign(hash + '&overhead=.8'), undefined);
-    assert.equal(readDesign(hash + '&cuts=2'), undefined);
+    assert.equal(readDesign(hash + '&paint2=0ff00ff'), undefined);
     assert.equal(readDesign(hash + '&paint=0ff00ff'), undefined);
     assert.equal(readDesign(hash + '&sign=EXIT&arrow=both'), undefined);
     assert.equal(readDesign(hash + '&x=' + 'a'.repeat(2048)), undefined);
