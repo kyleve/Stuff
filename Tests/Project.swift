@@ -1,12 +1,6 @@
 import ProjectDescription
 import ProjectDescriptionHelpers
 
-private let installerSiteFixtureScript = """
-cd "$STUFF_ROOT"
-PYTHONDONTWRITEBYTECODE=1 python3 -m Tools.Tests.Fixtures.installer_update_site_snapshots \\
-    --output "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/InstallerSiteSnapshots.json"
-"""
-
 /// AccessibilitySnapshot enables simulator accessibility from an Objective-C
 /// +load method. Preserve it when the parser is linked from a static framework.
 private let hostedTestSettings: Settings = .settings(base: ["OTHER_LDFLAGS": "$(inherited) -ObjC"])
@@ -308,7 +302,7 @@ let project = Project(
             sources: .paths(["//Tools/SnapshotTests/**"]),
             environmentVariables: snapshotEnvironment,
             scripts: [.post(
-                script: installerSiteFixtureScript,
+                path: "//Tools/Tests/Fixtures/installer-site.sh",
                 name: "Prepare install-site snapshot fixtures",
                 basedOnDependencyAnalysis: false,
             )],

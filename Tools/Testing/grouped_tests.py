@@ -14,6 +14,36 @@ from Tools.Testing.test_targets import declarations, target_sources
 GROUPED_BUNDLE = "GroupedLibraryTests"
 
 
+def scanner_command():
+    swift = Path(
+        subprocess.check_output(["xcrun", "--find", "swift"], text=True).strip()
+    )
+    modules = swift.parents[1] / "lib/swift/host"
+    return [
+        swift,
+        "-I",
+        modules,
+        "-L",
+        modules,
+        Path(__file__).with_name("GroupedTestSuites.swift"),
+    ]
+
+
+def only_expectations(before, after, paths):
+    if not paths or not all(
+        p.endswith(".swift") and (before / p).is_file() and (after / p).is_file()
+        for p in paths
+    ):
+        return False
+    files = [tree / path for path in paths for tree in (before, after)]
+    return (
+        subprocess.check_output(
+            [*scanner_command(), "--expectations", *files], text=True
+        ).strip()
+        == "isolated"
+    )
+
+
 @dataclass
 class GroupedTestSuites:
     bundles: set[str]
@@ -48,20 +78,8 @@ class GroupedTestSuites:
             if not paths[name]:
                 raise ValueError(f"no Swift test files found for {name}")
 
-        swift = Path(
-            subprocess.check_output(["xcrun", "--find", "swift"], text=True).strip()
-        )
-        host_modules = swift.parents[1] / "lib/swift/host"
-        scanner = Path(__file__).with_name("GroupedTestSuites.swift")
         parsed = subprocess.run(
-            [
-                str(swift),
-                "-I",
-                str(host_modules),
-                "-L",
-                str(host_modules),
-                str(scanner),
-            ],
+            scanner_command(),
             input=json.dumps(paths),
             stdout=subprocess.PIPE,
             text=True,

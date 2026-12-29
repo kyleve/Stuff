@@ -52,7 +52,7 @@ fi
 
 # Only Tuist can tell whether the local checkouts still match the lock.
 echo "==> tuist install"
-"$mise" exec -- tuist install
+/bin/bash Tools/Apple/install-packages.sh "$mise"
 echo "==> tuist generate"
 if [ "$open" = true ]; then
     exec "$mise" exec -- tuist generate

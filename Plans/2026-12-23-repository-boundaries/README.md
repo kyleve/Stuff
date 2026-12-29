@@ -11,7 +11,7 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-**December 29, 2026.** [08.6 · Build and test the affected iOS products](08.6-ios-selection.md#resume-point) is ready in [#885](https://github.com/kyleve/Stuff/pull/885) after [review](#reviewing-ios-adoption). Implementation awaits a new request. [One phase](#q-103) includes verification and activation before the [wider InstallerKit comparison](08-affected-checks.md#refinement-trigger-and-resume-point). No extra hosted runs started.
+**December 29, 2026.** The owner requested execution of [08.6 · Build and test the affected iOS products](08.6-ios-selection.md#resume-point) in [#885](https://github.com/kyleve/Stuff/pull/885) after [review](#reviewing-ios-adoption). The replay window is fixed. Check both trees and prove local coverage before [hosted trials](#q-106) and activation. The [wider InstallerKit comparison](08-affected-checks.md#refinement-trigger-and-resume-point) remains an outline.
 
 The [rollout checklist](#post-merge-cleanup-and-verification) still needs a real stack promotion and the first automatic Where publication after [the recovery](https://github.com/kyleve/Stuff/actions/runs/52500906306).
 
@@ -1423,7 +1423,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 | [08.4 · Test inputs and commands](08.4-test-inputs-and-commands.md) | [Complete](08.4-test-inputs-and-commands.md#outcome) in [#878](https://github.com/kyleve/Stuff/pull/878). |
 | [08.4a · Test fixtures](08.4a-test-fixtures.md) | [Complete](08.4a-test-fixtures.md#outcome) in [#878](https://github.com/kyleve/Stuff/pull/878). [Q-97](#q-97) covers all three groups. |
 | [08.5 · Native selection](08.5-native-selection.md) | [Complete](08.5-native-selection.md#outcome) in [#885](https://github.com/kyleve/Stuff/pull/885). [Measured](08.5-native-selection.md#5-what-did-each-schedule-cost) the same 529 cases on full and focused builds. See [the small-run result](#q-100). |
-| [08.6 · iOS selection](08.6-ios-selection.md) | Ready. [Review](#reviewing-ios-adoption) complete. [Rehearse and activate](08.6-ios-selection.md#5-rehearse-choose-layouts-and-activate) in the same implementation PR. |
+| [08.6 · iOS selection](08.6-ios-selection.md) | Executing in [#885](https://github.com/kyleve/Stuff/pull/885). [Rehearse and activate](08.6-ios-selection.md#5-rehearse-choose-layouts-and-activate) in the same implementation PR. |
 | [08 · Cross-language checks](08-affected-checks.md) | Outline. Revisit the [two InstallerKit edits](08-affected-checks.md#would-a-smaller-run-help) with the build and timings from 08.6. Any wider reductions need their own decision. |
 
 [04](04-tools-and-delivery.md) needs 03. [04.1](04.1-python-boundaries.md) builds on 04. Its findings guide [04.2](04.2-python-fixtures.md), which supplies the fixture layout and lint checks for [04a](04a-signing-and-publication.md). The inserted numbers keep 04a’s reviewed filename and links stable.
