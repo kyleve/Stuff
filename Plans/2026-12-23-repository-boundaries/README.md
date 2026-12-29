@@ -11,7 +11,7 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-**December 29, 2026.** The owner reviewed [08.5](#reviewing-the-native-selection-plan) and requested execution in [#883](https://github.com/kyleve/Stuff/pull/883). [The fixture](08.5-native-selection.md#1-which-edit-did-we-test) is frozen. [Verify the local comparison](08.5-native-selection.md#resume-point) before any [hosted trials](#q-99). [08](08-affected-checks.md#refinement-trigger-and-resume-point) remains an outline. Full validation continues.
+**December 29, 2026.** The owner requested execution of [08.5](#reviewing-the-native-selection-plan). [#883](https://github.com/kyleve/Stuff/pull/883) merged the plan during the experiment. The [prediction](08.5-native-selection.md#2-what-did-the-predictor-request) and local reference are ready. [Verify the three local routes](08.5-native-selection.md#resume-point) before any [hosted trials](#q-99). [08](08-affected-checks.md#refinement-trigger-and-resume-point) remains an outline. Full validation continues.
 
 The [rollout checklist](#post-merge-cleanup-and-verification) still needs a real stack promotion and the first automatic Where publication after [the recovery](https://github.com/kyleve/Stuff/actions/runs/52500906306).
 
@@ -1631,6 +1631,8 @@ This updates the order in [07.3](07.3-ci-layouts.md#outcome), [the trial results
 #### How much hosted work can the native comparison use?
 
 **Closed.** R-16, R-21. On December 29 the owner chose [local proof first, then up to $50 in extra CircleCI compute](08.5-native-selection.md#5-price-only-locally-verified-work) when execution is requested. [Review](#reviewing-the-native-selection-plan) included failed attempts and verification in that limit. The Phase 07 allowances do not carry over.
+
+During execution the owner accepted a monitored limit and asked us to cancel early if a job looks wrong. CircleCI's [maximum job duration](https://circleci.com/docs/reference/configuration-reference/) exceeds the trial budget. Use an 18-minute deadline from dispatch, allow another 16 minutes for cancellation and teardown, and reconcile each run before spending more. A provider outage could outlast that allowance.
 
 ### Q-100
 
