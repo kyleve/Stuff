@@ -45,6 +45,10 @@ export interface Tile {
 export interface Mosaic {
     design: Design;
     tiles: Tile[];
+    // A mounted panel can sit below a steel post, while an added
+    // direction sits in front of it. Map visible tile indices back to
+    // the uninterrupted sequence used by the brush and saved links.
+    paintRanges: { start: number; end: number; offset: number }[];
     width: number;
     height: number;
     inset: number;
@@ -372,6 +376,7 @@ export function prepareMosaic(design: Design, frame: ExportFrame = {}) {
             tile.rgb = [r + shade, g + shade, b + shade];
         }
     }
+    const tabletCount = tiles.length;
     const strip = placeExtras(design, tablet, place);
     // Indices count only the foreground. Wider wallpaper crops prepend
     // more wall tiles, but the same stroke must still land on the same cut.
@@ -396,6 +401,7 @@ export function prepareMosaic(design: Design, frame: ExportFrame = {}) {
     const fixture = mountFixture(design, width / 2, pattern.tubeMask);
     const foreground: Mosaic = {
         overhangs: [], fixture, design, tiles, width, height, inset, bounds: subject.bounds, backing, frame,
+        paintRanges: [{ start: 0, end: tiles.length, offset: 0 }],
         wallArea: pattern.area, wallTile: wallTile(pattern), horizon: pattern.horizon,
         platformArea: design.fullPlatform ? pattern.platform : undefined,
     };
@@ -404,8 +410,6 @@ export function prepareMosaic(design: Design, frame: ExportFrame = {}) {
         const wall: Tile[] = [];
         const backdrop = placer(wall, colors, design, 'wall', pattern.upperBrick?.bottom);
         const fittings: Tile[] = [];
-        let front: ReturnType<typeof placer> | undefined;
-        const mounted = () => front ??= placer(fittings, colors, design, 'wall');
         function context(target: Tile[], place: ReturnType<typeof placer>): WallContext {
             return {
                 ...subject, fixture, solid: !tablet.beds, area: pattern.area, crop,
@@ -432,14 +436,24 @@ export function prepareMosaic(design: Design, frame: ExportFrame = {}) {
                     for (const layer of layers) fire(target, face, layer.marks, layer.color);
                 },
                 stencil(shape, color, finish = 'multiply') {
-                    const draw = finish === 'multiply' ? place : mounted();
-                    draw(shape, 'print', 0, undefined, { color }).stencil = finish;
+                    place(shape, 'print', 0, undefined, { color }).stencil = finish;
                 },
             };
         }
         layWall(pattern, design, context(wall, backdrop), backdrop);
-        pattern.mount?.(context(fittings, mounted()));
-        return { ...foreground, tiles: wall.concat(tiles, fittings), overhangs };
+        pattern.mount?.(context(fittings, placer(fittings, colors, design, 'wall')));
+        const start = wall.length;
+        if (!fittings.length || tabletCount === tiles.length) {
+            const paintRanges = [{ start, end: start + tiles.length, offset: start }];
+            return { ...foreground, tiles: wall.concat(tiles, fittings), paintRanges, overhangs };
+        }
+        const installed = wall.concat(tiles.slice(0, tabletCount), fittings, tiles.slice(tabletCount));
+        const offset = start + fittings.length;
+        const paintRanges = [
+            { start, end: start + tabletCount, offset: start },
+            { start: offset + tabletCount, end: offset + tiles.length, offset },
+        ];
+        return { ...foreground, tiles: installed, paintRanges, overhangs };
     }
     return { foreground, withWall, focus };
 }

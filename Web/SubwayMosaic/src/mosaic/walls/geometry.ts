@@ -227,8 +227,8 @@ export interface Wall {
     // The floor, platform and rails still have their own perspective.
     tiledFace?: (context: WallContext) => WallContext;
     draw?: (context: WallContext, face: WallContext) => void;
-    // The beams across a decorated wall belong in front of the
-    // panel, but a transparent export still needs the glass behind them.
+    // Install a layer over the name but behind added directions
+    // and artwork. Leave it out of a transparent export.
     mount?: (context: WallContext) => void;
 }
 
@@ -279,8 +279,8 @@ export interface Overhang {
     shadow: Shadow;
 }
 
-// Pigment is printed on the wall as it is laid. A deposit sits
-// on top of the installed glass, including any painted letters.
+// Pigment tints the glaze underneath. A deposit has its own
+// color and opacity. Use mount to carry it over the name.
 export type Stencil = 'multiply' | { deposit: number };
 
 export interface WallContext extends WallSubject {

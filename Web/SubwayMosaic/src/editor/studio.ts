@@ -188,16 +188,17 @@ function paintTile(x: number, y: number) {
     const frame = display.current;
     if (!frame?.tileMap || (design.paint?.length ?? 0) >= maxPaint) return;
     const { width, height } = frame;
-    const { ids, first, last } = frame.tileMap;
+    const { ids, paintRanges } = frame.tileMap;
     const column = Math.floor(x * width);
     const row = Math.floor(y * height);
     if (column < 0 || column >= width || row < 0 || row >= height) return;
     const id = ids[row * width + column];
-    if (id === undefined || id < first || id > last) {
+    const range = paintRanges.find(({ start, end }) => id >= start && id < end);
+    if (!range) {
         tip.textContent = 'Choose a tile on the sign or artwork. Use Wall to change the surrounding tiles.';
         return;
     }
-    const stroke = { tile: id - first, color: byId<HTMLInputElement>('brush').value };
+    const stroke = { tile: id - range.offset, color: byId<HTMLInputElement>('brush').value };
     edit({ paint: [...(design.paint ?? []), stroke] });
 }
 

@@ -94,6 +94,7 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
             bond: wall.aboveBand.bond, course: brickCourse,
             bottom: stripe.top + (wall.step?.direction === 'down' ? pitch : 0) - (wall.aboveBand.gap ?? 0) * pitch,
         },
+        mount: id === 'blue' ? newtownPatch : undefined,
         draw(context, face) {
             stripe.draw(face);
             // Additional captions are glazed squares over the setting bed.
@@ -144,7 +145,6 @@ function drawWall(id: IndWall, context: WallContext, top: number, horizon?: numb
     if (id === 'grand54') newtownTraces(context);
     if (id === 'grandBench' || id === 'grandBroadway') broadwayExits(context, id);
     if (id === 'grandStep') steppedBand(context);
-    if (id === 'blue') newtownPatch(context);
     if (id === 'flushingName') {
         // Two sets of mounting holes stay centered under the tablet,
         // even when the frame extends past the original 29 squares.

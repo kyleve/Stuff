@@ -396,8 +396,8 @@ test('the 72 St panel can become a named tablet and keep its frame in an editabl
     await other.close();
 });
 
-test('a brush tap on the steel post at 72 St leaves the glass underneath alone', async ({ page }) => {
-    await page.goto('./#v=1&name=72+ST&style=irt&palette=1&wear=0.32&tablet=panel&background=broadway&platform=1');
+test('a brush tap on the steel post at 72 St ignores the glass behind it and reaches a sign in front', async ({ page }) => {
+    await page.goto('./#v=1&name=72+ST&style=irt&palette=1&wear=0.32&tablet=panel&background=broadway&platform=1&sign=BROADWAY&arrow=left');
     await ready(page);
     await panel(page, 'Materials');
     await page.check('#paint');
@@ -407,10 +407,12 @@ test('a brush tap on the steel post at 72 St leaves the glass underneath alone',
     const x = box.x + box.width / 2, y = box.y + box.height / 2;
     // The post sits half a bay from the center. Wide previews
     // show more bays but both cameras show the same wall height.
-    await page.mouse.click(x + box.height * .188, y);
+    const post = x + box.height * .178;
+    await page.mouse.click(post, y);
     await expect(page.locator('#paint-tip')).toContainText('Choose a tile');
     await expect(page.locator('#undo')).toBeDisabled();
-    await page.mouse.click(x, y);
+    // The BROADWAY arrow crosses the very same post.
+    await page.mouse.click(post, box.y + box.height * .872);
     await expect(page.locator('#undo')).toBeEnabled();
 });
 

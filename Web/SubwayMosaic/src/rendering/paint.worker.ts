@@ -1,4 +1,4 @@
-import { compose, framing, type Origin, type View } from '../mosaic/layout.ts';
+import { compose, framing, type Mosaic, type Origin, type View } from '../mosaic/layout.ts';
 import { frameRaster, renderForCamera, type FrameRequest } from '../mosaic/camera.ts';
 import { renderProof } from '../mosaic/render.ts';
 import { svg } from '../mosaic/svg.ts';
@@ -22,8 +22,7 @@ interface TileMap {
     view: View;
     tablet: Origin;
     ids: Uint32Array<ArrayBuffer>;
-    first: number;
-    last: number;
+    paintRanges: Mosaic['paintRanges'];
 }
 
 interface Framing {
@@ -50,11 +49,7 @@ self.onmessage = ({ data }: MessageEvent<WorkerRequest>) => {
                 ? renderForCamera(mosaic, grid, wall, data.textureLimit, pickTiles)
                 : renderProof(mosaic, grid, wall);
             const tileMap = pickTiles && ids ? {
-                ids, view: extent, tablet: focus,
-                // Steelwork can hide the face. Only the contiguous
-                // artwork between the two wall layers takes a stroke.
-                first: mosaic.tiles.findIndex(t => t.material !== 'wall'),
-                last: mosaic.tiles.findLastIndex(t => t.material !== 'wall'),
+                ids, view: extent, tablet: focus, paintRanges: mosaic.paintRanges,
             } : undefined;
             const transfer = tileMap ? [tileMap.ids.buffer] : [];
             if ('parts' in image) {
