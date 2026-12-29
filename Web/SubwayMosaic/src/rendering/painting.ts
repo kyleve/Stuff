@@ -76,19 +76,24 @@ export async function request(job: StudioRequest, obsolete?: () => boolean) {
         }
     }
     const fields = { ...settings, design: job.design };
+    const painting = submit(surface
+        ? { ...fields, format: 'raster', textureLimit: surface.textureLimit }
+        : { ...fields, format: job.format === 'svg' ? 'svg' : 'proof' });
+    // Start both requests together. Always drain the worker, even if the
+    // camera download fails, so edits cannot pile up in its queue.
+    const camera = surface && import('../mosaic/mosaic-scene.ts').catch((error: unknown) => {
+        console.error(error);
+        return null;
+    });
+    const result = await painting;
+    // A switch to Flat can supersede this job while the camera is
+    // still loading. Only a current photograph needs to wait for it.
+    if (obsolete?.()) return null;
+    if (!result || typeof result === 'string' || !('parts' in result)) return result;
+    const scene = await camera;
+    if (!scene || obsolete?.()) return null;
     try {
-        // Fetch the camera while the worker paints its textures. Proofs
-        // and SVGs never load Three.js, even on a WebGL-capable device.
-        const [result, camera] = await Promise.all([
-            submit(surface
-                ? { ...fields, format: 'raster', textureLimit: surface.textureLimit }
-                : { ...fields, format: job.format === 'svg' ? 'svg' : 'proof' }),
-            surface && import('../mosaic/mosaic-scene.ts'),
-        ]);
-        // An edit or a closed dialog may have superseded this frame.
-        if (obsolete?.()) return null;
-        if (!result || typeof result === 'string' || !('parts' in result)) return result;
-        return camera?.photographTiles(result) ?? null;
+        return scene.photographTiles(result);
     } catch (error) {
         console.error(error);
         return null;
