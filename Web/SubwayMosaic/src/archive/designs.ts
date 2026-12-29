@@ -1,6 +1,6 @@
 import { namesFirst, stationWords } from './search.ts';
-import { matchesDesign } from './index.ts';
-import { catalog, hasFeature, previewLettering, type Collection, type Entry } from '../editor/catalog.ts';
+import { stopByCode } from './index.ts';
+import { catalog, hasFeature, matches, previewLettering, type Collection, type Entry } from '../editor/catalog.ts';
 import type { Artwork } from '../signs/signs.ts';
 
 interface Selection {
@@ -19,11 +19,18 @@ export function selectDesigns({ family, group, query, route, feature, mode, lett
     const choices: { entry: Entry; design: Artwork }[] = [];
     let skipped = 0;
     let flatUnavailable = false;
-    const matchesQuery = catalog.filter(entry =>
+    const candidates = catalog.filter(entry =>
         (family === 'all' || family === entry.system || family === entry.family)
         && (!stars || stars.has(entry.id))
-        && (!group || group.includes(entry))
-        && hasFeature(entry, feature) && matchesDesign(entry, terms, route));
+        && (!group || group.includes(entry)));
+    // A collection can cross networks or cover only closed stations.
+    // Offer the services that actually stop at these platforms.
+    const available = new Set(candidates.flatMap(entry => entry.stop ? stopByCode.get(entry.stop)?.routes ?? [] : []));
+    const matchesQuery = candidates.filter(entry => {
+        const platform = entry.stop ? stopByCode.get(entry.stop) : undefined;
+        return (!available.has(route) || platform?.routes.includes(route))
+            && hasFeature(entry, feature) && matches(entry, terms, platform);
+    });
     const sequence = group?.sequence;
     const filtered = sequence
         ? matchesQuery.sort((a, b) => sequence.indexOf(a.name) - sequence.indexOf(b.name))
@@ -43,5 +50,5 @@ export function selectDesigns({ family, group, query, route, feature, mode, lett
         if (design) choices.push({ entry, design });
         else skipped++;
     }
-    return { choices, skipped, flatUnavailable };
+    return { choices, skipped, flatUnavailable, available };
 }

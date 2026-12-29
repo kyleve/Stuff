@@ -14,6 +14,8 @@ void test('the gallery combines the platform’s current name and service with f
         return choices.map(({ entry }) => entry.name);
     }
     assert.deepEqual(matches('59th Street Columbus', '1', 'paired'), ['Columbus Circle · Faience']);
+    assert.deepEqual(matches('59 St Faience', ''), ['Columbus Circle · Faience']);
+    assert.ok(!matches('Avenue M', '').includes('7 Av'));
     assert.deepEqual(matches('Columbus Circle', 'D'), ['Columbus Circle · Original 59', 'Columbus Circle · Inlaid 59']);
     assert.deepEqual(matches('Canal St', 'R'), ['Canal St']);
     assert.deepEqual(matches('Canal St', 'N'), ['Canal St · Manhattan Bridge']);

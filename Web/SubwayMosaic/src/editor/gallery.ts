@@ -1,12 +1,12 @@
 import { selectDesigns } from '../archive/designs.ts';
 import { stopByCode } from '../archive/index.ts';
 import { bullets, routePicker } from '../archive/routes.ts';
-import type { Library } from './library.ts';
+import type { LibraryActions } from './library.ts';
 import { previews } from './previews.ts';
 import { byId } from '../rendering/painting.ts';
-import { systems, renderExample, type DesignFamily, type Rendering } from '../signs/agencies.ts';
+import { systems, type DesignFamily } from '../signs/agencies.ts';
 import type { Artwork } from '../signs/signs.ts';
-import { catalog, collections, series, type Collection, type Entry } from './catalog.ts';
+import { collections, series, type Collection, type Entry } from './catalog.ts';
 
 const storageKey = 'station-type.favorites';
 
@@ -20,7 +20,7 @@ function favorites() {
     return new Set<string>();
 }
 
-export function setupGallery({ load, rendering, currentName }: Library) {
+export function setupGallery({ load, render }: LibraryActions, currentName: () => string) {
     const gallery = byId('gallery');
     const template = byId<HTMLTemplateElement>('library-card');
     const grid = byId('library-grid');
@@ -34,7 +34,6 @@ export function setupGallery({ load, rendering, currentName }: Library) {
     const resetButton = byId<HTMLButtonElement>('library-reset');
     const trains = routePicker(routes, browse);
     const mode = byId<HTMLSelectElement>('library-view');
-    const render = (design: Artwork) => renderExample(design, mode.value as Rendering, rendering().look);
     const custom = byId<HTMLInputElement>('library-try');
     const text = byId<HTMLInputElement>('library-text');
     const saved = byId<HTMLButtonElement>('library-saved');
@@ -55,7 +54,10 @@ export function setupGallery({ load, rendering, currentName }: Library) {
         const button = node.querySelector('button')!;
         button.querySelector('span')!.textContent = entry.name;
         button.setAttribute('aria-label', 'Use ' + entry.name + ' · ' + entry.detail);
-        button.onclick = () => load(design, entry);
+        button.onclick = () => {
+            lastFamily = entry.family;
+            load(design, entry);
+        };
         const star = node.querySelector<HTMLButtonElement>('.station-star')!;
         star.setAttribute('aria-label', 'Favorite ' + entry.name + ' · ' + entry.detail);
         star.setAttribute('aria-pressed', String(stars.has(entry.id)));
@@ -69,7 +71,7 @@ export function setupGallery({ load, rendering, currentName }: Library) {
             }
             if (onlySaved()) {
                 const index = Array.from(grid.children).indexOf(node);
-                browse();
+                renderResults(results.scrollTop);
                 const next = grid.children[Math.min(index, grid.childElementCount - 1)];
                 (next?.querySelector<HTMLButtonElement>('.station-star') ?? saved).focus();
             }
@@ -119,10 +121,11 @@ export function setupGallery({ load, rendering, currentName }: Library) {
         visible = new Map();
         const sequence = group?.sequence;
         grid.classList.toggle('collection', Boolean(group && collections.includes(group)));
+        const pages = restorePosition ? 1 + Math.ceil(restorePosition / Math.max(1, results.clientHeight)) : 1;
         let at = 0;
         function append() {
             const first = at === 0;
-            const end = restorePosition ? choices.length : Math.min(choices.length, at + (first ? 24 : 48));
+            const end = Math.min(choices.length, at + (first ? 24 * pages : 48));
             const nodes = [];
             for (; at < end; at++) {
                 const { entry, design } = choices[at];
@@ -168,18 +171,15 @@ export function setupGallery({ load, rendering, currentName }: Library) {
         feature.parentElement!.hidden = !mosaics;
         if (mosaics) mode.value = '3d';
         else feature.value = '';
-        routes.hidden = !['all', 'mta', 'mosaic', 'station', 'wayfinding'].includes(family.value)
-            || !!group && !catalog.some(entry => entry.stop && group.includes(entry));
-        if (routes.hidden && trains.value) trains.value = '';
-        const route = trains.value;
         const lettering = custom.checked ? text.value.trim() : '';
-        const { choices, skipped, flatUnavailable } = selectDesigns({
-            family: family.value, group, query: query.value, route, feature: feature.value, mode: mode.value,
+        const { choices, skipped, flatUnavailable, available } = selectDesigns({
+            family: family.value, group, query: query.value, route: trains.value, feature: feature.value, mode: mode.value,
             lettering, stars: onlySaved() ? stars : undefined,
         });
+        trains.showRoutes(available);
         // Search and favorites can reuse cards. Lettering and collection
         // captions change their contents.
-        const next = JSON.stringify([lettering, mode.value, rendering().look, collection.value]);
+        const next = JSON.stringify([lettering, mode.value, collection.value]);
         if (presentation !== next) clearCards();
         presentation = next;
         display(choices, group, restorePosition);
@@ -192,7 +192,7 @@ export function setupGallery({ load, rendering, currentName }: Library) {
         const heading = document.createElement('strong');
         heading.textContent = group ? group.name + ' · ' + count : count;
         byId('library-count').replaceChildren(heading, note ?? '');
-        resetButton.hidden = !query.value && !group && !route && !feature.value && !onlySaved()
+        resetButton.hidden = !query.value && !group && !trains.value && !feature.value && !onlySaved()
             && mode.value === '3d' && family.value === 'all';
         empty.hidden = Boolean(choices.length);
         empty.querySelector('p')!.textContent = onlySaved() && !stars.size
@@ -202,7 +202,6 @@ export function setupGallery({ load, rendering, currentName }: Library) {
 
     function clearFilters(filter: string) {
         family.value = filter;
-        mode.value = '3d';
         query.value = collection.value = feature.value = '';
         trains.value = '';
         saved.setAttribute('aria-pressed', 'false');
@@ -234,6 +233,7 @@ export function setupGallery({ load, rendering, currentName }: Library) {
         browse();
     };
     resetButton.onclick = () => {
+        mode.value = '3d';
         clearFilters('all');
         browse();
         query.focus();
@@ -250,7 +250,6 @@ export function setupGallery({ load, rendering, currentName }: Library) {
             gallery.hidden = saved.hidden = false;
             if (current !== lastFamily) {
                 clearFilters(current);
-                mode.value = rendering().mode;
                 position = 0;
             }
             lastFamily = current;

@@ -283,17 +283,20 @@ export const catalog = entries.map(entry => {
     return { ...entry, terms, topics };
 });
 
-export function matches(entry: Entry, terms: string[]) {
+export function matches(entry: Entry, terms: string[], platform?: { name: string; borough: string }) {
+    if (!terms[0]) return true;
     // A theme can contain a number without naming that street. Allow
     // "Original 28" to find the route and "28" to find the single stop.
     const query = terms.join(' ');
-    const text = [entry.terms, ...entry.topics.filter(topic => query.includes(topic))].join(' ');
+    const text = [entry.terms, platform && searchTerms(platform.name),
+        ...entry.topics.filter(topic => query.includes(topic))].join(' ');
     // Keep High St visible while typing High Str. Expand street
     // abbreviations only within the name, so Avenue M cannot match
     // the Av in Cypress Av together with the M in MTA.
     return terms.every(term => /^\d+$/.test(term)
-        ? text.split(' ').includes(term) : text.includes(term) || entry.topics.some(topic => topic.includes(term)))
-        || !!nameMatch(entry.name, terms);
+        ? text.split(' ').includes(term) : text.includes(term) || entry.topics.some(topic => topic.includes(term))
+            || term.length >= 3 && platform?.borough.toLowerCase().startsWith(term))
+        || !!nameMatch(entry.name, terms) || !!platform && !!nameMatch(platform.name, terms);
 }
 
 export function hasFeature({ design }: Entry, feature: string) {

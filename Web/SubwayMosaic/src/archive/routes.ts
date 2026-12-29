@@ -55,6 +55,11 @@ export function routePicker(root: HTMLElement, change: (route: string) => void) 
     }
 
     return {
+        showRoutes(available: Set<string>) {
+            root.hidden = available.size === 0;
+            for (const [key, input] of choices) input.parentElement!.hidden = !!key && !available.has(key);
+            if (this.value && !available.has(this.value)) this.value = '';
+        },
         get value() {
             return strip.querySelector<HTMLInputElement>('input:checked')!.value;
         },

@@ -373,7 +373,7 @@
         font-size: 15px;
     }
 
-    #library-routes label:has([value='N']) {
+    #library-routes:not(:has([hidden])) label:has([value='N']) {
         grid-column: 1;
     }
 }

@@ -1,5 +1,6 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { catalog } from '../../src/editor/catalog.ts';
 import { interactionPreview } from './preview.ts';
 
 test.beforeEach(async ({ context }) => {
@@ -28,6 +29,8 @@ test('compare networks using a custom name, open a sign and keep the original fa
     await other.locator('.station-star').first().click();
     await other.close();
     await page.locator('#library-button').click();
+    await expect(page.locator('#library-collection')).toHaveValue('Powell Street');
+    await expect(page.locator('#library-try')).not.toBeChecked();
     await page.locator('#library-saved').click();
     await expect(cards).toHaveCount(2);
     await page.locator('.station-star').first().click();
@@ -42,6 +45,20 @@ test('compare networks using a custom name, open a sign and keep the original fa
     await page.locator('#library-empty button').click();
     await expect(page.locator('#library-view')).toHaveValue('3d');
     await expect(page.locator('.station-meta').getByText('Muni').first()).toBeAttached();
+});
+
+test('removing a favorite deep in the list keeps focus on the next design', async ({ page }) => {
+    const favorites = catalog.slice(0, 32);
+    await page.addInitScript(items => localStorage.setItem('station-type.favorites', JSON.stringify(items)),
+        favorites.map(entry => entry.id));
+    await page.goto('./');
+    await page.click('#library-button');
+    await page.click('#library-saved');
+    const stars = page.locator('.station-star');
+    await stars.nth(29).press('Space');
+    await expect(stars).toHaveCount(31);
+    await expect(stars.nth(29)).toBeFocused();
+    await expect(stars.nth(29)).toHaveAccessibleName('Favorite ' + favorites[30].name + ' · ' + favorites[30].detail);
 });
 
 test('Try my text carries one destination from a single exit or a pair', async ({ page }) => {
