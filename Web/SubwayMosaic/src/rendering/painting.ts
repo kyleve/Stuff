@@ -70,12 +70,12 @@ function isPhotograph(result: WorkerResult): result is Photograph {
     return !!result && typeof result !== 'string' && 'parts' in result;
 }
 
-function previewColumns(job: StudioRequest) {
-    // Repeating the layout costs more than it saves on thumbnails. Keep
-    // memory available for the much larger pixel buffers of a download.
-    if (!job.pickTiles || job.width < 1600) return 1;
-    // Use at most half the available processors for large previews. More
-    // than three columns adds camera work with little change in paint time.
+function columnCount(longEdge: number) {
+    // On thumbnails and small proofs, repeating the layout and sending
+    // more textures to the camera costs more than sharing the pixel work saves.
+    if (longEdge < 1600) return 1;
+    // Leave at least half the cores free. More than three columns adds
+    // camera work with little change in paint time, even on large PNGs.
     const cores = navigator.hardwareConcurrency;
     return cores >= 6 ? 3 : cores >= 4 ? 2 : 1;
 }
@@ -111,7 +111,7 @@ export async function request(canvas: HTMLCanvasElement, job: StudioRequest, obs
         canvas.getContext('2d')!.putImageData(new ImageData(image.pixels, image.width, image.height), 0, 0);
         return { aspect: image.aspect, tileMap: image.tileMap };
     }
-    const count = previewColumns(job);
+    const count = columnCount(job.width);
     const painting = Promise.all(Array.from({ length: count }, (_, index) => submit({
         ...fields, format: 'raster', textureLimit: surface.textureLimit, column: { index, count },
     }, index, obsolete)));

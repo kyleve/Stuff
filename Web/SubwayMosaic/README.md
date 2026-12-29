@@ -859,7 +859,7 @@ You can keep editing while the preview updates. When a rendering step finishes, 
 
 Astro draws the three **Station style** examples [at build time](src/pages/styles/%5Bstyle%5D.avif.ts) using the same tile layout and proof renderer as the editor. Their fixed “NY” lettering never needs the editing workers. They load after the first mosaic, so a direct sign link skips them.
 
-For a large mosaic preview, up to three workers paint columns side by side. Each one lays out the entire wall before selecting its columns of pixels. Overlap gives a bevel or a shadow room to cross the join. The camera and brush both use the same column boundaries. Small previews, SVGs and downloads use one worker each to limit the extra layout work and memory.
+For large mosaic previews and PNGs, up to three workers paint columns side by side. Each one lays out the entire wall before selecting its columns of pixels. Overlap gives a bevel or a shadow room to cross the join. The camera and brush both use the same column boundaries. Small previews, export proofs and SVGs use one worker each to avoid repeating the layout.
 
 Signs start with measured lettering and local vector shapes. The Breda front uses those same segment paths to draw the LCD cells, illuminated strokes and their reflection under glass. The 3D models keep material detail anchored to the artwork as you change the frame. Emissive panels keep their highlights when the ambient light falls.
 
