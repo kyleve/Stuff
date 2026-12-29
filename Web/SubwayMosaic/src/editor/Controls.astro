@@ -12,20 +12,14 @@ const tabs = [
 ];
 ---
 <div id="editor-panel">
-<div class="toolbar">
-    <h2 id="sign-heading" hidden></h2>
-    <div id="mosaic-tabs" role="tablist" aria-label="Edit mosaic">
-        {tabs.map(([id, label, path]) => (
-            <button role="tab" id={id + '-tab'} aria-controls={id} aria-selected={id === 'design' ? 'true' : 'false'} tabindex={id === 'design' ? 0 : -1}>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d={path}/></svg>
-                {label}
-            </button>
-        ))}
-    </div>
-    <button id="reset" title="Reset design" aria-label="Reset">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M4.3 9.7A8 8 0 1 1 4.5 16"/></svg>
-        <span>Reset</span>
-    </button>
+<h2 id="sign-heading" hidden></h2>
+<div id="mosaic-tabs" class="toolbar" role="tablist" aria-label="Edit mosaic">
+    {tabs.map(([id, label, path]) => (
+        <button role="tab" id={id + '-tab'} aria-controls={id} aria-selected={id === 'design' ? 'true' : 'false'} tabindex={id === 'design' ? 0 : -1}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={path}/></svg>
+            {label}
+        </button>
+    ))}
 </div>
 <div id="fields">
 <p role="status" id="notice"></p>

@@ -129,7 +129,8 @@ test('the expanded editor keeps dialogs, invalid edits and other agencies usable
     await expect(page.locator('#bay-name')).toHaveValue('14 ST');
     await page.locator('#bay-name').fill('Powell');
     await chooseDesign(page, 'mosaic');
-    await expect(page.locator('#name')).toHaveValue('14 ST');
+    const stationName = page.getByRole('textbox', { name: 'Station name', exact: true });
+    await expect(stationName).toHaveValue('14 ST');
     await chooseDesign(page, 'station');
     const strip = await page.locator('.view-bar').boundingBox();
     expect(strip!.x + strip!.width).toBeLessThan(320);
@@ -148,5 +149,5 @@ test('the expanded editor keeps dialogs, invalid edits and other agencies usable
     await expect(page.locator('#design-menu [data-family="bartArrivals"]')).toHaveAttribute('aria-pressed', 'true');
     await chooseDesign(page, 'mta');
     await chooseDesign(page, 'mosaic');
-    await expect(page.locator('#name')).toHaveValue('14 ST');
+    await expect(stationName).toHaveValue('14 ST');
 });

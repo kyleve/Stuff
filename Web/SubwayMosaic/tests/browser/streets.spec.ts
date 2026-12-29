@@ -23,7 +23,7 @@ test('Streets and Transit keep unfinished drafts and share the full-window selec
     await page.locator('#street-name').fill('');
     await expect(page.locator('#export-button')).toBeDisabled();
     await chooseDesign(page, 'transit');
-    await expect(page.locator('#bay-name')).toHaveValue('Civic Center');
+    await expect(page.locator('#bay-name:visible')).toHaveValue('Civic Center');
     await chooseDesign(page, 'street');
     await expect(page.locator('#street-name')).toHaveValue('');
     await page.locator('#street-name').fill('Sutter');
@@ -35,7 +35,7 @@ test('Streets and Transit keep unfinished drafts and share the full-window selec
     await expect(page.locator('#street-name')).toHaveValue('Sutter');
     await page.locator('#fullscreen').click();
     await chooseDesign(page, 'metro');
-    await expect(page.locator('#bay-name')).toHaveValue('Civic Center');
+    await expect(page.locator('#bay-name:visible')).toHaveValue('Civic Center');
     await chooseDesign(page, 'street');
     await expect(page.locator('#street-name')).toHaveValue('Sutter');
     await expect(page.locator('#street-block')).toHaveValue('');

@@ -384,6 +384,8 @@ test('layout and accessible controls at narrow and wide sizes', async ({ page })
         const discs = title.locator('.routes');
         expect((await title.boundingBox())!.height).toBeCloseTo((await discs.boundingBox())!.height, 0);
         if (width !== 390 && width !== 1280) continue;
+        const shortcut = page.getByRole('navigation', { name: 'Design type' }).getByRole('button', { name: 'Mosaic', pressed: true });
+        await expect(shortcut).toBeVisible({ visible: width === 1280 });
         // The last controls should be reachable without scrolling past the preview.
         await expect(page.locator('#wear')).toBeInViewport({ ratio: 1 });
         await page.locator('#materials-tab').click();

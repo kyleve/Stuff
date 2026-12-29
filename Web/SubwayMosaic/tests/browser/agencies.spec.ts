@@ -286,6 +286,7 @@ test('agency controls fit narrow widths and both new themes expose accessible co
     for (const agency of ['muni', 'bart']) {
         await choose(page, agency);
         await choose(page, agency === 'muni' ? 'lrv' : 'bartWay');
+        if (agency === 'muni') await expect(page.locator('#bay-wear')).toBeInViewport({ ratio: 1 });
         const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
         expect(result.violations.map(v => [v.id, v.nodes.map(n => n.target)])).toEqual([]);
         for (const width of [320, 375, 390, 701, 768, 1024, 1280]) {

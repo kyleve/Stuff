@@ -149,12 +149,14 @@ button.primary:enabled:hover {
     align-items: center;
 }
 
+/* The active design is already visible in the header. Keep the heading
+   for people navigating the editor by section. */
 #sign-heading {
-    font-size: 22px;
-    letter-spacing: -0.03em;
-    line-height: 1.2;
-    padding-block: 13px;
-    margin: 0;
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
 }
 
 #preview { position: relative; }
@@ -489,23 +491,13 @@ input[type='range'] {
     color: var(--quiet);
 }
 
-#reset {
-    color: var(--quiet);
-    gap: 5px;
-    font-size: 14px;
-    min-height: 44px;
-    margin-right: -8px;
-    padding-inline: 8px;
-}
-
 .emblem svg {
     width: 38px;
     height: 38px;
     stroke-width: 1;
 }
 
-#undo-switch svg,
-#reset svg {
+#undo-switch svg {
     width: 16px;
     height: 16px;
 }
@@ -576,10 +568,6 @@ a {
 @media (width <= 700px) {
     #wall { aspect-ratio: 1.8; }
 
-    #sign-heading {
-        font-size: 17px;
-    }
-
     main {
         padding-inline: 20px;
     }
@@ -607,24 +595,6 @@ a {
 /* The desktop inspector and the phone have the same space for controls.
    Full screen can give them the width of the floating panel instead. */
 @container tools (width <= 660px) {
-    #reset {
-        min-width: 44px;
-        padding: 0;
-        margin-right: -6px;
-    }
-
-    #reset span { display: none; }
-
-    [role='tab'] svg { display: none; }
-    #reset[data-recover] svg { display: none; }
-
-    #reset[data-recover] span {
-        display: block;
-        font-size: 12px;
-        width: 42px;
-        line-height: 1.1;
-    }
-
     .controls {
         grid-template-columns: minmax(0, 1fr);
         gap: 10px;
@@ -638,18 +608,13 @@ a {
 [hidden] { display: none !important; }
 
 .toolbar,
-[role='tablist'],
 .line-options {
     display: flex;
     align-items: center;
 }
 
 .toolbar {
-    justify-content: space-between;
     border-bottom: 1px solid var(--line);
-}
-
-[role='tablist'] {
     gap: clamp(16px, 2.2vw, 36px);
 }
 
@@ -905,11 +870,6 @@ label[for="plaque"] {
     flex: auto;
 }
 
-:where(:root:not(.immersive)) #walls .choices {
-    height: 172px;
-    flex: auto;
-}
-
 #walls .choices {
     display: grid;
     align-content: start;
@@ -923,6 +883,11 @@ label[for="plaque"] {
 }
 
 :where(.immersive) #walls .choices { max-height: 50svh; }
+
+:where(:root:not(.immersive)) #walls .choices {
+    height: 172px;
+    flex: auto;
+}
 
 #walls .sample {
     aspect-ratio: 2.5;
@@ -1052,17 +1017,14 @@ label[for="plaque"] {
 }
 
 @container tools (width <= 660px) {
-    .toolbar { gap: 5px; }
-
-    [role='tablist'] {
-        gap: 6px;
-        flex-grow: 1;
+    .toolbar {
+        gap: 8px;
         justify-content: space-between;
     }
 
     [role='tab'] {
         padding: 0;
-        font-size: 14px;
+        font-size: clamp(13px, 4.2cqw, 15px);
         letter-spacing: -0.02em;
     }
 
@@ -1086,16 +1048,6 @@ label[for="plaque"] {
 
     #art .choices {
         grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-}
-
-@container tools (width <= 384px) {
-    [role='tablist'] {
-        gap: 2px;
-    }
-
-    [role='tab'] {
-        font-size: clamp(12px, 3.85cqw, 14px);
     }
 }
 

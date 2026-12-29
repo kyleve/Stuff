@@ -257,7 +257,12 @@ header {
 
 @media (width < 1160px) {
     #exit-fullscreen span { display: none; }
-    .immersive #exit-fullscreen { padding: 0; }
+
+    .immersive #exit-fullscreen {
+        padding: 0;
+        min-width: 44px;
+        min-height: 44px;
+    }
 }
 
 @media (width < 1024px) {

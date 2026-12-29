@@ -1,5 +1,6 @@
 .view-bar {
     --highlight: var(--soft);
+    --focus: var(--ink);
 
     container: bar / inline-size;
     display: flex;
@@ -10,6 +11,10 @@
     font-weight: 600;
 }
 
+:where(:root:not(.immersive)) .view-bar:where(:has(#mosaic-look[hidden])) {
+    box-shadow: inset 0 -1px var(--line);
+}
+
 .view-bar svg {
     width: 17px;
     height: 17px;
@@ -18,6 +23,7 @@
 /* The floating bar also appears on its own over the artwork. */
 .immersive .view-bar {
     --highlight: #fff2;
+    --focus: white;
 
     padding-inline: 10px;
     background: var(--ink);
@@ -25,7 +31,7 @@
 }
 
 .view-bar :focus-visible, .view-bar label:where(:has(:focus-visible)) {
-    outline: 2px solid currentcolor;
+    outline: 2px solid var(--focus);
     outline-offset: 1px;
 }
 
@@ -62,7 +68,7 @@
     position: relative;
     min-width: 44px;
     flex: 0 1 149px;
-    container-type: inline-size;
+    container: light / inline-size;
 }
 
 .environment select {
@@ -72,6 +78,7 @@
     background: transparent;
     padding: 0 22px 0 30px;
     min-height: 44px;
+    cursor: pointer;
     min-width: 0;
     width: 100%;
 }
@@ -115,6 +122,7 @@
     background: var(--highlight);
 }
 
+#reset[data-recover],
 #copy-link[data-copied] {
     color: var(--selected);
     background: var(--accent);
@@ -126,14 +134,25 @@
     display: none;
 }
 
-#reset[data-recover] {
-    font-weight: 700;
-    background: var(--accent);
-    color: var(--selected);
-}
-
 @media (width <= 820px) {
     .view-bar { gap: 6px; }
+}
+
+@media (width <= 580px) {
+    .view-bar { gap: 4px; }
+    .immersive .view-bar { padding-inline: 4px; }
+}
+
+@container bar (width < 700px) {
+    .view-actions button { padding-inline: 0; }
+    .view-actions span, #reset[data-recover] svg { display: none; }
+
+    #reset[data-recover] span {
+        display: block;
+        max-width: 36px;
+        font-size: 12px;
+        line-height: 1.1;
+    }
 
     .view-bar fieldset label {
         padding-inline: 7px;
@@ -141,67 +160,46 @@
     }
 }
 
-@media (width <= 580px) {
-    .view-bar { gap: 4px; }
-    .immersive .view-bar { padding-inline: 6px; }
-
-    .environment select {
-        padding-inline: 27px 19px;
-        font-size: 16px;
-        max-width: 100%;
-    }
-}
-
-/* Keep the native menu and its accessible value when the full label
-   would be truncated between the sun and the chevron. */
-@container (104px <= width < 144px) {
-    .environment select {
-        padding-inline: 25px 15px;
-    }
-
-    .environment:has([value="sunset"]:checked) svg:first-child { display: none; }
-
-    .environment:has([value="sunset"]:checked) select {
-        padding-inline: 2px 16px;
-        font-size: 14px;
-    }
-}
-
-@container (width < 104px) {
-    .environment select {
-        width: 44px;
-        padding: 0;
-        text-indent: -200px;
-    }
-
-    .environment svg:last-child {
-        left: 27px;
-        right: auto;
-    }
-}
-
-@media (width <= 389px) {
+@container bar (width < 400px) {
     .view-actions { gap: 0; }
-    .view-actions button { min-width: 39px; }
-    .view-bar { gap: 1px; }
-    .immersive .view-bar { padding-inline: 3px; }
-    .view-bar fieldset label { min-width: 38px; }
+    .view-actions button { min-width: 41px; }
+    .view-bar fieldset label { padding-inline: 6px; }
+}
 
-    #mosaic-look label {
+@container bar (width < 338px) {
+    .view-actions button { min-width: 36px; }
+
+    .view-bar fieldset label {
+        min-width: 36px;
         padding-inline: 4px;
         font-size: 13px;
     }
 }
 
-@container bar (width < 610px) {
-    .view-actions button { padding-inline: 0; }
-    .view-actions span { display: none; }
+/* Preserve the native menu and its accessible value. Give up the sun
+   icon before falling back to an icon-only control on small phones. */
+@container light (width < 144px) {
+    .environment select { padding-inline: 25px 16px; }
+
+    .environment:has([value="sunset"]:checked) svg:first-child { display: none; }
+    .environment:has([value="sunset"]:checked) select { padding-left: 2px; }
 }
 
-@container bar (width < 400px) {
-    .view-bar fieldset label {
-        padding-inline: 6px;
-        min-width: 38px;
-        font-size: 14px;
+@container light (width < 104px) {
+    .environment select { padding-left: 2px; }
+    .environment svg:first-child { display: none; }
+
+    .environment:has([value="sunset"]:checked) select {
+        font-size: 13px;
     }
+}
+
+@container light (width < 94px) {
+    .environment:has([value="sunset"]:checked) select { text-indent: -200px; }
+    .environment:has([value="sunset"]:checked) svg:first-child { display: block; }
+}
+
+@container light (width < 76px) {
+    .environment select { text-indent: -200px; }
+    .environment svg:first-child { display: block; }
 }

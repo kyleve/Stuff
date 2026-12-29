@@ -24,8 +24,6 @@
 
 .immersive #collapse {
     display: inline-flex;
-    min-width: 44px;
-    min-height: 44px;
 }
 
 .immersive #collapse[aria-expanded="false"] svg { transform: rotate(180deg); }
@@ -111,13 +109,6 @@
     padding-inline: clamp(10px, 1.6vw, 22px);
 }
 
-.immersive [role='tab'] { min-height: 44px; }
-
-.immersive #sign-heading {
-    font-size: 18px;
-    padding-block: 8px;
-}
-
 .immersive #fields {
     overflow: auto;
     overscroll-behavior: contain;
@@ -130,7 +121,6 @@
 }
 
 @media (width <= 700px) {
-    .view-actions span { display: none; }
     .immersive #editor-panel { height: 41%; }
     .immersive .toolbar { padding-inline: 8px; }
 }
