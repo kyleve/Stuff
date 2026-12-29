@@ -4,15 +4,21 @@ import os
 import subprocess
 import tempfile
 import unittest
-
-from Tools.repository import repository_root
 from unittest.mock import patch
 
 from Tools.Flyover import flyover_cli, flyover_export
+from Tools.Flyover.flyover_apps import FlyoverApp
 from Tools.process_group import Interrupted
+from Tools.repository import repository_root
 
 
 class FlyoverCLITests(unittest.TestCase):
+    def setUp(self):
+        example = FlyoverApp("where", "Example", "ExampleSnapshotTests/Atlas/record()")
+        apps = patch("Tools.Flyover.flyover_apps.load_apps", return_value=(example,))
+        self.addCleanup(apps.stop)
+        apps.start()
+
     def test_defaults_and_additive_profiles(self):
         for arguments, profiles in (
             ([], ("phone-light", "phone-dark")),

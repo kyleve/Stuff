@@ -1,13 +1,13 @@
 #!/bin/bash
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/../../../../.." && pwd -P)"
+SOURCE="$(cd "$(dirname "$0")/../../../../.." && pwd -P)"
 TEMP="$(mktemp -d "${TMPDIR:-/tmp}/flyover-command-tests.XXXXXX")"
 trap 'rm -rf "$TEMP"' EXIT INT TERM
 
 # Build the production shell once; repeated command transactions use those exact files.
 mkdir -p "$TEMP/web-shell"
-(cd "$ROOT" && python3 -m Tools.Flyover.flyover_site build "$TEMP/web-shell")
+(cd "$SOURCE" && python3 -m Tools.Flyover.flyover_site build "$TEMP/web-shell")
 export FLYOVER_TEST_WEB_SHELL="$TEMP/web-shell"
 export FLYOVER_WEB_BUILD_RUNNER="$TEMP/web-builder"
 cat >"$FLYOVER_WEB_BUILD_RUNNER" <<'BUILDER'
@@ -28,12 +28,33 @@ expect_failure() {
     fi
 }
 
-export FLYOVER_TEST_ROOT="$ROOT"
+# Keep the actual command and Git behavior. File handling needs no installed app.
+ROOT="$TEMP/clean-repo"
+mkdir -p "$ROOT"/{.github,Tests,Tools/{Apple,Flyover,Testing,Web}}
+cat >"$ROOT/.github/flyover-apps.json" <<'JSON'
+[{"id":"where","title":"Example","testIdentifier":"ExampleSnapshotTests/Atlas/record()"}]
+JSON
+cat >"$ROOT/Tests/Project.swift" <<'SWIFT'
+unitTests(name: "ExampleSnapshotTests", sources: .paths(["//Example/SnapshotTests/**"])),
+SWIFT
+cp "$SOURCE/flyover" "$ROOT/flyover"
+cp "$SOURCE"/Tools/Flyover/*.py "$ROOT/Tools/Flyover/"
+cp "$SOURCE/Tools/Apple/xcode.py" "$ROOT/Tools/Apple/"
+cp "$SOURCE/Tools/Testing/test_targets.py" "$ROOT/Tools/Testing/"
+cp "$SOURCE"/Tools/Web/astro_{site,preview}.py "$ROOT/Tools/Web/"
+cp "$SOURCE"/Tools/{file_access,png,process_group,repository}.py "$ROOT/Tools/"
+chmod +x "$ROOT/flyover"
+git -C "$ROOT" init -q
+git -C "$ROOT" add .
+git -C "$ROOT" -c user.name=Flyover -c user.email=flyover@example.com \
+    -c commit.gpgsign=false commit -qm fixture
+
+export FLYOVER_TEST_ROOT="$SOURCE"
 SUCCESS_RUNNER="$TEMP/success-runner"
 cat >"$SUCCESS_RUNNER" <<'RUNNER'
 #!/bin/bash
 set -euo pipefail
-expected='WhereUISnapshotTests/WhereFlyoverWebExportTests/exportsRequestedAtlas()'
+expected='ExampleSnapshotTests/Atlas/record()'
 if [ "$#" -ne 1 ] || [ "${1-}" != "$expected" ]; then
     echo "unexpected capture runner arguments: $*" >&2
     exit 64
@@ -258,7 +279,7 @@ expect_failure "$ROOT/flyover" preview --output "$UNMARKED"
 grep -q "not a generated Flyover atlas" "$TEMP/stderr" \
     || fail "preview accepted an unmarked directory"
 
-python3 - "$ROOT/flyover" "$CALLER" <<'PY'
+python3 - "$SOURCE/flyover" "$CALLER" <<'PY'
 import http.client
 import os
 import pathlib
@@ -406,28 +427,13 @@ chmod +x "$STANDARD_CACHE_PYTHON_BIN/python3"
 # A version-manager shim can resolve back to the wrapper we put first on PATH.
 REAL_PYTHON="$(python3 -c 'import sys; print(sys.executable)')"
 
-CLEAN_REPO="$TEMP/clean-repo"
-mkdir -p "$CLEAN_REPO"/{.github,Tests,Tools/{Apple,Flyover,Testing,Web}}
-cp "$ROOT/.github/flyover-apps.json" "$CLEAN_REPO/.github/flyover-apps.json"
-cp "$ROOT/flyover" "$CLEAN_REPO/flyover"
-cp "$ROOT"/Tools/Flyover/*.py "$CLEAN_REPO/Tools/Flyover/"
-cp "$ROOT/Tools/Apple/xcode.py" "$CLEAN_REPO/Tools/Apple/"
-cp "$ROOT/Tools/Testing/test_targets.py" "$CLEAN_REPO/Tools/Testing/"
-cp "$ROOT/Tests/Project.swift" "$CLEAN_REPO/Tests/"
-cp "$ROOT"/Tools/Web/astro_{site,preview}.py "$CLEAN_REPO/Tools/Web/"
-cp "$ROOT"/Tools/{file_access,png,process_group,repository}.py "$CLEAN_REPO/Tools/"
-chmod +x "$CLEAN_REPO/flyover"
-git -C "$CLEAN_REPO" init -q
-git -C "$CLEAN_REPO" add .
-git -C "$CLEAN_REPO" -c user.name=Flyover -c user.email=flyover@example.com \
-    -c commit.gpgsign=false commit -qm fixture
 PATH="$STANDARD_CACHE_PYTHON_BIN:$PATH" FLYOVER_REAL_PYTHON="$REAL_PYTHON" \
     FLYOVER_CAPTURE_RUNNER="$SUCCESS_RUNNER" FLYOVER_XCODE_VERSION_OVERRIDE=Tests \
-    "$CLEAN_REPO/flyover" export --output "$CLEAN_REPO/site" >/dev/null
+    "$ROOT/flyover" export --output "$ROOT/site" >/dev/null
 PATH="$STANDARD_CACHE_PYTHON_BIN:$PATH" FLYOVER_REAL_PYTHON="$REAL_PYTHON" \
     FLYOVER_CAPTURE_RUNNER="$SUCCESS_RUNNER" FLYOVER_XCODE_VERSION_OVERRIDE=Tests \
-    "$CLEAN_REPO/flyover" export --output "$CLEAN_REPO/site" >/dev/null
-python3 - "$CLEAN_REPO/site/manifest.json" <<'PY'
+    "$ROOT/flyover" export --output "$ROOT/site" >/dev/null
+python3 - "$ROOT/site/manifest.json" <<'PY'
 import json, pathlib, sys
 dirty = json.loads(pathlib.Path(sys.argv[1]).read_text())['build']['dirty']
 if dirty:
@@ -435,7 +441,7 @@ if dirty:
     subprocess.run(['git', '-C', str(pathlib.Path(sys.argv[1]).parent.parent), 'status', '--porcelain'])
     raise SystemExit('staging a clean in-repository export marked the source dirty')
 PY
-[[ ! -e "$CLEAN_REPO/Tools/__pycache__" && ! -e "$CLEAN_REPO/Tools/Flyover/__pycache__" ]] \
+[[ ! -e "$ROOT/Tools/__pycache__" && ! -e "$ROOT/Tools/Flyover/__pycache__" ]] \
     || fail "Flyover Python tooling wrote bytecode into the source tree"
 
 FAILING_GIT_BIN="$TEMP/failing-git-bin"
@@ -452,16 +458,9 @@ GIT
 chmod +x "$FAILING_GIT_BIN/git"
 expect_failure env PATH="$FAILING_GIT_BIN:$PATH" FLYOVER_REAL_GIT="$(command -v git)" \
     FLYOVER_CAPTURE_RUNNER="$SUCCESS_RUNNER" FLYOVER_XCODE_VERSION_OVERRIDE=Tests \
-    "$CLEAN_REPO/flyover" export --output "$CLEAN_REPO/status-failure"
+    "$ROOT/flyover" export --output "$ROOT/status-failure"
 grep -q "could not read the Git working-tree status" "$TEMP/stderr" \
     || fail "a Git status failure was treated as a clean source tree"
-
-# The dispatcher can import recording code for export, but a preview must reach
-# its own path checks even on a checkout without the recorder.
-rm "$CLEAN_REPO"/Tools/Flyover/{flyover_export,flyover_apps,flyover_publication}.py
-expect_failure "$CLEAN_REPO/flyover" preview --output "$CLEAN_REPO"
-grep -q 'refusing to serve the workspace root' "$TEMP/stderr" \
-    || fail "preview depends on recording or skipped its path checks"
 
 printf '%s\n' retained-before-invalid >"$OUTPUT/retained-before-invalid"
 expect_failure env FLYOVER_CAPTURE_RUNNER="$SUCCESS_RUNNER" \
@@ -500,3 +499,10 @@ expect_failure env FLYOVER_WEB_BUILD_RUNNER="$FAILURE_RUNNER" \
 if find "$TEMP" -maxdepth 1 -name '.flyover-staging.*' | grep -q .; then
     fail "a failed export left a staging directory"
 fi
+
+# The dispatcher can import recording code for export, but a preview must reach
+# its own path checks even on a checkout without the recorder.
+rm "$ROOT"/Tools/Flyover/{flyover_export,flyover_apps,flyover_publication}.py
+expect_failure "$ROOT/flyover" preview --output "$ROOT"
+grep -q 'refusing to serve the workspace root' "$TEMP/stderr" \
+    || fail "preview depends on recording or skipped its path checks"
