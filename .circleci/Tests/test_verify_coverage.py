@@ -14,13 +14,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import verify_coverage as coverage
 
 
-class VerificationTests(unittest.TestCase):
-    def setUp(self):
+class WorkerReports(unittest.TestCase):
+    def stage_reports(self, workers):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        self.build = Path(temp.name)
-        self.root = coverage.repository_root(__file__)
-        self.workers = coverage.expected_workers(self.root)
+        self.build = Path(temp.name) / "ci-test-build"
+        self.build.mkdir()
         self.manifest = self.build / "manifest.json"
         self.manifest.write_text(
             json.dumps(
@@ -32,14 +31,12 @@ class VerificationTests(unittest.TestCase):
                         "Stuff-iOS-FullTests": "unit",
                         "StuffSnapshotTests": "snap",
                     },
-                    "groupedSuiteOwners": {
-                        "GroupedSuite": next(iter(self.workers["units"]))
-                    },
+                    "groupedSuiteOwners": {"GroupedSuite": min(workers["units"])},
                 }
             )
         )
         self.results = self.build / "results"
-        for worker, items in self.workers.items():
+        for worker, items in workers.items():
             junit = None
             if items:
                 report = ET.Element("testsuites")
@@ -55,30 +52,47 @@ class VerificationTests(unittest.TestCase):
                 "units-job" if worker == "units" else "snapshot-job",
             )
 
-    def verify(self, commit="test-build", workflow="workflow"):
-        with redirect_stdout(io.StringIO()):
-            coverage.verify(self.root, self.build, commit, workflow)
 
+class NativeInventoryTests(WorkerReports):
     def test_native_inventory_tracks_declared_test_products_in_both_projects(self):
-        units = self.workers["units"]
+        root = coverage.repository_root(__file__)
+        units = coverage.expected_workers(root)["units"]
         self.assertTrue(
             {"WhereTests", "BroadwayCatalogTests", "CreditKitTests"} <= units
         )
         self.assertFalse({"StuffTestHost", "Where", "WhereUISnapshotTests"} & units)
+        # Stage the actual assignments, including the final intake even when empty.
+        plan = coverage.load_plan(root / ".circleci/snapshot-shards.json")
+        _, shards = coverage.execution_partition(plan, root)
+        self.stage_reports(
+            {
+                "units": units,
+                **{f"snapshots-{i}": shard for i, shard in enumerate(shards)},
+            }
+        )
+        with redirect_stdout(io.StringIO()):
+            jobs = coverage.verify(root, self.build, "test-build", "workflow")
+        self.assertEqual(jobs, {"units": "units-job", "snapshots": "snapshot-job"})
+
         extra = """
             unitTests(name: "HelperChecks", sources: .paths(["//Helper/Tests/**"])),
             .target(name: "AppChecks", product: .unitTests),
         """
-        projects = coverage.read_projects(self.root)
+        projects = coverage.read_projects(root)
         with patch.object(coverage, "read_projects", return_value=[*projects, extra]):
             self.assertEqual(
-                coverage.expected_workers(self.root)["units"],
+                coverage.expected_workers(root)["units"],
                 units | {"HelperChecks", "AppChecks"},
             )
 
+
+class VerificationCommandTests(unittest.TestCase):
     def test_full_command_rejects_an_empty_provider_list_after_native_success(self):
         with (
             patch.object(sys, "argv", ["verify_coverage.py", "verify"]),
+            patch.object(
+                coverage.subprocess, "check_output", return_value="test-build\n"
+            ),
             patch.dict(
                 coverage.os.environ,
                 CIRCLE_WORKFLOW_ID="workflow",
@@ -96,6 +110,24 @@ class VerificationTests(unittest.TestCase):
         ):
             coverage.main()
 
+
+class VerificationTests(WorkerReports):
+    def setUp(self):
+        self.workers = {
+            "units": {"ExampleTests"},
+            "snapshots-0": {"ExampleSnapshotTests/Library"},
+            "snapshots-1": {"ExampleSnapshotTests/Reader"},
+            "snapshots-2": set(),
+        }
+        self.stage_reports(self.workers)
+
+    def verify(self, commit="test-build", workflow="workflow"):
+        with (
+            patch.object(coverage, "expected_workers", return_value=self.workers),
+            redirect_stdout(io.StringIO()),
+        ):
+            coverage.verify(self.build.parent, self.build, commit, workflow)
+
     def test_full_inventory_including_intake_must_report_exactly_once(self):
         self.verify()
         extra = self.results / "unexpected.xml"
@@ -103,7 +135,7 @@ class VerificationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unexpected worker"):
             self.verify()
         extra.unlink()
-        (self.results / f"snapshots-{len(self.workers) - 2}.xml").unlink()
+        (self.results / "snapshots-2.xml").unlink()
         with self.assertRaisesRegex(ValueError, "Missing"):
             self.verify()
 
