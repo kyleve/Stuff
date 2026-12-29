@@ -6,7 +6,7 @@ import { archiveTablet } from './archive-tablet.ts';
 import { pillarPlate, stencilLine, vintageBoard } from './period-tablets.ts';
 import { caravel } from './caravel.ts';
 import { bleecker } from './bleecker.ts';
-import { broadway } from './broadway.ts';
+import { broadway, broadwaySize } from './broadway.ts';
 import { enamelBoard } from './walls/viaduct.ts';
 import { stepInset, stepped, tabletFrame } from './tablets.ts';
 
@@ -19,7 +19,7 @@ function size(tablet: Exclude<HistoricTablet, 'pillar' | 'mott' | 'inlaidSerif' 
         case 'stencil': return { width: Math.max(34, run + 10), height: 21 + extra };
         case 'painted': return { width: run + 6, height: 21 + extra };
         case 'viaduct': return { width: run + 26, height: 32 + extra };
-        case 'panel': return { width: 204, height: 116 };
+        case 'panel': return broadwaySize;
         case 'broadway': return { width: Math.ceil(run + 54), height: 66 + extra };
         case 'astor': return { width: run + 30, height: 44 + extra };
         case 'union': return { width: run + 70, height: 66 + extra };

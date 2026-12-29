@@ -167,7 +167,7 @@ function placer(
     const frame = indFrame(design.tablet);
     const classic = design.style === 'dual' && !design.tablet;
     const irtGlass = isIrtGlass(design.tablet);
-    const early = irtGlass || design.tablet === 'caravel';
+    const early = irtGlass || design.tablet === 'caravel' || design.tablet === 'panel' || design.tablet === 'broadway';
     const fieldTint = early ? .34 : classic || design.tablet === 'sheridan' ? .53
         : frame?.fieldFinish === 'matte' ? .19 : frame?.form === 'guide' ? .42 : frame?.finish ? .58 : 1;
     const captionTint = frame?.form === 'squares' && frame.finish === 'uniform' ? .19 : 1;

@@ -1,6 +1,6 @@
-import { rectangle, type PlaceTile, type Polygon } from '../../rendering/geometry.ts';
-import { broadway, courses } from '../broadway.ts';
-import { broadway as broadwayDesign, colorsFor, type Design } from '../design.ts';
+import { brick, rectangle, type PlaceTile } from '../../rendering/geometry.ts';
+import { broadwayWall } from './broadway.ts';
+import type { Design } from '../design.ts';
 import { backgroundFor, isExpressWall, wallInfo } from './catalog.ts';
 import { isCanarsieWall, isTrackWall } from './canarsie-catalog.ts';
 import { canarsieWall, trackWall } from './canarsie.ts';
@@ -100,17 +100,7 @@ export function stationWall(design: Design, subject: WallSubject): Wall {
             return { area: viaductArea(subject), grid: 'brick', pitch: 4.5, draw: viaductWall };
         case 'plain':
             return { area: bounds, grid: design.style === 'ind' ? 'square' : 'brick', pitch: design.style === 'ind' ? indSquare : 4.5 };
-        case 'broadway': {
-            if (design.tablet === 'panel') return { area: bounds, grid: 'brick', pitch: 4.5 };
-            // Fit both ornaments and the original 14- and 9-course bands.
-            const height = Math.max(116, bounds.height + 40);
-            const scale = height / 116;
-            const area = {
-                x: bounds.x - 80 * scale, y: bounds.y + (bounds.height - height) / 2 - 2.5 * scale,
-                width: bounds.width + 160 * scale, height,
-            };
-            return { area, grid: 'brick', pitch: 4.5, draw: broadwayWall };
-        }
+        case 'broadway': return broadwayWall(subject, design);
         case 'stockade': case 'wallGreen': return wallStreet(id, subject);
         case 'astor': case 'bleecker': case 'city':
             return { area: irtArea(id, subject), grid: 'brick', pitch: 4.5, draw: context => irtWall(id, context) };
@@ -129,34 +119,6 @@ export function stationWall(design: Design, subject: WallSubject): Wall {
         default:
             return indWall(id, subject);
     }
-}
-
-function broadwayWall({ area, crop, tile, white }: WallContext) {
-    const colors = colorsFor(broadwayDesign);
-    const scale = area.height / 116;
-    const offset = (left: number): PlaceTile => (points, material, elevation) => {
-        tile(points.map(([x, y]) => [left + x * scale, area.y + y * scale]),
-            material === 'porcelain' ? white : colors[material], elevation);
-    };
-    const left = 4 * Math.floor(crop.x / (4 * scale));
-    const right = 4 * Math.ceil((crop.x + crop.width) / (4 * scale));
-    courses(left, right, 116, offset(0));
-    for (const x of [area.x, area.x + area.width - 80 * scale]) {
-        broadway(80, 116, 'ornament', offset(x));
-    }
-}
-
-// Each long edge meets two shorter edges in the neighboring course.
-// Cut it at their joint before perturbing the corners. Otherwise the
-// three vertices can move apart and leave a dark crack across a brick.
-function brick(x: number, y: number, w: number, h: number, upright = false): Polygon {
-    const right = x + w, bottom = y + h;
-    if (upright) {
-        const mid = y + h / 2;
-        return [[x, y], [right, y], [right, mid], [right, bottom], [x, bottom], [x, mid]];
-    }
-    const mid = x + w / 2;
-    return [[mid, y], [right, y], [right, bottom], [mid, bottom], [x, bottom], [x, y]];
 }
 
 // Above the amber stripe smaller bricks run vertically into the
@@ -196,10 +158,8 @@ export function layWall(wall: Wall, design: Design, context: WallContext, place:
     const id = backgroundFor(design);
     const { surface } = wallInfo(design);
     const replacement = context.customWall ? undefined : wall.replacement;
-    const extend = id === 'broadway' && design.tablet === 'panel';
-    // The Roman brick vault, elevated platform and period scenes each
-    // draw their own surface to the edge of the crop.
-    if (id !== 'city' && id !== 'viaduct' && id !== 'bushwickPier' && !isVintage(id)) {
+    // These walls draw their own surfaces to the edge of the crop.
+    if (id !== 'broadway' && id !== 'city' && id !== 'viaduct' && id !== 'bushwickPier' && !isVintage(id)) {
         // The stripe beside Penn starts halfway down a wall square.
         // The white courses and the little 34s meet at its lower edge.
         const left = columnOrigin(sign.x, wall);
@@ -209,7 +169,6 @@ export function layWall(wall: Wall, design: Design, context: WallContext, place:
             const start = left - ((row & 1) === stagger ? w / 2 : 0);
             const y = row * h + origin;
             const behind = y >= sign.y && y + h <= sign.y + sign.height;
-            if (extend && behind) continue;
             for (let col = Math.floor((crop.x - start) / w); col * w + start < right; col++) {
                 const x = col * w + start;
                 if (context.solid && behind && x >= sign.x && x + w <= sign.x + sign.width) continue;
@@ -223,9 +182,5 @@ export function layWall(wall: Wall, design: Design, context: WallContext, place:
         }
     }
     if (wall.upperBrick && crop.y < wall.upperBrick.bottom) upperBricks(context, wall.upperBrick);
-    if (extend) {
-        courses(4 * Math.floor(crop.x / 4), 0, sign.height, place);
-        courses(sign.width, 4 * Math.ceil(right / 4), sign.height, place);
-    }
     wall.draw?.(context, surfaceContext);
 }

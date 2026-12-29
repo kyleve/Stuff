@@ -244,7 +244,7 @@ export const styles = {
 export const broadway: Design = {
     background: 'broadway', style: 'irt', palette: 1, text: panelName, wear: 0.32, gloss: 0.65,
     colors: {
-        field: '#1c314d', rim: '#d3b678', outer: '#46503b', trim: '#697f9f',
+        field: '#394251', rim: '#c8b58d', outer: '#4d5039', trim: '#81909a',
         accent: '#ae8137', letter: '#fff1ce',
     },
 };
@@ -260,6 +260,9 @@ export function colorsFor(design: Design): Palette {
     const { glaze } = wallInfo(design);
     const wall = design.colors?.wall ?? glaze ?? base.wall;
     const colors = { ...base, ...design.colors, wall, mortar: design.grout ?? base.mortar, porcelain: design.colors?.wall ?? base.wall };
+    // The upright porcelain belongs to the historic artwork even
+    // on a different wall or when the background is transparent.
+    if (design.tablet === 'panel') colors.porcelain = design.colors?.wall ?? backgrounds.broadway.glaze;
     // Use the selected band color on borderless designs unless the
     // design sets the field explicitly.
     if (borderless(design.tablet)) colors.field = design.colors?.field ?? base.outer;

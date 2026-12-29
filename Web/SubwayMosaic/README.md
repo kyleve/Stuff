@@ -467,7 +467,7 @@ Choose **Collections** → **72 St · Broadway** for the 1, 2 and 3. Look for th
 
 ![The four 72 Street designs with separate examples of the original ornament and the lettering adaptation](docs/screenshots/72-street.jpg)
 
-The [Landmarks Preservation Commission report](https://s-media.nyc.gov/agencies/lpc/lp/1096.pdf) describes blue, buff and cream ornament at this stop. The station name appeared on platform signs. Compare the [five central squares and floral ropes](https://commons.wikimedia.org/wiki/File:72nd_Street_IRT_Broadway_001.JPG) with the [smaller pendants along the wall](https://commons.wikimedia.org/wiki/File:72nd_Street_IRT_9263.JPG).
+The [Landmarks Preservation Commission report](https://s-media.nyc.gov/agencies/lpc/lp/1096.pdf#page=9) describes a five-by-eight-foot panel in blue, buff and cream. Look for the gold curls between the squares and the loose ends of the ropes. The station name appeared on platform signs. Compare the [five central squares and floral ropes](https://commons.wikimedia.org/wiki/File:72nd_Street_IRT_Broadway_001.JPG) with the [smaller pendants along the wall](https://commons.wikimedia.org/wiki/File:72nd_Street_IRT_9263.JPG).
 
 ![The unlettered Broadway panel in the editor, with the Add lettering button and Early IRT frame menu](docs/screenshots/broadway.jpg)
 

@@ -219,7 +219,7 @@ export interface Wall {
     horizon?: number;
     tubeMask?: TubeMask;
     pitch: number;
-    grid: 'square' | 'halfRow' | 'halfColumn' | 'brick' | 'longBrick' | 'concourseBrick' | 'upright';
+    grid: 'square' | 'halfRow' | 'halfColumn' | 'brick' | 'longBrick' | 'concourseBrick' | 'upright' | 'uprightBrick';
     upperBrick?: { bond: UpperBond; bottom: number; course: number };
     // Replaced tiles occupy the original grid and share its joints.
     replacement?: (column: number, row: number) => { color: string; surface: WallFinish } | undefined;
@@ -247,6 +247,7 @@ export function wallTile({ grid, pitch }: Pick<Wall, 'grid' | 'pitch'>) {
         // ten white bricks below it, two courses above the name.
         case 'concourseBrick': return { width: 1.9 * pitch, height: .6 * pitch };
         case 'upright': return { width: pitch, height: 1.5 * pitch };
+        case 'uprightBrick': return { width: pitch, height: 2 * pitch };
     }
 }
 

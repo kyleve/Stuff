@@ -27,7 +27,22 @@ export function isExpressWall(id: string): id is ExpressWall {
 
 export const backgrounds = {
     plain: { title: 'Plain tile', photo: '' },
-    broadway: { title: '72 St · Broadway', photo: commons + '72nd_Street_IRT_Broadway_001.JPG' },
+    broadway: {
+        title: '72 St · Broadway', photo: commons + '72nd_Street_IRT_Broadway_001.JPG',
+        glaze: '#f1f2f1', tubeHeight: 4.14,
+        reflection: {
+            target: 'platform', nearTubeSeparation: .26,
+            main: { course: 3.91, power: 2.22, slope: -.02, heightScale: .55,
+                span: { center: .17, separation: 40.53, radius: 8.61 } },
+        },
+        illumination: {
+            ambient: .273,
+            key: { x: -7.12, y: 1.16, spreadX: 4.01, spreadY: 6.72, color: [.433, .47, .492] },
+            fill: { x: 7.38, y: 1.11, spreadX: 4.03, spreadY: 6.68, color: [.447, .463, .486] },
+            bounce: { x: .23, y: 4.7, spreadX: 18.4, spreadY: 2.06, color: [.218, .214, .207] },
+            shade: { y: -3.29, radius: .89, transmission: [.365, .35, .325] },
+        },
+    },
     astor: { title: 'Astor Place', photo: commons + 'Astor_Place_IRT_009.JPG' },
     bleecker: { title: 'Bleecker St', glaze: '#ece9dd', photo: commons + 'IRT_Lexington_Bleecker_Street.jpg' },
     wallGreen: {
@@ -279,8 +294,27 @@ export interface WallInfo {
     tubeHeight?: number | false;
 }
 
+// The lettering adaptation sits between two decorative panels.
+// Move the light to that new center and keep the reflected tubes
+// just above the lettering, even when the name grows to two lines.
+const broadwayLettering: WallInfo = {
+    ...backgrounds.broadway,
+    reflection: {
+        target: 'platform', nearTubeSeparation: .26,
+        main: { course: -.76, power: 1.76, slope: -.015, heightScale: .82, span: { center: .43, radius: 46 } },
+    },
+    illumination: {
+        ambient: .43,
+        key: { x: -6.4, y: -3.1, spreadX: 7.2, spreadY: 7.36, color: [.38, .385, .377] },
+        fill: { x: 6.9, y: .29, spreadX: 7.1, spreadY: 7.87, color: [.43, .432, .428] },
+        shade: { y: -6.21, radius: 2.1, transmission: [.5, .48, .425] },
+    },
+};
+
 export function wallInfo(design: Design): WallInfo {
-    return backgrounds[backgroundFor(design)];
+    const id = backgroundFor(design);
+    if (id === 'broadway' && design.tablet !== 'panel') return broadwayLettering;
+    return backgrounds[id];
 }
 
 // Resolve the socket against the installed tablet once. Both the

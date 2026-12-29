@@ -1,128 +1,92 @@
-import { rectangle, type Material, type PlaceTile, type Point } from '../rendering/geometry.ts';
+import { brick, glassTile, rectangle, type Material, type PlaceTile, type Point } from '../rendering/geometry.ts';
+import { squares } from './irt/border.ts';
+import { broadwayFrame, broadwayPanel, panelWidth } from './irt/broadway-panel.ts';
 
-// Repeat the frieze beyond the core panel when a wider crop exposes more
-// wall. Only these outer courses disappear on a transparent export.
-export function courses(left: number, right: number, height: number, tile: PlaceTile) {
-    const bands: Material[] = [
-        'field', 'field', 'ivory', 'rim', 'rim', 'rim', 'rim', 'ivory',
-        'field', 'field', 'field', 'ivory', 'trim', 'trim',
-    ];
-    for (let x = left; x < right; x += 4) {
-        const stagger = (x / 4) & 1;
-        for (let y = 8 + stagger * 4; y < height - 8; y += 8) {
-            tile(rectangle(x, y, 4, 8), 'porcelain');
+export const bay = 90;
+export const upright = bay / 20;
+const top = 18;
+export const broadwaySize = { width: 3 * bay, height: 168 };
+const glass = { glass: glassTile(1, .059) };
+
+// Each pendant straddles two columns of white glass. A fleur-de-lis
+// sits in a dark lozenge above the worn, forked stem.
+// https://commons.wikimedia.org/wiki/File:72nd_Street_IRT_9263.JPG
+function pendant(center: number, tile: PlaceTile) {
+    const at = (u: number, v: number): Point => [center + u, v];
+    squares(center - 4.5, 2, 9, 23, 'accent', tile);
+    squares(center - 3.5, 3, 7, 12, 'trim', tile);
+    squares(center - 4.5, 16, 9, 11, 'rim', tile);
+    squares(center - 2.25, 27, 4.5, 9, 'rim', tile, 5);
+    for (let y = 0; y < 12; y++) {
+        const width = 3.47 * (1 - Math.abs(6 - y) / 6);
+        const next = 3.47 * (1 - Math.abs(5 - y) / 6);
+        const n = Math.max(1, Math.round(width + next));
+        for (let j = 0; j < n; j++) {
+            const u = 2 * j / n - 1, v = u + 2 / n;
+            const piece = [at(u * width, y + 3), at(u * next, y + 4)];
+            if (next) piece.push(at(v * next, y + 4));
+            if (width) piece.push(at(v * width, y + 3));
+            tile(piece, 'field');
         }
-        for (let i = 0; i < bands.length; i++) {
-            for (let k = 0; k < 4; k++) {
-                tile(rectangle(x + k, i, 1, 1), bands[i]);
-                if (i < 9) tile(rectangle(x + k, height - 1 - i, 1, 1), bands[i]);
-            }
+    }
+    for (const side of [-1, 1]) {
+        const p = (x: number, y: number) => at(side * x, y);
+        tile([p(0, 4.2), p(1.15, 6.8), p(0, 9.6)], 'accent');
+        tile([p(0, 9.6), p(1.81, 8.22), p(2.41, 8.85), p(1.94, 10), p(1.26, 9.38)], 'accent');
+        tile([p(0, 10.33), p(1.45, 11.4), p(0, 11.2)], 'ochre');
+        tile([p(0, 11.2), p(.62, 11.33), p(0, 13)], 'accent');
+        for (const y of [17, 22, 26]) {
+            tile([p(0, y + 1), p(1.6, y - .8), p(2.42, y - .77), p(1.38, y + .79), p(0, y + 2.18)], 'outer');
+            tile([p(0, y + 1.9), p(1.44, y + 3.2), p(.6, y + 4), p(0, y + 3.6)], 'field');
+        }
+        tile([p(1.4, 19), p(3.1, 17), p(4.09, 18.4), p(2.8, 20.03)], 'ochre');
+        tile([p(0, 27.8), p(1.28, 28.6), p(1.78, 32.8), p(0, 30.62)], 'outer');
+    }
+    tile(rectangle(center - 1.21, 9.68, 2.42, .61), 'ochre', .12);
+}
+
+// The upright white tile stays inside the transparent panel export.
+// The same upright bond continues beyond it in a wider wall crop.
+export function whiteCourses(first: number, last: number, start: number, end: number, tile: PlaceTile) {
+    for (let col = first; col < last; col++) {
+        const odd = (col & 1) === 1;
+        for (let row = Math.floor((start - 1) / 2) * 2 + (odd ? 1 : 0); row < end; row += 2) {
+            const y = Math.max(start, row), height = Math.min(end, row + 2) - y;
+            if (height <= 0) continue;
+            const x = col * upright;
+            const shape = height === 2 ? brick(x, y * upright, upright, 2 * upright, true)
+                : rectangle(x, y * upright, upright, height * upright);
+            tile(shape, 'porcelain');
         }
     }
 }
 
-// The Broadway wall has no name tablet. Its central panel has five squares,
-// with a rope of rosettes on each side. The lettering option reuses these
-// same courses, turned across the top and bottom of an expanded field.
-// https://commons.wikimedia.org/wiki/File:72nd_Street_IRT_Broadway_001.JPG
-export function broadway(width: number, height: number, panel: boolean | 'ornament', tile: PlaceTile) {
-    function fill(x: number, y: number, w: number, h: number, color: Material) {
-        const across = Math.max(1, Math.round(w));
-        const rows = Math.max(1, Math.round(h));
-        for (let i = 0; i < across; i++) {
-            for (let j = 0; j < rows; j++) {
-                tile(rectangle(x + i * w / across, y + j * h / rows, w / across, h / rows), color);
-            }
-        }
-    }
+const upper: Material[] = [
+    'field', 'field', 'field', 'ivory', 'rim', 'rim', 'rim', 'rim', 'rim', 'rim', 'rim', 'rim',
+    'ivory', 'field', 'field', 'field', 'field', 'field', 'ivory', 'trim', 'trim', 'trim',
+];
+const lower: Material[] = [
+    'rim', 'rim', 'rim', 'rim', 'rim', 'ivory', 'field', 'field', 'field', 'field', 'field', 'field', 'field', 'field',
+];
 
-    function border(x: number, y: number, w: number, h: number, colors: Material[]) {
-        for (const color of colors) {
-            fill(x, y, w, 1, color);
-            fill(x, y + h - 1, w, 1, color);
-            fill(x, y + 1, 1, h - 2, color);
-            fill(x + w - 1, y + 1, 1, h - 2, color);
-            x++;
-            y++;
-            w -= 2;
-            h -= 2;
-        }
+export function frieze(left: number, right: number, tile: PlaceTile) {
+    for (let x = left; x < right; x++) {
+        for (let i = 0; i < upper.length; i++) tile(rectangle(x, i, 1, 1), upper[i]);
+        const start = broadwaySize.height - lower.length;
+        for (let i = 0; i < lower.length; i++) tile(rectangle(x, start + i, 1, 1), lower[i]);
     }
+}
 
-    function rosette(x: number, y: number, size: number, petal: Material, center: Material) {
-        const point = (i: number, radius: number): Point =>
-            [x + size * radius * Math.cos(i * Math.PI / 5), y + size * radius * Math.sin(i * Math.PI / 5)];
-        for (let i = 0; i < 10; i++) {
-            tile([point(i, 0.38), point(i, 0.76), point(i + 0.5, 1), point(i + 1, 0.76), point(i + 1, 0.38)], petal, 1);
-            tile([point(i, 0.38), point(i + 1, 0.38), [x, y]], center);
-        }
-    }
+export function ornament(middle: number, tile: PlaceTile) {
+    const left = middle - panelWidth / 2;
+    broadwayPanel((shape, material, elevation) => tile(shape.map(([x, y]) => [x + left, y + top]), material, elevation));
+}
 
-    function rope(x: number, y: number, length: number, horizontal = false) {
-        const point = (u: number, v: number): Point => horizontal ? [x + u, y + v] : [x + v, y + u];
-        const count = Math.max(1, Math.round(length / 13));
-        const step = length / count;
-        const twists = Math.round(step / 1.6);
-        for (let i = 0; i < count * twists; i++) {
-            const a = i * step / twists;
-            const b = (i + 1) * step / twists;
-            tile([point(a, -0.9), point(b, -0.9), point(b + 1, 0.9), point(a + 1, 0.9)], i % 2 ? 'ochre' : 'rim');
-        }
-        for (let i = 0; i <= count; i++) {
-            const [cx, cy] = point(i * step, 0);
-            rosette(cx, cy, 2.72, 'rim', 'umber');
-        }
-    }
-
-    function pendant(x: number) {
-        fill(x - 3.5, 1, 7, 19, 'rim');
-        fill(x - 1.5, 20, 3, 6, 'rim');
-        fill(x - 2.5, 2, 5, 8, 'trim');
-        tile([[x, 2], [x + 2.5, 6], [x, 10], [x - 2.5, 6]], 'field');
-        tile([[x, 3], [x + 0.8, 5], [x, 9], [x - 0.8, 5]], 'accent', 1);
-        for (const side of [-1, 1]) {
-            tile([[x, 7], [x + 1.1 * side, 5.6], [x + 1.8 * side, 6], [x + 1.5 * side, 7.2]], 'accent', 1);
-        }
-        rosette(x, 15, 2.8, 'ochre', 'outer');
-        for (const y of [18, 21]) tile([[x, y], [x + 1, y + 1.5], [x, y + 3], [x - 1, y + 1.5]], 'outer');
-    }
-
-    if (panel) {
-        const cx = width / 2;
-        if (panel === true) {
-            courses(0, width, height, tile);
-            for (const side of [-1, 1]) pendant(cx + side * 66);
-        }
-        fill(cx - 30, 10, 60, 98, 'outer');
-        border(cx - 30, 10, 60, 98, ['trim', 'trim']);
-        fill(cx - 21, 17, 42, 88, 'rim');
-        border(cx - 22, 16, 44, 90, ['ivory', 'trim', 'trim']);
-        for (const side of [-1, 1]) {
-            rope(cx + side * 25, 15, 88);
-            for (const y of [23, 98]) rosette(cx + side * 15, y, 3.2, 'ochre', 'outer');
-        }
-        fill(cx - 10, 10, 20, 92, 'outer');
-        border(cx - 11, 10, 22, 93, ['field', 'field', 'ivory', 'outer']);
-        for (let i = 0; i < 5; i++) {
-            const y = 14 + i * 18;
-            fill(cx - 5, y + 2, 10, 9, 'trim');
-            border(cx - 7, y, 14, 13, ['ivory', 'outer', 'accent', 'trim']);
-            if (i === 4) break;
-            fill(cx - 1, y + 13, 2, 5, 'accent');
-            for (const side of [-1, 1]) {
-                fill(cx + side * 2 - 0.5, y + 13, 1, 5, 'ivory');
-                rosette(cx + side * 5, y + 15.5, 2.4, 'accent', 'outer');
-            }
-        }
-        return;
-    }
-
-    fill(0, 0, width, height, 'field');
-    border(0, 0, width, height, ['field', 'rim', 'rim', 'ivory', 'trim', 'outer', 'outer', 'outer',
-        'outer', 'outer', 'outer', 'trim', 'ivory', 'rim', 'rim', 'rim', 'trim', 'field', 'accent']);
-    for (const x of [8, width - 8]) rope(x, 8, height - 16);
-    for (const y of [8, height - 8]) rope(8, y, width - 16, true);
-    for (const x of [14, width - 14]) {
-        for (const y of [14, height - 14]) rosette(x, y, 3.6, 'ochre', 'outer');
-    }
+export function broadway(width: number, height: number, panel: boolean, place: PlaceTile) {
+    const tile: PlaceTile = (shape, material, elevation) => place(shape, material, elevation, glass);
+    if (!panel) return broadwayFrame(width, height, tile);
+    whiteCourses(0, 60, 4, 35, place);
+    frieze(0, width, tile);
+    for (const side of [-1, 1]) pendant(width / 2 + bay * side, tile);
+    ornament(width / 2, tile);
 }

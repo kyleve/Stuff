@@ -29,6 +29,19 @@ export function rectangle(x: number, y: number, width: number, height: number): 
     ];
 }
 
+// Each long edge meets two shorter edges in the neighboring course.
+// Cut it at their joint before perturbing the corners. Otherwise the
+// three vertices can move apart and leave a dark crack across a brick.
+export function brick(x: number, y: number, w: number, h: number, upright = false): Polygon {
+    const right = x + w, bottom = y + h;
+    if (upright) {
+        const mid = y + h / 2;
+        return [[x, y], [right, y], [right, mid], [right, bottom], [x, bottom], [x, mid]];
+    }
+    const mid = x + w / 2;
+    return [[mid, y], [right, y], [right, bottom], [mid, bottom], [x, bottom], [x, y]];
+}
+
 // A thin painted line follows the bends in its path. Keep the same
 // width on steep and horizontal stretches, including at small sizes.
 export function penStrokes(path: Polygon, width: number): Polygon[] {
