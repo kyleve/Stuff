@@ -209,6 +209,28 @@ test('a failed first worker leaves the editor recoverable on the next edit', asy
     await expect(page.locator('#sign')).toHaveAttribute('aria-label', '3D scene, GRAND ST in the Dual Contracts style');
 });
 
+test('a failed draw clears zoom and lets the next edit replace the empty preview', async ({ page }) => {
+    const sign = page.locator('#sign');
+    const zoom = page.locator('#zoom');
+    await zoom.click();
+    await sign.evaluate((canvas: HTMLCanvasElement) => {
+        const context = canvas.getContext('2d')!;
+        const draw = context.drawImage.bind(context);
+        context.drawImage = () => {
+            context.drawImage = draw;
+            throw new DOMException('Lost preview', 'InvalidStateError');
+        };
+    });
+    await page.locator('#wear').fill('32');
+    await expect(page.locator('#preview')).toHaveAttribute('aria-busy', 'false');
+    await expect(sign).toBeHidden();
+    await expect(zoom).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#message')).toContainText('Could not render');
+    await page.locator('#name').fill('Grand St');
+    await ready(page);
+    await expect(sign).toHaveAttribute('aria-label', /^3D scene, GRAND ST /);
+});
+
 test('an unreadable reply clears the busy state and the next edit restores the missed wall sample', async ({ page }) => {
     const wall = await holdRender(page);
     const lose = await holdPreviewReply(page, 0);

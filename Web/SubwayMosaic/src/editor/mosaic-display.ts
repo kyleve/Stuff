@@ -6,29 +6,41 @@ import { setupZoom, type FrameChange } from './zoom.ts';
 // A single bilinear sample then misses entire joints. Filter to two samples
 // per display pixel on each axis and let the browser do the final blend.
 // Keep the native painting and its pick map together for zoom and brush work.
-export function mosaicDisplay(canvas: HTMLCanvasElement, wall: HTMLElement, paint: (x: number, y: number) => boolean) {
+export function mosaicDisplay(
+    canvas: HTMLCanvasElement, wall: HTMLElement, paint: (x: number, y: number) => boolean, unavailable: () => void,
+) {
     let frame: { source: HTMLCanvasElement; tileMap: Framing['tileMap'] } | undefined;
     let pending: FrameChange | undefined;
-    const zoom = setupZoom(canvas, wall, paint, () => fit());
+    const zoom = setupZoom(canvas, wall, paint, refit);
 
     function draw(source: HTMLCanvasElement, width = source.width, height = source.height) {
-        canvas.width = width;
-        canvas.height = height;
-        const context = canvas.getContext('2d')!;
-        context.imageSmoothingQuality = 'high';
-        context.drawImage(source, 0, 0, width, height);
+        try {
+            canvas.width = width;
+            canvas.height = height;
+            const context = canvas.getContext('2d');
+            if (!context) return false;
+            context.imageSmoothingQuality = 'high';
+            context.drawImage(source, 0, 0, width, height);
+            return true;
+        } catch (error) {
+            console.error(error);
+            return false;
+        }
     }
 
-    function fit(replace = false) {
-        if (!frame) return;
-        const { source } = frame;
+    function fit(source: HTMLCanvasElement, replace = false) {
         const rect = wall.getBoundingClientRect();
         const width = 2 * Math.round(rect.width * devicePixelRatio);
         const height = 2 * Math.round(rect.height * devicePixelRatio);
         const reduce = !zoom.active && width > 0 && height > 0 && width < source.width && height < source.height;
         const w = reduce ? width : source.width;
         const h = reduce ? height : source.height;
-        if (replace || canvas.width !== w || canvas.height !== h) draw(source, w, h);
+        if (!replace && canvas.width === w && canvas.height === h) return true;
+        return draw(source, w, h);
+    }
+
+    function refit() {
+        if (frame && !fit(frame.source)) unavailable();
     }
 
     function release() {
@@ -40,12 +52,12 @@ export function mosaicDisplay(canvas: HTMLCanvasElement, wall: HTMLElement, pain
     // without changing its CSS size. Reuse the accepted frame for both.
     function trackDensity() {
         matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', () => {
-            fit();
+            refit();
             trackDensity();
         }, { once: true });
     }
     trackDensity();
-    new ResizeObserver(() => fit()).observe(wall);
+    new ResizeObserver(refit).observe(wall);
 
     return {
         async show(job: RasterRequest, obsolete: () => boolean) {
@@ -56,11 +68,13 @@ export function mosaicDisplay(canvas: HTMLCanvasElement, wall: HTMLElement, pain
                 const image = await raster(source, job, obsolete);
                 if (!image || obsolete()) return false;
                 release();
-                if (image.tileMap) frame = { source, tileMap: image.tileMap };
                 zoom.reframe(image.tileMap, pending);
                 pending = undefined;
-                if (frame) fit(true);
-                else draw(source);
+                if (!image.tileMap) return draw(source);
+                // A visible canvas can fail even after the offscreen render
+                // succeeded. Only accept brush targets for a displayed image.
+                if (!fit(source, true)) return false;
+                frame = { source, tileMap: image.tileMap };
                 return true;
             } finally {
                 if (frame?.source !== source) source.width = 0;

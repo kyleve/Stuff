@@ -176,7 +176,7 @@ const display = mosaicDisplay(sign, wall, (x, y) => {
     if ('kind' in active || !paint.checked || byId('materials').hidden || byId('editor-panel').hidden) return false;
     paintTile(x, y);
     return true;
-});
+}, showRenderError);
 
 function paintTip() {
     const count = design.paint?.length ?? 0;
@@ -221,6 +221,19 @@ function setPreviewBusy(busy: boolean) {
     }
 }
 
+function showRenderError() {
+    const unavailable = active.view && !draftPreview && !modelSurface();
+    display.clear();
+    sign.hidden = true;
+    zoom.disabled = true;
+    exportButton.disabled = copy.disabled = !unavailable;
+    message.textContent = unavailable
+        ? '3D rendering requires WebGL 2.\n' + (mode.hidden
+            ? 'You can still copy a link or export an SVG.'
+            : 'Switch to Flat to preview this sign or export a PNG.')
+        : 'Could not render this design. Edit it to try again.';
+}
+
 async function refresh() {
     const current = pending;
     if (!current) return;
@@ -237,19 +250,7 @@ async function refresh() {
             preview: compact.matches ? 'compact' : 'wide', pickTiles: true,
         }, obsolete);
         if (obsolete()) return;
-        if (!rendered) {
-            const unavailable = current.view && !draftPreview && !modelSurface();
-            display.clear();
-            sign.hidden = true;
-            zoom.disabled = true;
-            exportButton.disabled = copy.disabled = !unavailable;
-            message.textContent = unavailable
-                ? '3D rendering requires WebGL 2.\n' + (mode.hidden
-                    ? 'You can still copy a link or export an SVG.'
-                    : 'Switch to Flat to preview this sign or export a PNG.')
-                : 'Could not render this design. Edit it to try again.';
-            return;
-        }
+        if (!rendered) return showRenderError();
         shadePanel(sign);
         retrySamples();
         wall.classList.toggle('flat', isFlat(current));
