@@ -39,6 +39,7 @@ class XcodeCommandFixture:
             "run_tests.py",
             "Apple/artifacts.py",
             "Apple/macros.py",
+            "Apple/mr_review.py",
             "Apple/native.py",
             "Apple/test_output.sh",
             "Apple/xcode.py",

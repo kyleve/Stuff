@@ -11,8 +11,8 @@ from unittest.mock import patch
 from Tools import run_tests
 
 
-def select(*arguments, mr_review=False):
-    return run_tests.select(*run_tests.parse(arguments), has_mr_review=mr_review)
+def select(*arguments, mr_review=None):
+    return run_tests.select(*run_tests.parse(arguments), mr_review_command=mr_review)
 
 
 class TestSelection(unittest.TestCase):
@@ -44,11 +44,13 @@ class TestSelection(unittest.TestCase):
                     self.assertEqual(bool(plan.checks), host)
 
     def test_optional_host_must_exist_only_when_selected(self):
+        command = ("sample-host-tests",)
         self.assertFalse(
-            select("MrReviewHostTests", "--snapshots", mr_review=True).checks
+            select("MrReviewHostTests", "--snapshots", mr_review=command).checks
         )
-        self.assertTrue(
-            select("--snapshots", "MrReviewHostTests", mr_review=True).checks
+        self.assertEqual(
+            select("--snapshots", "MrReviewHostTests", mr_review=command).checks,
+            (command,),
         )
         self.assertFalse(
             select("MrReviewHostTests", "--all", "--skip-host-tests").checks
@@ -80,6 +82,8 @@ class NativeCleanupTests(unittest.TestCase):
             tempfile.TemporaryDirectory() as temporary,
             redirect_stdout(io.StringIO()),
             patch.dict(os.environ, TEST_CONFIRM_SHUTDOWN="1"),
+            patch.object(run_tests.xcode, "snapshots", return_value=[]),
+            patch.object(run_tests.mr_review, "host_command", return_value=None),
             patch.object(
                 run_tests.xcode, "work_directory", return_value=Path(temporary)
             ),

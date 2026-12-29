@@ -5,6 +5,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 from pathlib import Path
 import tempfile
 import subprocess
@@ -13,6 +14,8 @@ import unittest
 from Tools.CI import validation
 from Tools.repository import repository_root
 from Tools.Testing.workflows import load_workflows, parse_workflow
+
+MR_REVIEW_HOST = "python3 -B -m Tools.Apple.mr_review"
 
 
 def command_lines(script):
@@ -86,25 +89,44 @@ class CIWorkflowTests(unittest.TestCase):
 
     def test_conditional_host_checks(self):
         scripts = [
-            s["command"] for s in self.host_scripts("run") if "MrReview" in s["command"]
+            step["command"].strip()
+            for step in self.host_scripts("run")
+            if "MrReview" in step["command"] or "mr_review" in step["command"]
         ]
         self.assertEqual(len(scripts), 2)
+        self.assertEqual(scripts[0], MR_REVIEW_HOST)
         for api, app in ((False, False), (True, False), (False, True), (True, True)):
             with (
                 self.subTest(api=api, app=app),
                 tempfile.TemporaryDirectory() as folder,
             ):
                 root = Path(folder)
-                for command in ("mise", "test", "xcode"):
+                (root / ".git").mkdir()
+                for module in (
+                    "Tools/Apple/mr_review.py",
+                    "Tools/Apple/xcode.py",
+                    "Tools/Testing/test_targets.py",
+                    "Tools/process_group.py",
+                    "Tools/repository.py",
+                ):
+                    (root / module).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(self.root / module, root / module)
+                for command in ("mise", "xcode"):
                     tool = root / command
                     tool.write_text(f'#!/bin/sh\necho {command} "$@"\n')
                     tool.chmod(0o755)
                 expected = []
+                runner = root / "Apple/Apps/MrReview/Tools/host_tests.py"
+                runner.parent.mkdir(parents=True)
+                runner.write_text(
+                    'import os\nprint("host tests")\n'
+                    'raise SystemExit(int(os.getenv("HOST_STATUS", "0")))\n'
+                )
                 if api:
                     package = root / "Apple/Apps/MrReview/API/Package.swift"
                     package.parent.mkdir(parents=True)
                     package.touch()
-                    expected.append("test MrReviewHostTests")
+                    expected.append("host tests")
                 if app:
                     source = root / "Apple/Apps/MrReview/App/Sources/Feature/File.swift"
                     source.parent.mkdir(parents=True)
@@ -115,13 +137,18 @@ class CIWorkflowTests(unittest.TestCase):
                             "mise exec -- tuist xcodebuild build -workspace StuffApps.xcworkspace -scheme MrReview -destination generic/platform=macOS,variant=Mac Catalyst CODE_SIGNING_ALLOWED=NO",
                         ]
                     )
-                output = subprocess.check_output(
-                    ["bash", "-eo", "pipefail", "-c", "\n".join(scripts)],
-                    cwd=root,
-                    env={"PATH": f"{folder}:{os.defpath}"},
-                    text=True,
-                )
+                run = ["bash", "-eo", "pipefail", "-c", "\n".join(scripts)]
+                env = {"PATH": f"{folder}:{os.defpath}"}
+                output = subprocess.check_output(run, cwd=root, env=env, text=True)
                 self.assertEqual(output.splitlines(), expected)
+                if api and app:
+                    failure = subprocess.run(
+                        run,
+                        cwd=root,
+                        env={**env, "HOST_STATUS": "53"},
+                        capture_output=True,
+                    )
+                    self.assertEqual(failure.returncode, 53)
 
     def test_both_controllers_check_the_same_generated_source_without_fallback(self):
         host = self.circle["jobs"]["test-macos"]
@@ -323,6 +350,7 @@ class CIWorkflowTests(unittest.TestCase):
                 "python3 -B -m Tools.Testing.run_unittests Apple/Shared/CreditKit/Tools/Tests/Host 2>&1 | tee test-output-host/credit.log",
                 "python3 -B -m Tools.Testing.run_unittests Apple/Apps/Where/Tools/Tests/Host 2>&1 | tee test-output-host/backup.log",
                 "python3 -B -m Tools.Apple.macros",
+                MR_REVIEW_HOST,
             ],
             "test-web": [
                 'python3 -m Tools.CI.web_worker --started "$WEB_STARTED" --output ci-web-results'
