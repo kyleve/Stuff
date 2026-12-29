@@ -68,6 +68,21 @@ These rules cover static imports under both roots, including imports inside func
 The checker runs in a separate uv script environment. After changing its pins, run `mise exec -- uv lock --script Tools/Architecture/python_imports.py`, update the [development tool manifest](../.agents/development-tools.json) and regenerate credits with `./attribution`.
 The [failure tests](Architecture/Tests/python_imports.py) run through `npm run test:lint` so the ordinary tool suite can still run offline.
 
+## Astro development previews
+
+Use [Station Type](../Web/SubwayMosaic/README.md#run-locally), [Flyover](../Web/Flyover/README.md#commands) or [InstallerKit](../Web/InstallerKit/README.md) commands for those sites. Use [the prototype command](#browser-prototypes) for experiments.
+Keep the preview running while iterating. Share its current links in chat. Keep private addresses out of commits and PRs.
+
+The [shared launcher](Web/astro_site.py) serves localhost and, when available, the machine's Tailscale IPv4 address on the same port.
+It checks for an active connection using the macOS app or `tailscale` on PATH and matches the address to a local interface.
+A second listener belongs to the same Astro process, so live reload works through either address and stopping the server closes both.
+If Tailscale is absent, disconnected or unable to listen, keep working locally. Restart the preview after connecting or changing addresses.
+Only use a printed Tailscale link after the route passes its HTTP check. A check from this computer cannot verify access from a second device.
+
+Anyone allowed to reach the port can view the preview. The server adds no authentication.
+Where supported, `--lan` also exposes it on **all IPv4 interfaces**. Use that flag only on a trusted network.
+Automated browser suites keep their own loopback servers.
+
 ## Browser prototypes
 
 `./web-prototype` manages one existing Astro project, usually beside its plan in `Plans/`.
@@ -81,7 +96,7 @@ This selects the URL to verify/share; it does not change Astro configuration or 
 Astro's server metadata omits its configured base, so the command does not infer it.
 
 ```sh
-./web-prototype start Plans/YYYY-MM-DD-topic/Prototype --lan
+./web-prototype start Plans/YYYY-MM-DD-topic/Prototype
 ./web-prototype status Plans/YYYY-MM-DD-topic/Prototype
 ./web-prototype logs Plans/YYYY-MM-DD-topic/Prototype
 ./web-prototype check Plans/YYYY-MM-DD-topic/Prototype
@@ -90,10 +105,9 @@ Astro's server metadata omits its configured base, so the command does not infer
 ```
 
 Paths resolve from the caller's directory; absolute paths work across checkouts.
-The command always selects tools from its own checkout. `start` defaults to port 4321,
-loopback only; `--lan` binds all IPv4 interfaces. Use `--port NUMBER` to choose another port.
-An existing owned server is reused. Changing its port or enabling LAN on a loopback server
-requires an explicit stop/start. Port conflicts fail without stopping another process.
+The command selects tools from its own checkout and uses the [shared preview defaults](#astro-development-previews).
+New servers use port 4321 unless you pass `--port NUMBER`. An existing owned server is reused.
+Stop and restart to change the port or switch LAN access on or off. Port conflicts fail without stopping another process.
 Use `vite.server.strictPort: true` in the prototype config to also reject a startup port race.
 
 Astro owns the daemon, `.astro/dev.json`, and `.astro/dev.log`.
@@ -107,8 +121,8 @@ Inspection errors and malformed records remain errors. `status` is read-only, in
 `start` waits for Astro's bounded startup and then checks HTTP readiness.
 `status` checks HTTP again and reports currently reachable IPv4 interface URLs, ignoring cached
 startup addresses. These checks bypass proxies and do not follow redirects.
-Run status again before sharing a URL. Interface names distinguish local-network and VPN addresses;
-a successful host request does not establish physical-phone connectivity or browser live reload.
+Run status again before sharing a URL. Network probes check that the current Astro PID answered.
+Restart previews launched before this check was added to enable network reporting.
 A failed HTTP/LAN check leaves the server available for diagnosis through `logs` and `stop`.
 `status` exits 1 when absent or unhealthy; check/build and native lifecycle failures preserve child status.
 

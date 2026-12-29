@@ -60,18 +60,25 @@ def node_command(*arguments):
     return [resolve_mise(), "exec", "node", "--", "node", *arguments]
 
 
-def astro_command(site, workspace, *arguments):
+def astro_command(site, workspace, mode, *arguments):
     """Run a site's Astro configuration with the repository's locked toolchain."""
     entry = SOURCE_ROOT / "node_modules/.bin/astro"
     if not entry.is_file():
         raise ValueError("Install the web dependencies: mise exec -- npm ci")
+    config = site / "astro.config.mjs"
+    if mode == "dev" and arguments != ("stop",):
+        config = Path(__file__).with_name("astro-dev.config.mjs")
+    if mode == "preview":
+        entry = Path(__file__).with_name("astro-static.mjs")
+    else:
+        arguments = (mode, *arguments)
     return node_command(
         str(entry),
         *arguments,
         "--root",
         str(workspace),
         "--config",
-        os.path.relpath(site / "astro.config.mjs", workspace),
+        os.path.relpath(config, workspace),
     )
 
 

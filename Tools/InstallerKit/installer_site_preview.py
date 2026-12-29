@@ -58,16 +58,19 @@ def main(argv=None):
     try:
         catalog = scenarios[args.fixture]
 
+        path = f"{urlsplit(site_url(FEED_URL)).path}apps/"
+
         def prepare(workspace):
             environment = prepare_fixture(workspace, args.mode, catalog)
             print(
-                f"Fixture: {args.fixture}. Preview: http://localhost:{args.port}{urlsplit(site_url(FEED_URL)).path}apps/",
+                f"Fixture: {args.fixture}. Install links use synthetic fixture releases.",
                 flush=True,
             )
-            print("Install links use synthetic fixture releases.", flush=True)
             return environment
 
-        return serve_astro(ASTRO_ROOT, args.mode, prepare=prepare, port=args.port)
+        return serve_astro(
+            ASTRO_ROOT, args.mode, prepare=prepare, port=args.port, path=path
+        )
     except KeyboardInterrupt:
         return 130
     except (OSError, ValueError, KeyError, TypeError, CalledProcessError) as error:

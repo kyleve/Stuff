@@ -46,7 +46,9 @@ class PrototypeTests(unittest.TestCase):
         server = astro_project.read_server(self.project)
         with (
             patch.object(
-                astro_project, "current_addresses", return_value=[("en0", "192.0.2.2")]
+                astro_project,
+                "current_addresses",
+                return_value=([("en0", "192.0.2.2")], None),
             ),
             patch.object(astro_project, "responds", return_value=True) as responds,
             contextlib.redirect_stdout(io.StringIO()) as output,
@@ -179,7 +181,7 @@ class PrototypeTests(unittest.TestCase):
     def test_report_uses_current_reachable_addresses_and_ignores_cached_urls(self):
         calls = []
 
-        def responds(host, server):
+        def responds(host, server, *, require_lan=False):
             calls.append(host)
             return host != "192.0.2.3"
 
@@ -187,7 +189,7 @@ class PrototypeTests(unittest.TestCase):
             patch.object(
                 astro_project,
                 "current_addresses",
-                return_value=[("en0", "192.0.2.2"), ("vpn", "192.0.2.3")],
+                return_value=([("en0", "192.0.2.2"), ("vpn", "192.0.2.3")], None),
             ),
             patch.object(astro_project, "responds", side_effect=responds),
             contextlib.redirect_stdout(io.StringIO()) as output,
@@ -200,7 +202,7 @@ class PrototypeTests(unittest.TestCase):
 
     def test_lan_request_cannot_succeed_for_loopback_only_server(self):
         with (
-            patch.object(astro_project, "current_addresses", return_value=[]),
+            patch.object(astro_project, "current_addresses", return_value=([], None)),
             patch.object(astro_project, "responds", return_value=True),
             contextlib.redirect_stdout(io.StringIO()),
         ):
@@ -217,33 +219,81 @@ class PrototypeTests(unittest.TestCase):
             connection.return_value.getresponse.return_value.status = 302
             self.assertFalse(astro_project.responds("192.0.2.2", self.server))
             connection.assert_called_once_with("192.0.2.2", 4321, timeout=2)
-            connection.return_value.request.assert_called_once_with("GET", "/")
+            connection.return_value.request.assert_called_once_with(
+                "GET", "/", headers={"X-Stuff-Probe": "1"}
+            )
             connection.return_value.close.assert_called_once()
 
-    def test_current_addresses_use_pinned_node_and_filter_loopback_ipv6(self):
-        interfaces = {
-            "lo": [{"family": "IPv4", "internal": True, "address": "127.0.0.1"}],
-            "en0": [
-                {"family": "IPv4", "internal": False, "address": "192.0.2.2"},
-                {"family": "IPv6", "internal": False, "address": "fe80::1"},
-            ],
-        }
+    def test_only_the_astro_process_can_answer_a_network_probe(self):
+        with patch.object(astro_project.http.client, "HTTPConnection") as connection:
+            response = connection.return_value.getresponse.return_value
+            response.status = 200
+            for pid in (None, "654321", str(self.server.pid)):
+                response.getheader.return_value = pid
+                self.assertEqual(
+                    astro_project.responds("100.64.0.1", self.server),
+                    pid == str(self.server.pid),
+                )
+
+    def test_failed_rediscovery_cannot_relabel_a_tailnet_listener_as_lan(self):
         with (
-            patch.object(astro_project, "resolve_mise", return_value="/pinned/mise"),
+            patch.object(
+                astro_project,
+                "current_addresses",
+                return_value=([("utun1", "100.64.0.1")], None),
+            ),
+            patch.object(astro_project.http.client, "HTTPConnection") as connection,
+            contextlib.redirect_stdout(io.StringIO()) as output,
+        ):
+            response = connection.return_value.getresponse.return_value
+            response.status = 200
+            response.getheader.side_effect = {
+                "X-Stuff-Preview": str(self.server.pid)
+            }.get
+            with self.assertRaisesRegex(ValueError, "LAN preview is unavailable"):
+                astro_project.report(self.project, self.server, lan_required=True)
+            self.assertNotIn("Network (", output.getvalue())
+
+    def test_tailnet_alone_satisfies_default_but_not_explicit_lan(self):
+        address = "100.64.0.1"
+        network = {"addresses": [["utun1", address]], "tailnet": address}
+        with (
+            patch("Tools.Web.astro_site.resolve_mise", return_value="/pinned/mise"),
             patch.object(
                 astro_project.subprocess,
                 "run",
                 return_value=subprocess.CompletedProcess(
-                    [], 0, json.dumps(interfaces), ""
+                    [], 0, json.dumps(network), ""
                 ),
             ) as run,
+            patch.object(astro_project, "responds", return_value=True),
+            contextlib.redirect_stdout(io.StringIO()) as output,
         ):
-            self.assertEqual(astro_project.current_addresses(), [("en0", "192.0.2.2")])
+            astro_project.report(self.project, self.server, path="/demo/")
+            self.assertIn("Tailscale: http://100.64.0.1:4321/demo/", output.getvalue())
+            self.assertNotIn("Network (", output.getvalue())
             self.assertEqual(
                 run.call_args.args[0][:5],
                 ["/pinned/mise", "exec", "node", "--", "node"],
             )
             self.assertEqual(run.call_args.kwargs["cwd"], astro_project.SOURCE_ROOT)
+            with self.assertRaisesRegex(ValueError, "LAN preview is unavailable"):
+                astro_project.report(self.project, self.server, lan_required=True)
+
+    def test_missing_or_unreachable_tailnet_keeps_local_url(self):
+        for address in (None, "100.64.0.1"):
+            with (
+                self.subTest(address=address),
+                patch.object(
+                    astro_project, "current_addresses", return_value=([], address)
+                ),
+                patch.object(astro_project, "responds", side_effect=[True, False]),
+                contextlib.redirect_stdout(io.StringIO()) as output,
+            ):
+                astro_project.report(self.project, self.server)
+                self.assertIn("Local: http://localhost:4321/", output.getvalue())
+                self.assertIn("unavailable", output.getvalue())
+                self.assertNotIn("http://100.", output.getvalue())
 
     def test_repeated_start_reuses_server_without_launching(self):
         with (

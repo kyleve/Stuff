@@ -169,7 +169,7 @@ spaces, automatic ports, occupied ports, loopback and LAN binding, and clean
 Control-C shutdown.
 
 The preview server must expose only files in its validated allowlist. It must
-bind to loopback unless the user selects LAN access.
+limit listeners to loopback and available Tailscale IPv4 unless the user selects LAN access.
 
 ### Installers
 

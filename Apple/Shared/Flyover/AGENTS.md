@@ -34,7 +34,7 @@ Read the root [`AGENTS.md`](../../../AGENTS.md) first. That file owns build, for
 - **Type erase only at the heterogeneous content/control registry boundary.**
 - **Validate every stable screen and variant identifier before capture.** Use generated ordinals for image paths.
 - **Reject non-finite or non-positive fixed viewport dimensions before capture.** Guard: `FlyoverWebExporterTests`.
-- **Serve only a private copy of a validated generated artifact through Astro.** Bind to loopback unless the user selects LAN access. Reject replacement links and special files without blocking (`test_flyover_artifact_access.py`, `test_flyover_site.py`).
+- **Serve only a private copy of a validated generated artifact through Astro.** Follow the [shared Astro preview defaults](../../../Tools/README.md#astro-development-previews). Reject replacement links and special files without blocking (`test_flyover_artifact_access.py`, `test_flyover_site.py`).
 - Keep dispatch in `Tools/Flyover/flyover_cli.py`, export composition in `Tools/Flyover/flyover_export.py` and recovery in `Tools/Flyover/flyover_publication.py`. Both npm and the launcher use `Tools/Flyover/flyover_preview.py`. A viewer must work without the recorder or an app registration. [Import checks](../../../Tools/README.md#python-imports-under-tools-and-apple) enforce that boundary.
 - **Use the repository's shared npm lockfile and Astro launcher.** Keep capture and publication policy outside the web project. Preserve relative hosted asset paths; direct `file://` viewing is unsupported.
 - Register hosted export adapters in `.github/flyover-apps.json`. Keep CI capture serial and unsigned. Each app’s ZIP carries only its validated manifest, images and thumbnails. The shared Pages build adds the viewer.
