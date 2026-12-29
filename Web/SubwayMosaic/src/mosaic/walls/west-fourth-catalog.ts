@@ -120,7 +120,7 @@ export const westFourthWalls = {
             },
         }),
         fixture: {
-            kind: 'tubes' as const, height: 15.06 * pitch, period: 26 * pitch,
+            height: 15.06 * pitch, period: 26 * pitch,
             gap: 2.23 * pitch, radius: .28 * pitch, offset: -1.74 * pitch,
         },
     },

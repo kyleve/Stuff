@@ -178,7 +178,6 @@ export type PlatformLight = {
 // Physical lights that can enter the crop. Distances use the same
 // coordinates as the tiles, relative to the center of the top edge.
 export interface TubeRail {
-    kind: 'tubes';
     height: number;
     period: number;
     gap: number;
@@ -187,7 +186,6 @@ export interface TubeRail {
     separation?: number;
 }
 
-export type Fixture = { kind: 'post' } | TubeRail;
 // A pair of columns can interrupt the rail on either side of the
 // name. Measure both spans from the center of the inscription.
 interface TubeMask {
@@ -195,7 +193,7 @@ interface TubeMask {
     outer: number;
 }
 
-export type MountedFixture = Fixture & { center: number; mask?: TubeMask };
+export type MountedFixture = TubeRail & { center: number; mask?: TubeMask };
 
 // Count from the nearer end of the name. After an edit, a turn or
 // caption before the first letter stays put and one after the last follows it.

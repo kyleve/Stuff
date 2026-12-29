@@ -1,9 +1,10 @@
 import type { ExitTiles } from './ind/exit-tiles.ts';
 import { indFrame, indTablets, isIndTablet } from './ind/frames.ts';
-import { backgrounds, wallInfo, type Background } from './walls/catalog.ts';
-import type { Lighting } from '../rendering/lighting.ts';
+import { backgrounds, wallInfo, type Background, type WallInfo } from './walls/catalog.ts';
 import type { Material } from '../rendering/geometry.ts';
 
+export const mosaicLooks = { illustration: 'Illustration', realistic: 'Realistic' };
+export type MosaicLook = keyof typeof mosaicLooks;
 export type Style = 'irt' | 'dual' | 'ind';
 export type Palette = Record<Material, string> & { name: string };
 export const panelName = '72 ST';
@@ -120,7 +121,7 @@ export interface Design {
     ordinals?: true;
     palette: number;
     wear: number;
-    lighting?: Lighting;
+    look?: MosaicLook;
     line2?: string;
     layout?: 'equal' | 'subtitle';
     directions?: Direction[];
@@ -136,10 +137,18 @@ export interface Design {
 
 export const finishKeys = ['gloss', 'light', 'overhead'] as const;
 
-// A manual level follows the draft between environments. Otherwise a
-// studio or daylight exposure starts without a fluorescent reflection.
-export function overheadLevel({ overhead, lighting = 'station' }: Design) {
-    return overhead ?? (lighting === 'station' ? .10 : lighting === 'night' ? .08 : 0);
+// Until the user chooses a look, keep each example's original treatment.
+// Some walls model a reflection without a pool of light, or vice versa.
+// Outdoor and distant scenes have their own light instead of a strip.
+export function mosaicLook(design: Design, wall: WallInfo | null = wallInfo(design)): MosaicLook {
+    if (design.look) return design.look;
+    if (!wall) return 'illustration';
+    if (wall.defaultLook) return wall.defaultLook;
+    return wall.illumination || wall.reflection || wall.blur || wall.tubeHeight === false ? 'realistic' : 'illustration';
+}
+
+export function overheadLevel({ overhead }: Design) {
+    return overhead ?? .10;
 }
 
 const enamel = {

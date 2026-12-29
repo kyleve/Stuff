@@ -1,5 +1,5 @@
-import type { LightPool, Overhang } from './geometry.ts';
-import type { Design } from '../design.ts';
+import type { LightPool, Overhang, PlatformLight, WallLighting } from './geometry.ts';
+import { mosaicLook, type Design } from '../design.ts';
 import type { Mosaic, Origin } from '../layout.ts';
 import { wallInfo, type WallInfo } from './catalog.ts';
 
@@ -7,19 +7,63 @@ export function reflectsTube(design: Design) {
     return wallInfo(design).tubeHeight !== false;
 }
 
-// Most walls catch the tube just above the frame. On track walls
-// it crosses the color band several courses above the small plate.
-export function stripHeight({ wallTile }: Mosaic, { tubeHeight }: WallInfo) {
-    if (tubeHeight === false) return;
-    return tubeHeight === undefined ? 1.8 : tubeHeight * wallTile.width;
+// An installation without measured lights still has a cooler reflected
+// fill below the tablet. The narrow pair of tubes sits just above the name.
+const platform: WallLighting = {
+    ambient: .29,
+    key: { x: -2.7, y: -3.3, spreadX: 8.2, spreadY: 3.6, color: [.54, .59, .69] },
+    fill: { x: .8, y: 6.3, spreadX: 19, spreadY: 4.2, color: [.61, .65, .75] },
+};
+const tubes: PlatformLight = {
+    target: 'platform', tint: [.96, 1, 1.09], nearTubeSeparation: .225,
+    main: { course: .28, slope: -.012, power: 2.25, heightScale: 1.15, span: { center: -1.4, radius: 7.4 } },
+    second: { course: -.18, slope: -.008, power: 1.44, span: { center: 0, separation: 12, radius: 3.8 } },
+};
+
+// A short caption would disappear under a reflection centered on the
+// lettering. Put it on the band above, as at the 145 St upper level.
+// https://commons.wikimedia.org/wiki/File:145th_Street_Station_001.jpg
+const highTubes: PlatformLight = {
+    target: 'platform', tint: [.93, 1, 1.09],
+    main: { course: -2.9, slope: .012, power: 1.85 },
+    second: { course: -1.64, power: .68, span: { center: 1.2, radius: 10 } },
+};
+
+// An isolated PNG has no wall courses or visible fixtures. Measure
+// the soft highlight and reflected fill relative to the tablet itself.
+const cutout: WallLighting = {
+    ambient: .32,
+    key: { x: -.17, y: -.36, spreadX: .42, spreadY: .16, color: [.81, .93, 1.08] },
+    fill: { x: .18, y: .16, spreadX: .52, spreadY: .58, color: [.54, .52, .49] },
+};
+
+export function wallLighting(mosaic: Mosaic, view: Origin, wall: WallInfo | null) {
+    const look = mosaicLook(mosaic.design, wall);
+    // On track walls the strip crosses the band several courses above
+    // the caption. Preserve the mount and the slider in both looks.
+    const height = wall?.tubeHeight;
+    const stripHeight = height === undefined ? 1.8 : height === false ? 0 : height * mosaic.wallTile.width;
+    const lights = look === 'realistic' ? stationLights(mosaic, wall) : undefined;
+    return {
+        look, stripHeight, source: lights?.reflection,
+        illumination: lights?.illumination && projectLighting(mosaic, view, lights.illumination, !!wall),
+    };
+}
+
+function stationLights(mosaic: Mosaic, wall: WallInfo | null): Pick<WallInfo, 'illumination' | 'reflection'> {
+    if (!wall) return { illumination: cutout };
+    // A measured patch of light need not have a visible reflection.
+    // Outdoor and distant scenes provide their own light.
+    if (wall.illumination || wall.tubeHeight === false) return wall;
+    const short = mosaic.height + 2 * mosaic.inset <= 2 * mosaic.wallTile.height;
+    return { illumination: platform, reflection: wall.reflection ?? (short ? highTubes : tubes) };
 }
 
 // Locate the pools in the full frame, before the WebGL exporter
 // divides it into sections. Keep a long custom name in the lit area.
-export function wallLighting(mosaic: Mosaic, view: Origin, { illumination }: WallInfo) {
-    if (!illumination || (mosaic.design.lighting ?? 'station') !== 'station') return;
-    const w = Math.max(mosaic.wallTile.width, mosaic.bounds.width / 20);
-    const h = Math.max(mosaic.wallTile.height, mosaic.bounds.height / 10);
+function projectLighting(mosaic: Mosaic, view: Origin, illumination: WallLighting, wallVisible: boolean) {
+    const w = wallVisible ? Math.max(mosaic.wallTile.width, mosaic.bounds.width / 20) : mosaic.bounds.width;
+    const h = wallVisible ? Math.max(mosaic.wallTile.height, mosaic.bounds.height / 10) : mosaic.bounds.height;
     const project = (light: LightPool) => ({
         x: mosaic.width / 2 - view.x + light.x * w,
         y: mosaic.height / 2 - view.y + light.y * h,

@@ -21,7 +21,7 @@ const myrtle = { ...hunter, glaze: '#e7dcd9', edge: '#2e6864', beside: 0, endGap
 
 function hangingTubes(height: number, period: number, offset: number) {
     return {
-        kind: 'tubes' as const, height: height * indSquare, period: period * indSquare,
+        height: height * indSquare, period: period * indSquare,
         offset: offset * indSquare, gap: 1.6 * indSquare, radius: .54 * indSquare,
     };
 }
@@ -146,7 +146,7 @@ export const crosstownWalls = {
             sides: 6, tubeHeight: 5.05, glaze: '#eee6cd', base: { kind: 'platform', courses: 10 },
         }),
         fixture: {
-            kind: 'tubes' as const, height: 5.8 * indSquare, period: 28 * indSquare,
+            height: 5.8 * indSquare, period: 28 * indSquare,
             gap: 8.48 * indSquare, offset: -1.2 * indSquare, radius: .135 * indSquare,
         },
         reflection: {

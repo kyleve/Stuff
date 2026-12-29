@@ -1,4 +1,5 @@
 ---
+import { mosaicLooks } from '../mosaic/design.ts';
 import { environments } from '../rendering/lighting.ts';
 import './view.css';
 ---
@@ -9,15 +10,20 @@ import './view.css';
             <label><input id="flat-mode" type="radio" name="sign-mode" value="flat" />Flat</label>
         </div>
     </fieldset>
-    {['tile', 'sign'].map(key => (
-        <label class="environment" id={key + '-environment'} hidden={key === 'sign'}>
-            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.6"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>
-            <select id={key + '-lighting'} aria-label={key === 'tile' ? 'Mosaic environment' : 'Sign lighting'}>
-                {Object.entries(environments).map(([id, title]) => <option value={id}>{title}</option>)}
-            </select>
-            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg>
-        </label>
-    ))}
+    <fieldset id="mosaic-look" aria-label="Mosaic rendering">
+        <div class="sign-placements">
+            {Object.entries(mosaicLooks).map(([id, title]) => (
+                <label><input type="radio" name="mosaic-look" value={id} checked={id === 'illustration'} />{title}</label>
+            ))}
+        </div>
+    </fieldset>
+    <label class="environment" id="sign-environment" hidden>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.6"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>
+        <select id="sign-lighting" aria-label="Sign lighting">
+            {Object.entries(environments).map(([id, title]) => <option value={id}>{title}</option>)}
+        </select>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg>
+    </label>
     <div class="view-actions">
         <button id="copy-link" aria-label="Copy link" title="Copy editable link" disabled>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 14 4-4m-5-1 4-4a4.25 4.25 0 0 1 6 6l-4 4m0 0-1 1M9 9l-4 4a4.25 4.25 0 0 0 6 6l4-4"/></svg>

@@ -66,19 +66,19 @@ test('quick edits, style, palette, weathering, zoom and reset', async ({ page })
     await expect(page.locator('#wear-value')).toHaveText('40%');
 });
 
-test('reset restores an unfinished mosaic, its panel and lighting until the next edit', async ({ page }) => {
+test('reset restores an unfinished mosaic, its panel and look until the next edit', async ({ page }) => {
     const reset = page.locator('#reset');
     const name = page.locator('#name');
-    await page.locator('#tile-lighting').selectOption('night');
+    await page.getByRole('radio', { name: 'Realistic' }).check();
     await name.fill('MUSEUM 🗽');
     await page.locator('#materials-tab').click();
     await reset.click();
     await ready(page);
     await expect(reset).toHaveAccessibleName('Undo reset');
-    await expect(page.locator('#tile-lighting')).toHaveValue('station');
+    await expect(page.getByRole('radio', { name: 'Illustration' })).toBeChecked();
     await reset.click();
     await expect(page.locator('#materials')).toBeVisible();
-    await expect(page.locator('#tile-lighting')).toHaveValue('night');
+    await expect(page.getByRole('radio', { name: 'Realistic' })).toBeChecked();
     await expect(name).toHaveValue('MUSEUM 🗽');
     await expect(page.locator('#sign')).toBeHidden();
     await reset.click();
@@ -108,7 +108,7 @@ test('preview tools leave the artwork clear and follow the current draft', async
     const zoom = await page.locator('#zoom').boundingBox();
     expect(zoom!.y).toBeGreaterThanOrEqual(sign!.y + sign!.height - 1);
     expect(zoom!.x + zoom!.width).toBeLessThanOrEqual(320);
-    await expect(page.locator('#tile-lighting')).toBeHidden();
+    await expect(page.locator('#mosaic-look')).toBeHidden();
     await page.locator('#flat-mode').check();
     await expect(light).toBeHidden();
     await page.locator('#reset').click();

@@ -7,7 +7,7 @@ import { glassCoverage, glassMix } from './glass-coverage.ts';
 import { grout, packIDs, pixelGrid, rasterize, type PixelGrid } from './raster.ts';
 import { isTrackWall } from './walls/canarsie-catalog.ts';
 import { backgroundFor, isExpressWall, wallInfo, type WallInfo } from './walls/catalog.ts';
-import { overheadShade, softenDistance, stripHeight, wallLighting } from './walls/platform-depth.ts';
+import { overheadShade, softenDistance, wallLighting } from './walls/platform-depth.ts';
 import { clearPigment, indSquare, plastered, seamless, smaltiPitch, stencilWear, wooden } from './walls/geometry.ts';
 import { limewash } from './walls/vault.ts';
 import { grain, oakGrain, rubbedVarnish, varnish } from './walls/wood.ts';
@@ -25,21 +25,20 @@ const clamp = (value: number) => min(1, max(0, value));
 export function tileRelief(
     mosaic: Mosaic, view: PixelGrid, wall: WallInfo | null = wallInfo(mosaic.design),
 ) {
-    const heightAbove = wall ? stripHeight(mosaic, wall) : 1.8;
+    const lighting = wallLighting(mosaic, view, wall);
+    const { source, stripHeight } = lighting;
     const fixture = wall ? mosaic.fixture : undefined;
-    const power = heightAbove ? overheadLevel(mosaic.design) / .35 : 0;
-    const source = wall?.reflection;
+    const power = stripHeight ? overheadLevel(mosaic.design) / .35 : 0;
     const reflection = source?.target === 'platform' && power > 0 && mosaic.design.gloss !== 0
         ? reflectionMap(source, view.columns * view.rows) : undefined;
     return {
         data: new Uint8ClampedArray(view.columns * view.rows * 2),
         pitch: view.pitch,
         top: view.y + mosaic.inset,
-        illumination: wall ? wallLighting(mosaic, view, wall) : undefined,
+        ...lighting,
         band: source?.target === 'band' ? bandLight(mosaic, view, source) : undefined,
-        stripHeight: heightAbove ?? 0,
         // The wall and glass shaders were calibrated at 35% power.
-        // Changing the preset must not rescale manually chosen levels.
+        // Switching looks must not rescale manually chosen levels.
         stripPower: power, reflection,
         // A wide direction strip or an export crop can move the
         // center of the mounted light away from the image center.
@@ -114,8 +113,9 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
     const polished = fineGlass || profile?.finish === 'polished';
     const ceramicRim = hasRim(profile);
     const ceiling = backdrop?.vault && limewash(backdrop.vault, mosaic, wear);
-    const source = backdrop?.reflection;
-    const rail = relief && source?.target === 'rail' ? source : undefined;
+    const realistic = relief?.look === 'realistic';
+    const source = relief?.source;
+    const rail = source?.target === 'rail' ? source : undefined;
     const rolled = source?.target === 'platform' && 'rolled' in source;
     // The same slip looks smoother under diffuse light than
     // under a bright bank of lamps reflected across the tracks.
@@ -246,16 +246,6 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
             } else if (wall) {
                 if (strip && (tile.wallSurface === 'glazed' || tile.wallSurface === 'track')) {
                     glaze += strip(tile, x, y, cloud, rough) * (1 - edge);
-                } else if (tile.wallSurface === 'glazed' && !source) {
-                    // Fine ripples in the fired glaze break up the reflection
-                    // from across the tracks. Tilt shifts it on each square.
-                    // https://commons.wikimedia.org/wiki/File:145th_Street_Station_001.jpg
-                    const level = (y + mosaic.inset) / mosaic.wallTile.height;
-                    const ray = level + 1.08 * tile.tiltY + u * tile.tiltX * .39 + .27 * cloud + .22 * rough + .068 * fleck;
-                    const reflection = clamp(1.2 - 2.5 * abs(ray + 2.9));
-                    const line = clamp(1.1 - 5.2 * abs(ray + 1.64));
-                    const shine = .12 + .74 * tile.gloss ** 2;
-                    glaze += shine * (.076 + .75 * reflection ** 3 + .27 * line ** 2) * (1 - edge);
                 }
                 if (tile.wallSurface === 'track' && wear) {
                     // Narrow runs of grime descend across the white courses.
@@ -503,6 +493,6 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
         }
     }
     const ids = packIDs(field, width, height);
-    if (finish && wallVisible) softenDistance(mosaic, ids, pixels, width, height, pitch);
+    if (realistic && finish && wallVisible) softenDistance(mosaic, ids, pixels, width, height, pitch);
     return { pixels, width, height, ids };
 }

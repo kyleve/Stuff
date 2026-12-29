@@ -1,5 +1,6 @@
 import { expect, test as base, type Page } from '@playwright/test';
 import { catalog } from '../../src/editor/catalog.ts';
+import type { MosaicLook } from '../../src/mosaic/design.ts';
 import { editableLink } from '../../src/mosaic/links.ts';
 import { renderExample } from '../../src/signs/agencies.ts';
 import { bayLink } from '../../src/signs/bay/bay-links.ts';
@@ -14,6 +15,7 @@ type Mode = '3d' | 'flat';
 interface Preset {
     id: string;
     lighting?: Lighting;
+    look?: MosaicLook;
     fullPlatform?: true;
 }
 
@@ -32,10 +34,10 @@ const test = base.extend<object, { editor: Page }>({
     }, { scope: 'worker' }],
 });
 
-function exampleLink({ id, lighting, fullPlatform }: Preset, mode: Mode, base: string) {
+function exampleLink({ id, lighting, look, fullPlatform }: Preset, mode: Mode, base: string) {
     const entry = catalog.find(item => item.id === id);
     if (!entry) throw new Error('Missing catalog example ' + id);
-    const design = renderExample(lighting ? { ...entry.design, lighting } : entry.design, mode);
+    const design = renderExample(lighting && 'kind' in entry.design ? { ...entry.design, lighting } : entry.design, mode, look);
     if (!('kind' in design)) return editableLink(fullPlatform ? { ...design, fullPlatform } : design, base);
     if (design.kind === 'street') return streetLink(design, base);
     if (design.kind === 'bay') return bayLink(design, base);
@@ -54,8 +56,8 @@ function renderings(title: string, examples: Record<string, Example>, mode: Mode
         });
         for (const [name, example] of Object.entries(examples)) {
             const preset = typeof example === 'string' ? { id: example } : example;
-            const { id, lighting } = preset;
-            await test.step(lighting ? id + ' · ' + lighting : id, async () => {
+            const { id, lighting, look } = preset;
+            await test.step([id, lighting, look].filter(Boolean).join(' · '), async () => {
                 await page.goto(exampleLink(preset, mode, baseURL!));
                 // Fragment navigation can finish before the editor sees hashchange.
                 // Several walls at 81 St share the same two number tiles.
@@ -65,10 +67,8 @@ function renderings(title: string, examples: Record<string, Example>, mode: Mode
                     return sign?.ariaLabel && (sign.ariaLabel !== last.label || sign.ariaDescription !== last.wall);
                 }, previous, { timeout: renderTimeout });
                 await expect(page.locator('#notice')).toBeEmpty();
-                if (lighting) {
-                    const control = id.startsWith('mosaic/') ? '#tile-lighting' : '#sign-lighting';
-                    await expect(page.locator(control)).toHaveValue(lighting);
-                }
+                if (lighting) await expect(page.locator('#sign-lighting')).toHaveValue(lighting);
+                if (look) await expect(page.locator('#mosaic-look :checked')).toHaveValue(look);
                 const { label, wall, width, height, png } = await page.locator('#sign').evaluate((canvas: HTMLCanvasElement) => ({
                     label: canvas.ariaLabel, wall: canvas.ariaDescription, width: canvas.width, height: canvas.height,
                     png: canvas.toDataURL('image/png').slice('data:image/png;base64,'.length),
@@ -291,9 +291,14 @@ renderings('MTA mosaics and enamel plates', {
     jamaica: 'mosaic/179 St · Platform ribbons',
     fifth: 'mosaic/5 Av · 53 St lower platform',
     museum: 'mosaic/81 St – Museum of Natural History',
-    woodsideNight: { id: 'mosaic/61 St · Woodside', lighting: 'night' },
     enamel: 'mosaic/50 St · West End',
     woodside: 'mosaic/61 St · Woodside',
+});
+
+renderings('Alternate mosaic looks', {
+    princeRealistic: { id: 'mosaic/Prince St', look: 'realistic' },
+    steinwayIllustration: { id: 'mosaic/Steinway St', look: 'illustration' },
+    woodsideIllustration: { id: 'mosaic/61 St · Woodside', look: 'illustration' },
 });
 
 renderings('MTA station and commuter rail signs', {
