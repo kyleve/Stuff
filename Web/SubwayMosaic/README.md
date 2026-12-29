@@ -2,13 +2,13 @@
 
 [Open Station Type](https://kyleve.github.io/Stuff/subway-tile/) · [Find a design](#choose-a-starting-point) · [Explore the subway map](#browse-the-nyc-map) · [Station index](STATIONS.md) · [Run locally](#run-locally)
 
-Choose **Transit** to work with a station mosaic, platform sign or vehicle display. Choose **Streets** to make a street name plate. Switching sections keeps both drafts, including incomplete fields, until you reload the page. Copy an editable link to open the design again.
+Open the design menu with the down arrow beside the agency or design name in the header. Choose a station mosaic, platform sign or vehicle display under **Transit**, or choose **Streets** for a street name plate. Each design keeps its draft, including unfinished fields, until you reload the page. Use **Copy link** to open a design again.
 
-Designs open in **3D**. Every [mosaic](#choose-a-mosaic-look) has an **Illustration** and a **Realistic** look. Some earlier screenshots show retired 2D and lighting controls. See [Preview and export](#preview-and-export-a-design) for **Flat** and WebGL requirements.
+Designs open in **3D**. Every [mosaic](#choose-a-mosaic-look) has an **Illustration** and a **Realistic** look. Some screenshots show earlier navigation, 2D previews and lighting controls. See [Preview and export](#preview-and-export-a-design) for **Flat** and WebGL requirements.
 
 ## San Francisco street signs
 
-Choose **Streets** to start with Scott at O’Farrell. Enter the name as it should appear on the plate. Change the number or arrow, or clear the number to hide the small plate. **Street library** includes both faces of [the corner in 1952](https://opensfhistory.org/Display/wnp28.2826.jpg). From the expanded editor use the menu at the top to switch sections.
+Choose **Streets** in the design menu to start with Scott at O’Farrell. Enter the name as it should appear on the plate. Change the number or arrow, or clear the number to hide the small plate. The **Library** includes both faces of [the corner in 1952](https://opensfhistory.org/Display/wnp28.2826.jpg). Choose **Back to transit** in the menu to return to your last transit design.
 
 ![Scott in fog with a separate 1400 block plate in the street editor](docs/screenshots/scott-enamel.jpg)
 
@@ -24,27 +24,29 @@ The 3D model uses the letter and border outlines to raise the steel face. Try **
 
 ## Transit
 
-Choose **MTA**, **Muni** or **BART** at the top. The header, controls, library and export sheet follow the agency. For a quick comparison, open Muni and BART before editing either. Both start at Powell, one station with two very different signs.
+Choose a design directly from the menu, or use the arrow beside **MTA**, **Muni** or **BART** to return to the last design you used there. Wide screens also show shortcuts for the current agency in the header. To compare two signs at Powell, open **Muni → Metro wall** and **BART → Platform** before editing either.
 
 <img src="docs/screenshots/muni.jpg" width="410" alt="Muni’s red Powell panel and boarding marker"> <img src="docs/screenshots/bart.jpg" width="410" alt="BART’s orange Powell stripe between black conduits">
 
-Each type keeps a draft while the page stays open. When you switch agencies, a valid name can carry over to an untouched template if it fits. Try typing a name on Muni’s Metro wall and opening BART. Edit the name again and switch back to see your original wording. The editor uses a platform board to bring a name into an untouched MTA station editor.
+When you switch transit agencies, a valid name can carry over to a fresh template if it fits. Try typing a name on Muni’s Metro wall and opening BART. Edit the name again and switch back to see your original wording. Choosing **MTA** can bring the name into a new platform sign. Choose **Mosaic** to go straight to your tiles.
 
 ## Edit a sign
 
-On a wide screen the mosaic stays beside the editing tools. On a phone the tabs sit below the preview and stay in reach as you scroll. Use the strip under the artwork to switch mosaic looks, adjust sign lighting, copy a link or zoom in. **Reset** starts over. **Undo reset** brings the draft back until you edit the design or open another one.
+On a wide screen the mosaic stays beside the editing tools. On a phone the tabs sit below the preview and stay in reach as you scroll. Use the toolbar under the artwork to switch mosaic looks, adjust sign lighting, copy a link or zoom in. The curved arrow beside **Copy link** resets the design. **Undo reset** brings the draft back until you edit it or open another design.
 
-<img src="docs/screenshots/editor-wide.jpg" width="614" alt="Prince Street in Illustration with lettering and palette controls on the right"> <img src="docs/screenshots/editor-phone.jpg" width="178" alt="The same controls below the artwork on a phone">
+![Prince Street in Illustration with lettering and palette controls beside the preview](docs/screenshots/editor-wide.jpg)
+
+<img src="docs/screenshots/editor-phone.jpg" width="255" alt="Prince Street on a phone with the lettering, frame, palette and weathering in view"> <img src="docs/screenshots/design-menu.jpg" width="255" alt="The MTA · Mosaic menu open with every transit design and San Francisco Streets"> <img src="docs/screenshots/materials-phone.jpg" width="255" alt="Materials on a phone with eight tile colors, lighting and painting controls">
 
 Above a mosaic, select the station name to see its platform on the [NYC map](#browse-the-nyc-map). Turn on **Full platform** to see more of the setting where a wider view is available. Changing the wall can change both the station and the available framing.
 
 ## Edit in full screen
 
-Choose **Full screen** beside Zoom to fill the current tab. Your browser stays in its current window mode. The sign fits above a floating panel. Scroll inside the panel to reach more controls. **Hide controls** gives the preview more room while keeping the viewing tools handy. Use **Show controls** to edit again. Short landscape screens start with the panel folded.
+Choose **Full screen** beside Zoom to fill the current tab. Your browser stays in its current window mode. The floating panel fits the sign’s controls and scrolls when it needs more space. **Hide controls** gives the preview more room while keeping the viewing tools handy. Use **Show controls** to edit again. Short landscape screens start with the panel folded.
 
 <img src="docs/screenshots/fullscreen.jpg" width="614" alt="Prince Street in Realistic above a floating panel of design tools"> <img src="docs/screenshots/fullscreen-phone.jpg" width="178" alt="Prince Street in portrait with a scrollable editing panel at the bottom">
 
-The top menu switches agencies and sign types. **Station library** and **Export** still work here. Open **Wall** in the floating panel to reach **NYC map** and **Full platform**. Choose **Exit full screen** or press Escape to return. Entering or leaving this view keeps your draft and the framing of your download.
+The design menu, **Library** and **Export** stay in the header. Open **Wall** in the floating panel to reach **NYC map** and **Full platform**. Choose **Exit full screen** or press Escape to return. If the design menu is open, Escape closes it first. Entering or leaving this view keeps your draft and the framing of your download.
 
 ![Map and Full platform controls for Prince St in the floating Wall panel](docs/screenshots/fullscreen-wall.jpg)
 
@@ -78,7 +80,7 @@ At Castro, the platform edge and rails reflect in the steel around the orange le
 
 ## Choose a starting point
 
-Open **Station library** and start in **Designs**. The gallery starts with the type you’re editing. Choose **All designs** to search across agencies, or open **Collection** to browse a station or theme. Try **Powell Street** for Muni and BART, or **Original 28** for New York’s first subway stops. **Photo** opens the source for a design.
+Choose **Library** in a transit editor to open the **Station library**. The **Designs** gallery starts with the type you’re editing. Choose **All designs** to search across agencies, or open **Collection** to browse a station or theme. Try **Powell Street** for Muni and BART, or **Original 28** for New York’s first subway stops. **Photo** opens the source for a design.
 
 Turn on **Try my text** to preview your own name. The previews keep the original arrows and hardware. The count tells you when your lettering won’t fit some of the designs. Turn the control off to restore the originals. Stars save the original examples in **Favorites** on this browser.
 
@@ -224,13 +226,13 @@ Search for **46 St** in the station library to see all eight examples together. 
 
 <img src="docs/screenshots/queens-library.jpg" width="410" alt="Eight 46 St library examples with complete, missing and shifted captions"> <img src="docs/screenshots/queens-walls.jpg" width="410" alt="A search for 46 St in Wall with the 46th Street exit selected">
 
-Open **46 St · Patched exit** and choose **Directions → Exit tiles → Centered** to fill the [two missing squares](https://commons.wikimedia.org/wiki/File:46th_Street_Station_Mosaic_Tile_003.jpg). Point the arrow left to try the position [over the bench](https://commons.wikimedia.org/wiki/File:46th_St_IND_td_(2022-10-03)_07.jpg) or [one tile farther left in 2003](https://www.nycsubway.org/perl/show?27769). These choices appear for a single 46TH ST destination in the **IND · Queens Boulevard** frame. Changing the destination restores the complete strip.
+Open **46 St · Patched exit** and choose **Directions → Exit tiles → Centered** to fill the [two missing squares](https://commons.wikimedia.org/wiki/File:46th_Street_Station_Mosaic_Tile_003.jpg). Point the arrow left to try the position [over the bench](https://commons.wikimedia.org/wiki/File:46th_St_IND_td_(2022-10-03)_07.jpg) or [one tile farther left in 2003](https://www.nycsubway.org/perl/show?27769). These choices appear for a single 46TH ST destination in the **Queens Boulevard** frame. Changing the destination restores the complete strip.
 
 <img src="docs/screenshots/queens-arrow.jpg" width="410" alt="46 St with bare mortar between the 6 and the T and the Exit tiles menu in Directions"> <img src="docs/screenshots/queens-bench.jpg" width="410" alt="Six seats and a black service pipe beside the left-facing 46th Street arrow">
 
 Compare **46 St · 46 St left** with **46 St · Bench in 2007**. The [earlier view](https://commons.wikimedia.org/wiki/File:46th_Street_Station_by_David_Shankbone.jpg) shows the pale pipe and low strips across the seat. Edit the station name to change the smaller lettering behind the pipe. The posters are drawn studies of the pale cutouts in 2007 and the [blue map and pink strip in 2022](https://commons.wikimedia.org/wiki/File:46th_St_IND_td_(2022-10-03)_05.jpg). Turn off **Include surrounding wall** in **Export** to keep only the tablet, directions and any artwork.
 
-Search for **Steinway St**. In [34 Av right](https://commons.wikimedia.org/wiki/File:Steinway_Street_Station_Mosaic_Tile_001.jpg) the conductor’s striped 8-Car R160 board sits just above the name. Compare the [left arrow](https://commons.wikimedia.org/wiki/File:Steinway_Street_Station_Mosaic_Tile_002.jpg) on the other wall. Choose **Design → Frame → IND · Steinway Street** to try the fitted capitals on a different name.
+Search for **Steinway St**. In [34 Av right](https://commons.wikimedia.org/wiki/File:Steinway_Street_Station_Mosaic_Tile_001.jpg) the conductor’s striped 8-Car R160 board sits just above the name. Compare the [left arrow](https://commons.wikimedia.org/wiki/File:Steinway_Street_Station_Mosaic_Tile_002.jpg) on the other wall. Choose **Design → Frame → Steinway Street** to try the fitted capitals on a different name.
 
 <img src="docs/screenshots/steinway-board.jpg" width="410" alt="The striped 8-Car R160 board above STEINWAY ST with the right arrow below"> <img src="docs/screenshots/steinway-platform.jpg" width="410" alt="The left arrow in the 2009 view with One tile right selected in Directions">
 
@@ -238,11 +240,11 @@ Open **Steinway St · 2009 platform**. Use **Directions → Exit tiles** to move
 
 **Design → Frame** includes both the large name tablet and the small captions repeated along IND walls. At [Queens Plaza](https://commons.wikimedia.org/wiki/File:IND_Queens_Boulevard_Queens_Plaza_Tile_Caption.jpg), each letter is separated by a blank square. At [Elmhurst Avenue](https://commons.wikimedia.org/wiki/File:Elmhurst_Avenue_-_City_Hospital_Mosaic-2.jpg) the [hospital stencil](https://forgotten-ny.com/2015/12/elmhurst-hospital-subway-sign/) belongs to the wall beside the Britton Avenue exit. Choose the other Elmhurst wall for plain tile there.
 
-Compare the [small two-line 7 Av plaque](https://commons.wikimedia.org/wiki/File:7th_Avenue_53rd_Street_Station_001.jpg) with Fifth Avenue’s [pale lower wall](https://commons.wikimedia.org/wiki/File:5th_Avenue_-_53rd_Street_Station_002.jpg) and [red upper wall](https://commons.wikimedia.org/wiki/File:5th_Av–53rd_St_IND_td_%282018-08-16%29_15.jpg). **IND · Mixed-case ribbon** turns the same uppercase input into title case. Each letter gets a glazed tile cut to its width.
+Compare the [small two-line 7 Av plaque](https://commons.wikimedia.org/wiki/File:7th_Avenue_53rd_Street_Station_001.jpg) with Fifth Avenue’s [pale lower wall](https://commons.wikimedia.org/wiki/File:5th_Avenue_-_53rd_Street_Station_002.jpg) and [red upper wall](https://commons.wikimedia.org/wiki/File:5th_Av–53rd_St_IND_td_%282018-08-16%29_15.jpg). **Mixed-case ribbon** turns the same uppercase input into title case. Each letter gets a glazed tile cut to its width.
 
 At [Jamaica–179 St](https://forgotten-ny.com/2025/07/passionist-retreat-house-sign/) the concourse arrow and letters share one plum field. Zoom in to see the [smaller white glass](https://forgotten-ny.com/wp-content/uploads/2025/07/monastery1.jpg) inside the twenty rows of purple pieces. Use **Design → Frame** to reverse the arrow. The model extends the letter shapes visible in the photograph to the other capitals. Numerals and punctuation use the IND cuts. The [platform version](https://forgotten-ny.com/wp-content/gallery/179/P1310424.jpg) places a single editable number beneath the crossing ribbons.
 
-Earlier shared designs keep their original letter spacing and tile numbering so the brush still colors the same piece. Select **IND · Wide spacing** for that layout.
+Earlier shared designs keep their original letter spacing and tile numbering so the brush still colors the same piece. Select **Wide spacing** for that layout.
 
 ## Find the IND mezzanine arrows
 
@@ -307,7 +309,7 @@ In **NYC map → All stations → Concourse Line**, select **174-175 Sts**. Both
 
 ## Follow Eighth Avenue
 
-In **Station library → Eighth Avenue**, start with the [little 207](https://www.nycsubway.org/perl/show?115475) on white tile at Inwood. Follow the line downtown to the [recess at 190 St](https://commons.wikimedia.org/wiki/File:190th_Street_IND_Eighth_Avenue_1.JPG). Search for **190 St** under **Wall** to try the [Overlook Terrace setting](https://commons.wikimedia.org/wiki/File:190th_Street_IND_Eighth_Avenue_3.JPG). Change **Plaque lettering** to update just the numbers over the doors.
+In **Station library → Collection → Eighth Avenue**, start with the [little 207](https://www.nycsubway.org/perl/show?115475) on white tile at Inwood. Follow the line downtown to the [recess at 190 St](https://commons.wikimedia.org/wiki/File:190th_Street_IND_Eighth_Avenue_1.JPG). Search for **190 St** under **Wall** to try the [Overlook Terrace setting](https://commons.wikimedia.org/wiki/File:190th_Street_IND_Eighth_Avenue_3.JPG). Change **Plaque lettering** to update just the numbers over the doors.
 
 <img src="docs/screenshots/eighth-library.jpg" width="410" alt="The north end of the Eighth Avenue collection, starting with the two 207s"> <img src="docs/screenshots/overlook-wall.jpg" width="410" alt="190 between arched recesses and two matching wall choices">
 
@@ -553,7 +555,7 @@ Zoom in on **Streetcar** to see the weave of the two blinds. The number 1051 is 
 
 ### Compare four light rail displays
 
-Open **Light rail**, then **Station library** and choose **N Judah**. Try the four previews below the sign. They keep the same destination and line. The line name and Siemens car number are separate, so you can switch back and keep both.
+Open **Muni → Light rail**, then choose **N Judah** in **Library**. Try the four previews below the sign. They keep the same destination and line. The line name and Siemens car number are separate, so you can switch back and keep both.
 
 ![The four 3D front previews with the same illustrative N Judah to Ocean Beach trip](docs/screenshots/generations.jpg)
 
@@ -577,7 +579,7 @@ Look for the two pairs of marker lights outside the Boeing blind. Both Breda dis
 
 ## Make a BART sign
 
-**Platform** offers a stripe above the tracks or a stacked station name at eye level. Try Montgomery in both. **Lightbox** switches between a backlit name with exit symbols and the suspended signs of the 1970s. In **Wayfinding**, set a platform number and airport symbol or pair two directions. Under **Train**, edit the destination and line color on the train. Open **Arrivals** to set the platform number and three lines of red LED text. The two tabs keep separate drafts.
+**Platform** offers a stripe above the tracks or a stacked station name at eye level. Try Montgomery in both. **Lightbox** switches between a backlit name with exit symbols and the suspended signs of the 1970s. In **Wayfinding**, set a platform number and airport symbol or pair two directions. Under **Train**, edit the destination and line color on the train. Open **Arrivals** to set the platform number and three lines of red LED text. **Train** and **Arrivals** keep separate drafts.
 
 Platform, Lightbox and Wayfinding use original vector alphabets. Type **Powell** into both Lightbox designs to compare the rounded lowercase letters with the wider spacing of the 1970s capitals. Try **San José**, **Peña** or a longer destination. Names that run out of room shrink to clear the symbols.
 
@@ -670,13 +672,13 @@ Open **Export** and choose **PNG** to keep the lettering exactly as shown. Pick 
 
 Choose **Flat** to print the lettering and stripe on white boards. **PNG** and **SVG** crop to the outer edges and leave the gap between boards transparent. Clear both directions to export just the name. Switch back to **3D** to restore the station, lighting and wear.
 
-| LIRR · Earlier 2D preview | LIRR · Flat | Metro-North · Earlier 2D preview | Metro-North · Flat |
+| LIRR · 3D | LIRR · Flat | Metro-North · 3D | Metro-North · Flat |
 | --- | --- | --- | --- |
 | <img src="docs/screenshots/lirr.jpg" width="200" alt="Mastic – Shirley and directions to New York and Points East on platform supports"> | <img src="docs/screenshots/lirr-flat.jpg" width="200" alt="The same two blue-striped boards in Flat"> | <img src="docs/screenshots/north.jpg" width="200" alt="New Rochelle on the platform with slanted lettering and a red stripe"> | <img src="docs/screenshots/north-flat.jpg" width="200" alt="The same New Rochelle name board in Flat"> |
 
 ## Choose a station wall
 
-Open **MTA → Mosaic → Wall**. The current wall scrolls into view. Search by station or plaque, then select a thumbnail to change the setting around your name. Try moving Prince St from its hanging diamonds to the green arch at Old City Hall, then select **Plain tile** to see the tablet on its own. **View photo** opens a reference for the selected station.
+Open **MTA → Mosaic → Wall**. The list scrolls to your current wall. You can scroll through the other walls while keeping the search field and mosaic in view. Search by station or plaque, then select a thumbnail to change the setting around your name. Try moving Prince St from its hanging diamonds to the green arch at Old City Hall, then select **Plain tile** to see the tablet on its own. **View photo** opens a reference for the selected station.
 
 ![Prince Street with a hanging diamond frieze and both Prince St settings under Wall](docs/screenshots/walls.jpg)
 
