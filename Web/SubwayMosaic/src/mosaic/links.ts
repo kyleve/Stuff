@@ -1,7 +1,6 @@
 import { exitTilesFor } from './ind/exit-tiles.ts';
 import { backgrounds, hasFullPlatform, plaqueLimit } from './walls/catalog.ts';
-import { readLighting } from '../rendering/lighting.ts';
-import { arrows, finishKeys, lettering, maxLength, maxPaint, motifs, panelName, styles, tablets, tabletStyle, tileColors, type Design, type Direction, type TileColor } from './design.ts';
+import { arrows, finishKeys, lettering, maxLength, maxPaint, mosaicLooks, motifs, panelName, styles, tablets, tabletStyle, tileColors, type Design, type Direction, type TileColor } from './design.ts';
 
 export function editableLink(design: Design, address: string) {
     const url = new URL(address);
@@ -14,7 +13,7 @@ export function editableLink(design: Design, address: string) {
     if (design.badge) fields.set('badge', design.badge);
     if (design.tablet) fields.set('tablet', design.tablet);
     if (design.view) fields.set('view', design.view);
-    if (design.lighting) fields.set('env', design.lighting);
+    if (design.look) fields.set('look', design.look);
     if (design.line2) {
         fields.set('line', design.line2);
         fields.set('layout', design.layout ?? 'equal');
@@ -56,9 +55,12 @@ export function readDesign(hash: string): Design | undefined {
     if (fields.get('v') !== '1' || !validLine(text) || !member(styles, style)) return;
     if (!fields.get('palette') || !Number.isInteger(palette) || !styles[style].palettes[palette]) return;
     if (!fields.get('wear') || !(wear >= 0 && wear <= 1)) return;
-    const lighting = readLighting(fields);
-    if (lighting === null) return;
     const design: Design = { text, style, palette, wear };
+    if (fields.has('look')) {
+        const look = fields.get('look');
+        if (fields.getAll('look').length !== 1 || !member(mosaicLooks, look)) return;
+        design.look = look;
+    }
     if (fields.has('background')) {
         const background = fields.get('background');
         if (fields.getAll('background').length !== 1 || !member(backgrounds, background)) return;
@@ -89,7 +91,6 @@ export function readDesign(hash: string): Design | undefined {
         if (fields.getAll('view').length !== 1 || fields.get('view') !== 'model') return;
         design.view = 'model';
     }
-    if (lighting) design.lighting = lighting;
     if (fields.has('line')) {
         const line = fields.get('line');
         const layout = fields.get('layout');

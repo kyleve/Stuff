@@ -1,6 +1,5 @@
 import { previews } from '../editor/previews.ts';
 import { byId } from '../rendering/painting.ts';
-import { renderExample, type Rendering } from '../signs/agencies.ts';
 import { routeColor, type Artwork } from '../signs/signs.ts';
 import { atStop, coverage, covered, featured, findStops, stops, works, type Filters, type Stop, type Work } from './index.ts';
 import { stationMap } from './map.ts';
@@ -60,7 +59,7 @@ function reference(source: string, name: string, url?: string) {
     return actions;
 }
 
-export function openArchive(load: (design: Artwork) => void, mode: Rendering) {
+export function openArchive(load: (design: Artwork) => void, render: (design: Artwork) => Artwork) {
     const root = byId('archive');
     const query = byId<HTMLInputElement>('station-query');
     const list = byId('archive-list');
@@ -78,7 +77,7 @@ export function openArchive(load: (design: Artwork) => void, mode: Rendering) {
     function card({ entry, era, designer }: Work) {
         const article = element('article');
         // A mosaic has no Flat option. Preview it as it will open in the editor.
-        const design = renderExample(entry.design, mode);
+        const design = render(entry.design);
         const button = element('button', '', 'archive-edit');
         button.setAttribute('aria-label', 'Edit ' + entry.name + ' · ' + entry.detail);
         button.onclick = () => load(design);

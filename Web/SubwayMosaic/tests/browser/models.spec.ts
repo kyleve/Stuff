@@ -86,13 +86,13 @@ test('a legacy MTA sign opens in 3D and keeps its lettering through Flat and cop
     await expect(name).toHaveValue('Franklin Av');
 });
 
-test('changing lighting preserves unfinished mosaic fields and the painted tile is shareable', { tag: ['@mosaic', '@tiled'] }, async ({ page }, { project }) => {
+test('switching mosaic looks preserves unfinished fields and shared paint', { tag: ['@mosaic', '@tiled'] }, async ({ page }, { project }) => {
     await expect(page.locator('#sign-mode')).toBeHidden();
     await page.locator('#add-line').click();
     await page.locator('#directions-tab').click();
     await page.locator('#direction-1').fill('A?');
     await expect(page.locator('#export-button')).toBeDisabled();
-    await page.locator('#tile-lighting').selectOption('daylight');
+    await page.getByRole('radio', { name: 'Realistic' }).check();
     await expect(page.locator('#directions-tab')).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('#direction-0')).toHaveValue('');
     await expect(page.locator('#direction-1')).toHaveValue('A?');
@@ -117,7 +117,7 @@ test('changing lighting preserves unfinished mosaic fields and the painted tile 
     await ready(page);
     const url = await copyLink(page);
     expect(url).toContain('view=model');
-    expect(url).toContain('env=daylight');
+    expect(url).toContain('look=realistic');
     expect(url).toContain('paint=');
     await expect(page.locator('#undo')).toBeEnabled();
     await page.locator('#design-tab').click();
@@ -131,8 +131,12 @@ test('changing lighting preserves unfinished mosaic fields and the painted tile 
     await ready(page);
     await expect(page.locator('#sign')).toHaveAttribute('aria-label', /^3D scene,/);
     await expect(page.locator('#undo')).toBeEnabled();
-    expect(await hasPinkTile(page, 0.5)).toBe(true);
+    await expect(page.getByRole('radio', { name: 'Realistic' })).toBeChecked();
     expect(await copyLink(page)).toBe(url);
+    await page.getByRole('radio', { name: 'Illustration' }).check();
+    await ready(page);
+    expect(await hasPinkTile(page, 0.5)).toBe(true);
+    expect(await copyLink(page)).toBe(url.replace('look=realistic', 'look=illustration'));
 });
 
 test('vehicle styles stay in 3D and keep their line or car number', { tag: ['@vehicle', '@draft'] }, async ({ page }) => {

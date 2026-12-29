@@ -24,8 +24,8 @@ void test('West End casts shadows across the windscreen and keeps the enamel ind
     const scene = compose(end);
     const view = framing(scene, true, 'wide');
     const lit = render(scene, view, 870);
-    const studio = compose({ ...end, lighting: 'studio' });
-    const diffuse = render(studio, view, 870);
+    const illustration = compose({ ...end, look: 'illustration' });
+    const diffuse = render(illustration, view, 870);
     const { tiles } = scene;
     let shadow = 0, sunlight = 0;
     for (let i = 0; i < lit.ids.length; i++) {
@@ -39,7 +39,7 @@ void test('West End casts shadows across the windscreen and keeps the enamel ind
     assert.deepEqual(lit.ids, diffuse.ids);
     const grid = pixelGrid(view, 435, 150);
     const proof = renderProof(scene, grid, true);
-    assert.deepEqual(proof.pixels, renderProof(studio, grid, true).pixels);
+    assert.deepEqual(proof.pixels, renderProof(illustration, grid, true).pixels);
     assert.notDeepEqual(proof.pixels, render(scene, view, 435).pixels);
 });
 
@@ -76,7 +76,7 @@ void test('visible light fixtures stay on their mounts across crops and disappea
     for (const background of Object.keys(backgrounds) as Background[]) {
         // Even a narrow sign with a wider second strip must leave
         // both tubes sitting on real hardware for every installation.
-        const design: Design = background === 'woodside' ? woodside : {
+        const design: Design = {
             ...initial, background, text: 'I', directions: [{ text: 'CENTRAL PARK', arrow: 'right' }],
         };
         const source = wallInfo(design).fixture;
@@ -85,20 +85,18 @@ void test('visible light fixtures stay on their mounts across crops and disappea
         const view = framing(mosaic, true, 'wide');
         const shifted = { ...view, x: view.x + 11 };
         const { fixture } = tileRelief(mosaic, pixelGrid(view, 870, 300));
-        assert.equal(fixture?.kind, source.kind, background);
-        const offset = source.kind === 'tubes' ? source.offset ?? 0 : 0;
+        assert.ok(fixture, background);
+        const offset = source.offset ?? 0;
         assert.equal(fixture.center, mosaic.width / 2 + offset - view.x, background);
-        if (fixture.kind === 'tubes') {
-            // Each source should line up with a tube, even after
-            // allowing for the slight irregularity of the cut corners.
-            const separation = fixture.separation ?? 0;
-            if (background === 'greenpointLanding') assert.ok(separation > 0);
-            for (const side of [-1, 1]) {
-                const x = view.x + fixture.center + side * fixture.period / 2;
-                for (const offset of separation ? [-separation / 2, separation / 2] : [0]) {
-                    const y = -mosaic.inset - fixture.height + offset;
-                    assert.ok(mosaic.tiles.some(t => t.wallSurface === 'plaster' && Math.hypot(t.x - x, t.y - y) < .15), background);
-                }
+        // Each source should line up with a tube, even after
+        // allowing for the slight irregularity of the cut corners.
+        const separation = fixture.separation ?? 0;
+        if (background === 'greenpointLanding') assert.ok(separation > 0);
+        for (const side of [-1, 1]) {
+            const x = view.x + fixture.center + side * fixture.period / 2;
+            for (const offset of separation ? [-separation / 2, separation / 2] : [0]) {
+                const y = -mosaic.inset - fixture.height + offset;
+                assert.ok(mosaic.tiles.some(t => t.wallSurface === 'plaster' && Math.hypot(t.x - x, t.y - y) < .15), background);
             }
         }
         assert.equal(tileRelief(mosaic, pixelGrid(shifted, 1740, 600)).fixture?.center, fixture.center - 11);
@@ -108,9 +106,9 @@ void test('visible light fixtures stay on their mounts across crops and disappea
     assert.equal(tileRelief(plain, pixelGrid(framing(plain, true), 870, 300)).fixture, undefined);
 });
 
-void test('station lighting follows a crop and yields to the studio lights', () => {
+void test('station lighting follows a crop and stays off the illustration', () => {
     for (const background of ['courtRamp', 'steinwayStairwell'] as const) {
-        const design = { ...initial, background };
+        const design: Design = { ...initial, background, look: 'realistic' };
         const mosaic = compose(design);
         const view = framing(mosaic, true, 'wide');
         const shifted = { ...view, x: view.x + 11, y: view.y - 7 };
@@ -124,9 +122,13 @@ void test('station lighting follows a crop and yields to the studio lights', () 
             assert.ok(Math.abs(before.x - after.x - 11) < 1e-6);
             assert.ok(Math.abs(before.y - after.y + 7) < 1e-6);
         }
-        assert.equal(tileRelief(mosaic, pixelGrid(view, 870, 300), null).illumination, undefined);
-        const studio = compose({ ...design, lighting: 'studio' });
-        assert.equal(tileRelief(studio, pixelGrid(view, 870, 300)).illumination, undefined);
+        const grid = pixelGrid(view, 870, 300);
+        const cutout = tileRelief(mosaic, grid, null);
+        const plain = compose({ ...initial, look: 'realistic' });
+        assert.deepEqual(cutout.illumination, tileRelief(plain, grid, null).illumination);
+        assert.notDeepEqual(cutout.illumination, original);
+        const illustration = compose({ ...design, look: 'illustration' });
+        assert.equal(tileRelief(illustration, pixelGrid(view, 870, 300)).illumination, undefined);
     }
 });
 
@@ -258,7 +260,7 @@ void test('opposite platform reflections need a visible wall, light and glossy g
     assert.equal(lit.relief.reflection?.data.length, 540 * 186);
     assert.ok(lit.relief.reflection.data.some(value => value > 0));
     assert.equal(tileRelief(mosaic, pixelGrid(view, 540, 186), null).reflection, undefined);
-    for (const change of [{ overhead: 0 }, { lighting: 'studio' }, { gloss: 0 }, { background: 'plain' }] as const) {
+    for (const change of [{ overhead: 0 }, { look: 'illustration' }, { gloss: 0 }, { background: 'plain' }] as const) {
         const other = compose({ ...design, ...change });
         assert.equal(tileRelief(other, pixelGrid(view, 540, 186)).reflection, undefined);
     }
@@ -402,6 +404,7 @@ void test('the outdoor sky has no fluorescent reflection or tile joints', () => 
     const view = framing(mosaic, true, 'wide');
     const { pixels, relief } = render(mosaic, view, 870, true, 300);
     assert.equal(relief.stripPower, 0);
+    assert.ok(relief.illumination);
     assert.ok(tileRelief(compose(initial), pixelGrid(view, 870, 300)).stripPower > 0);
     const pink = compose({ ...woodside, colors: { ...woodside.colors, wall: '#ff7799' } });
     const tinted = render(pink, view, 870, true, 300);

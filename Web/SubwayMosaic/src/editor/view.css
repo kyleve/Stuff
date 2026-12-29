@@ -23,31 +23,31 @@
     --highlight: #51423d;
 }
 
-.view-bar :focus-visible, .view-bar label:has(:focus-visible) {
+.view-bar :focus-visible, .view-bar label:where(:has(:focus-visible)) {
     outline: 2px solid white;
     outline-offset: 1px;
 }
 
-#sign-mode, .view-actions {
+.view-bar fieldset, .view-actions {
     flex: none;
 }
 
-#sign-mode .sign-placements {
+.view-bar fieldset .sign-placements {
     background: var(--highlight);
     gap: 1px;
 }
 
-#sign-mode label {
+.view-bar fieldset label {
     min-width: 48px;
     padding: 8px 12px;
     text-align: center;
 }
 
-#sign-mode label:hover {
+.view-bar fieldset label:hover {
     background: #ffffff26;
 }
 
-#sign-mode label:has(:checked) {
+.view-bar fieldset label:has(:checked) {
     background: var(--accent);
     color: var(--selected);
 }
@@ -151,7 +151,7 @@
         padding: 0 8px;
     }
 
-    #sign-mode label {
+    .view-bar fieldset label {
         padding: 10px 6px;
         min-width: 40px;
     }
@@ -203,5 +203,10 @@
 
 @media (width <= 389px) {
     .view-actions { gap: 0; }
-    #sign-mode label { min-width: 38px; }
+    .view-bar fieldset label { min-width: 38px; }
+
+    #mosaic-look label {
+        padding-inline: 4px;
+        font-size: 13px;
+    }
 }

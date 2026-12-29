@@ -52,6 +52,10 @@ test('full screen fills the tab and preserves the draft without changing browser
     await page.locator('#paint').check();
     await page.locator('#sign').click();
     await expect(page.locator('#undo')).toBeEnabled();
+    await page.getByRole('radio', { name: 'Realistic' }).check();
+    await framed(page);
+    await expect(page.locator('#paint')).toBeChecked();
+    await expect(page.locator('#undo')).toBeEnabled();
     await page.getByRole('button', { name: 'Hide controls' }).click();
     await expect(panel).toBeHidden();
     await expect(page.locator('#sign')).toHaveCSS('cursor', 'zoom-in');
@@ -76,6 +80,7 @@ test('full screen fills the tab and preserves the draft without changing browser
     expect(await calls.jsonValue()).toEqual([]);
     await expect(button).toBeFocused();
     await expect(page.locator('#name')).toHaveValue('FULTON ST');
+    await expect(page.getByRole('radio', { name: 'Realistic' })).toBeChecked();
     await expect(page.locator('#undo')).toBeEnabled();
 });
 

@@ -30,7 +30,7 @@ export const indWalls = {
         }),
         badge: '34', badgeRow: 5.5,
         fixture: {
-            kind: 'tubes' as const, height: 2.1 * indSquare, period: 23 * indSquare,
+            height: 2.1 * indSquare, period: 23 * indSquare,
             gap: 1.2 * indSquare, radius: .22 * indSquare,
         },
         reflection: { target: 'rail' as const, course: .8, falloff: .33 },

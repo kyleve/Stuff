@@ -5,6 +5,7 @@ import { lrvStyles } from './muni/muni-lrv.ts';
 import { metroStyles } from './muni/muni-metro.ts';
 import { signExamples } from './mta/sign-library.ts';
 import { families, type Artwork, type ArtworkExample, type Family } from './signs.ts';
+import type { MosaicLook } from '../mosaic/design.ts';
 import { stations } from '../mosaic/stations.ts';
 
 export const agencies = { mta: 'MTA', muni: 'Muni', bart: 'BART' };
@@ -49,7 +50,8 @@ export function modelView(style: string): BaySign['view'] {
 
 export type Rendering = '3d' | 'flat';
 
-export function renderExample(design: Artwork, mode: Rendering): Artwork {
+export function renderExample(design: Artwork, mode: Rendering, look?: MosaicLook): Artwork {
+    if (look && !('kind' in design)) return { ...design, view: 'model', look };
     if ('kind' in design && design.kind === 'bay') {
         return { ...design, view: modelView(design.style) };
     }

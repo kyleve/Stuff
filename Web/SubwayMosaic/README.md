@@ -2,7 +2,7 @@
 
 Choose **Transit** to work with a station mosaic, platform sign or vehicle display. Choose **Streets** to make a street name plate. Switching sections keeps both drafts, including incomplete fields, until you reload the page. Copy an editable link to open the design again.
 
-Designs open in **3D**. Some earlier screenshots show a retired 2D selector. See [Preview and export](#preview-and-export-a-design) for **Flat** and WebGL requirements.
+Designs open in **3D**. Every [mosaic](#choose-a-mosaic-look) has an **Illustration** and a **Realistic** look. Some earlier screenshots show retired 2D and lighting controls. See [Preview and export](#preview-and-export-a-design) for **Flat** and WebGL requirements.
 
 ## San Francisco street signs
 
@@ -30,35 +30,45 @@ Each type keeps a draft while the page stays open. When you switch agencies, a v
 
 ## Edit a sign
 
-Use the strip below the preview to adjust lighting, copy an editable link or zoom in. The controls stay with the preview as you scroll down on a phone. Choose **Reset** beside the editing tabs to start over. **Undo reset** brings back the draft until you edit the design or open another one.
+Use the strip below the preview to switch mosaic looks, adjust sign lighting, copy an editable link or zoom in. The controls stay with the preview as you scroll down on a phone. Choose **Reset** beside the editing tabs to start over. **Undo reset** brings back the draft until you edit the design or open another one.
 
-<img src="docs/screenshots/editor-wide.jpg" width="614" alt="The preview strip below the Prince Street mosaic and the design controls"> <img src="docs/screenshots/editor-phone.jpg" width="178" alt="The same controls below the artwork on a narrow phone">
+<img src="docs/screenshots/editor-wide.jpg" width="614" alt="Illustration selected below the Prince Street mosaic, above the design controls"> <img src="docs/screenshots/editor-phone.jpg" width="178" alt="The same controls below the artwork on a narrow phone">
 
 ## Edit in full screen
 
 Choose **Full screen** beside Zoom to fill the current tab. Your browser stays in its current window mode. The sign fits above a floating panel. Scroll inside the panel to reach more controls. **Hide controls** gives the preview more room while keeping the viewing tools handy. Use **Show controls** to edit again. Short landscape screens start with the panel folded.
 
-<img src="docs/screenshots/fullscreen.jpg" width="614" alt="The full-width Prince Street mosaic above a floating panel of design tools"> <img src="docs/screenshots/fullscreen-phone.jpg" width="178" alt="Prince Street in portrait with a scrollable editing panel at the bottom">
+<img src="docs/screenshots/fullscreen.jpg" width="614" alt="Prince Street in Realistic above a floating panel of design tools"> <img src="docs/screenshots/fullscreen-phone.jpg" width="178" alt="Prince Street in portrait with a scrollable editing panel at the bottom">
 
 The top menu switches agencies and sign types. **Station library** and **Export** still work here. Choose **Exit full screen** or press Escape to return. Switching views keeps your draft and has no effect on the size or framing of a download.
 
 ![A BART arrivals board in 3D above its platform and destination fields](docs/screenshots/fullscreen-arrivals.jpg)
 
-## Change the lighting
+## Choose a mosaic look
 
-Use the sun menu below the preview. In **Flat** mode the artwork has no lighting effects and this menu disappears. Try **Station**, **Daylight**, **Golden hour**, **Night** or the neutral **Studio** light. Each draft keeps its own choice. Links made before this control was added open in Station light.
+Under the preview, switch between **Illustration** and **Realistic**. Illustration keeps the light even so you can read the colors and joints. Realistic adds light reflected from the platform, glints across glazed tiles and, on some walls, softer focus behind the name. Both use the same 3D tiles. Switching keeps your lettering, paint, zoom and framing.
 
-![The same K Ingleside destination and crop in Station light, Daylight, Golden hour and Night. Daylight reflects the platform across the glass and Night leaves the illuminated letters bright.](docs/screenshots/lighting.jpg)
+![Prince St and Steinway St, each shown in Illustration on the left and Realistic on the right at the same scale](docs/screenshots/mosaic-looks.jpg)
 
-For indoor mosaics, open **Materials**. **Overhead light** controls the strip reflected in the glass and wall tiles. Try **0%** for a diffuse finish or **10%** for the usual station lighting. **Gloss** changes the surface and **Brightness** adjusts the whole design. A manual overhead level follows the draft between lighting presets. **Restore palette and finish** resets it.
+Each example starts with a suggested look. Prince St opens in Illustration and Steinway St opens in Realistic. Choose either look, including the one already highlighted, to keep it as you change walls and browse the station library or NYC archive. **Reset** returns to the starting example and its suggested look.
+
+At Prince St, compare the [reflection between the pendants](https://commons.wikimedia.org/wiki/File:Prince_Street_BMT_002.JPG) with the [view along the platform](https://commons.wikimedia.org/wiki/File:NYC_Subway_-_Prince_Street_Station_-_Sign.jpg). The streak breaks on the white tiles above the name. At Steinway St it crosses the glass letters themselves.
+
+Under **Materials**, **Overhead light** controls the strength of the reflected strip where the station has one. Try **0%** or the usual **10%**. **Gloss** changes the surface and **Brightness** adjusts the whole design. Switching looks keeps those settings. **Restore palette and finish** resets them and keeps the chosen look.
 
 To compare two crops, open **Steinway St · 34 Av left** and set **Overhead light** to **0%**. The dark band above the name still shows the glaze on each square. In **Export**, set **Wall margin** to zero and choose **Custom → Exact dimensions**. Start at 1,024 × 478, then change the height to 678. The extra space goes above and below the sign. The grain and reflections stay on the same tiles.
 
 <img src="docs/screenshots/steinway-light.jpg" width="410" alt="Steinway Street with the overhead strip turned off in Materials"> <img src="docs/screenshots/steinway-light-678.jpg" width="410" alt="A taller 1,024 by 678 PNG preview of the same glazed tiles above the name">
 
+## Change the lighting
+
+For signs and vehicles, use the sun menu below the preview. Try **Station** (**Fog** on street signs), **Daylight**, **Golden hour**, **Night** or **Studio**. Each draft keeps its choice. The menu disappears in **Flat** mode.
+
+![The same K Ingleside destination and crop in Station light, Daylight, Golden hour and Night. Daylight reflects the platform across the glass and Night leaves the illuminated letters bright.](docs/screenshots/lighting.jpg)
+
 Choose PNG to keep the lighting, reflections and glow. The SVG preview on signs shows the editable vector artwork. Both formats use the same letter positions, including the segmented Breda display.
 
-Try **Night** on 61 St · Woodside to see both lamps spill across the enamel plate. At Castro, the platform edge and rails reflect in the steel around the orange letters. On San Francisco street signs the older enamel catches narrow reflections, while the newer white backgrounds return more light toward the viewer. The [street sign field guide](https://www.fogcitytype.com/stories/sf-street-sign-field-guide) describes the transition to reflective sheeting. The strength of the reflections is illustrative.
+At Castro, the platform edge and rails reflect in the steel around the orange letters. On San Francisco street signs the older enamel catches narrow reflections, while the newer white backgrounds return more light toward the viewer. The [street sign field guide](https://www.fogcitytype.com/stories/sf-street-sign-field-guide) describes the transition to reflective sheeting. The strength of the reflections is illustrative.
 
 ## Choose a starting point
 
@@ -108,7 +118,7 @@ Choose the same collection in the archive’s **All stations** menu to see where
 
 ![A search for the old name Mott Avenue paired with today’s 149 St–Hostos station](docs/screenshots/lost-archive.jpg)
 
-Open **Before Helvetica → 50 St · West End**. In **Station** light, the steelwork casts shadows across the bench. Choose **Golden hour** to see the light come from the other side or **Studio** to see the wood grain without direct sun.
+Open **Before Helvetica → 50 St · West End**. In **Realistic**, the steelwork casts shadows across the bench. Switch to **Illustration** to see the wood grain in even light.
 
 The [1949 enamel plate](https://forgotten-ny.com/wp-content/uploads/2016/06/50st.jpg) has broad serif letters. Select **Frame → Platform · Narrow enamel** for the condensed lettering on later pillar signs. The **Raise street suffixes** checkbox changes the ordinal independently.
 
@@ -118,7 +128,7 @@ These are editable interpretations of photographs. The three inlaid arrows point
 
 Look for the brush curves on the two glazed blocks at [23 St](https://forgotten-ny.com/wp-content/gallery/subway-style-23rd-st-lexington/23b.jpg) and the worn edges around the [West 4 St number](https://forgotten-ny.com/2021/05/4th-street-sign/). The sign stays sharp against the more distant train. Choose **PNG** to keep the lighting and soft focus, or **SVG** for individual colored shapes.
 
-![Six 3D platform views in Station light showing the Woodside lamps, West 4 St number, Continental Avenue, painted 23, Bergen and the Lexington Avenue stairway](docs/screenshots/period-platforms.jpg)
+![Six 3D platform views in Realistic showing the Woodside lamps, West 4 St number, Continental Avenue, painted 23, Bergen and the Lexington Avenue stairway](docs/screenshots/period-platforms.jpg)
 
 ## Follow the original 28 stops
 
@@ -194,7 +204,7 @@ Look down from the [escalator at Court Square](https://commons.wikimedia.org/wik
 
 ![Court Square ramp with a left arrow and the Wall choices filtered to Court Sq](docs/screenshots/court-walls.jpg)
 
-Use **Wall** to change the setting while keeping your lettering. **Design → Frame** changes the arrow itself. Station lighting uses the warm and cool areas of the white tile as a guide. Studio lighting lets you compare the tile colors under an even light.
+Use **Wall** to change the setting while keeping your lettering. **Design → Frame** changes the arrow itself. Use **Realistic** to see warm and cool reflections on the white tile, or **Illustration** to compare the tile colors in even light.
 
 ## Compare Crosstown platforms
 
@@ -509,7 +519,7 @@ Edit the wording in the app or reopen a saved link. In an SVG, each outlined lin
 
 ## Preview and export a design
 
-The editor and library open in **3D**. Under **MTA → Station**, **Wayfinding**, **LIRR**, **Metro-North** or **Streets**, choose **Flat** for print. Switch back to **3D** to restore lighting, wear and surroundings. Mosaics, Muni and BART have one view, so their toolbar starts with the lighting menu.
+The editor and library open in **3D**. Under **MTA → Station**, **Wayfinding**, **LIRR**, **Metro-North** or **Streets**, choose **Flat** for print. Switch back to **3D** to restore lighting, wear and surroundings. The mosaic toolbar starts with **Illustration** and **Realistic**. The Muni and BART toolbars start with the lighting menu.
 
 ![The Siemens car number and destination above the lighting menu and preview tools](docs/screenshots/models-train.jpg)
 
@@ -618,9 +628,9 @@ The [wall catalog](src/mosaic/walls/catalog.ts) links each design to a photograp
 
 The mosaic library spans the three subway eras and includes an imagined Coney Island wall. Compare the warm lettering on Astor Place, the two lines at Eastern Pkwy and the square IND grid at Steinway St. The frames interpret the period designs, and each photo shows the particular platform that inspired it. In the 81 St example, replace both lines with your own words. The IND lettering, museum arrow and monarch stay in place.
 
-Zoom in on the white tiles above the name. Under **Materials**, try **Station** light and move **Gloss** from zero to full. The fluorescent reflection bends across the glazed faces and breaks at the matte grout. In the [46 St photograph](https://commons.wikimedia.org/wiki/File:IND_Queens_Boulevard_46th_Street_Mosaic.jpg), follow the highlight from the white wall onto the smaller black pieces. Move **Overhead light** to zero to remove the fluorescent streak and back to 10% to restore the default. Switch to **Studio** to see the raised edges in softer light. Both environments keep your colors and individually painted pieces.
+Zoom in on the white tiles above the name. Choose **Realistic**, open **Materials** and move **Gloss** from zero to full. The fluorescent reflection bends across the glazed faces and breaks at the matte grout. In the [46 St photograph](https://commons.wikimedia.org/wiki/File:IND_Queens_Boulevard_46th_Street_Mosaic.jpg), follow the highlight from the white wall onto the smaller black pieces. Move **Overhead light** to zero to remove the fluorescent streak and back to 10% to restore the default. Switch to **Illustration** to see the raised edges in softer light. Both looks keep your colors and individually painted pieces.
 
-![46 St in Station lighting with Overhead light at 10% in Materials](docs/screenshots/materials.jpg)
+![46 St in Realistic with Overhead light at 10% in Materials](docs/screenshots/materials.jpg)
 
 ![Two lines of cream IND lettering above a left-pointing Museum sign, with a monarch mosaic and the Artwork controls](docs/screenshots/editor.jpg)
 
@@ -630,7 +640,7 @@ Zoom in on the white tiles above the name. Under **Materials**, try **Station** 
 - **Artwork** adds a beaver, stockade, monarch, whale, flower, bridge or initials taken from the station name.
 - **Materials** adjusts tile and grout colors, gloss and lighting. Turn on **Paint single tiles**, choose a brush color and tap a piece on the sign or artwork. **Undo** removes the last stroke. **Clear paint** removes all strokes.
 
-Paint last. Changing the text, line layout, style, frame, directions or artwork cuts a new set of tiles and clears individual strokes. Changing the palette, weathering, colors or lighting preserves them. Each design supports up to 96 strokes so the edits fit in a link.
+Paint last. Changing the text, line layout, style, frame, directions or artwork cuts a new set of tiles and clears individual strokes. Changing the palette, weathering, colors, look or lighting preserves them. Each design supports up to 96 strokes so the edits fit in a link.
 
 At **46 St**, zoom in on the raised TH and turn on **Paint single tiles**. Each piece of the H takes its own color. The example below uses yellow and turquoise for the last two pieces of its left stem. **Copy link** keeps both colors. To see the same cuts in a larger image, open **Export** and set **Long edge** to 4,096.
 
@@ -650,7 +660,7 @@ While an edit renders, the last finished mosaic stays in place. After 150 ms an 
 
 **Copy link** puts an editable copy of the design in the URL fragment. Anyone with the link can read the text and open their own copy. Zoom and export settings stay local. If the browser blocks clipboard access, copy the selected address manually. Reloading opens the design in the address bar. **Reset** clears the fragment and restores the starting example for the active type. The other drafts stay in memory until you reload. Text from other placements stays in your local draft. For example, switching from Entrance to Column keeps the elevator directions out of the copied link. Flat links retain the lighting and wear settings.
 
-Mosaics use version 1 links and modern New York signs use version 2. Muni and BART use version 3. Streets use version 4. A link opens the corresponding section and sign style. An invalid link opens the original Prince St mosaic with a notice.
+Mosaic links (version 1) save the visible look as `look=illustration` or `look=realistic`. A link without a look uses the wall’s suggestion. The earlier mosaic lighting parameter `env` has no effect. Modern New York signs use version 2. Muni and BART use version 3. Streets use version 4. A link opens the corresponding section and sign style. An invalid link opens the original Prince St mosaic with a notice.
 
 **Export** previews the entire composition even when the editor is zoomed in. Use **Wall margin** or **Background margin** to adjust the surrounding tile from zero to six rows in half-row steps. The default is one row. A row measures one background tile’s height on all four sides.
 
@@ -672,8 +682,10 @@ Try **Bushwick Av · Pillar** at **8,192 × 1,680** with **Wall margin** set to 
 
 ### File formats
 
-- **PNG** renders glaze, weathering, grout and light. Choose a long edge of 1,024, 2,048 or 4,096 pixels, enter a custom length or specify both dimensions. **Share PNG** opens the system share sheet on browsers that support file sharing.
-- **SVG** preserves the individual tile polygons in drawing order and simplifies the lighting for editing. On tall wallpapers the broad panels above the grilles and arches share one coat of paint. You can still edit each panel separately. Signs use editable text and vector shapes. The blue and raised enamel street lettering, Breda segments and emblems are drawn as paths. Other lettering uses local fonts, including Helvetica and Frutiger where available. SVG files omit font data. Save a PNG to preserve the exact lettering you see.
+- **PNG** keeps the selected look, including glaze, weathering, grout and light. Removing the wall keeps the tablet on a transparent background. Choose a long edge of 1,024, 2,048 or 4,096 pixels, enter a custom length or specify both dimensions. **Share PNG** opens the system share sheet on browsers that support file sharing.
+- **SVG** saves the same editable tile polygons in drawing order for either look. The preview simplifies shading and omits photographic effects. On tall wallpapers the broad panels above the grilles and arches share one coat of paint. You can still edit each panel separately. Signs use editable text and vector shapes. The blue and raised enamel street lettering, Breda segments and emblems are drawn as paths. Other lettering uses local fonts, including Helvetica and Frutiger where available. SVG files omit font data. Save a PNG to preserve the exact lettering you see.
+
+![Prince Street in the SVG export preview with its editable tiles and wall margin setting](docs/screenshots/mosaic-svg.jpg)
 
 ## Run locally
 
@@ -717,9 +729,9 @@ For tests that render 3D, call [prepareWebGL](tests/browser/webgl.ts) before loa
 
 ### Rendering snapshots
 
-The [renderings suite](tests/browser/renderings.spec.ts) opens real catalog links and captures the finished 928 × 320 canvas. A separate 46 St bench view captures what the browser displays in a 393 × 852 viewport. It checks the raised TH and the small joints after the browser’s final scaling step. Each worker reuses one editor page so the WebGL context and lighting environment stay warm across groups. Chromium paints 2D textures on the CPU and uses SwiftShader for WebGL. Keep these settings when recording references because they affect the edges of lettering and fine surface details.
+The [renderings suite](tests/browser/renderings.spec.ts) opens real catalog links and captures the finished 928 × 320 canvas. A separate 46 St bench view captures what the browser displays in a 393 × 852 viewport. It checks the raised TH and the small joints after the browser’s final scaling step. The Union Square reference captures a 1,024 px transparent PNG download to check the light on the ivory border without a wall. Each worker reuses one editor page so the WebGL context and lighting environment stay warm across groups. Chromium paints 2D textures on the CPU and uses SwiftShader for WebGL. Keep these settings when recording references because they affect the edges of lettering and fine surface details.
 
-The snapshots cover mosaics, signs, vehicles and street plates in 3D, plus Flat examples. Night references include vehicles, station panels, Woodside’s lamps and two generations of San Francisco street signs. These catch changes in glow, reflections and readability that are hard to see under station lighting. A separate BART specimen shows both alphabets at equal cap height, including the numbers, accents and punctuation. The full browser command runs these once alongside the desktop and phone tests. To run just one group, use either command below.
+The snapshots cover mosaics, signs, vehicles and street plates in 3D, plus Flat examples. Prince St, Steinway St and Woodside each have references for both mosaic looks. Night references include vehicles, station panels and two generations of San Francisco street signs. These catch changes in glow, reflections and readability that are hard to see under station lighting. A separate BART specimen shows both alphabets at equal cap height, including the numbers, accents and punctuation. The full browser command runs these once alongside the desktop and phone tests. To run just one group, use either command below.
 
 ```sh
 mise exec -- npm run test:browser --workspace stuff-subway-mosaic -- --project=desktop --project=phone
@@ -809,7 +821,9 @@ Signs start with measured lettering and local vector shapes. The Breda front use
 
 The front-facing models use the existing sign layouts. Three.js adds physical panels, glazing, mounting hardware and lighting. The Boeing and PCC blinds curve around their rollers. Light passes through the fabric behind each window, with a warmer lamp on the PCC. The chrome trim and reflected street stay separate from the backlight. BART and Siemens train displays share a glow layer drawn from the active LEDs. Six groups of lights illuminate the housing around the lettering. BART’s line color has a separate light so changing the destination leaves the square lit. The vehicles and station surroundings are illustrative. For example, the Richmond and Fremont examples use the suspended frame for lettering photographed on posts. The two California Street cable car examples show separate sections of [car 57’s roof board](https://commons.wikimedia.org/wiki/File:San_Francisco_Cable_Cars_55,_56,_and_57_-_San_Francisco,_CA.jpg). The photos in the library are references and the app draws the artwork locally.
 
-For a mosaic, the worker calculates a relief map from the visible tile edges and grout. That map displaces a mesh and supplies fine surface detail for reflections. Under station lighting the curved glass pieces catch short reflections from the overhead strip, while the broader border tiles catch a softer band. The gloss control adjusts both. Warm ambient light fills the shadows without adding a reflection that moves with the crop. The worker samples fine grain in wall coordinates so a larger frame preserves the flecks in the mortar. An orthographic camera keeps the image aligned with the original tile indices for the paintbrush.
+For a mosaic, the worker calculates a relief map from the visible tile edges and grout. That map displaces a mesh and supplies fine surface detail for reflections. In both looks the curved glass pieces catch short reflections from the overhead strip, while the broader border tiles catch a softer band. The gloss control adjusts both. Warm ambient light fills the shadows without adding a reflection that moves with the crop. The worker samples fine grain in wall coordinates so a larger frame preserves the flecks in the mortar. An orthographic camera keeps the image aligned with the original tile indices for the paintbrush.
+
+[Wall lighting](src/mosaic/walls/platform-depth.ts) uses the same wall coordinates for reflections and pools of light in every section of a large export. **Realistic** uses the station’s measurements when available. Other walls use platform lighting scaled to the tablet, with a higher reflection above short captions and diffuse light for platforms without a strip. Transparent exports use the bounds of the lettering and frame. **Illustration** skips those light pools, reflected fixtures and background blur. The editor keeps an explicit choice separate from a suggested look so each station can open with its own treatment. It sends the visible look with the artwork for rendering, export and sharing.
 
 The Powell lightbox and Chinatown panels use a translucent diffuser in WebGL 2. The modern BART enclosure shows faint variations along its fluorescent tubes. The earlier dark Powell sign catches the platform lights above it. At Chinatown the panel casts light on the recess and nearby pipes. The camera faces the plate directly so its edges stay parallel while the platform behind it retains depth.
 

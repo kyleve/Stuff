@@ -1,8 +1,6 @@
 import * as THREE from 'three';
 import { capture } from '../rendering/capture.ts';
-import type { Design } from './design.ts';
 import type { Photograph } from '../rendering/paint.worker.ts';
-import { lampHeight, lampOffset } from './walls/vintage-catalog.ts';
 import { reliefReach, type LightPool } from './walls/geometry.ts';
 
 // Work in the full relief texture, including when capture renders a large
@@ -21,9 +19,7 @@ const ceramic = `
         texture2D(bumpMap, uv - vec2(0., reach.y)).r
     );
     float shadow = dot(max(neighbors - level, vec4(0.)), vec4(.14));
-    vec3 enamel = station
-        ? mix(diffuseColor.rgb, totalDiffuse * vec3(.915, .94, .98), .55)
-        : totalDiffuse;
+    vec3 enamel = mix(diffuseColor.rgb, totalDiffuse * vec3(.915, .94, .98), .55);
 
     // Keep directional glints but reject the room's broad gray reflection.
     float glaze = 1. - smoothstep(.36, .78, roughnessFactor);
@@ -110,42 +106,25 @@ const ceramic = `
         // The housing shades the first course of white tile.
         outgoingLight *= .88 + .12 * smoothstep(3., 10., drop);
         outgoingLight += vec3(1., .963, .884) * lampPower * (core + halo + spill * diffuseColor.rgb);
-    } else if (lampPower > 0.) {
-        // Both shades are fixed to the post, not to the camera. The bulb
-        // scatters a little light in the lens, but only the near hardware
-        // and enamel receive the downward beam. Leave the skyline alone.
-        float x = uv.x * size.x / pitch - fixtureCenter;
-        float drop = row + ${lampHeight}.;
-        for (int side = -1; side <= 1; side += 2) {
-            float dx = x - float(side) * ${lampOffset}.;
-            float d2 = dx * dx + drop * drop;
-            float halo = .65 * exp(-d2 / 14.) + .065 * exp(-d2 / 110.);
-            float shade = smoothstep(-3., 0., drop) * exp(-dx * dx / 63. - drop * drop / 9.);
-            float spread = 9. + .45 * max(0., drop);
-            float beam = exp(-dx * dx / (spread * spread)) * 620. / (360. + d2);
-            beam *= smoothstep(0., 8., drop) * smoothstep(.34, .47, level);
-            vec3 warm = lampPower * vec3(1., .61, .26);
-            outgoingLight += warm * (halo + .26 * shade + beam * (diffuseColor.rgb + .045 * glaze));
-        }
     }
     #include <opaque_fragment>
 `;
 
-export function photographTiles(image: Photograph, design: Design) {
+export function photographTiles(image: Photograph) {
     const { width, height, aspect, tileMap } = image;
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
     const target = canvas.getContext('2d')!;
     for (const part of image.parts) {
-        if (!photographPart(target, part, design)) return null;
+        if (!photographPart(target, part)) return null;
     }
     const pixels = target.getImageData(0, 0, width, height).data;
     canvas.width = 0;
     return { pixels, width, height, aspect, tileMap };
 }
 
-function photographPart(target: CanvasRenderingContext2D, image: Photograph['parts'][number], design: Design) {
+function photographPart(target: CanvasRenderingContext2D, image: Photograph['parts'][number]) {
     const { width: columns, height: rows, relief: surface, left, top, step } = image;
     const { width, height } = image.target;
     // An orthographic lens keeps the projected cuts on exactly the pixels
@@ -177,13 +156,9 @@ function photographPart(target: CanvasRenderingContext2D, image: Photograph['par
             map: face, emissiveMap: reflection, alphaTest: .5, displacementMap: relief, displacementScale: 2 * depth / height,
             bumpMap: relief, bumpScale: depth, roughnessMap: relief,
         });
-        const station = (design.lighting ?? 'station') === 'station';
-        const night = design.lighting === 'night';
-        // Station light is already painted into the tile colors. Balance
-        // the warm fill against that reference in linear space, and let
-        // other environments illuminate the surface at their own exposure.
+        // Station light is already painted into the tiles. Balance the
+        // warm fill against that reference in linear space.
         finish.onBeforeCompile = shader => {
-            shader.uniforms.station = { value: station };
             shader.uniforms.pitch = { value: surface.pitch };
             shader.uniforms.wallTop = { value: surface.top };
             const pools = surface.illumination;
@@ -197,26 +172,21 @@ function photographPart(target: CanvasRenderingContext2D, image: Photograph['par
             }
             shader.uniforms.reflectionTint = { value: new THREE.Vector3(...(lamps?.tint ?? [0, 0, 0])) };
             shader.uniforms.panelColor = { value: new THREE.Vector3(...(lamps?.panelColor ?? [0, 0, 0])) };
-            const mount = surface.fixture;
-            const tubes = mount?.kind === 'tubes' ? mount : undefined;
-            shader.uniforms.fixtureCenter = { value: mount?.center ?? 0 };
+            const tubes = surface.fixture;
+            shader.uniforms.fixtureCenter = { value: tubes?.center ?? 0 };
             shader.uniforms.halfSeparation = { value: (tubes?.separation ?? 0) / 2 };
             const mask = tubes?.mask;
             shader.uniforms.tubeMask = { value: mask
                 ? new THREE.Vector3(tubes.offset ?? 0, mask.inner, mask.outer) : new THREE.Vector3() };
             shader.uniforms.tubes = { value: tubes
                 ? new THREE.Vector4(tubes.height, tubes.period, tubes.gap, tubes.radius) : new THREE.Vector4() };
-            // Gloss affects a reflected strip, never the light source.
-            const postPower = night ? 1.52 : sunset ? .54 : 0;
-            shader.uniforms.lampPower = { value: tubes ? 1.75 * Math.sqrt(surface.stripPower) :
-                mount?.kind === 'post' ? postPower : 0 };
+            shader.uniforms.lampPower = { value: tubes ? 1.75 * Math.sqrt(surface.stripPower) : 0 };
             const band = surface.band;
             shader.uniforms.bandExtent = { value: band
                 ? new THREE.Vector3(band.center, band.spread, band.slope) : new THREE.Vector3() };
             shader.uniforms.stripHeight = { value: surface.stripHeight };
-            shader.uniforms.stripPower = { value: surface.stripPower * (design.gloss ?? .5) * .54 };
+            shader.uniforms.stripPower = { value: surface.stripReflection };
             shader.fragmentShader = `
-                uniform bool station;
                 uniform vec4 tubes, keyRegion, fillRegion, bounceRegion;
                 uniform vec3 keyTint, fillTint, bounceTint, reflectionTint, panelColor, bandExtent, tubeMask;
                 uniform float wallAmbient;
@@ -228,17 +198,14 @@ function photographPart(target: CanvasRenderingContext2D, image: Photograph['par
         const tiles = new THREE.Mesh(shape, finish);
         tiles.position.set((columns - width - 2 * left) / height, (height + 2 * top - rows) / height, 0);
         scene.add(tiles);
-        const day = design.lighting === 'daylight';
-        const sunset = design.lighting === 'sunset';
-        const studio = design.lighting === 'studio';
-        scene.environmentIntensity = night ? .1 : .22;
-        scene.add(new THREE.HemisphereLight(day ? 0xe6f1ff : night ? 0x8ca7df : 0xfffaf5, 0xb8b4ac, night ? .48 : .94));
-        const lamp = new THREE.DirectionalLight(sunset ? 0xffb068 : day ? 0xebf4ff : 0xfff6e7, night ? .93 : studio ? 1.36 : 1.94);
-        lamp.position.set(sunset ? 2 : -.45, studio ? .24 : .85, 1.22);
+        scene.environmentIntensity = .22;
+        scene.add(new THREE.HemisphereLight(0xfffaf5, 0xb8b4ac, .94));
+        const lamp = new THREE.DirectionalLight(0xfff6e7, 1.94);
+        lamp.position.set(-.45, .85, 1.22);
         scene.add(lamp);
         // The camera moves with the export crop. A point light beside it
         // would slide a bright spot along the tiles. Keep this warm fill
         // diffuse and let the wall fixtures supply their own reflections.
-        if (!studio) scene.add(new THREE.AmbientLight(night ? 0xffcc92 : 0xfff2d5, night ? .10 : .15));
+        scene.add(new THREE.AmbientLight(0xfff2d5, .15));
     }, image.target);
 }

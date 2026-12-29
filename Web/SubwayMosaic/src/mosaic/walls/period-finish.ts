@@ -3,7 +3,7 @@ import type { Mosaic, Tile } from '../layout.ts';
 import { colorsFor, groutColor, paintFinish } from '../design.ts';
 import type { TileRelief } from '../render.ts';
 import { backgroundFor, wallInfo } from './catalog.ts';
-import { westEndGlass, westEndReflection, woodsideBulb, woodsideSky } from './vintage-catalog.ts';
+import { westEndGlass, westEndReflection, woodsideSky } from './vintage-catalog.ts';
 
 const { abs, exp, max, min, sin } = Math;
 const warm = [1, .89, .7], cool = [.83, .94, 1];
@@ -33,7 +33,7 @@ function blockSeam(blocks: Tile[], width: number, x: number, y: number) {
 // inscription and the enamel beneath it as one uninterrupted surface.
 export function periodFinish(mosaic: Mosaic, pixels: Uint8ClampedArray, relief: TileRelief) {
     const { design, width, height, inset } = mosaic;
-    const { wear, tablet, lighting = 'station' } = design;
+    const { wear, tablet } = design;
     const background = backgroundFor(design);
     const finish = paintFinish(tablet);
     const plate = finish === 'enamel', painted = finish === 'painted', stencil = finish === 'stencil';
@@ -43,12 +43,12 @@ export function periodFinish(mosaic: Mosaic, pixels: Uint8ClampedArray, relief: 
 
     const gloss = (design.gloss ?? .5) * 2;
     const exposure = .6 + (design.light ?? .5) * .8;
-    const sun = lighting === 'night' || lighting === 'studio' ? 0 : lighting === 'daylight' ? .85 : 1;
+    const realistic = relief.look === 'realistic';
+    const sun = realistic ? 1 : 0;
     // One sky spans all the backing polygons. Sample the chosen wall
     // color once so their individual tints cannot introduce seams.
     const blue = outside ? parseInt(colorsFor(design).wall.slice(1), 16) : 0;
     const zenith = [(blue >> 16) - 94, (blue >> 8 & 255) - 75, (blue & 255) - 38];
-    const slope = lighting === 'sunset' ? -.64 : .82;
     const lip = height + inset;
     const blocks = painted ? mosaic.tiles.filter(tile => tile.material === 'field' && tile.elevation === 1.5) : [];
     const jointColor = painted ? parseInt(groutColor(design).slice(1), 16) : 0;
@@ -77,7 +77,7 @@ export function periodFinish(mosaic: Mosaic, pixels: Uint8ClampedArray, relief: 
             const bend = noise(x * .06, y * .04);
             const line = y - height * .33 - (x - center) * .057 + bend * .85;
             const band = .65 + .35 * sin(x * .024 + 1);
-            const shine = stencil ? 0 : gloss * ((4 + 16 * band) * exp(-line * line / 13)
+            const shine = stencil ? 0 : (realistic ? 1 : .25) * gloss * ((4 + 16 * band) * exp(-line * line / 13)
                 + 2.5 * exp(-line * line / 1.3) + (7 + 8 * bend) * band);
             const joint = painted ? 1 - ramp(blockSeam(blocks, width, x, y) - .125, .15) : 0;
             const fade = 1 - .24 * wear * wear;
@@ -101,7 +101,7 @@ export function periodFinish(mosaic: Mosaic, pixels: Uint8ClampedArray, relief: 
                 : noise(x * 3, y * .23) * 9 + noise(x * 1.8, y * .06) * 6;
             // The bench stands forward of the windscreen. Its slats intercept
             // the shadows of the overhead steel several inches earlier.
-            const phase = mod(x - slope * y + .15 * cloud + 1.9 * elevation + (seat ? 5.7 : 0) - 5, 70);
+            const phase = mod(x - .82 * y + .15 * cloud + 1.9 * elevation + (seat ? 5.7 : 0) - 5, 70);
             const shaft = sun * ramp(phase - 2.4, 2.25) * ramp(59.8 - phase, 2.4)
                 * (1 - .49 * ramp(1.33 - abs(phase - 32), 1.55))
                 * (.075 + .925 * ramp(y - lip - 4 + .12 * (x - center) + (seat ? 5 : 0), 5.8));
@@ -122,18 +122,16 @@ export function periodFinish(mosaic: Mosaic, pixels: Uint8ClampedArray, relief: 
             // streak right through the sky. Only the steel post catches it.
             const sky = elevation === woodsideSky;
             const horizon = ramp(y + inset + 34, 106);
-            const bulb = elevation === woodsideBulb;
             const spot = max(0, 1 - abs(tile.x - x) * .33);
             const ambient = .86 + sun * .14;
-            const night = lighting === 'night';
             const skyNoise = sky ? noise(x * .032, y * .09) * 5 : 0;
             for (let c = 0; c < 3; c++) {
-                const air = max(0, zenith[c] + horizon * haze[c]) * (night ? .31 : 1);
+                const air = max(0, zenith[c] + horizon * haze[c]);
                 const steel = rgb[c] * (ambient + .16 * sun * (x < tile.x ? 1 : -.8))
                     + bevel * .52 + spot * 17 * gloss + grit;
                 const color = sky ? air + skyNoise : elevation < .5
                     ? .81 * rgb[c] + .19 * air + grit + 14 * warm[c] * sun
-                    : bulb && night ? 245 * warm[c] : steel;
+                    : steel;
                 pixels[4 * i + c] = exposure * color + dust * 6;
             }
             level = sky ? 40 : elevation < .5 ? 59 : 122 + elevation * 30 - edge * 18;
@@ -155,7 +153,7 @@ export function periodFinish(mosaic: Mosaic, pixels: Uint8ClampedArray, relief: 
             // post against the brighter door and window reflections behind it.
             const shadow = column && lateral < width / 2 + 1 && y > lip
                 ? .6 * exp(-(y - lip) * .74) : 0;
-            const gleam = distant ? (9 + 54 * glint) * gloss : bevel * .65;
+            const gleam = distant ? (realistic ? 9 + 54 * glint : 5) * gloss : bevel * .65;
             const light = distant ? .93 + .18 * bounce : .88 + .16 * sin(x * .16) + .2 * bounce;
             for (let c = 0; c < 3; c++) {
                 const lamp = (steel ? cool[c] : warm[c]) * gleam;

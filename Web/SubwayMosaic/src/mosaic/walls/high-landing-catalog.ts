@@ -109,7 +109,7 @@ export const highLandings = {
         ...lower, title: 'High St · Adams St bench', above: 4.82, below: 1.91, sides: 2.81,
         photo: commons + '17.jpg', tubeHeight: 3.33,
         fixture: {
-            kind: 'tubes', height: 3.26 * pitch, period: 56 * pitch, gap: 36.48 * pitch,
+            height: 3.26 * pitch, period: 56 * pitch, gap: 36.48 * pitch,
             radius: .237 * pitch, offset: -20.51 * pitch,
         },
         base: {
