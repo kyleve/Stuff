@@ -133,14 +133,14 @@ test('without WebGL a 3D link keeps its edits and exports only SVG', { tag: '@fa
     await expect(page.locator('.station-choice small').first()).toHaveText('Preview unavailable');
 });
 
-test('without WebGL mosaics show an error and Flat signs still export PNG', { tag: '@fallback' }, async ({ page }) => {
+test('without WebGL mosaics show an error but export SVG and Flat signs export PNG', { tag: '@fallback' }, async ({ page }) => {
     await page.goto('./');
     await ready(page);
     await expect(page.locator('#message')).toContainText('WebGL 2');
     await expect(page.locator('#sign')).toBeHidden();
     await page.locator('#export-button').click();
     await expect(page.locator('#png')).toBeDisabled();
-    await page.keyboard.press('Escape');
+    expect((await download(page)).toString()).toContain('<title>PRINCE ST</title>');
 
     await page.locator('[data-family=station]').click();
     await expect(page.locator('#message')).toContainText('Switch to Flat');

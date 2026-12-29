@@ -47,13 +47,13 @@ function startArtist(index: number) {
 const artists: (ReturnType<typeof startArtist> | undefined)[] = [];
 export type StudioRequest = Omit<PaintRequest, 'design'> & { design: Artwork };
 
-function submit(job: WorkerRequest, index = 0): Promise<WorkerResult> {
+function submit(job: WorkerRequest, index = 0, obsolete?: () => boolean): Promise<WorkerResult> {
     return new Promise(resolve => {
         // A browser can start the first worker but refuse a second.
-        // Retry just that column on the first worker. A failure there
-        // or a real reply reporting a paint error ends the request.
+        // Only retry a column the editor still needs. A late failure
+        // must not hold the next edit behind a second pass at the old one.
         function lost() {
-            resolve(index && artists[0] ? submit(job) : null);
+            resolve(index && artists[0] && !obsolete?.() ? submit(job) : null);
         }
         try {
             const { worker, replies } = artists[index] ??= startArtist(index);
@@ -114,7 +114,7 @@ export async function request(canvas: HTMLCanvasElement, job: StudioRequest, obs
     const count = previewColumns(job);
     const painting = Promise.all(Array.from({ length: count }, (_, index) => submit({
         ...fields, format: 'raster', textureLimit: surface.textureLimit, column: { index, count },
-    }, index)));
+    }, index, obsolete)));
     // Start both requests together. Always drain every worker, even if
     // another column or the camera fails, so edits cannot pile up.
     const camera = import('../mosaic/mosaic-scene.ts').catch((error: unknown) => {

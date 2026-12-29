@@ -98,10 +98,12 @@ async function checkJoin(page: Page, boundary: 'columns' | 'capture') {
     await page.locator('#zoom').click();
     const opacity = await page.locator('#sign').evaluate((canvas: HTMLCanvasElement, boundary) => {
         const x = boundary === 'columns' ? Math.floor(canvas.width / 2) : 2048;
-        const { data } = canvas.getContext('2d')!.getImageData(x - 1, canvas.height / 2, 2, 1);
-        return [data[3], data[7]];
+        // A gap shows at the join. Overlapping sections can instead
+        // leave the far edge of the wall blank.
+        const { data } = canvas.getContext('2d')!.getImageData(0, canvas.height / 2, canvas.width, 1);
+        return [0, x - 1, x, canvas.width - 1].map(col => data[4 * col + 3]);
     }, boundary);
-    expect(opacity).toEqual([255, 255]);
+    expect(opacity).toEqual([255, 255, 255, 255]);
     await page.locator('#zoom').click();
 }
 
@@ -130,6 +132,7 @@ test('switching mosaic looks preserves unfinished fields and shared paint', { ta
     await page.locator('#sign').click();
     await ready(page);
     expect(page.workers()).toHaveLength(2);
+    expect(await hasPinkTile(page, .5)).toBe(true);
     const url = await copyLink(page);
     expect(url).toContain('view=model');
     expect(url).toContain('look=realistic');
