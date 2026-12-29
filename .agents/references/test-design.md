@@ -19,6 +19,14 @@ Consider a change to how CI verifies native test coverage.
 Put the combinations where the decision lives. Keep representative cases across boundaries, including failures only the assembled system can reveal.
 When moving coverage, identify what each real interaction proved and retain a check for it. A synthetic JUnit file cannot catch a change in Xcode’s result format.
 
+## Which data should a test use?
+
+**Use sample data the test controls by default.** Exercise the real behavior with the smallest example that can expose the defect. Share a fixture when readers need to agree on the same format.
+
+Use real product data only when you can name a failure that a sample would miss. Keep that check separate so a routine product edit cannot break unrelated tests.
+
+For example, InstallerKit renders [fictional apps](../../Tools/InstallerKit/Examples/installer_update_fixtures.py) through the real website to check card layout. A separate [registration test](../../Tools/InstallerKit/Tests/test_installer_apps.py) checks that every icon an app declares exists and is valid, even before the app’s first release.
+
 ## What should the harness control?
 
 [Supply dependencies when assembling the system](api-design.md#who-chooses-the-dependencies). When substituting a dependency, implement its production contract in test support. Keep simulated conditions, fault controls and assertions on the test side of that contract. Do not add cases to production types solely to support a fake.
