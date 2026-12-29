@@ -7,6 +7,7 @@ import { queensBoulevard } from './studies/queens-boulevard.ts';
 import { vintageExamples } from './vintage-stations.ts';
 import { lostExamples } from './lost-stations.ts';
 import { openingExamples } from './opening.ts';
+import { laterTilework, study, subwayPhoto } from './study.ts';
 import { broadway, princeStreet, type Design } from './design.ts';
 import type { ArtworkExample } from '../signs/signs.ts';
 
@@ -43,6 +44,13 @@ export const routes = [
         entries: crosstown,
     },
 ];
+
+const canal: Design = {
+    background: 'canal', tablet: 'canal', style: 'dual', palette: 3, wear: .25, text: 'CANAL ST.',
+    colors: {
+        field: '#e5c268', letter: '#182041', outer: '#762733', rim: '#be663f', trim: '#7fada1', accent: '#e3984f',
+    },
+};
 
 export const stations: Station[] = [
     {
@@ -115,15 +123,10 @@ export const stations: Station[] = [
             colors: { field: '#141329', outer: '#315782', rim: '#5e624b', trim: '#374c4b', accent: '#b18b5a' },
         },
     },
-    {
-        name: 'Canal St',
-        source: commons + 'Canal_Street_Mosaic_Tile.jpg',
-        design: {
-            background: 'canal',
-            style: 'dual', palette: 3, wear: 0.35, text: 'CANAL ST.',
-            colors: { field: '#dcca82', outer: '#9b5741', rim: '#7a3729', trim: '#6a9280', accent: '#bf8a59' },
-        },
-    },
+    study('R23', 'Canal St', ['1a', 'Canal_Street_Mosaic_Tile.jpg'], canal,
+        'The name interrupts the blue and green band. The characters 華埠 for Chinatown flank the lettering.', laterTilework),
+    study('Q01', 'Canal St · Manhattan Bridge', subwayPhoto(1662), { ...canal, background: 'canalBridge', tablet: 'canalBraid' },
+        'On the N and Q platforms, a pair of gold diamonds hangs above the name. Braided glass frames the two characters.', laterTilework),
     {
         name: 'Wall St',
         source: commons + 'Wall_Street_Mosaic_Tile.jpg',

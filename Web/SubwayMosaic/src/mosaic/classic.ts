@@ -66,16 +66,12 @@ function tessellate(output: Polygon[], strip: Section[], pitch: number, rand: ()
     }
 }
 
-// These early capitals take their proportions from the Columbia University
-// and Columbus Circle tablets. The later flared serifs follow Prince Street.
-export function classicGlyph(ch: string, early: boolean, seed: number, cast = false): Glyph {
+// A lettering model supplies both contours of a stroke. The cuts run
+// across its face and continue in the field on either side.
+export function letterCourses(ch: string, pitch: number, seed: number, cast = false) {
     const face: Polygon[] = [];
     const outline: Polygon[] = [];
     const rand = random(seed);
-    const pitch = early ? 1.25 : 1;
-    const thick = early ? 2.5 : 2;
-    const thin = early ? 2.5 : 1;
-
     function course(sections: Section[], double = false) {
         // A stroke on the moulded plaques is a continuous raised surface.
         // Follow the same curves without cutting them into small tesserae.
@@ -112,6 +108,18 @@ export function classicGlyph(ch: string, early: boolean, seed: number, cast = fa
         }
         course(strip, true);
     }
+
+    return { face, outline, course, curve };
+}
+
+// These early capitals take their proportions from the Columbia University
+// and Columbus Circle tablets. The later flared serifs follow Prince Street.
+export function classicGlyph(ch: string, early: boolean, seed: number, cast = false): Glyph {
+    const pitch = early ? 1.25 : 1;
+    const thick = early ? 2.5 : 2;
+    const thin = early ? 2.5 : 1;
+
+    const { face, outline, course, curve } = letterCourses(ch, pitch, seed, cast);
 
     function bar(x: number, y: number, right: number, weight = thin) {
         course([[x, y, x, y + weight], [right, y, right, y + weight]], weight > 1.55);

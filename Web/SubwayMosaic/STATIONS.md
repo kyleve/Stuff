@@ -13,6 +13,7 @@ Use this index to see which signs you can edit at each station. In [Station Type
 
 ## Where to look closely
 
+- At **Canal St**, the [R and W tablet](https://commons.wikimedia.org/wiki/File:Canal_Street_Mosaic_Tile.jpg) sits inside the frieze. The [N and Q tablet](https://www.nycsubway.org/perl/show?1662) sits two courses below it, with braids around the characters for Chinatown.
 - Two stations share the name **Spring St**. At [A33 on the C and E](README.md#compare-the-spring-street-tablets), compare the original south-end lettering, its north-end replacement and the arrows in the underpass. The Lexington Avenue mosaic belongs to `638` on the 6.
 - At [72 St on Broadway](README.md#explore-early-new-york-tilework), the historic ornament has no lettering. The lettered version is an adaptation. The Central Park West tablets and the Second Avenue station each have their own row.
 - At [81 St](README.md#visit-both-levels-of-81-st), the composite museum design, the two exits and the four animal panels are separate examples. The modern signs share the same stop.
@@ -22,14 +23,14 @@ Use this index to see which signs you can edit at each station. In [Station Type
 
 | Borough | Total | Mosaic | Signs only | None |
 | --- | ---: | ---: | ---: | ---: |
-| [Manhattan](#manhattan) | 151 | 70 | 12 | 69 |
+| [Manhattan](#manhattan) | 151 | 71 | 12 | 68 |
 | [Bronx](#bronx) | 70 | 12 | 0 | 58 |
 | [Brooklyn](#brooklyn) | 169 | 29 | 2 | 138 |
 | [Queens](#queens) | 82 | 26 | 1 | 55 |
-| **Citywide** | 472 | 137 | 15 | 320 |
+| **Citywide** | 472 | 138 | 15 | 319 |
 
-Across 475 active platform groups and 5 closed platforms, the archive contains **420 editable designs**.
-The mosaic editor has 385 examples. The modern sign editors have 20 station signs and 15 wayfinding boards.
+Across 475 active platform groups and 5 closed platforms, the archive contains **421 editable designs**.
+The mosaic editor has 386 examples. The modern sign editors have 20 station signs and 15 wayfinding boards.
 
 ## Manhattan
 
@@ -134,10 +135,10 @@ The mosaic editor has 385 examples. The modern sign editors have 20 station sign
 | **Broad St** · J Z<br>`M23` · BMT Jamaica | No design yet |
 | **Broadway-Lafayette St** · B D F M<br>`D21` · IND 6th Av - Culver | [6 train · Uptown](<https://commons.wikimedia.org/wiki/File:6_Train_Direction_Sign.jpg>) · **Wayfinding** · Trains |
 | **Brooklyn Bridge-City Hall** · 4 5 6<br>`640` · IRT Lexington Av | [Brooklyn Bridge](<https://www.nytransitmuseum.org/wp-content/uploads/2025/11/Browse-File-St001-1536x1300-1-1200x1016.webp>) · Early IRT |
-| **Canal St** · R W<br>`R23` · BMT Broadway | [Canal St](<https://commons.wikimedia.org/wiki/File:Canal_Street_Mosaic_Tile.jpg>) · Dual Contracts |
+| **Canal St** · R W<br>`R23` · BMT Broadway | [Canal St](<https://commons.wikimedia.org/wiki/File:Canal_Street_Mosaic_Tile.jpg>) · Stepped panels |
 | **Canal St** · A C E<br>`A34` · IND 8th Av - Fulton St | [Canal St · Blue frame](<https://commons.wikimedia.org/wiki/File:Canal_Street_Mosaic_Tile_001.jpg>) · Lower Manhattan tablet<br>[Canal St · Between the tracks](<https://commons.wikimedia.org/wiki/File:IND_Eighth_Canal_Street_Mosaic_Name_Tablet.jpg>) · Lower Manhattan tablet · **Wide**<br>[Canal St · Uptown](<https://www.nycsubway.org/perl/show?122210>) · Lower Manhattan tablet · **Wide**<br>[Canal St · Step in 1999](<https://www.nycsubway.org/perl/show?742>) · IND tile caption · **Wide**<br>[Canal St · Two layers in 2013](<https://www.nycsubway.org/perl/show?140376>) · IND tile caption · **Wide**<br>[Canal St · Open joint in 2011](<https://www.nycsubway.org/perl/show?119031>) · IND tile caption · **Wide**<br>[Canal St · Striped board in 2007](<https://www.nycsubway.org/perl/show?78009>) · Lower Manhattan tablet · **Wide** |
 | **Canal St** · 6<br>`639` · IRT Lexington Av | [Canal St · IRT](<https://www.nytransitmuseum.org/wp-content/uploads/2025/11/Browse-File-St003-1536x1154-1-1200x902.webp>) · Early IRT |
-| **Canal St** · N Q<br>`Q01` · BMT Manhattan Bridge | No design yet |
+| **Canal St** · N Q<br>`Q01` · BMT Manhattan Bridge | [Canal St · Manhattan Bridge](<https://www.nycsubway.org/perl/show?1662>) · Braided panels |
 | **Canal St** · J Z<br>`M20` · BMT Jamaica | No design yet |
 | **Canal St** · 1<br>`135` · IRT Broadway - 7Av | No design yet |
 | **Cathedral Pkwy (110 St)** · C B<br>`A17` · IND 8th Av - Fulton St | [Cathedral Pkwy · 109 Street right](<https://commons.wikimedia.org/wiki/File:110th_Street_Cathedral_Parkway_Mosaic_Tile.jpg>) · IND<br>[Cathedral Pkwy · 109 Street left](<https://www.nycsubway.org/perl/show?97393>) · IND<br>[Cathedral Pkwy · 110 Street exit](<https://commons.wikimedia.org/wiki/File:2026-11-18_14_19_39_Mosaic_within_the_110th_Street-Cathedral_Parkway_stop_on_the_IND_Eighth_Avenue_Line_in_Manhattan,_New_York_City,_New_York.jpg>) · IND<br>[Cathedral Pkwy · 110 caption](<https://www.nycsubway.org/perl/show?625>) · IND<br>[Cathedral Pkwy · Name tablet](<https://commons.wikimedia.org/wiki/File:2013_110th_Street_Cathedral_Parkway_Station.jpg>) · IND |

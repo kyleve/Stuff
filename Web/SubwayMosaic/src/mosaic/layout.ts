@@ -6,11 +6,12 @@ import {
     glassTile, random, rectangle, type Glass, type Material, type PlaceTile, type Point, type Polygon, type TileFace,
 } from '../rendering/geometry.ts';
 import { indFrame } from './ind/frames.ts';
-import { colorsFor, isCanarsie, isHistoricTablet, paintFinish, type Design, type Palette } from './design.ts';
+import { colorsFor, isCanal, isCanarsie, isHistoricTablet, paintFinish, type Design, type Palette } from './design.ts';
 import { noise } from '../rendering/noise.ts';
 import { indPitch } from './ind.ts';
 import { indTablet } from './ind-tablet.ts';
 import { surround } from './surround.ts';
+import { canalTablet } from './dual/canal.ts';
 import { canarsieTablet } from './canarsie.ts';
 import { mixedGlass } from './glass-colors.ts';
 import { irtFrame, irtInset } from './irt-frame.ts';
@@ -164,8 +165,8 @@ function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 
     const fieldTint = classic ? .53 : frame?.fieldFinish === 'matte' ? .19 : frame?.form === 'guide' ? .42 : frame?.finish ? .58 : 1;
     const captionTint = frame?.form === 'squares' && frame.finish === 'uniform' ? .19 : 1;
     const satin = classic || frame?.rimFinish === 'satin';
-    const irregularity = design.style === 'ind' ? 0.42 : classic ? .69 : 1;
-    const mix = classic ? 'dual' : isCanarsie(design.tablet) ? design.tablet : undefined;
+    const irregularity = design.style === 'ind' ? 0.42 : classic || isCanal(design.tablet) ? .69 : 1;
+    const mix = classic ? 'dual' : isCanal(design.tablet) ? 'canal' : isCanarsie(design.tablet) ? design.tablet : undefined;
     const batch = !backdrop && mix ? mixedGlass(colors, mix) : undefined;
     // Distorting shared corners in world space keeps adjacent pieces together.
     const cut = (points: Polygon) => points.map(([x, y]): Point => [
@@ -305,6 +306,7 @@ function nameTablet(design: Design, place: PlaceTile) {
 function placeTablet(design: Design, place: PlaceTile): TabletLayout {
     if (!design.tablet) return nameTablet(design, place);
     if (isHistoricTablet(design.tablet)) return historicTablet(design.tablet, design, place);
+    if (isCanal(design.tablet)) return canalTablet(design.tablet, design, place);
     if (isCanarsie(design.tablet)) {
         return { ...canarsieTablet(design.tablet, design, place), captionGrid: { width: 7, height: 7 } };
     }

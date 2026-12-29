@@ -50,7 +50,32 @@ export const backgrounds = {
             bounce: { x: 1.1, y: .16, spreadX: 10.4, spreadY: 1.79, color: [.28, .19, .064] },
         },
     },
-    canal: { title: 'Canal St', photo: subway + '1662' },
+    canal: {
+        title: 'Canal St', photo: commons + 'NYC,_Canal_St.jpg', glaze: '#f3eee5',
+        reflection: {
+            target: 'platform', tint: [.99, .97, 1.04], nearTubeSeparation: .214,
+            main: { course: 1.32, heightScale: 1.23, power: 1.08, slope: -.036, span: { center: 7.7, radius: 8.7 } },
+            second: { course: 1.84, heightScale: .92, power: .95, slope: -.02, span: { center: -8.7, radius: 3.13 } },
+        },
+        illumination: {
+            ambient: .225,
+            key: { x: 7.81, y: 1.44, spreadX: 6.14, spreadY: 2.35, color: [.64, .65, .72] },
+            fill: { x: -.78, y: 4.47, spreadX: 12.5, spreadY: 3.45, color: [.55, .53, .48] },
+            bounce: { x: -7.43, y: 3.2, spreadX: 3.6, spreadY: 2.3, color: [.25, .27, .31] },
+        },
+    },
+    canalBridge: {
+        title: 'Canal St · Manhattan Bridge', photo: subway + '1662', glaze: '#f7e9db',
+        reflection: {
+            target: 'platform', tint: [1.07, .99, .87], nearTubeSeparation: .218,
+            main: { course: -1.21, heightScale: 1.27, power: 4.23, slope: .023, span: { center: 1.7, radius: 9.72 } },
+        },
+        illumination: {
+            ambient: .34,
+            key: { x: 3.34, y: -1.41, spreadX: 11.2, spreadY: 4.56, color: [.75, .64, .58] },
+            fill: { x: -7.83, y: 3.55, spreadX: 11.34, spreadY: 5.04, color: [.44, .47, .57] },
+        },
+    },
     ...trackWalls,
     ...canarsieWalls,
     bushwickPier: { title: 'Bushwick · Pillar', blur: { below: .8, radius: .92 }, photo: commons + 'Bushwick_Avenue_Aberdeen_Street_Mosaic_Pillar.jpg' },

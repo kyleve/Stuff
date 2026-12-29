@@ -51,9 +51,23 @@ function dualColors({ trim, accent, letter, outer }: Glazes) {
     };
 }
 
-export function mixedGlass(colors: Glazes, frame: CanarsieTablet | 'dual', seed = 3830) {
+// The same navy appears near-black or violet on adjacent pieces.
+// https://commons.wikimedia.org/wiki/File:NYC,_Canal_St.jpg
+function canalColors({ field, trim, outer, rim, letter, accent }: Glazes) {
+    return {
+        field: [field, field, blend(field, accent, .57), blend(field, '#fff3b9', .36), blend(field, '#bb7d23', .32)],
+        trim: [trim, trim, blend(trim, '#53715e', .54), blend(trim, '#b7d8c3', .5)],
+        outer: [outer, outer, blend(outer, rim, .53), blend(outer, '#2c1520', .28)],
+        rim: [rim, rim, blend(rim, outer, .42), blend(rim, accent, .49)],
+        accent: [accent, blend(accent, rim, .45), blend(accent, field, .51)],
+        letter: [letter, letter, letter, blend(letter, '#0a0912', .76), blend(letter, '#666396', .56)],
+    };
+}
+
+export function mixedGlass(colors: Glazes, frame: CanarsieTablet | 'dual' | 'canal', seed = 3830) {
     const draw = random(seed);
-    const pools: Partial<Record<Material, string[]>> = frame === 'dual' ? dualColors(colors) : canarsieColors(colors, frame);
+    const pools: Partial<Record<Material, string[]>> = frame === 'dual' ? dualColors(colors)
+        : frame === 'canal' ? canalColors(colors) : canarsieColors(colors, frame);
     return (material: Material) => {
         const pool = pools[material];
         if (pool) return pool[Math.floor(draw() * pool.length)];

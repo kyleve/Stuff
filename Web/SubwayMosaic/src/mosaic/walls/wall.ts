@@ -4,6 +4,7 @@ import { broadway as broadwayDesign, colorsFor, type Design } from '../design.ts
 import { backgroundFor, isExpressWall, wallInfo } from './catalog.ts';
 import { isCanarsieWall, isTrackWall } from './canarsie-catalog.ts';
 import { canarsieWall, trackWall } from './canarsie.ts';
+import { canalWall } from './canal.ts';
 import { pierWall } from './bushwick.ts';
 import { dualArea, dualWall } from './dual.ts';
 import { concourseBrick, indSquare, passagePitch, columnOrigin, wallTile, type Wall, type WallContext, type WallSubject } from './geometry.ts';
@@ -110,7 +111,8 @@ export function stationWall(design: Design, subject: WallSubject): Wall {
         }
         case 'astor': case 'bleecker': case 'stockade': case 'city':
             return { area: irtArea(id, subject), grid: 'brick', pitch: 4.5, draw: context => irtWall(id, context) };
-        case 'prince': case 'canal': case 'cypress':
+        case 'canal': case 'canalBridge': return canalWall(id, subject);
+        case 'prince': case 'cypress':
             return {
                 area: dualArea(id, subject), grid: id === 'prince' ? 'brick' : 'square',
                 pitch: id === 'prince' ? 4.5 : 9,

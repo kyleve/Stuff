@@ -40,11 +40,20 @@ const canarsieTablets = {
     ribbon: 'Canarsie · Continuous frieze',
 };
 export type CanarsieTablet = keyof typeof canarsieTablets;
-export const tablets = { ...historicTablets, ...canarsieTablets, ...indTablets };
+const canalTablets = {
+    canal: 'Canal St · Stepped panels',
+    canalBraid: 'Canal St · Braided panels',
+};
+export type CanalTablet = keyof typeof canalTablets;
+export const tablets = { ...historicTablets, ...canalTablets, ...canarsieTablets, ...indTablets };
 export type Tablet = keyof typeof tablets;
 
 export function isHistoricTablet(id?: Tablet): id is HistoricTablet {
     return !!id && Object.hasOwn(historicTablets, id);
+}
+
+export function isCanal(id?: Tablet): id is CanalTablet {
+    return !!id && Object.hasOwn(canalTablets, id);
 }
 
 export function isCanarsie(id?: Tablet): id is CanarsieTablet {
@@ -72,7 +81,7 @@ export function borderless(id?: Tablet) {
 
 export function tabletStyle(id: Tablet): Style {
     if (isHistoricTablet(id)) return 'irt';
-    if (isCanarsie(id)) return 'dual';
+    if (isCanal(id) || isCanarsie(id)) return 'dual';
     if (isIndTablet(id)) return 'ind';
     return id satisfies never;
 }

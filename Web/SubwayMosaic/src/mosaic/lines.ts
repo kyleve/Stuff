@@ -1,5 +1,6 @@
 import { indFrame, isIndTablet, type IndTablet, type Spacing } from './ind/frames.ts';
 import { pairedLetters } from './eighth-letters.ts';
+import { canalLine } from './dual/canal-letters.ts';
 import { classicGlyph } from './classic.ts';
 import { squareName } from './caption.ts';
 import { ribbonLine } from './ribbon-letters.ts';
@@ -14,7 +15,7 @@ import { stairLine } from './ind-stairs.ts';
 import { passageLine } from './ind/passage-letters.ts';
 import { guideLine } from './ind-guide.ts';
 import {
-    canarsieArrow, isCanarsie, lettering, maxLength, ordinalKeys, trackPanelFrame,
+    canarsieArrow, isCanal, isCanarsie, lettering, maxLength, ordinalKeys, trackPanelFrame,
     type CanarsieTablet, type Design, type Style,
 } from './design.ts';
 import { rectangle, type Glyph, type PlaceTile, type Point, type Polygon } from '../rendering/geometry.ts';
@@ -168,6 +169,7 @@ function canarsieLine(text: string, frame: CanarsieTablet) {
 type Lettering = Pick<Design, 'style' | 'tablet' | 'ordinals'>;
 
 export function nameLine(text: string, { style, tablet, ordinals }: Lettering) {
+    if (isCanal(tablet)) return canalLine(text);
     if (isCanarsie(tablet) && !trackPanelFrame(tablet) && tablet !== 'mosaicPier') return canarsieLine(text, tablet);
     const form = isIndTablet(tablet) ? tablet : style;
     return typeset(text, form, false, ordinals);

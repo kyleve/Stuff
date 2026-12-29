@@ -220,7 +220,7 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
         const smalti = tile.wallSurface === 'smalti';
         const flush = inlaid && (tile.material === 'wall' ? express :
             tile.material === 'field' || tile.material === 'outer' || tile.material === 'letter');
-        const large = caption || flush || (wall && !smalti) || (tile.material === 'outer' && style !== 'irt')
+        const large = caption || flush || (wall && !smalti) || (tile.material === 'outer' && style !== 'irt' && !tile.glass)
             || (tile.material === 'rim' && ceramicRim);
         // A whole plaque can span dozens of ordinary tiles. Limit the
         // glaze gradient across a casting to keep both ends illuminated.

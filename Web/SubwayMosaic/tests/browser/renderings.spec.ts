@@ -284,6 +284,11 @@ renderings('81 St Museum of Natural History', {
     coelophysis: 'mosaic/81 St · Coelophysis',
 });
 
+renderings('Platform tablet details', {
+    canalBroadway: 'mosaic/Canal St',
+    canalBridge: 'mosaic/Canal St · Manhattan Bridge',
+});
+
 renderings('MTA mosaics and enamel plates', {
     prince: 'mosaic/Prince St',
     eighth: 'mosaic/8 Av · L',
