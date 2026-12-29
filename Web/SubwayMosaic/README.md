@@ -110,7 +110,9 @@ Switch between **Diagram** and **Geographic** below the map. The lines, parks an
 
 Search for **Columbus Circle**. Each set of route circles beside the station name represents a platform group. The number alongside tells you how many designs it has. Switch between the blue and orange lines and the **1** to compare the IND tile captions with the earlier IRT work.
 
-<img src="docs/screenshots/archive-phone.jpg" width="260" alt="Columbus Circle on a phone with three designs on the A C B D platform and five on the 1">
+The white bar joins trains you can transfer between. A black circle shows where a train stops. Follow a colored line past a station without a circle to see which trains skip it. Open **Key** to check a symbol without leaving the station.
+
+<img src="docs/screenshots/archive-phone.jpg" width="260" alt="Columbus Circle on a phone with three designs on the A C B D platform and five on the 1"> <img src="docs/screenshots/key-phone.jpg" width="260" alt="The map key over Columbus Circle with symbols for limited service, former stations and accessible service">
 
 Search for **Wall Street** to compare two separate stations with that name. The map selects the Lexington Avenue stop with its two mosaics. Choose the **2 3** row for the other station or pick a train above the map to narrow the results. **Explore nearby** clears the search text and keeps the other filters and your view of the area. Gray stations fall outside your filters.
 
