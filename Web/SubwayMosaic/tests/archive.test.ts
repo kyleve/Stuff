@@ -5,7 +5,23 @@ import { inventory } from '../src/archive/inventory.ts';
 import { lines } from '../src/archive/paths.ts';
 import { atStop, coverage, featured, findStops, stops, works } from '../src/archive/index.ts';
 import { comparisonPhoto } from '../src/archive/photos.ts';
+import { selectDesigns } from '../src/archive/designs.ts';
 import { openingStops } from '../src/mosaic/opening.ts';
+
+void test('the gallery combines the platform’s current name and service with features of each design', () => {
+    function matches(query: string, route: string, feature = '') {
+        const { choices } = selectDesigns({ family: 'mosaic', query, route, feature, mode: '3d', lettering: '' });
+        return choices.map(({ entry }) => entry.name);
+    }
+    assert.deepEqual(matches('59th Street Columbus', '1', 'paired'), ['Columbus Circle · Faience']);
+    assert.deepEqual(matches('Columbus Circle', 'D'), ['Columbus Circle · Original 59', 'Columbus Circle · Inlaid 59']);
+    assert.deepEqual(matches('Canal St', 'R'), ['Canal St']);
+    assert.deepEqual(matches('Canal St', 'N'), ['Canal St · Manhattan Bridge']);
+    assert.ok(matches('Prince', 'W', 'wide').includes('Prince St · Bench'));
+    assert.ok(matches('Prince', 'R', 'plaque').includes('Prince St'));
+    assert.ok(matches('Steinway', 'M', 'arrows').includes('Steinway St · Broadway right'));
+    assert.ok(matches('Museum', 'C', 'art').includes('81 St – Museum of Natural History'));
+});
 
 void test('the map reaches all active platform groups and counts multi-level stations only once', () => {
     assert.equal(inventory.length, 475);

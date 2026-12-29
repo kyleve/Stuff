@@ -825,9 +825,14 @@ const { selectPanel, updateWall } = setupPickers(() => design, background => {
     display.invalidate('layout');
     edit({ background });
 });
-setupLibrary(example => {
-    load(example);
-    changed.add(currentFamily());
-}, currentFamily, () => ({ mode: rendering(), look: design.look }), () => changed.has(currentFamily()) ? customName() : '');
+setupLibrary({
+    load(example) {
+        load(example);
+        changed.add(currentFamily());
+    },
+    currentFamily,
+    rendering: () => ({ mode: rendering(), look: design.look }),
+    currentName: () => changed.has(currentFamily()) ? customName() : '',
+});
 setupExport(() => active);
 openLink();

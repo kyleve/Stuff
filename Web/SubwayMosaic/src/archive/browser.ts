@@ -1,6 +1,8 @@
 import { previews } from '../editor/previews.ts';
 import { byId } from '../rendering/painting.ts';
-import { routeColor, type Artwork } from '../signs/signs.ts';
+import type { Artwork } from '../signs/signs.ts';
+import type { Entry } from '../editor/catalog.ts';
+import { bullets } from './routes.ts';
 import { atStop, coverage, covered, featured, findStops, stops, works, type Filters, type Stop, type Work } from './index.ts';
 import { stationMap } from './map.ts';
 import { comparisonPhoto } from './photos.ts';
@@ -10,17 +12,6 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', style
     el.textContent = text;
     if (style) el.className = style;
     return el;
-}
-
-function bullets(stop: Stop) {
-    const group = element('span', '', 'route-bullets');
-    for (const route of stop.routes) {
-        const dot = element('b', route);
-        dot.style.backgroundColor = routeColor(route);
-        if ('GNQRW'.includes(route)) dot.style.color = '#101010';
-        group.append(dot);
-    }
-    return group;
 }
 
 function reference(source: string, name: string, url?: string) {
@@ -59,7 +50,7 @@ function reference(source: string, name: string, url?: string) {
     return actions;
 }
 
-export function openArchive(load: (design: Artwork) => void, render: (design: Artwork) => Artwork) {
+export function openArchive(load: (design: Artwork, entry: Entry) => void, render: (design: Artwork) => Artwork) {
     const root = byId('archive');
     const query = byId<HTMLInputElement>('station-query');
     const list = byId('archive-list');
@@ -80,7 +71,7 @@ export function openArchive(load: (design: Artwork) => void, render: (design: Ar
         const design = render(entry.design);
         const button = element('button', '', 'archive-edit');
         button.setAttribute('aria-label', 'Edit ' + entry.name + ' · ' + entry.detail);
-        button.onclick = () => load(design);
+        button.onclick = () => load(design, entry);
         const canvas = element('canvas');
         canvas.setAttribute('aria-hidden', 'true');
         images.watch(canvas, design);
@@ -103,7 +94,7 @@ export function openArchive(load: (design: Artwork) => void, render: (design: Ar
         const stop = selected;
         const dates = stop.closed ? 'Opened ' + stop.year + ' · Closed ' + stop.closed : 'Opened ' + stop.year;
         const about = element('div', '', 'archive-about');
-        about.append(bullets(stop), element('h3', stop.name), element('p', stop.borough + ' · ' + dates),
+        about.append(bullets(stop.routes), element('h3', stop.name), element('p', stop.borough + ' · ' + dates),
             element('p', stop.division + ' · ' + stop.line + ' · ' + stop.structure));
         detail.append(about);
         const examples = atStop(stop, filters);
@@ -115,7 +106,7 @@ export function openArchive(load: (design: Artwork) => void, render: (design: Ar
             next.append(element('h4', 'In this complex'));
             for (const other of transfers) {
                 const button = element('button', other.name + ' · ' + other.line);
-                button.prepend(bullets(other));
+                button.prepend(bullets(other.routes));
                 button.onclick = () => {
                     if (!visible.includes(other)) reset(other);
                     else select(other);
@@ -247,7 +238,7 @@ export function openArchive(load: (design: Artwork) => void, render: (design: Ar
     };
     byId('archive-reset').onclick = () => reset();
     reset();
-    query.focus({ preventScroll: true });
+    if (matchMedia('(pointer: fine)').matches) query.focus({ preventScroll: true });
     return () => {
         images.clear();
         map.destroy();

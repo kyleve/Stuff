@@ -1,4 +1,4 @@
-import { catalog, series, type Entry } from '../editor/catalog.ts';
+import { catalog, matches, series, type Entry } from '../editor/catalog.ts';
 import { matchesStation, namesFirst, searchTerms, stationAlias, stationTerms, stationWords } from './search.ts';
 import { inventory, type SubwayStation } from './inventory.ts';
 
@@ -23,6 +23,18 @@ export const stops: Stop[] = [
     former(-4, '91 St', 'Broadway - 7Av', 40.7914, -73.9741, 1959),
     former(-5, 'South Ferry (loop)', 'Broadway - 7Av', 40.7025, -74.0128, 2017, 1905),
 ];
+
+export const stopByCode = new Map(stops.map(stop => [stop.gtfs, stop]));
+
+const locations = new Map(stops.map(stop => [stop, stationTerms(stop.name + ' ' + stop.borough)]));
+
+// A tablet can bear a former name or a destination. The platform’s
+// current name and trains should find it too.
+export function matchesDesign(entry: Entry, terms: string[], route: string) {
+    const stop = entry.stop && stopByCode.get(entry.stop);
+    if (route && (!stop || !stop.routes.includes(route))) return false;
+    return !terms[0] || matches(entry, terms) || !!stop && matchesStation(locations.get(stop)!, terms);
+}
 
 // A design tradition describes the reference, not an attribution of a
 // particular later replacement tablet to the architect of the original line.

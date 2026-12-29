@@ -66,6 +66,7 @@ test('search, preview and cancel leave the original name untouched', async ({ pa
     await page.fill('#library-query', 'High St');
     await expect(page.locator('.station-choice').first()).toHaveText(/^High St ·/);
     await expect(page.getByRole('button', { name: /Use 42 St · High inlay/ })).toBeAttached();
+    await page.selectOption('#library-family', 'all');
     await page.fill('#library-query', '72nd Street');
     await expect(page.locator('.station-choice')).toContainText(['72 St · Broadway', '72 St · Local & Express']);
     await page.fill('#library-query', 'Bleecker');
@@ -83,6 +84,30 @@ test('search, preview and cancel leave the original name untouched', async ({ pa
     await expect(page.locator('.station-choice')).toHaveText(['Bleecker St']);
     await page.getByRole('button', { name: 'Close library' }).click();
     await expect(name).toHaveValue('Park');
+});
+
+test('a route and a feature stay selected while comparing designs and returning from the editor', async ({ page }) => {
+    await page.goto('./');
+    await page.click('#library-button');
+    const train = page.locator('#library-routes').getByRole('radio', { name: 'Route M' });
+    await train.check();
+    await page.selectOption('#library-feature', 'arrows');
+    await page.fill('#library-query', 'Queens');
+    const results = page.locator('#library-results');
+    const card = results.getByRole('button', { name: /Use Woodhaven Blvd · 60 Av and 92 St/ });
+    await card.scrollIntoViewIfNeeded();
+    const position = await results.evaluate(el => el.scrollTop);
+    expect(position).toBeGreaterThan(0);
+    await card.click();
+    await page.click('#library-button');
+    await expect(train).toBeChecked();
+    await expect(page.locator('#library-feature')).toHaveValue('arrows');
+    await expect(page.locator('#library-query')).toHaveValue('Queens');
+    await expect(card).toBeInViewport();
+    await expect.poll(() => results.evaluate(el => el.scrollTop)).toBe(position);
+    await page.click('#library-reset');
+    await expect(page.locator('#library-query')).toHaveValue('');
+    await expect(page.locator('#library-routes').getByRole('radio', { name: 'All routes' })).toBeChecked();
 });
 
 test('Original 28 follows the route and supports a separate editable shield', async ({ page }) => {
@@ -183,7 +208,7 @@ test('closed stops, list navigation and returning to the library keep separate s
     await page.fill('#station-query', 'unknown');
     await expect(page.locator('#archive-detail h3')).toHaveText('No matching stations');
     await page.locator('#archive-reset').click();
-    await page.locator('#archive-toggle').click();
+    await page.locator('#designs-toggle').click();
     await expect(page.locator('#library-query')).toHaveValue('Steinway');
     await page.locator('#archive-toggle').click();
     await expect(page.locator('#archive-map canvas')).toHaveCount(1);

@@ -1,8 +1,3 @@
-#archive-toggle {
-    color: var(--yellow);
-    white-space: nowrap;
-}
-
 #archive {
     flex: 1;
     min-height: 0;
@@ -151,6 +146,8 @@
 }
 
 #archive-detail {
+    --disc: 20px;
+
     padding: 20px;
     font-size: 14px;
 }
@@ -169,20 +166,6 @@
 
 #archive-detail :is(p, footer, figcaption) {
     color: #525252;
-}
-
-.route-bullets {
-    display: flex;
-    gap: 4px;
-}
-
-.route-bullets b {
-    width: 27px;
-    font: bold 20px/27px Helvetica, Arial, sans-serif;
-    letter-spacing: -0.03em;
-    border-radius: 50%;
-    text-align: center;
-    color: white;
 }
 
 #archive-detail article, .archive-related, .archive-missing, #archive-detail footer {
@@ -280,15 +263,6 @@
 }
 
 @media (width <= 620px) {
-    #library-saved {
-        font-size: 0;
-        gap: 0;
-    }
-
-    #archive-toggle {
-        font-size: 14px;
-    }
-
     .archive-tools {
         padding: 10px 12px 6px;
         gap: 6px;

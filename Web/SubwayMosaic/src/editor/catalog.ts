@@ -1,5 +1,5 @@
 import { streetEras, validateStreet } from '../streets/street.ts';
-import { backgroundFor, plaqueText } from '../mosaic/walls/catalog.ts';
+import { backgroundFor, hasFullPlatform, plaqueText } from '../mosaic/walls/catalog.ts';
 import { nameMatch, searchTerms } from '../archive/search.ts';
 import { exampleStops } from '../archive/mappings.ts';
 import { routes } from '../mosaic/stations.ts';
@@ -294,6 +294,23 @@ export function matches(entry: Entry, terms: string[]) {
     return terms.every(term => /^\d+$/.test(term)
         ? text.split(' ').includes(term) : text.includes(term) || entry.topics.some(topic => topic.includes(term)))
         || !!nameMatch(entry.name, terms);
+}
+
+export function hasFeature({ design }: Entry, feature: string) {
+    if (!feature) return true;
+    if ('kind' in design) return false;
+    switch (feature) {
+        case 'wide': return hasFullPlatform(backgroundFor(design));
+        case 'plaque': return !!plaqueText(backgroundFor(design));
+        case 'paired': return !!design.line2;
+        case 'art': return !!design.motif;
+        case 'arrows': {
+            const frame = indFrame(design.tablet);
+            return !!design.directions?.length || !!frame && 'arrow' in frame
+                || design.tablet === 'inlaidArrow' || design.tablet === 'inlaidSerif';
+        }
+        default: return false;
+    }
 }
 
 // Only the primary label changes. Keep station-specific hardware, arrows,
