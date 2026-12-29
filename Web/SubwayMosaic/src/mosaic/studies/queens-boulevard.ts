@@ -189,7 +189,7 @@ export const queensBoulevard = [
         ind('blue', 'GRAND AVE.', {
             ...grand, grout: '#847566', colors: { field: '#17131a', outer: '#596f82', letter: '#e1d5c8' },
         }),
-        'The blue frame surrounds both lines, with NEWTOWN in slightly smaller capitals.'),
+        'A vertical strip of residue crosses the D and T. Follow it up to the round hole in the white tile just above the blue frame.'),
     study('G11', 'Woodhaven Blvd – Slattery Plaza', ['35', 'Woodhaven_Blvd_Mosaic_Tile.jpg'],
         ind('woodhaven', 'WOODHAVEN BLVD.', { line2: 'SLATTERY PLAZA', layout: 'subtitle' }),
         'An unusually long second line preserves the Slattery Plaza name inside a pale blue frame.'),

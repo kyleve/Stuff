@@ -302,6 +302,7 @@ renderings('Early IRT glass', {
 renderings('Queens Boulevard · Grand Avenue', {
     grand54: 'mosaic/Grand Av – Newtown',
     grandRight: 'mosaic/Grand Av · 54 Av right',
+    grandPatch: 'mosaic/Grand Av · Name tablet',
 });
 
 renderings('Platform tablet details', {

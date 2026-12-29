@@ -272,6 +272,10 @@ export interface Overhang {
     shadow: Shadow;
 }
 
+// Pigment is printed on the wall as it is laid. A deposit sits
+// on top of the installed glass, including any painted letters.
+export type Stencil = 'multiply' | { deposit: number };
+
 export interface WallContext extends WallSubject {
     fixture?: MountedFixture;
     solid: boolean;
@@ -283,7 +287,7 @@ export interface WallContext extends WallSubject {
     // Each color uses the same normalized coordinates on the face.
     fired: (shape: Polygon, color: string, layers: { marks: Polygon[]; color: string }[], elevation?: number) => void;
     // Painted remnants continue over grout without a bevel of their own.
-    stencil: (shape: Polygon, color: string) => void;
+    stencil: (shape: Polygon, color: string, finish?: Stencil) => void;
     white: string;
     // A swatch replaces every era of white tile, even when the
     // station photograph gives the new panels their own glaze.

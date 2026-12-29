@@ -149,19 +149,27 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
         }
     }
     for (const [id, first, end] of stencil) {
-        const pigment = mosaic.tiles[id].rgb;
+        const { rgb: pigment, stencil: finish } = mosaic.tiles[id];
+        const deposit = typeof finish === 'object' ? finish.deposit : 0;
         const start = origin + Math.floor(first / width) * stride + first % width;
         for (let i = first, k = start; i < end; i++, k++) {
-            // Stencils leave the original surface ID in place. A
-            // higher ID belongs to a later piece, like the bench
-            // in front of a stain running down the wall at 46 St.
-            if (layer[k] > id || mosaic.tiles[layer[k]]?.material !== 'wall') continue;
+            // The ID buffer keeps the piece under a wash selectable.
+            // Higher IDs belong to later pieces (or the grout sentinel).
+            if (layer[k] > id) continue;
             const x = view.x + (i % width + .5) * scale;
             const y = view.y + (Math.floor(i / width) + .5) * scale;
             const fleck = noise(x, y) + .62 * noise(x * 8, y * 8);
             const fade = clamp(wear * (stencilWear + fleck + 8 * max(0, fleck - .35)));
             const opacity = (1 - fade) * clamp((d[k] * scale - .05) * 9);
-            for (let c = 0; c < 3; c++) pixels[4*i+c] *= 1 - opacity * (1 - pigment[c] / clearPigment);
+            if (deposit) {
+                // A film of mortar can lighten black glass and darken
+                // white glass. It dulls the glaze without filling joints.
+                const cover = clamp(opacity * deposit * (1 + .68 * fleck));
+                for (let c = 0; c < 3; c++) pixels[4*i+c] += cover * (pigment[c] - pixels[4*i+c]);
+                if (relief) relief.data[2*i+1] += cover * (238 - relief.data[2*i+1]);
+            } else {
+                for (let c = 0; c < 3; c++) pixels[4*i+c] *= 1 - opacity * (1 - pigment[c] / clearPigment);
+            }
         }
     }
     const ids = packIDs(field, width, height);

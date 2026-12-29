@@ -239,12 +239,12 @@ export const queensWalls = {
     roosevelt: band('Roosevelt Av', 'Roosevelt-74th_Mosaic.jpg', '#19395d', 1, { rows: 3, gap: 2 }),
     elmhurst: band('Elmhurst Av', 'Elmhurst_Avenue_Station_Mosaic_Tile_003.jpg', '#3d7399', 1),
     elmhurstHospital: band('Elmhurst · City Hospital', 'Elmhurst_Avenue_-_City_Hospital_Mosaic-1.jpg', '#3d7399', 1),
-    blue: band('Grand Av', 'Grand_Av_wall_vc.jpg', '#49677e', 1, {
+    blue: band('Grand Av · Patched glass', 'Grand_Avenue_Newtown_Mosaic_Tile_001.jpg', '#49677e', 1, {
         surface: 'satin', edge: '#141018', bandSurface: 'satin', glaze: '#e4e2dc', tubeHeight: 4.16,
         reflection: {
             target: 'platform', tint: [.96, 1.03, 1.15], nearTubeSeparation: .216,
-            main: { course: 1.33, heightScale: .84, power: 2.07, slope: -.044 },
-            second: { course: 1.72, heightScale: .8, power: .91, slope: -.037 },
+            main: { course: 2.59, heightScale: 1.27, power: 4.13, slope: -.033, span: { center: .08, separation: 9.5, radius: 3.6 } },
+            second: { course: 2.06, heightScale: 1.23, power: 1.4, slope: -.037 },
         },
         illumination: {
             ambient: .29,

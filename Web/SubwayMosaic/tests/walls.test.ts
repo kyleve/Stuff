@@ -1007,6 +1007,15 @@ void test('a stenciled wall retains the relief of the tiles under the lettering'
     assert.ok(behind.pixels.every((value, i) => value === blank.pixels[i]));
 });
 
+void test('residue on installed glass leaves the painted pieces selectable and the cutout clean', () => {
+    const mosaic = compose(stations.find(s => s.design.background === 'blue')!.design);
+    const clean = { ...mosaic, tiles: mosaic.tiles.filter(t => typeof t.stencil !== 'object') };
+    const view = framing(mosaic, true);
+    assert.ok(clean.tiles.length < mosaic.tiles.length);
+    assert.deepEqual(render(mosaic, view, 460).ids, render(clean, view, 460).ids);
+    assert.equal(svg(mosaic, view, false), svg(clean, view, false));
+});
+
 void test('the Concourse exit stays in two complete courses when the main lettering wraps', () => {
     const design = stations.find(s => s.design.tablet === 'indBrick' && s.design.directions)!.design;
     for (const edit of [design, { ...design, line2: 'UPTOWN' }, { ...design, line2: 'UPTOWN', layout: 'subtitle' as const },

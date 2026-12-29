@@ -1,5 +1,5 @@
 import { mountFixture, wallInfo } from './walls/catalog.ts';
-import { plastered, wallTile, type MountedFixture, type Overhang, type PaintCoat, type WallSurface } from './walls/geometry.ts';
+import { plastered, wallTile, type MountedFixture, type Overhang, type PaintCoat, type Stencil, type WallSurface } from './walls/geometry.ts';
 import { layWall, stationWall } from './walls/wall.ts';
 import { historicTablet } from './heritage.ts';
 import {
@@ -26,7 +26,7 @@ export { balanceLines } from './lines.ts';
 export interface Tile {
     shape: Polygon;
     material: Material;
-    stencil?: true;
+    stencil?: Stencil;
     wallSurface?: WallSurface;
     paintEdge?: PaintCoat['edge'];
     glass?: Glass;
@@ -227,7 +227,6 @@ function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 
         // The fired squares have a continuous gloss even where the
         // vertical streaks make one face duller than the next.
         if (wall?.surface === 'streaked') tile.gloss = .36 + .52 * tile.gloss;
-        if (backdrop && material === 'print') tile.stencil = true;
         tiles.push(tile);
         if (face) {
             if ('print' in face) fire(tiles, tile, face.print, colors.print);
@@ -389,6 +388,8 @@ export function prepareMosaic(design: Design, frame: ExportFrame = {}) {
         const overhangs: Overhang[] = [];
         const wall: Tile[] = [];
         const backdrop = placer(wall, colors, design, 'wall');
+        const deposits: Tile[] = [];
+        let coat: ReturnType<typeof placer> | undefined;
         layWall(pattern, design, {
             ...subject, fixture, solid: !tablet.beds, area: pattern.area, crop,
             white: colors.wall, customWall: design.colors?.wall,
@@ -413,9 +414,12 @@ export function prepareMosaic(design: Design, frame: ExportFrame = {}) {
                 const face = backdrop(shape, 'wall', level, undefined, { color });
                 for (const layer of layers) fire(wall, face, layer.marks, layer.color);
             },
-            stencil: (shape, color) => backdrop(shape, 'print', 0, undefined, { color }),
+            stencil(shape, color, finish = 'multiply') {
+                const draw = finish === 'multiply' ? backdrop : coat ??= placer(deposits, colors, design, 'wall');
+                draw(shape, 'print', 0, undefined, { color }).stencil = finish;
+            },
         }, backdrop);
-        return { ...foreground, tiles: wall.concat(tiles), overhangs };
+        return { ...foreground, tiles: wall.concat(tiles, deposits), overhangs };
     }
     return { foreground, withWall, focus };
 }
