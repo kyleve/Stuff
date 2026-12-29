@@ -70,7 +70,8 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
     const { columns: width, rows: height, pitch } = view;
     const { field, pixels, d, stencil, shadow } = rasterize(mosaic, view, wallVisible);
     const { ids: layer, first: origin, stride } = field;
-    const sampleGlass = glassCoverage(mosaic.tiles, view, wallVisible);
+    const coverage = glassCoverage(mosaic.tiles, view, wallVisible);
+    const centerSample = { variation: 0, amount: 0, edge: 0, bevel: 0, mix: 0 };
     // The vector file contains the colored polygons, without the
     // sunbeams and depth of field of the photographed platform.
     const shade = relief && wallVisible && overheadShade(mosaic, view.x, width, pitch);
@@ -248,7 +249,7 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
         // glaze gradient across a casting to keep both ends illuminated.
         const cast = tile.elevation > 0 || tile.cast || (!wall && ceramic);
         const unit = tile.glass?.pitch ?? (smalti ? smaltiPitch : 1);
-        const mix = sampleGlass && tile.glass ? glassMix(pitch * unit) : 0;
+        const mix = coverage && tile.glass ? glassMix(pitch * unit) : 0;
         const pores = 1 - mix * poreLoss;
         const grainScale = 1 - mix * grainLoss;
         const glass = !large && !cast;
@@ -305,9 +306,15 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
             const rim = d[k] * scale / unit - (continuous ? 0 : variation + jointWidth);
             const center = continuous ? 1 : clamp(0.5 + rim * feather);
             const shoulder = 1 - clamp(rim / bevelWidth);
-            const sample = sampleGlass && mix ? sampleGlass(col, row, tile, d[k], {
-                variation, amount: center, edge: shoulder, bevel: bevelWidth, mix,
-            }) : undefined;
+            let sample;
+            if (coverage && mix && d[k] < coverage.maxDistance) {
+                centerSample.variation = variation;
+                centerSample.amount = center;
+                centerSample.edge = shoulder;
+                centerSample.bevel = bevelWidth;
+                centerSample.mix = mix;
+                sample = coverage.sample(col, row, tile, centerSample);
+            }
             const amount = sample?.amount ?? center;
             const edge = sample?.edge ?? shoulder;
             let bevel = 0;
