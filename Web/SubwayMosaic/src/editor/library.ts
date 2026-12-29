@@ -18,12 +18,12 @@ export interface LibraryActions {
 
 export function setupLibrary(editor: Library) {
     const dialog = byId<HTMLDialogElement>('library');
-    const archive = byId('archive');
     const designs = byId('designs-toggle');
     const map = byId('archive-toggle');
     const note = byId('library-note');
     const mode = byId<HTMLSelectElement>('library-view');
     let gallery: ReturnType<typeof import('./gallery.ts').setupGallery> | undefined;
+    let archive: ReturnType<typeof import('../archive/browser.ts').setupArchive> | undefined;
     let dispose: (() => void) | undefined;
     let visit = 0;
 
@@ -56,20 +56,17 @@ export function setupLibrary(editor: Library) {
                 dispose = gallery.hide;
                 gallery.show(editor.currentFamily());
             } else {
-                const { openArchive } = await import('../archive/browser.ts');
+                const { setupArchive } = await import('../archive/browser.ts');
                 if (!dialog.open || request !== visit) return;
                 byId('library-title').textContent = 'Station library';
-                archive.hidden = false;
-                const close = openArchive(actions.load, actions.render);
-                dispose = () => {
-                    close();
-                    archive.hidden = true;
-                };
+                archive ??= setupArchive(actions);
+                archive.show();
+                dispose = archive.hide;
             }
             note.textContent = '';
         } catch {
             if (!dialog.open || request !== visit) return;
-            archive.hidden = true;
+            byId('archive').hidden = true;
             dispose?.();
             dispose = undefined;
             note.textContent = 'Couldn’t load the ' + view + '. Check your connection and try again.';

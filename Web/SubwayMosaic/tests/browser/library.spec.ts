@@ -184,7 +184,7 @@ test('browse the subway by line and date, inspect a source on demand and edit a 
     })).toBe(true);
     await page.locator('#archive-filters').click();
     await page.selectOption('#archive-borough', '');
-    await page.selectOption('#archive-route', '1');
+    await page.locator('#archive-routes').getByRole('radio', { name: 'Route 1', exact: true }).check();
     await page.selectOption('#archive-year', '1904');
     await page.selectOption('#archive-designer', 'Heins & LaFarge');
     await page.fill('#station-query', 'Columbus');
@@ -201,6 +201,31 @@ test('browse the subway by line and date, inspect a source on demand and edit a 
     await page.getByRole('button', { name: /Edit Columbus Circle · Faience/ }).click();
     await expect(page.locator('#name')).toHaveValue('COLUMBUS');
     await expect(page.locator('#second')).toHaveValue('CIRCLE');
+});
+
+test('change platforms in a complex, explore nearby and return to the same map after editing', async ({ page }) => {
+    await page.goto('./');
+    await page.click('#library-button');
+    await page.click('#archive-toggle');
+    await page.fill('#station-query', 'Canal Street');
+    const platforms = page.locator('#archive-platforms button');
+    await expect(platforms).toHaveCount(4);
+    const bridge = page.getByRole('button', { name: /Platform N Q · Canal St/ });
+    await bridge.click();
+    await expect(bridge).toHaveAttribute('aria-pressed', 'true');
+    const edit = page.getByRole('button', { name: /Edit Canal St · Manhattan Bridge/ });
+    const image = await edit.locator('canvas').elementHandle();
+    await page.click('#archive-nearby');
+    await expect(page.locator('#station-query')).toHaveValue('');
+    expect(await image.evaluate(el => el.isConnected)).toBe(true);
+    await page.click('#archive-expand');
+    await expect(page.locator('#archive-summary')).toContainText('Canal St');
+    await page.click('#archive-summary');
+    await edit.click();
+    await page.click('#library-button');
+    await page.click('#archive-toggle');
+    await expect(bridge).toHaveAttribute('aria-pressed', 'true');
+    await expect(edit).toBeVisible();
 });
 
 test('closed stops, list navigation and returning to the library keep separate search state', async ({ page }) => {

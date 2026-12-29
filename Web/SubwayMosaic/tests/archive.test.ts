@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { catalog, series } from '../src/editor/catalog.ts';
 import { inventory } from '../src/archive/inventory.ts';
 import { lines } from '../src/archive/paths.ts';
-import { atStop, coverage, featured, findStops, stops, works } from '../src/archive/index.ts';
+import { atStop, coverage, featured, findStops, platforms, stops, works } from '../src/archive/index.ts';
 import { comparisonPhoto } from '../src/archive/photos.ts';
 import { selectDesigns } from '../src/archive/designs.ts';
 import { openingStops } from '../src/mosaic/opening.ts';
@@ -38,6 +38,18 @@ void test('the map reaches all active platform groups and counts multi-level sta
     const missing = findStops({ status: 'Still to model' });
     assert.equal(new Set(missing.map(s => s.id)).size + coverage.modeled, coverage.total);
     assert.ok(missing.every(s => !s.closed && !atStop(s, {}).length));
+});
+
+void test('Canal Street keeps separate complexes and a single station type limits both stops and designs', () => {
+    const canal = findStops({ query: 'Canal St' });
+    assert.equal(canal.length, 6);
+    const broadway = canal.find(s => s.gtfs === 'R23')!;
+    assert.deepEqual(new Set(platforms(broadway).map(s => s.gtfs)), new Set(['R23', 'Q01', '639', 'M20']));
+    for (const status of ['Mosaics', 'Modern signs']) {
+        const entries = findStops({ status }).flatMap(stop => atStop(stop, { status }));
+        const expected = works.filter(work => (work.entry.family === 'mosaic') === (status === 'Mosaics'));
+        assert.deepEqual(new Set(entries), new Set(expected));
+    }
 });
 
 void test('every real subway example has a place and its own photo when sourced', () => {

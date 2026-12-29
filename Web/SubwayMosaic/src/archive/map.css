@@ -4,7 +4,7 @@ canvas.station-map {
     width: 100%;
     height: 100%;
     cursor: grab;
-    background: #a8d4eb;
+    background: #b7d9e9;
     touch-action: none;
     user-select: none;
 }
@@ -33,7 +33,7 @@ canvas.station-map {
     border-radius: 2px;
 }
 
-.station-map-controls button:last-child {
+.station-map-controls button[aria-label='Fit stations'] {
     font-size: 14px;
     font-weight: 700;
 }
@@ -48,5 +48,38 @@ canvas.station-map {
 }
 
 .station-map-controls button:enabled:hover {
+    background: var(--yellow);
+}
+
+#archive-expand, #archive-nearby {
+    position: absolute;
+    background: white;
+    border: 2px solid #171717;
+    font-weight: bold;
+    box-shadow: 0 1px 4px #0002;
+}
+
+#archive-expand {
+    top: 10px;
+    right: 10px;
+    width: 42px;
+    padding: 0;
+}
+
+#archive-expand[aria-pressed='true'] path:first-child,
+#archive-expand[aria-pressed='false'] path:last-child {
+    display: none;
+}
+
+#archive-nearby {
+    bottom: 43px;
+    left: 50%;
+    translate: -50%;
+    white-space: nowrap;
+    font-size: 14px;
+    min-height: 36px;
+}
+
+#archive-expand:hover, #archive-nearby:hover {
     background: var(--yellow);
 }
