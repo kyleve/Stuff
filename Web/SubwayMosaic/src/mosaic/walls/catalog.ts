@@ -26,7 +26,7 @@ export function isExpressWall(id: string): id is ExpressWall {
 }
 
 const prince = {
-    badge: 'P', pairedInitials: true,
+    badge: 'P',
     base: {
         kind: 'platform', frame: 'caption',
         view: { distance: 57, paving: '#807963', eyeHeight: 18.4, light: 'diffuse' },

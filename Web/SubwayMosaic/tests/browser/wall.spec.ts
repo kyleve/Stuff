@@ -25,11 +25,14 @@ test('a saved platform view follows edits and resets with the station wall', asy
     await panel(page, 'Wall');
     const platform = page.getByRole('checkbox', { name: 'Full platform view' });
     await expect(platform).toBeChecked();
-    await page.locator('#plaque').fill('HALE');
+    const plaque = page.locator('#plaque');
+    await expect(plaque).not.toHaveAccessibleDescription(/Full platform view/);
+    await plaque.fill('HALE');
     const sign = page.locator('#sign');
     await expect(sign).toHaveAttribute('aria-description', /Full platform view.*HALE/);
     await platform.uncheck();
     await expect(sign).toHaveAttribute('aria-description', /Station wall.*HALE/);
+    await expect(plaque).toHaveAccessibleDescription(/Full platform view/);
     await platform.check();
     await page.check('[name=background][value=westLower]');
     await expect(platform).not.toBeChecked();
