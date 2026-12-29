@@ -11,11 +11,13 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-**December 29, 2026.** At the owner’s request, [08.5](08.5-native-selection.md#outcome) is complete in [#885](https://github.com/kyleve/Stuff/pull/885) after [#883](https://github.com/kyleve/Stuff/pull/883) merged the plan. [Review](#reviewing-the-native-results) and [cleanup](08.5-native-selection.md#cleanup) are complete. Discuss [the small-run recommendation](#q-100) before refining [08](08-affected-checks.md#refinement-trigger-and-resume-point). Full validation continues.
+**December 29, 2026.** At the owner’s request, [#885](https://github.com/kyleve/Stuff/pull/885) records [three responsibilities and three iOS layouts](#q-101) after [08.5](08.5-native-selection.md#outcome). [08](08-affected-checks.md#refinement-trigger-and-resume-point) remains an outline. Discuss the InstallerKit requests next. [Tier boundaries](#q-102) still need evidence. Full validation continues. No further trial or implementation requested.
 
 The [rollout checklist](#post-merge-cleanup-and-verification) still needs a real stack promotion and the first automatic Where publication after [the recovery](https://github.com/kyleve/Stuff/actions/runs/52500906306).
 
 ### Earlier checkpoints
+
+**December 29, 2026.** [#885](https://github.com/kyleve/Stuff/pull/885) delivered [08.5](08.5-native-selection.md#outcome) after [#883](https://github.com/kyleve/Stuff/pull/883) merged the plan. [Review](#reviewing-the-native-results) and [cleanup](08.5-native-selection.md#cleanup) are complete. The [small-run recommendation](#q-100) prompted [Q-101](#q-101).
 
 **December 29, 2026.** [#878](https://github.com/kyleve/Stuff/pull/878) delivered the [four original changes](08.4-test-inputs-and-commands.md#outcome) and [all three follow-up groups](08.4a-test-fixtures.md#outcome) requested after the [wider audit](08.3-repository-structure.md#follow-up--what-do-the-tests-read-before-they-need-it). [08](08-affected-checks.md#refinement-trigger-and-resume-point) remained an outline.
 
@@ -164,6 +166,7 @@ December 25. The owner requested execution of [04a](04a-signing-and-publication.
 | R-23 | Review ownership across the repository before predicting checks. Trace representative edits to real consumers. Justify prework by the dependency or duplicated app decision it removes and the behavior it preserves. | US-02, US-03 | [08.3](08.3-repository-structure.md), [08](08-affected-checks.md) |
 | R-24 | Keep unrelated settings, assets and workflows out of test setup. Check real product wiring separately. Decide optional host coverage and the default Flyover export location once each. | US-01–03 | [08.4](08.4-test-inputs-and-commands.md) and [08.4a](08.4a-test-fixtures.md) |
 | R-25 | Predict app builds and whole test bundles separately. Explain the diff and reasons on the target and merge. Distinguish broad impact, policy and missing information. Compare matched coverage, wait and compute before enabling any reduction. | US-01–03, US-05 | [08.5 · Native comparison](08.5-native-selection.md), [08 · Cross-language checks](08-affected-checks.md) |
+| R-26 | Keep selection, scheduling and verification separate. Compare three iOS layouts on the same request. Changing the number of Macs must preserve the requested builds and tests and the evidence required to pass. | US-01, US-05 | [08 · Scheduling](08-affected-checks.md#how-many-macs-should-run-the-same-request) |
 
 ## Not required and explicitly avoided
 
@@ -1329,7 +1332,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 
 ## Execution order and planning horizon
 
-**Current horizon.** Review [the native comparison](08.5-native-selection.md#outcome) with the owner. [08](08-affected-checks.md#refinement-trigger-and-resume-point) remains an outline. The next question is what the two InstallerKit changes should build and how to identify the inputs to their WebKit tests.
+**Current horizon.** [08](08-affected-checks.md#refinement-trigger-and-resume-point) remains an outline. Discuss the two InstallerKit edits and their shared build next. [Scheduling](#q-101) can be evaluated separately once there are comparable workloads.
 
 [01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04.1](04.1-python-boundaries.md), [04.2](04.2-python-fixtures.md#outcome) and [04a](04a-signing-and-publication.md#outcome) are also complete. [05](05-flyover-and-pages.md#outcome), [05.1](05.1-installer-and-editor.md#outcome) and [05.2](05.2-offline-assembly.md#outcome) complete the Pages work. [06](06-region-release.md#outcome) completed the RegionKit work. [06a](06a-command-ownership.md) completed the [command split](06a-command-ownership.md#outcome). [06a.1](06a.1-fastlane-gem.md#outcome) completed the Fastlane boundary. [06a.2](06a.2-signing-operations.md#outcome) completed the signing command and temporary keychain migration. [06a.3](06a.3-python-tools.md#outcome) completed the four tool migrations. [06a.4](06a.4-agent-bootstrap.md#outcome) separated setup from workspace generation and moved agent tools to Python. [06a.5](06a.5-ruby-scope.md#outcome) separated general tests from Fastlane. [06b](06b-web-tooling.md#outcome) gave each workspace its own browser suite and verified the [worker inputs and results](06b-web-tooling.md#4-discover-suites-and-check-their-results) for [07](07-circleci-macos.md). [07.1](07.1-measure-ci.md#outcome) completed the survey and measured the first full run after #819 merged. [07.2](07.2-test-performance.md#outcome) completed the search for a quick win. [07.3](07.3-ci-layouts.md#outcome) compared three layouts. [07.4](07.4-ci-modes.md#outcome) completed the schedule comparison. [07](07-circleci-macos.md#outcome) settled the layout. [07a](07a-ci-migration.md#outcome) delivered the migration. The [rollout checklist](#post-merge-cleanup-and-verification) tracks remaining observations. [08.1](08.1-estimate-savings.md#execution-record) estimated savings on the adopted layout. [05a](05a-pages-deployment.md) is superseded.
 
@@ -1364,8 +1367,8 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 | [08.3 · Repository structure](08.3-repository-structure.md) | [Complete](#reviewing-the-repository-layout-results). The owner selected [all four cleanups](#q-96). |
 | [08.4 · Test inputs and commands](08.4-test-inputs-and-commands.md) | [Complete](08.4-test-inputs-and-commands.md#outcome) in [#878](https://github.com/kyleve/Stuff/pull/878). |
 | [08.4a · Test fixtures](08.4a-test-fixtures.md) | [Complete](08.4a-test-fixtures.md#outcome) in [#878](https://github.com/kyleve/Stuff/pull/878). [Q-97](#q-97) covers all three groups. |
-| [08.5 · Native selection](08.5-native-selection.md) | [Complete](08.5-native-selection.md#outcome) in [#885](https://github.com/kyleve/Stuff/pull/885). [Measured](08.5-native-selection.md#5-what-did-each-schedule-cost) the same 529 cases on full and focused builds. Review [the recommendation](#q-100) before expanding. |
-| [08 · Affected checks](08-affected-checks.md) | Outline. Revisit the two InstallerKit changes and measure [the cost of root command changes](08-affected-checks.md#what-if-a-root-command-changes) on representative PRs. Keep required checks running. |
+| [08.5 · Native selection](08.5-native-selection.md) | [Complete](08.5-native-selection.md#outcome) in [#885](https://github.com/kyleve/Stuff/pull/885). [Measured](08.5-native-selection.md#5-what-did-each-schedule-cost) the same 529 cases on full and focused builds. See [the small-run result](#q-100). |
+| [08 · Affected checks](08-affected-checks.md) | Outline. [Compare schedules for the same work](08-affected-checks.md#how-many-macs-should-run-the-same-request). Revisit the two InstallerKit changes and measure [the cost of root command changes](08-affected-checks.md#what-if-a-root-command-changes) on representative PRs. Keep required checks running. |
 
 [04](04-tools-and-delivery.md) needs 03. [04.1](04.1-python-boundaries.md) builds on 04. Its findings guide [04.2](04.2-python-fixtures.md), which supplies the fixture layout and lint checks for [04a](04a-signing-and-publication.md). The inserted numbers keep 04a’s reviewed filename and links stable.
 
@@ -1638,9 +1641,21 @@ During execution the owner accepted a monitored limit and asked us to cancel ear
 
 #### Can a private app edit avoid unrelated builds? How do build scope and scheduling each affect cost and wait?
 
-**Closed.** R-12, R-21, R-25. [08.5](08.5-native-selection.md#outcome) left Where out of a private Mr Review edit and confirmed the reverse direction. Keeping six Macs and narrowing the build saved 77 seconds and $0.45. [Running that smaller request on one medium Mac](08.5-native-selection.md#5-what-did-each-schedule-cost) saved a further $0.82. The timing difference depends on queues. Prefer one Mac for similar small requests. [Review](#reviewing-the-native-results) confirmed the comparison. Keep [adoption](#q-89) and [the cross-language comparison](08-affected-checks.md#refinement-trigger-and-resume-point) for discussion.
+**Closed.** R-12, R-21, R-25. [08.5](08.5-native-selection.md#outcome) left Where out of a private Mr Review edit and confirmed the reverse direction. Keeping six Macs and narrowing the build saved 77 seconds and $0.45. [Running that smaller request on one Mac](08.5-native-selection.md#5-what-did-each-schedule-cost) saved a further $0.82. The timing difference depends on queues. Prefer one Mac for similar small requests. [Review](#reviewing-the-native-results) confirmed the comparison. Keep [adoption](#q-89) and [the cross-language comparison](08-affected-checks.md#refinement-trigger-and-resume-point) for discussion.
 
 On December 29 the owner clarified that a minute or two of extra wait matters little for a small run if it is meaningfully cheaper. Apply this preference to the [same selected tests](08.5-native-selection.md#4-compare-the-same-tests-three-ways). Keep the [speed goals](#how-should-we-group-ci-checks) for full PRs.
+
+### Q-101
+
+#### Who decides how many Macs to use? Can that change what has to pass?
+
+**Closed.** R-21, R-25–26. On December 29 the owner chose [three responsibilities and three iOS layouts](08-affected-checks.md#how-many-macs-should-run-the-same-request) after [Q-100](#q-100). A scheduler can trade wait for cost without changing the selected work or how we verify coverage. [Review](#reviewing-the-scheduling-decision) confirmed that this decision leaves CI unchanged.
+
+### Q-102
+
+#### When would three or six Macs be worth the extra cost?
+
+**Deferred.** R-21, R-26. The owner asked about the boundary on December 29. [08.5](08.5-native-selection.md#could-we-just-start-fewer-macs) measured one workload on one and six Macs. Before automating a tier choice, [compare the same requests across layouts](08-affected-checks.md#how-many-macs-should-run-the-same-request) over a range of workloads. This does not block [tracing the InstallerKit inputs](08-affected-checks.md#refinement-trigger-and-resume-point).
 
 ## Plan review
 
@@ -2286,6 +2301,13 @@ December 29. Compared the [frozen inputs](08.5-native-selection.md#1-which-edit-
 * **Performance.** Independent review of the job records confirmed the four charges, queue calculation, figure and [whole-PR illustration](08.5-native-selection.md#what-might-a-whole-pr-cost). We distinguished GitHub completion from workflow stop and clarified rounding on the chart.
 * **Delivery.** Reviewed `62bb8cd7d..e520df0ea` and the corrections. Checked the figure at 352 and 1,224 pixels, the prediction excerpt, local links, 100 questions and 70 dependency links across 34 plans. `./sync-agents --check` and `git diff --check` passed. Only the plans and figure changed. No production coordination changed.
 
+### Reviewing the scheduling decision
+
+December 29. Reviewed the [08 outline](08-affected-checks.md#how-many-macs-should-run-the-same-request) against [the experiment in #885](https://github.com/kyleve/Stuff/blob/e7bb7494d9e6600cbbe28b661d798e7bda12a2a2/Plans/2026-12-23-repository-boundaries/08.5-native-selection.md#5-what-did-each-schedule-cost).
+
+* The independent reader flagged a prediction that sounded like live policy. We clarified that full validation continues and made the effect of queues explicit. The reader rechecked both points.
+* The independent technical reviewer checked the timing and cost differences and the two verifier checks. We distinguished the measured machine classes from the proposed tiers and specified which jobs owe results. Rechecked links, tables and dependencies. [Three Macs and the cutoffs](#q-102) remain unmeasured.
+
 ## Review and delivery
 
 Revision `6f1f72e0-a81f-455c-9fd7-27ae8f5392a9` began in [the reviewed plan](https://github.com/kyleve/Stuff/commit/fcc478d6ba4799ba765a4ef4c7d57801a4627b0d). [PR #819](https://github.com/kyleve/Stuff/pull/819) delivers 01 and 02. The [first verified head](https://github.com/kyleve/Stuff/tree/95005b342c42ccafa4a69abc844c18e290f707e8) contains the reset and proposal. The PR stays open as a base for further work. [STU-407](https://linear.app/kve/issue/STU-407) remains In Review because selective execution is still an open problem.
@@ -2392,4 +2414,6 @@ Revision `013df8ab-3cf1-44be-8aa3-f70b4972388b` in [#878](https://github.com/kyl
 
 Revision `41c7a338-7760-4f94-8b49-c2e5debf589a` in [#883](https://github.com/kyleve/Stuff/pull/883) follows [#878](https://github.com/kyleve/Stuff/pull/878). It guides [the native experiment](https://github.com/kyleve/Stuff/blob/41674bc41938203c88346731e500f775e3dc1dd8/Plans/2026-12-23-repository-boundaries/08.5-native-selection.md) and moves the [InstallerKit comparison](08-affected-checks.md#would-a-smaller-run-help) after it. The owner then requested [execution](08.5-native-selection.md#execution-record). [STU-407](https://linear.app/kve/issue/STU-407) stays open.
 
-[#885](https://github.com/kyleve/Stuff/pull/885) delivers [08.5](08.5-native-selection.md#outcome) under revision `41c7a338-7760-4f94-8b49-c2e5debf589a` from [#883](https://github.com/kyleve/Stuff/pull/883). [The review](#reviewing-the-native-results) covers all three layouts and the failed attempt. [08](08-affected-checks.md#refinement-trigger-and-resume-point) stays an outline.
+[#885](https://github.com/kyleve/Stuff/pull/885) delivers [08.5](08.5-native-selection.md#outcome) under revision `41c7a338-7760-4f94-8b49-c2e5debf589a` from [#883](https://github.com/kyleve/Stuff/pull/883). [The review](#reviewing-the-native-results) covers [runs A, B and C](08.5-native-selection.md#5-what-did-each-schedule-cost) and the failed attempt. [08](08-affected-checks.md#refinement-trigger-and-resume-point) stays an outline.
+
+Revision `87cd24e5-71f9-4880-b28d-e644c48a503f` in [#885](https://github.com/kyleve/Stuff/pull/885) records [the scheduling decision](#q-101) for [08](08-affected-checks.md#how-many-macs-should-run-the-same-request). [The cutoffs](#q-102) remain open. No CI changes.

@@ -8,9 +8,10 @@
 
 Most of the cost and wait is in native validation, but even a web edit can require an iOS test.
 
-1. **Choose apps and whole test bundles separately.** [08.5](08.5-native-selection.md#local-comparison) built Mr Review without Where and reproduced the requested cases. [Worker count](08.5-native-selection.md#could-we-just-start-fewer-macs) is a separate decision.
-2. **Then revisit the language boundaries with InstallerKit.** Decide whether to compare [two bundles against four](#would-a-smaller-run-help) for both a homepage edit and a catalog edit. Include whole site workspaces and tool package suites. Keep uncertain consumers together.
-3. **Explain every prediction while full validation continues.** Account for [file rules and permanent checks](#what-can-invalidate-a-check) alongside the graph. Check predictions against deliberately introduced failures. Enabling any reduction requires a separate decision.
+1. **Choose apps and whole test bundles separately.** [08.5](08.5-native-selection.md#local-comparison) built Mr Review without Where and reproduced the requested cases.
+2. **[Size the iOS run without changing coverage.](#how-many-macs-should-run-the-same-request)** Select the work, schedule it on one, three or six Macs and verify the result against the original request. The cutoffs remain open.
+3. **Revisit the language boundaries with InstallerKit.** Decide whether to compare [two bundles against four](#would-a-smaller-run-help) for both a homepage edit and a catalog edit. Include whole site workspaces and tool package suites. Keep uncertain consumers together.
+4. **Explain every prediction while full validation continues.** Account for [file rules and permanent checks](#what-can-invalidate-a-check) alongside the graph. Check predictions against deliberately introduced failures. Enabling any reduction requires a separate decision.
 
 ## What can invalidate a check?
 
@@ -24,7 +25,7 @@ Most of the cost and wait is in native validation, but even a web edit can requi
 
 Evaluate the rules on [both the target and the proposed merge](#what-has-to-be-true-before-a-skip). Include a check if any rule requires it on either side. A file match can add work even when no package changed. Keep uncertain consumers together. Use the owner’s existing rules to avoid synthetic packages and a second list of paths.
 
-**Full runs should be rare on ordinary bottom PRs.** Before proposing a skip, replay a representative set of eligible PRs. Report the denominator, how many would still run everything and how many Macs, credits and minutes each choice costs. Separate genuine impact, [deliberate policy](#what-if-a-root-command-changes) and missing evidence. Retain overlapping reasons, counting each PR revision once. Invalid evidence must stay visible. [08.5’s controlled examples](08.5-native-selection.md#3-try-to-break-the-prediction) test the explanation but cannot estimate that frequency.
+**For ordinary PRs targeting main, the selector should rarely predict a full run.** Before proposing a skip, replay a representative set of eligible PRs. Report the denominator, how many would still run everything and how many Macs, credits and minutes each choice costs. Separate genuine impact, [deliberate policy](#what-if-a-root-command-changes) and missing evidence. Retain overlapping reasons, counting each PR revision once. Invalid evidence must stay visible. [08.5’s controlled examples](08.5-native-selection.md#3-try-to-break-the-prediction) test the explanation but cannot estimate that frequency.
 
 ### Could a documentation-only PR avoid starting a Mac?
 
@@ -33,6 +34,32 @@ Today, `./sync-agents --check` is the [first check](../../Tools/lint.py#L15-L23)
 A `.md` suffix alone cannot rule out other checks either. For example, the [TLA+ model inventory](../../Tools/TLA/model_inventory.py#L60-L80) accepts an ordinary `README.md` but rejects a symlink at the same path.
 
 For a PR like [#860](08.1-estimate-savings.md#what-if-860-needed-no-ios-build), consider running guidance and verifying the selection on Linux under the same required CI check. First prove that no other check is needed for any part of the change. The estimate for #860 still included five Macs. A Linux-only run remains unmeasured and needs separate approval.
+
+## How many Macs should run the same request?
+
+In [08.5](08.5-native-selection.md#could-we-just-start-fewer-macs), three of four snapshot workers downloaded Mr Review’s build and ran no tests. Running the same focused build and tests on one Mac [saved $0.82](08.5-native-selection.md#5-what-did-each-schedule-cost) and covered all 529 requested cases. Splitting the work might still pay off when more suites can run in parallel.
+
+Keep [three responsibilities](README.md#q-101) separate so a cheaper schedule can never excuse a missing test.
+
+1. **Selection decides what and why.** Follow inputs on the target and prospective merge. Explain the required app builds, test hosts and whole bundles before considering time or cost.
+2. **Scheduling decides where.** Assign that fixed request to workers. Explain the choice with estimated wait and cost. An unknown duration affects the estimate alone.
+3. **Verification checks what actually ran.** Match products and results to the original request and each assignment for this revision and run. A worker assigned no tests must report zero. Every layout must [reject a missing snapshot result or a report from another job](08.5-native-selection.md#local-comparison).
+
+For a request with both unit and snapshot tests, compare these three configurations. Count all iOS Macs used over the run, including the builder. Other checks and Linux verification are separate.
+
+| Workload tier | Build and test arrangement | Mr Review experiment · time and compute |
+| --- | --- | --- |
+| Small · **1 Mac** | Build, run units, list snapshot suites and run them in sequence. Keep the products on disk. | 8:27 · $0.97 |
+| Medium · **3 Macs** | Build once. Run units and list suites on one worker while another runs all selected snapshots. | Untested |
+| Large · **6 Macs** | Build once. Keep the unit worker and split the snapshots across four workers as in [full CI](../../Tools/README.md#native-handoff-on-circleci). | 8:49 · $1.79 |
+
+[The trial](08.5-native-selection.md#5-what-did-each-schedule-cost) compared one medium Mac with a large builder and five medium workers. Times include queues and Linux verification. One Mac finished **22 seconds sooner**. Subtracting observed queues puts it **23 seconds behind** six Macs. The cost saving is the stronger reason to use one Mac here.
+
+The [current verifier](../../.circleci/verify_coverage.py#L86-L123) expects five worker reports and [separate unit and snapshot jobs](../../Tools/CI/validation.py#L82-L85). Changing the worker count alone would break validation. On one Mac, both sets of results must belong to the same job.
+
+**Choose by estimated PR wait and cost.** For small requests, favor the cheapest layout expected to finish [within about a minute or two](README.md#q-100) of the fastest when the saving is meaningful. Keep the [overall PR time goals](README.md#how-should-we-group-ci-checks). Any future fast or eco preference would affect only scheduling.
+
+[Where to switch tiers](README.md#q-102) needs measurements. Replay each representative request across the layouts. Use build, unit and [snapshot timings](../../Tools/README.md#snapshot-shard-policy) and account for setup, queues, product transfers, verification and other jobs that can finish last. Compare forecasts with actual wait and credits for equal coverage. A test count alone cannot show whether a split will help.
 
 ## Which checks could a template edit affect?
 
@@ -147,10 +174,10 @@ Use the [fifth InstallerKit test](#could-a-flyover-color-change-break-installerk
 
 [08.4](08.4-test-inputs-and-commands.md#which-native-tests-can-see-the-original-edits) confirmed the [08.3 findings](08.3-repository-structure.md#does-this-change-the-two-versus-four-comparison) for [the original edits](08.1-estimate-savings.md#which-changes-are-we-comparing). [08.4a](08.4a-test-fixtures.md#outcome) completed [the remaining fixture work](README.md#q-97).
 
-On December 29 the owner chose [08.5](08.5-native-selection.md#resume-point) ahead of the installer timings. Review [the native evidence](README.md#q-100) with the owner before revisiting [Q-14](README.md#questions-and-resolutions). Which build would the two fixed requests share? Which generator inputs reach WebKit, the Swift reader or both? Keep the [reader added on the target](08.5-native-selection.md#3-which-mistakes-did-the-controls-expose) as a control. Count build setup, including the cost of preparing both revisions, before choosing a schedule. Retain [Q-89’s separate decision](README.md#q-89) and [the root command cost comparison](#what-if-a-root-command-changes).
+After [08.5](08.5-native-selection.md#outcome), the owner chose [three scheduling options](#how-many-macs-should-run-the-same-request). Discuss [the two InstallerKit edits](#would-a-smaller-run-help) next under [Q-14](README.md#questions-and-resolutions). Which build would the two fixed requests share? Which generator inputs reach WebKit, the Swift reader or both? Keep the [reader added on the target](08.5-native-selection.md#3-which-mistakes-did-the-controls-expose) as a control. Count build setup, including the cost of preparing both revisions. Retain [Q-89’s separate decision](README.md#q-89) and [the root command cost comparison](#what-if-a-root-command-changes).
 
 During an approved prediction trial, replay the **same** inputs with the simplest command that runs the whole family and with an existing runner. Keep the required run complete. Count installation, declaration upkeep, special cases, Mac allocations, transfer time and end-to-end cost. Reject a candidate on any missed required consumer. Cut scope if another parser or provider-specific discovery service appears.
 
 Only after review of measured savings and correctness should a separate change enable one class of skips, with an immediate switch back to full execution. Keep full main validation and explicit manual full runs as controls. The product and provider changes can proceed independently of this experiment.
 
-[US-01–05 and R-01, R-05–07, R-09–12, R-15–16 and R-21–25](README.md#requirements) apply. [X-01–03](README.md#not-required-and-explicitly-avoided) apply to the reset. No forecasting, selection or adoption started in production.
+[US-01–05 and R-01, R-05–07, R-09–12, R-15–16 and R-21–26](README.md#requirements) apply. [X-01–03](README.md#not-required-and-explicitly-avoided) apply to the reset. No forecasting, selection or adoption started in production.
