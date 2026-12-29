@@ -1,6 +1,7 @@
 """Guard required checks and the boundary before expensive runner allocation."""
 
 import ast
+from functools import cached_property
 import json
 import os
 import re
@@ -29,15 +30,17 @@ def command_lines(script):
 
 
 class CIWorkflowTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        root = repository_root(__file__)
-        cls.root = root
-        cls.web_lock = json.loads((root / "package-lock.json").read_text())
-        cls.circle, cls.distribution = load_workflows(
-            ".circleci/config.yml",
-            ".github/workflows/installer-distribute-app.yml",
-        )
+    root = repository_root(__file__)
+
+    @cached_property
+    def circle(self):
+        (workflow,) = load_workflows(".circleci/config.yml")
+        return workflow
+
+    @cached_property
+    def distribution(self):
+        (workflow,) = load_workflows(".github/workflows/installer-distribute-app.yml")
+        return workflow
 
     @staticmethod
     def condition(expression, substitutions):
@@ -64,10 +67,11 @@ class CIWorkflowTests(unittest.TestCase):
         return eval(compile(tree, "<job condition>", "eval"), {"__builtins__": {}})
 
     def test_ci_web_install_excludes_the_backlog_cli(self):
+        web_lock = json.loads((self.root / "package-lock.json").read_text())
         self.assertFalse(
             any(
                 f"/{path}".endswith("/node_modules/@schpet/linear-cli")
-                for path in self.web_lock["packages"]
+                for path in web_lock["packages"]
             )
         )
 

@@ -57,12 +57,6 @@ def catalog_response(published, revision):
 
 
 class PagesStagingTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        (workflow,) = load_workflows(".github/workflows/installer-pages.yml")
-        steps = workflow["jobs"]["build"]["steps"]
-        cls.commands = [shlex.split(step["run"]) for step in steps if "run" in step]
-
     def setUp(self):
         self.contexts = ExitStack()
         self.addCleanup(self.contexts.close)
@@ -76,12 +70,6 @@ class PagesStagingTests(unittest.TestCase):
         self.captures = self.root / "flyover-input"
         self.result = self.root / "outputs"
         self.github = ReleaseStore()
-        self.variables = {
-            "PAGES_WORK": str(self.root),
-            "GITHUB_REPOSITORY": REPO,
-            "INSTALLER_FEED_URL": FEED_URL,
-            "CHECKOUT_SHA": CHECKOUT,
-        }
         review = replace(REVIEW, title="Reviews & <QA>")
         self.contexts.enter_context(
             patch("Tools.Flyover.flyover_apps.load_apps", return_value=[WHERE, review])
@@ -93,24 +81,49 @@ class PagesStagingTests(unittest.TestCase):
         self.github.add(capture, archive.read_bytes())
         return capture
 
-    def arguments(self, module, operation):
-        # Use the workflow's actual arguments without executing an upload.
-        (args,) = [
-            command[3:]
-            for command in self.commands
-            if command[:3] == ["python3", "-m", module.__name__]
-            and operation in command
-        ]
-        return [Template(word).substitute(self.variables) for word in args]
-
     def run_stage(self):
         with patch.dict(os.environ, GITHUB_OUTPUT=str(self.result)):
-            return pages.main(self.arguments(pages, "--snapshot"))
+            return pages.main(
+                [
+                    "--snapshot",
+                    str(self.snapshot),
+                    "--repository",
+                    REPO,
+                    "--feed-url",
+                    FEED_URL,
+                    "--captures",
+                    str(self.captures),
+                    "--checkout-sha",
+                    CHECKOUT,
+                    "--output",
+                    str(self.output),
+                ]
+            )
 
     def outputs(self):
         return dict(line.split("=", 1) for line in self.result.read_text().splitlines())
 
     def test_workflow_builds_and_rechecks_one_complete_site(self):
+        (workflow,) = load_workflows(".github/workflows/installer-pages.yml")
+        steps = workflow["jobs"]["build"]["steps"]
+        runs = [shlex.split(step["run"]) for step in steps if "run" in step]
+        variables = {
+            "PAGES_WORK": str(self.root),
+            "GITHUB_REPOSITORY": REPO,
+            "INSTALLER_FEED_URL": FEED_URL,
+            "CHECKOUT_SHA": CHECKOUT,
+        }
+
+        def arguments(module, operation):
+            # Use the workflow's actual arguments without executing an upload.
+            (args,) = [
+                command[3:]
+                for command in runs
+                if command[:3] == ["python3", "-m", module.__name__]
+                and operation in command
+            ]
+            return [Template(word).substitute(variables) for word in args]
+
         # Start like mise-action on a fresh runner. Trust saved by ./setup or
         # CircleCI would hide a missing setup step in the Pages workflow.
         checkout = repository_root(__file__)
@@ -122,7 +135,7 @@ class PagesStagingTests(unittest.TestCase):
                 MISE_TRUSTED_CONFIG_PATHS=str(checkout),
             )
         )
-        for command in self.commands:
+        for command in runs:
             if command[:3] == ["python3", "-m", pages.__name__]:
                 break
             if command[:2] == ["mise", "trust"]:
@@ -139,10 +152,10 @@ class PagesStagingTests(unittest.TestCase):
                 published, "f" * 40
             )
             self.assertEqual(
-                github_catalog.main(self.arguments(github_catalog, "--output")),
+                github_catalog.main(arguments(github_catalog, "--output")),
                 0,
             )
-            flyover_pages.main(self.arguments(flyover_pages, "fetch"))
+            flyover_pages.main(arguments(flyover_pages, "fetch"))
 
         def replace_snapshot(source, directory, *, viewer):
             # Even an identical catalog at a newer revision must not change
@@ -155,6 +168,7 @@ class PagesStagingTests(unittest.TestCase):
         with (
             patch.dict(
                 os.environ,
+                GITHUB_OUTPUT=str(self.result),
                 GITHUB_SHA="e" * 40,
                 GH_TOKEN="fixture-token",
                 GITHUB_TOKEN="fixture-token",
@@ -162,7 +176,7 @@ class PagesStagingTests(unittest.TestCase):
             patch.object(pages, "render", replace_snapshot),
             patch("subprocess.Popen", wraps=subprocess.Popen) as processes,
         ):
-            self.assertEqual(self.run_stage(), 0)
+            self.assertEqual(pages.main(arguments(pages, "--snapshot")), 0)
         commands = [call.args[0] for call in processes.call_args_list]
         (sync,) = [command for command in commands if command[1] == "sync"]
         self.assertLessEqual(
@@ -200,8 +214,8 @@ class PagesStagingTests(unittest.TestCase):
         for name in ("catalog.json", "captures.json", "capture.zip", "capture.json"):
             self.assertFalse(list(self.output.rglob(name)))
 
-        self.variables["CATALOG_SOURCE"] = outputs["catalog-source"]
-        verify = self.arguments(github_catalog, "--verify-source")
+        variables["CATALOG_SOURCE"] = outputs["catalog-source"]
+        verify = arguments(github_catalog, "--verify-source")
         with (
             patch.dict(os.environ, GH_TOKEN="fixture-token"),
             patch("Tools.InstallerKit.github_api.build_opener") as opener,
