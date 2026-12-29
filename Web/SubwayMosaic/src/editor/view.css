@@ -1,31 +1,31 @@
 .view-bar {
-    --surface: #171717;
-    --highlight: #383838;
+    --highlight: var(--soft);
 
     container: bar / inline-size;
     display: flex;
     align-items: center;
-    padding: 5px 12px;
-    gap: 16px;
-    background: var(--surface);
-    color: white;
-    border-radius: 0 0 5px 5px;
-    font-size: 15px;
+    min-height: 46px;
+    gap: 12px;
+    font-size: 14px;
     font-weight: 600;
 }
 
-[data-network='bart'] .view-bar {
-    --surface: #073450;
-    --highlight: #26546f;
+.view-bar svg {
+    width: 17px;
+    height: 17px;
 }
 
-[data-network='muni'] .view-bar {
-    --surface: #302522;
-    --highlight: #51423d;
+/* The floating bar also appears on its own over the artwork. */
+.immersive .view-bar {
+    --highlight: #fff2;
+
+    padding-inline: 10px;
+    background: var(--ink);
+    color: white;
 }
 
 .view-bar :focus-visible, .view-bar label:where(:has(:focus-visible)) {
-    outline: 2px solid white;
+    outline: 2px solid currentcolor;
     outline-offset: 1px;
 }
 
@@ -35,17 +35,19 @@
 
 .view-bar fieldset .sign-placements {
     background: var(--highlight);
+    padding: 2px;
     gap: 1px;
 }
 
 .view-bar fieldset label {
     min-width: 48px;
-    padding: 8px 12px;
+    padding: 6px 11px;
+    line-height: 20px;
     text-align: center;
 }
 
 .view-bar fieldset label:hover {
-    background: #ffffff26;
+    background: color-mix(in srgb, currentcolor 8%, transparent);
 }
 
 .view-bar fieldset label:has(:checked) {
@@ -66,7 +68,7 @@
 .environment select {
     font: inherit;
     appearance: none;
-    color: white;
+    color: inherit;
     background: transparent;
     padding: 0 22px 0 30px;
     min-height: 44px;
@@ -102,7 +104,8 @@
     min-height: 44px;
     min-width: 44px;
     font-size: inherit;
-    padding-inline: 11px;
+    gap: 6px;
+    padding-inline: 9px;
     font-weight: inherit;
 }
 
@@ -130,31 +133,17 @@
 }
 
 @media (width <= 820px) {
-    .view-bar {
-        gap: 8px;
-        padding: 3px 6px;
-        font-size: 14px;
-    }
-
-    .view-actions button {
-        gap: 6px;
-        padding: 0 8px;
-    }
+    .view-bar { gap: 6px; }
 
     .view-bar fieldset label {
-        padding: 10px 6px;
+        padding-inline: 7px;
         min-width: 40px;
     }
 }
 
 @media (width <= 580px) {
-    .view-actions button { padding: 0; }
-    .view-actions span { display: none; }
-
-    .view-bar {
-        gap: 4px;
-        font-size: 14px;
-    }
+    .view-bar { gap: 4px; }
+    .immersive .view-bar { padding-inline: 6px; }
 
     .environment select {
         padding-inline: 27px 19px;
@@ -193,6 +182,9 @@
 
 @media (width <= 389px) {
     .view-actions { gap: 0; }
+    .view-actions button { min-width: 39px; }
+    .view-bar { gap: 1px; }
+    .immersive .view-bar { padding-inline: 3px; }
     .view-bar fieldset label { min-width: 38px; }
 
     #mosaic-look label {

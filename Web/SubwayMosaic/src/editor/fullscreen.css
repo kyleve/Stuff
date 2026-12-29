@@ -9,8 +9,7 @@
     position: fixed;
     inset: var(--screen-top, 0) 0 auto;
     height: var(--screen-height, 100dvh);
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
     grid-template-rows: auto minmax(0, 1fr);
     overflow: hidden;
     background: #181716;
@@ -126,26 +125,14 @@
     scroll-padding-block: 12px;
 }
 
-.immersive .controls { padding-top: 14px; }
-
 .immersive #wall-context {
-    margin-bottom: 12px;
-    border-top: 0;
+    margin-bottom: 4px;
 }
 
 @media (width <= 700px) {
     .view-actions span { display: none; }
     .immersive #editor-panel { height: 41%; }
     .immersive .toolbar { padding-inline: 8px; }
-}
-
-@media (width <= 389px) {
-    .view-bar {
-        padding-inline: 3px;
-        gap: 1px;
-    }
-
-    .view-actions button { min-width: 39px; }
 }
 
 @media (height <= 520px) {

@@ -384,6 +384,11 @@ test('layout and accessible controls at narrow and wide sizes', async ({ page })
         const discs = title.locator('.routes');
         expect((await title.boundingBox())!.height).toBeCloseTo((await discs.boundingBox())!.height, 0);
         if (width !== 390 && width !== 1280) continue;
+        // The last controls should be reachable without scrolling past the preview.
+        await expect(page.locator('#wear')).toBeInViewport({ ratio: 1 });
+        await page.locator('#materials-tab').click();
+        await expect(page.locator('#clear-paint')).toBeInViewport({ ratio: 1 });
+        await page.locator('#design-tab').click();
         for (const id of ['', 'switch-design', 'guide-button', 'export-button']) {
             if (id) await page.locator('#' + id).click();
             if (id === 'export-button') await expect(page.locator('#proof')).toBeVisible();

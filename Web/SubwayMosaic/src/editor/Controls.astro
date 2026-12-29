@@ -73,9 +73,11 @@ const tabs = [
             <button id="add-name" class="primary">Add lettering</button>
         </div>
     </div>
-    <fieldset id="era">
-        <legend>Station style</legend>
-        <button id="guide-button" aria-label="Style guide" aria-haspopup="dialog">Style guide ↗</button>
+    <fieldset id="era" aria-labelledby="style-label">
+        <legend class="caption">
+            <span id="style-label">Station style</span>
+            <button id="guide-button" aria-label="Style guide" aria-haspopup="dialog">Style guide ↗</button>
+        </legend>
         <div class="choices">
             {Object.entries(styles).map(([key, style]) => (
                 <label>
@@ -94,8 +96,11 @@ const tabs = [
             <input id="ordinals" type="checkbox" /> Raise street suffixes
         </label>
     </fieldset>
-    <fieldset id="glazes">
-        <legend>Tile palette</legend>
+    <fieldset id="glazes" aria-labelledby="palette-label">
+        <legend class="caption">
+            <span id="palette-label">Tile palette</span>
+            <span id="palette-name"></span>
+        </legend>
         <div class="choices">
             {styles[initial.style].palettes.map((palette, i) => (
                 <label title={palette.name}>
@@ -104,8 +109,7 @@ const tabs = [
                 </label>
             ))}
         </div>
-        <div class="palette-line"><span id="palette-name"></span></div>
-        <div class="caption">
+        <div class="adjustment">
             <label for="wear">Weathering</label>
             <input type="range" id="wear" min="0" max="100" value="40" />
             <output id="wear-value" for="wear">40%</output>
@@ -113,9 +117,11 @@ const tabs = [
     </fieldset>
 </section>
 <section id="walls" role="tabpanel" aria-labelledby="walls-tab" hidden>
-    <fieldset>
-        <legend>Station wall</legend>
-        <a id="wall-photo" target="_blank" rel="noreferrer" hidden>View photo ↗</a>
+    <fieldset aria-labelledby="wall-label">
+        <legend class="caption">
+            <span id="wall-label">Station wall</span>
+            <a id="wall-photo" target="_blank" rel="noreferrer" hidden>View photo ↗</a>
+        </legend>
         <p class="wall-note">Changing walls keeps your lettering and artwork.</p>
         <div id="plaque-tools" hidden>
             <label for="plaque">Plaque lettering</label>
@@ -194,9 +200,10 @@ const tabs = [
     <div class="finish">
         {finishKeys.map(key => {
             const level = key === 'overhead' ? Math.round(100 * overheadLevel(initial)) : 50;
-            return <div>
-                <div class="caption"><label for={key}>{finishLabels[key]}</label><output for={key}>{level}%</output></div>
+            return <div class="adjustment">
+                <label for={key}>{finishLabels[key]}</label>
                 <input id={key} type="range" value={level} min="0" max="100"/>
+                <output for={key}>{level}%</output>
             </div>;
         })}
         <button id="restore">Restore palette and finish</button>

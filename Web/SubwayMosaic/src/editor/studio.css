@@ -24,18 +24,26 @@
 }
 
 body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    min-height: 100svh;
     margin: 0;
 }
 
 .signboard,
 main {
-    margin: auto;
+    width: 100%;
+    margin-inline: auto;
     max-width: 1264px;
     padding-inline: var(--gutter);
 }
 
 main {
-    padding-block: clamp(14px, 2.2vh, 26px) 18px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    padding-block: 12px 8px;
 }
 
 h1,
@@ -135,8 +143,7 @@ button.primary:enabled:hover {
     outline-offset: 4px;
 }
 
-.caption,
-.palette-line {
+.caption {
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -160,7 +167,7 @@ button.primary:enabled:hover {
 #wall {
     position: relative;
     overflow: hidden;
-    border-radius: 5px 5px 0 0;
+    border-radius: 4px;
     aspect-ratio: 2.9;
     background: #e8e6de;
     box-shadow: 0 2px 4px #34250817;
@@ -274,9 +281,8 @@ button.primary:enabled:hover {
 
 .controls {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(330px, 1.35fr) minmax(240px, 0.87fr);
-    gap: clamp(24px, 3.6vw, 56px);
-    padding-block: 22px 16px;
+    grid-template-columns: minmax(0, 1fr) minmax(220px, 1.2fr) minmax(0, 1fr);
+    gap: clamp(16px, 2.2cqw, 28px);
 }
 
 legend,
@@ -287,8 +293,16 @@ legend,
     margin-bottom: 13px;
 }
 
+#mosaic-controls legend,
+#mosaic-controls .caption {
+    width: 100%;
+    font-size: 15px;
+    letter-spacing: -0.02em;
+    margin-bottom: 7px;
+}
+
 #length,
-#wear-value,
+.adjustment output,
 small {
     color: var(--quiet);
     font-size: 13px;
@@ -317,7 +331,7 @@ small {
     display: flex;
     align-items: center;
     border: 1px solid #b3b3b0;
-    padding: 3px;
+    padding: 0 2px;
     background: white;
     border-radius: 4px;
 }
@@ -335,7 +349,7 @@ small {
 .input-wrap input {
     width: 100%;
     min-width: 0;
-    font-size: 18px;
+    font-size: 17px;
     font-weight: 500;
     text-transform: uppercase;
     letter-spacing: 0.02em;
@@ -350,8 +364,10 @@ small {
     font-weight: 400;
 }
 
-#shuffle {
+#shuffle, #remove-line {
+    flex: none;
     min-width: 42px;
+    min-height: 40px;
     padding: 0;
 }
 
@@ -361,21 +377,23 @@ small {
     margin-top: 6px;
 }
 
-.finish .caption {
-    font-size: 16px;
-    margin-bottom: 3px;
+.adjustment {
+    display: grid;
+    grid-template-columns: 104px minmax(0, 1fr) 36px;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
 }
 
-.caption:has(#wear-value) {
-    flex-wrap: wrap;
-    margin: 10px 0 0;
-    font-size: 16px;
-    font-weight: 700;
+.adjustment output {
+    text-align: right;
 }
 
-#wear {
-    order: 1;
-    margin-top: 2px;
+#glazes .adjustment {
+    grid-template-columns: auto minmax(0, 1fr) 36px;
+    margin-top: 7px;
 }
 
 input[type='range'] {
@@ -385,10 +403,15 @@ input[type='range'] {
     height: 28px;
 }
 
+.adjustment input[type='range'] {
+    min-width: 0;
+    height: 36px;
+}
+
 .choices {
     display: flex;
     align-items: start;
-    gap: 12px;
+    gap: 10px;
 }
 
 .choices label {
@@ -398,10 +421,10 @@ input[type='range'] {
     display: grid;
     border-radius: 4px;
     text-align: center;
-    font-size: 14px;
+    font-size: 13px;
     line-height: 1.24;
     color: var(--quiet);
-    gap: 11px;
+    gap: 7px;
     justify-items: center;
 }
 
@@ -421,11 +444,12 @@ input[type='range'] {
     border-radius: 3px;
     box-shadow: 0 0 0 1px var(--line);
     outline: 2px solid transparent;
-    outline-offset: 3px;
+    outline-offset: 2px;
 }
 
 .sample {
-    aspect-ratio: 1.6;
+    aspect-ratio: 2.1;
+    max-height: 76px;
     display: grid;
     grid-template-rows: minmax(0, 1fr);
     align-items: center;
@@ -452,25 +476,17 @@ input[type='range'] {
     outline-color: var(--ink);
 }
 
-#glazes .choices {
-    gap: 12px;
-}
-
 .swatch {
-    aspect-ratio: 1;
-    max-width: 54px;
+    height: 36px;
     background: linear-gradient(135deg, var(--base) 0 50%, var(--stripe) 50% 75%, var(--end) 75%);
     box-shadow: inset 0 0 0 1px #1417131a;
 }
 
-.palette-line {
-    margin-top: 10px;
-    gap: 8px;
-}
-
 #palette-name {
-    font-size: 15px;
-    font-weight: 500;
+    font-size: 14px;
+    font-weight: 400;
+    letter-spacing: 0;
+    color: var(--quiet);
 }
 
 #reset {
@@ -557,17 +573,6 @@ a {
     font-size: 14px;
 }
 
-@media (width <= 980px) {
-    .controls {
-        grid-template-columns: minmax(0, 1fr) minmax(220px, 1.2fr) minmax(0, 1fr);
-        gap: 22px;
-    }
-
-    #era .choices, #glazes .choices { gap: 9px; }
-
-    .controls legend, .controls .caption { font-size: 16px; }
-}
-
 @media (width <= 700px) {
     #wall { aspect-ratio: 1.8; }
 
@@ -576,7 +581,6 @@ a {
     }
 
     main {
-        padding-top: 14px;
         padding-inline: 20px;
     }
 
@@ -622,61 +626,8 @@ a {
     }
 
     .controls {
-        display: flex;
-        flex-direction: column;
-        gap: 14px;
-        padding-top: 14px;
-    }
-
-    .caption,
-    legend {
-        margin-bottom: 8px;
-    }
-
-    .choices label {
-        font-size: 13px;
-    }
-
-    .sample {
-        aspect-ratio: 1.65;
-        max-height: 106px;
-    }
-
-    .swatch {
-        max-width: 62px;
-        max-height: 42px;
-    }
-
-    #glazes {
-        position: relative;
-    }
-
-    .palette-line {
-        position: absolute;
-        top: -32px;
-        right: 0;
-        margin-top: 0;
-    }
-
-    #palette-name {
-        font-size: 14px;
-    }
-
-    .caption:has(#wear-value) {
-        margin-top: 10px;
-        gap: 12px;
-    }
-
-    #wear {
-        order: 0;
-        flex: 1;
-        min-width: 0;
-        margin-top: 0;
-    }
-
-    #wear-value {
-        min-width: 36px;
-        text-align: right;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 10px;
     }
 }
 
@@ -696,7 +647,6 @@ a {
 .toolbar {
     justify-content: space-between;
     border-bottom: 1px solid var(--line);
-    margin-top: 2px;
 }
 
 [role='tablist'] {
@@ -704,12 +654,12 @@ a {
 }
 
 [role='tab'] {
-    min-height: 54px;
+    min-height: 44px;
     border-radius: 0;
     position: relative;
     padding: 0 2px;
     font-weight: 600;
-    font-size: 16px;
+    font-size: 15px;
     color: var(--quiet);
 }
 
@@ -745,13 +695,25 @@ select {
     font-size: 14px;
 }
 
+#editor-panel select {
+    appearance: none;
+    font-size: 16px;
+    padding: 6px 29px 6px 10px;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 16 16' fill='none' stroke='%23393939' stroke-width='1.8' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='m3 6 5 5 5-5'/%3E%3C/svg%3E");
+    background-position: right 8px center;
+    background-repeat: no-repeat;
+    background-size: 14px;
+    cursor: pointer;
+}
+
 #ordinal-picker,
 #platform-picker {
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 15px;
-    margin-top: 10px;
+    font-size: 14px;
+    min-height: 34px;
+    margin-top: 4px;
 }
 
 #exit-picker,
@@ -759,7 +721,8 @@ select {
     display: flex;
     align-items: center;
     gap: 12px;
-    margin-top: 16px;
+    margin-top: 9px;
+    font-size: 15px;
     font-weight: bold;
 }
 
@@ -774,24 +737,19 @@ select {
     margin-top: 12px;
 }
 
-#era {
-    position: relative;
-}
-
 #guide-button {
-    position: absolute;
-    right: 0;
-    top: -43px;
+    margin-block: -6px;
+    letter-spacing: normal;
 }
 
 .line-options {
     gap: 12px;
-    margin-top: 8px;
+    margin-top: 2px;
     flex-wrap: wrap;
 }
 
 #second-wrap {
-    margin-top: 9px;
+    margin-top: 6px;
 }
 
 #remove-line {
@@ -806,17 +764,14 @@ select {
     text-transform: none;
 }
 
-#directions,
-#walls,
-#art,
-#materials {
-    padding-block: 28px;
+#mosaic-controls [role='tabpanel'] {
+    padding-block: 12px 4px;
 }
 
 #directions,
 #materials {
     display: grid;
-    gap: 32px;
+    gap: 14px 24px;
 }
 
 #directions {
@@ -824,7 +779,7 @@ select {
 }
 
 #materials {
-    grid-template-columns: 1.65fr 1fr;
+    grid-template-columns: 1.15fr 1fr;
 }
 
 .destination {
@@ -833,20 +788,19 @@ select {
 
 .intro p {
     color: var(--quiet);
-    font-size: 15px;
+    font-size: 14px;
     max-width: 38ch;
 }
 
 #wall-context {
-    --disc: 18px;
+    --disc: 16px;
 
     container: location / inline-size;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 18px;
-    min-height: 50px;
-    border-top: 4px solid;
+    min-height: 44px;
 }
 
 #wall-map {
@@ -863,14 +817,15 @@ select {
     text-overflow: ellipsis;
     overflow: hidden;
     white-space: nowrap;
-    font-size: 20px;
-    letter-spacing: -0.03em;
+    font-size: 17px;
+    letter-spacing: -0.02em;
 }
 
 .map-label {
     display: flex;
     align-items: center;
     gap: 6px;
+    font-size: 14px;
     color: #174b80;
     white-space: nowrap;
     margin-left: auto;
@@ -892,8 +847,9 @@ select {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 8px 15px;
-    margin-bottom: 16px;
+    gap: 3px 12px;
+    margin-bottom: 10px;
+    font-size: 14px;
 }
 
 label[for="plaque"] {
@@ -906,7 +862,7 @@ label[for="plaque"] {
     color: var(--ink);
     border: 1px solid var(--quiet);
     border-radius: 3px;
-    font: 700 18px Helvetica, Arial, sans-serif;
+    font: 600 16px Helvetica, Arial, sans-serif;
     text-transform: uppercase;
     padding: 8px;
 }
@@ -927,8 +883,8 @@ label[for="plaque"] {
     gap: 8px 16px;
     align-items: center;
     color: var(--quiet);
-    font-size: 15px;
-    margin-bottom: 20px;
+    font-size: 14px;
+    margin-bottom: 6px;
 }
 
 #wall-search {
@@ -941,50 +897,62 @@ label[for="plaque"] {
     flex-shrink: 1;
 }
 
+/* Give the wall picker the space left by the preview and the actual
+   plaque controls. Only the gallery scrolls on a full-height screen. */
+:root:not(.immersive) :is(#editor-panel, #fields, #mosaic-controls, #walls, #walls fieldset) {
+    display: flex;
+    flex-direction: column;
+    flex: auto;
+}
+
+:where(:root:not(.immersive)) #walls .choices {
+    height: 172px;
+    flex: auto;
+}
+
 #walls .choices {
     display: grid;
+    align-content: start;
     grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 18px 16px;
+    gap: 14px 12px;
     position: relative;
-    max-height: clamp(164px, 100svh - 425px, 540px);
     overflow: auto;
     padding: 8px;
     margin-inline: -8px;
     scroll-padding: 8px;
 }
 
+:where(.immersive) #walls .choices { max-height: 50svh; }
+
 #walls .sample {
     aspect-ratio: 2.5;
 }
 
-#walls fieldset { position: relative; }
-
 .wall-note {
     color: var(--quiet);
     font-size: 14px;
-    margin: -4px 0 14px;
+    margin: -4px 0 10px;
 }
 
 #wall-photo {
     font-weight: 600;
-    position: absolute;
-    top: -38px;
-    right: 0;
+    letter-spacing: 0;
     font-size: 14px;
 }
 
 #art .choices {
     display: grid;
     grid-template-columns: repeat(8, minmax(0, 1fr));
-    gap: 20px;
+    gap: 12px;
 }
 
 .emblem {
     display: grid;
     place-items: center;
     width: 100%;
-    height: 108px;
-    padding: 7px;
+    aspect-ratio: 1;
+    max-height: 104px;
+    padding: 5px;
     border-radius: 4px;
     outline-offset: 2px;
     outline: 2px solid transparent;
@@ -997,26 +965,28 @@ label[for="plaque"] {
 
 .colors {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 14px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px 10px;
 }
 
 .colors label {
-    display: flex;
-    align-items: center;
-    gap: 10px;
+    display: grid;
+    text-align: center;
     font-weight: 500;
-    font-size: 15px;
+    font-size: 13px;
+    gap: 2px;
 }
 
 .colors input {
     appearance: none;
+    cursor: pointer;
     background: white;
-    border-radius: 5px;
+    border-radius: 4px;
     padding: 2px;
     border: 1px solid var(--line);
-    width: 44px;
-    height: 44px;
+    width: 100%;
+    min-width: 0;
+    height: 32px;
 }
 
 .colors input::-webkit-color-swatch-wrapper { padding: 0; }
@@ -1026,53 +996,15 @@ label[for="plaque"] {
     border-radius: 3px;
 }
 
-.finish output {
-    font-size: 14px;
-    color: var(--quiet);
-    font-weight: 400;
+@container tools (width <= 980px) {
+    #directions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .intro { grid-column: 1 / -1; }
+    .intro p { max-width: none; }
+    #walls .choices { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    [role='tab'] svg { display: none; }
 }
 
-.finish > div + div {
-    margin-top: 8px;
-}
-
-#restore { margin-top: 8px; }
-
-@media (width <= 980px) {
-    #directions {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .intro {
-        grid-column: 1 / -1;
-    }
-
-    .intro p {
-        max-width: none;
-    }
-
-    .colors {
-        grid-template-columns: repeat(3, 1fr);
-    }
-
-    #walls .choices {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-
-    [role='tab'] svg {
-        display: none;
-    }
-}
-
-@media (width <= 700px) {
-    #wall-context {
-        min-height: 44px;
-        border-top: none;
-        gap: 14px;
-    }
-
-    :root:not(.immersive) main:has(#wall-context:not([hidden])) { padding-top: 3px; }
-}
+:root:not(.immersive) main:has(#wall-context:not([hidden])) { padding-top: 4px; }
 
 @container location (width < 470px) {
     #wall-map {
@@ -1117,17 +1049,10 @@ label[for="plaque"] {
     :root:not(.immersive):has(#wall-context[hidden]) {
         scroll-padding-top: calc(var(--pinned-preview) + 8px);
     }
-
-    :root:not(.immersive) #walls .choices {
-        max-height: clamp(142px, 100svh - var(--stage-height) - 166px, 540px);
-    }
 }
 
 @container tools (width <= 660px) {
-    .toolbar {
-        gap: 5px;
-        margin-top: 0;
-    }
+    .toolbar { gap: 5px; }
 
     [role='tablist'] {
         gap: 6px;
@@ -1136,25 +1061,16 @@ label[for="plaque"] {
     }
 
     [role='tab'] {
-        min-height: 44px;
         padding: 0;
         font-size: 14px;
         letter-spacing: -0.02em;
     }
 
-    .colors {
-        grid-template-columns: repeat(2, 1fr);
-    }
-
     #directions,
     #materials {
-        grid-template-columns: 1fr;
-        gap: 18px;
-        padding-block: 22px;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 10px;
     }
-
-    #walls { padding-block: 14px; }
-    #wall-photo { top: -33px; }
 
     #walls .choices {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1167,34 +1083,9 @@ label[for="plaque"] {
     }
 
     #wall-search { flex: 1; }
-    #wall-count { font-size: 14px; }
-
-    @media (width < 960px) and (orientation: portrait) {
-        :root:not(.immersive) #walls .choices {
-            max-height: clamp(142px, 100svh - var(--stage-height) - 142px, 540px);
-        }
-    }
-
-    .wall-note, #plaque-tools {
-        margin-bottom: 12px;
-    }
 
     #art .choices {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 20px 14px;
-    }
-
-    .emblem {
-        height: auto;
-        aspect-ratio: 1;
-    }
-
-    #guide-button {
-        top: -41px;
-    }
-
-    select {
-        font-size: 16px;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
     }
 }
 
@@ -1208,22 +1099,48 @@ label[for="plaque"] {
     }
 }
 
+@container tools (width < 310px) {
+    #era .choices label {
+        font-size: 12px;
+    }
+}
+
 .paint-tools {
     grid-column: 1 / -1;
     border-top: 1px solid var(--line);
     display: flex;
-    gap: 8px 16px;
+    gap: 2px 14px;
     flex-wrap: wrap;
     align-items: center;
-    padding-top: 14px;
+    padding-top: 8px;
 }
 
 .paint-tools label {
     display: flex;
     gap: 8px;
-    font-size: 15px;
+    font-size: 14px;
     align-items: center;
     font-weight: 500;
+    min-height: 36px;
+}
+
+#materials .paint-tools button {
+    font-size: 14px;
+    min-height: 36px;
+    padding-inline: 5px;
+}
+
+@container tools (width <= 450px) {
+    .paint-tools {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+    }
+
+    #materials .paint-tools button {
+        background: var(--soft);
+    }
+
+    #paint-tip { grid-column: 1 / -1; }
 }
 
 #paint {
@@ -1236,8 +1153,8 @@ label[for="plaque"] {
     background: transparent;
     border: 0;
     padding: 0;
-    width: 40px;
-    height: 40px;
+    width: 36px;
+    height: 36px;
 }
 
 #paint-tip {
@@ -1245,6 +1162,8 @@ label[for="plaque"] {
     font-size: 14px;
     color: var(--quiet);
 }
+
+#paint-tip:empty { display: none; }
 
 main:has(#editor-panel:not([hidden]) #mosaic-controls:not([hidden]) #materials:not([hidden]) #paint:checked) #sign {
     cursor: crosshair;
@@ -1254,32 +1173,19 @@ main:has(#editor-panel:not([hidden]) #mosaic-controls:not([hidden]) #materials:n
     .signboard,
     :root:not(.immersive) main:has(#mosaic-controls:not([hidden])) {
         max-width: 1740px;
-        padding-inline: min(3vw, 52px);
     }
 
     :root:not(.immersive) main:has(#mosaic-controls:not([hidden])) {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) clamp(340px, 29vw, 432px);
-        gap: min(3vw, 52px);
-        align-items: start;
+        grid-template-columns: minmax(0, 1fr) clamp(328px, 27vw, 386px);
+        grid-template-rows: 1fr;
+        gap: var(--gutter);
 
         .stage {
+            align-self: start;
             position: sticky;
             top: 12px;
         }
 
         #wall { aspect-ratio: 2.1; }
-
-        .toolbar {
-            border-top: 4px solid;
-            margin-top: 0;
-        }
-
-        [role='tab'], #wall-context { min-height: 54px; }
-
-        .controls {
-            gap: 20px;
-            padding-top: 16px;
-        }
     }
 }
