@@ -1,5 +1,7 @@
 # Station Type
 
+[Open Station Type](https://kyleve.github.io/Stuff/subway-tile/) · [Find a design](#choose-a-starting-point) · [Explore the subway map](#browse-the-nyc-map) · [Station index](STATIONS.md) · [Run locally](#run-locally)
+
 Choose **Transit** to work with a station mosaic, platform sign or vehicle display. Choose **Streets** to make a street name plate. Switching sections keeps both drafts, including incomplete fields, until you reload the page. Copy an editable link to open the design again.
 
 Designs open in **3D**. Every [mosaic](#choose-a-mosaic-look) has an **Illustration** and a **Realistic** look. Some earlier screenshots show retired 2D and lighting controls. See [Preview and export](#preview-and-export-a-design) for **Flat** and WebGL requirements.
@@ -30,9 +32,11 @@ Each type keeps a draft while the page stays open. When you switch agencies, a v
 
 ## Edit a sign
 
-Use the strip below the preview to switch mosaic looks, adjust sign lighting, copy an editable link or zoom in. The controls stay with the preview as you scroll down on a phone. Choose **Reset** beside the editing tabs to start over. **Undo reset** brings back the draft until you edit the design or open another one.
+On a wide screen the mosaic stays beside the editing tools. On a phone the tabs sit below the preview and stay in reach as you scroll. Use the strip under the artwork to switch mosaic looks, adjust sign lighting, copy a link or zoom in. **Reset** starts over. **Undo reset** brings the draft back until you edit the design or open another one.
 
-<img src="docs/screenshots/editor-wide.jpg" width="614" alt="Illustration selected below the Prince Street mosaic, above the design controls"> <img src="docs/screenshots/editor-phone.jpg" width="178" alt="The same controls below the artwork on a narrow phone">
+<img src="docs/screenshots/editor-wide.jpg" width="614" alt="Prince Street in Illustration with lettering and palette controls on the right"> <img src="docs/screenshots/editor-phone.jpg" width="178" alt="The same controls below the artwork on a phone">
+
+Above a mosaic, select the station name to see its platform on the [NYC map](#browse-the-nyc-map). Turn on **Full platform** to see more of the setting where a wider view is available. Changing the wall can change both the station and the available framing.
 
 ## Edit in full screen
 
@@ -40,7 +44,9 @@ Choose **Full screen** beside Zoom to fill the current tab. Your browser stays i
 
 <img src="docs/screenshots/fullscreen.jpg" width="614" alt="Prince Street in Realistic above a floating panel of design tools"> <img src="docs/screenshots/fullscreen-phone.jpg" width="178" alt="Prince Street in portrait with a scrollable editing panel at the bottom">
 
-The top menu switches agencies and sign types. **Station library** and **Export** still work here. Choose **Exit full screen** or press Escape to return. Switching views keeps your draft and has no effect on the size or framing of a download.
+The top menu switches agencies and sign types. **Station library** and **Export** still work here. Open **Wall** in the floating panel to reach **NYC map** and **Full platform**. Choose **Exit full screen** or press Escape to return. Entering or leaving this view keeps your draft and the framing of your download.
+
+![Map and Full platform controls for Prince St in the floating Wall panel](docs/screenshots/fullscreen-wall.jpg)
 
 ![A BART arrivals board in 3D above its platform and destination fields](docs/screenshots/fullscreen-arrivals.jpg)
 
@@ -50,7 +56,7 @@ Under the preview, switch between **Illustration** and **Realistic**. Illustrati
 
 ![Prince St and Steinway St, each shown in Illustration on the left and Realistic on the right at the same scale](docs/screenshots/mosaic-looks.jpg)
 
-Each example starts with a suggested look. Prince St opens in Illustration and Steinway St opens in Realistic. Choose either look, including the one already highlighted, to keep it as you change walls and browse the station library or NYC archive. **Reset** returns to the starting example and its suggested look.
+Each example starts with a suggested look. Prince St opens in Illustration and Steinway St opens in Realistic. Choose either look, including the one already highlighted, to keep it as you change walls and browse the station library or NYC map. **Reset** returns to the starting example and its suggested look.
 
 At Prince St, compare the [reflection between the pendants](https://commons.wikimedia.org/wiki/File:Prince_Street_BMT_002.JPG) with the [view along the platform](https://commons.wikimedia.org/wiki/File:NYC_Subway_-_Prince_Street_Station_-_Sign.jpg). The streak breaks on the white tiles above the name. At Steinway St it crosses the glass letters themselves.
 
@@ -72,47 +78,69 @@ At Castro, the platform edge and rails reflect in the steel around the orange le
 
 ## Choose a starting point
 
-**Station library** opens on the current type. Search across all three agencies or choose a sign type. Open **Collections** and pick **Powell Street** to compare Muni and BART, or pick a theme such as **Early IRT**. Follow **Photo** to compare a design with its reference. Selecting an example replaces that type’s draft. Use **Copy link** first to keep it.
+Open **Station library** and start in **Designs**. The gallery starts with the type you’re editing. Choose **All designs** to search across agencies, or open **Collection** to browse a station or theme. Try **Powell Street** for Muni and BART, or **Original 28** for New York’s first subway stops. **Photo** opens the source for a design.
 
-Turn on **Try my text** and type a name to see it across the collection. The previews keep the original arrows and hardware. A design that cannot fit the lettering drops out of the list. Turn the control off to restore the originals. Stars save the original examples in **Favorites** on this browser. Closing the library leaves the editor alone.
+Turn on **Try my text** to preview your own name. The previews keep the original arrows and hardware. The count tells you when your lettering won’t fit some of the designs. Turn the control off to restore the originals. Stars save the original examples in **Favorites** on this browser.
 
 ![Powell Street collection with a Muni boarding wall and BART platform, lightbox and suspended signs](docs/screenshots/library.jpg)
 
-Search for **High St**. The Brooklyn designs come first. Scroll down to see other matches such as **42 St · High inlay**. To keep your lettering while trying those walls, search in **Wall** and move between the results with the arrow keys.
+For a more specific search, choose **Mosaic**, enter **Queens**, select **Arrows and exits** and pick the orange **M**. The train circles show weekday daytime service at the platform where the design is cataloged. An arrow can point to a different train. The other feature filters find two-line lettering, editable plaques, wall artwork and wider platform views.
 
-<img src="docs/screenshots/search-library.jpg" width="416" alt="High St in the station library ahead of the 42 St high inlay"> <img src="docs/screenshots/search-walls.jpg" width="416" alt="High St walls first, with the close-up selected and 42 St at the end">
+<img src="docs/screenshots/designs.jpg" width="614" alt="Mosaic directions on Queens platforms served by the M, including three Steinway St exits"> <img src="docs/screenshots/gallery-phone.jpg" width="178" alt="The same search and train selection above the results on a phone">
 
-## Browse the NYC archive
+**Clear filters** starts a fresh search. Enter **High St** to see the Brooklyn station first, ahead of matches like **42 St · High inlay**. To keep your own lettering while trying the different settings, search in **Wall** and move between results with the arrow keys.
 
-The [station index](STATIONS.md) lists every NYC subway platform group in the archive by borough. Use it to compare editions of the same sign, find designs with a wider platform view or see which stations have no examples yet.
+<img src="docs/screenshots/search-library.jpg" width="416" alt="A High St search brings the Brooklyn designs to the top of the gallery"> <img src="docs/screenshots/search-walls.jpg" width="416" alt="The 2021 close-up selected among the High St walls">
 
-Open **Station library → NYC archive**. Select a point or choose a row with the arrow keys. On a phone, switch between **Map** and **List**. **Fit** brings the filtered stops back into view. Select **Still to model** to find gaps, or **Closed** for the former platforms at Old City Hall, Worth St, 18 St, 91 St and South Ferry.
+Choose a card to edit it. Reopen the library to return to your place, or use **Back to editor** to leave without choosing. If you replace an edited mosaic, **Undo switch** in **Design** restores the previous fields and tool, including unfinished text. Use it before the next edit. To keep a design across reloads, use **Copy link**.
 
-![Queens Boulevard in the NYC archive, with both 48th Street arrows at 46 St beside the map](docs/screenshots/archive.jpg)
+![Undo switch beside the station name after choosing Columbus Circle](docs/screenshots/undo.jpg)
 
-<img src="docs/screenshots/archive-phone.jpg" width="260" alt="Columbus Circle station search and its route circles on a phone">
+## Browse the NYC map
 
-Search for **Wall Street** to compare the two stops with that name. The archive opens the Lexington Avenue platform with its two mosaics. Choose the **2 3** row to see the other station or **Filters → Route** to narrow the results.
+Open **Station library → NYC map**. The map starts at 72 St on Broadway. Drag to pan and pinch or scroll to zoom. Select a station dot, its name or a list row to see the designs. The yellow outline marks the selected platform. On a phone, tap **List** for the matching stops. With a keyboard, press Down in the search field and use the arrow keys to explore the list.
 
-<img src="docs/screenshots/search-wall-st.jpg" width="620" alt="Two Wall St stations above the results for wall details, with the 4 and 5 station selected">
+Switch between **Diagram** and **Geographic** below the map. The lines, parks and shoreline move together while the selection and filters stay in place. Switch back during the transition to reverse it. With reduced motion enabled the layout changes immediately.
+
+<img src="docs/screenshots/archive.jpg" width="410" alt="72 St on the 1, 2 and 3 in the diagram, beside the historic panel and its lettering adaptation"> <img src="docs/screenshots/archive-geographic.jpg" width="410" alt="The same 72 St designs with the lines following Broadway and the west side of Central Park">
+
+**Fit** shows all matching stations. The target below it centers the selected platform. Use the expand button in the upper right to give the map more room and the bar at the bottom to return to the designs. **Key** explains train symbols, transfers and accessibility marks.
+
+<img src="docs/screenshots/map-overview.jpg" width="410" alt="The expanded diagram with all routes in view"> <img src="docs/screenshots/map-overview-geo.jpg" width="410" alt="The same network following the actual coastline and routes">
+
+Search for **Columbus Circle**. Each set of route circles beside the station name represents a platform group. The number alongside tells you how many designs it has. Switch between the blue and orange lines and the **1** to compare the IND tile captions with the earlier IRT work.
+
+<img src="docs/screenshots/archive-phone.jpg" width="260" alt="Columbus Circle on a phone with three designs on the A C B D platform and five on the 1">
+
+Search for **Wall Street** to compare two separate stations with that name. The map selects the Lexington Avenue stop with its two mosaics. Choose the **2 3** row for the other station or pick a train above the map to narrow the results. **Explore nearby** clears the search text and keeps the other filters and your view of the area. Gray stations fall outside your filters.
+
+<img src="docs/screenshots/search-wall-st.jpg" width="620" alt="The two Wall St stations with the 4 and 5 stop selected and two mosaics beside the map">
 
 Try **Filters → Opened in… → 1904** and choose **Heins & LaFarge**. The year belongs to the platform, even when a photo shows later work. The designers describe [tilework traditions](https://www.nytransitmuseum.org/wp-content/uploads/2019/12/Miles-of-TilesPreandPost_COMBINED.pdf) and the [origins of standardized signage](https://www.nytransitmuseum.org/vignelli/). Individual replacement tablets and modern signs can have different makers.
 
-The station panel groups the designs at that stop. Follow **In this complex** for connecting platforms. **Compare photo** requests the reference from the original host. **Source** opens its page even if the host blocks the embedded image. **Edit** loads the illustrated design with the library’s rendering choice. A mosaic opens in 3D even if you had Flat selected. The archive leaves the ordinary library search intact.
+Use **All stations** to choose a collection, find stations **With designs** or see which ones are **Still to model**. **Closed** includes Old City Hall, Worth St, 18 St, 91 St and South Ferry. The [station index](STATIONS.md) lists the installations and gaps by borough.
 
-The [inventory](src/archive/inventory.ts) captures the [MTA station list](https://data.ny.gov/Transportation/MTA-Subway-Stations/39hk-dx4f) and the opening dates in the four borough lists cited there. The station count uses unique MTA station IDs with at least one design. The 472 active stations comprise 475 platform groups in 424 complexes. West 4 St, 145 St on the IND and Queensboro Plaza each have two stop codes under one station ID. Closed stops are separate. The [Census shoreline](src/archive/shore.ts) and [weekday subway feed](https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip) stay local. The lines connect stops schematically. Route filtering uses weekday daytime stops, so an express passing through a local station does not count.
+**Compare photo** requests a photograph from the original host. **Source** opens the source page even if the host blocks the embedded image. **Edit** opens the design with the library’s rendering choice. Mosaics always open in 3D. Switching between **Designs** and **NYC map** keeps their searches separate.
+
+The **NYC map** shortcut above a mosaic goes straight to its original platform, even after you rename it. It clears map filters to show the surrounding stations. If the wall has no known platform, the shortcut opens the map where you left it.
+
+### Map sources and limits
+
+The diagram draws on the [MTA system map](https://www.mta.info/map/5256). The geographic view combines [subway route shapes](https://www.mta.info/developers), a simplified [Census shoreline](src/archive/shore.ts) and [NYC park boundaries](https://data.cityofnewyork.us/City-Government/Parks-Properties/enfh-gkve). Parallel services run side by side so you can follow each train. Some platforms are offset to keep them individually selectable. Station Type uses a local copy of the data for browsing artwork. Check the MTA for [current service](https://www.mta.info/) and [elevator status](https://www.mta.info/elevator-escalator-status).
+
+The [inventory](src/archive/inventory.ts) combines the [MTA station list](https://data.ny.gov/Transportation/MTA-Subway-Stations/39hk-dx4f) with opening dates from the four borough lists cited there. The December 2026 data covers 472 active stations with 475 platform groups in 424 complexes. West 4 St, 145 St on the IND and Queensboro Plaza each have two stop codes under one station ID. Coverage counts each active station once. Closed stops are separate. Route filters count weekday daytime stops, so an express passing through a local station does not count.
 
 The [Transit Museum](https://www.nytransitmuseum.org/old-city-hall/) documents the first terminal. The former platform locations and years follow the station histories for [City Hall](https://en.wikipedia.org/wiki/City_Hall_station_(IRT_Lexington_Avenue_Line)), [Worth St](https://en.wikipedia.org/wiki/Worth_Street_station), [18 St](https://en.wikipedia.org/wiki/18th_Street_station_(IRT_Lexington_Avenue_Line)), [91 St](https://en.wikipedia.org/wiki/91st_Street_station_(IRT_Broadway–Seventh_Avenue_Line)) and [South Ferry](https://en.wikipedia.org/wiki/South_Ferry_loops). The outer loop reopened after Sandy. Its closing year is the end of that second period of passenger service.
 
 ## Explore Lost New York
 
-In **Station library → Collections**, choose **Lost New York**. The gallery pairs each illustration with its history and photo link. **Try my text** keeps the setting and changes the inscription. The twenty designs include surviving signs that point to places under their earlier names.
+In **Station library → Collection**, choose **Lost New York**. The gallery pairs each illustration with its history and photo link. **Try my text** keeps the setting and changes the inscription. The twenty designs include surviving signs that point to places under their earlier names.
 
 ![The Lost New York collection with former station names, inlaid arrows and historic captions](docs/screenshots/lost.jpg)
 
-Choose the same collection in the archive’s **All stations** menu to see where the signs belong. For a smaller set, try one of the three groups below.
+Choose the same collection under **NYC map → All stations** to see where the signs belong. For a smaller set, try one of the three groups below.
 
-- **Vanished names** includes eight designs. In the archive, choose **Vanished names** and search for **Mott Avenue** to compare the [old Bronx tablet](https://www.nycsubway.org/perl/show?7911) and the [New York Central arrow](https://forgotten-ny.com/2020/04/new-york-central-mott-haven/). Both belong to today’s 149 St–Hostos station. Without a collection filter, the search also finds Far Rockaway–Mott Av in Queens.
+- **Vanished names** includes eight designs. On the map, choose **Vanished names** and search for **Mott Avenue** to compare the [old Bronx tablet](https://www.nycsubway.org/perl/show?7911) and the [New York Central arrow](https://forgotten-ny.com/2020/04/new-york-central-mott-haven/). Both belong to today’s 149 St–Hostos station. Without a collection filter, the search also finds Far Rockaway–Mott Av in Queens.
 - **Before Helvetica** includes seven period signs. Look for the raised TH and period in the [1949 view at 50 St](https://forgotten-ny.com/2016/06/50th-street-el-platform-1949/), the apostrophe on the [Bergen pillar](https://forgotten-ny.com/2014/07/bergen-street-cobble-hill-prospect-heights/) and the twin lamps at [61 St](https://forgotten-ny.com/2001/05/reliquaries-of-the-rails-more-subway-odds-and-ends-featuring-ancient-platform-lighting/).
 - **Closed platforms** brings together the four abandoned stops from the first line and the old South Ferry loop.
 
@@ -132,9 +160,9 @@ Look for the brush curves on the two glazed blocks at [23 St](https://forgotten-
 
 ## Follow the original 28 stops
 
-In **Station library → Collections → Original 28**, follow the [1904 IRT](https://www.nytransitmuseum.org/subway-day/) from City Hall up the East Side, across 42nd Street and up Broadway to 145th Street. Each card keeps its stop number even when you filter the list. **Try my text** also works on this route.
+In **Station library → Collection → Original 28**, follow the [1904 IRT](https://www.nytransitmuseum.org/subway-day/) from City Hall up the East Side, across 42nd Street and up Broadway to 145th Street. Each card keeps its stop number even when you filter the list. **Try my text** also works on this route.
 
-![Opening route in the library with the first nine stops from Old City Hall through 18 St](docs/screenshots/original-28.jpg)
+![The opening route in order, beginning with Old City Hall, Brooklyn Bridge and Worth St](docs/screenshots/original-28.jpg)
 
 Choose **33 St**. In **Wall**, put up to four letters or numbers on the eagle’s shield. Clear **Plaque lettering** to get the station number back. In **Design**, **Raise street suffixes** puts the RD above the baseline with an underline. Changing the plaque keeps your brush strokes. Changing the lettering cuts new pieces.
 
@@ -144,23 +172,25 @@ The route is from opening day. The editable illustrations use photographs from s
 
 ## Follow the Canarsie Line
 
-Open **Station library → Collections → Canarsie Line** or choose it in the NYC archive. It covers the 17 stops from Eighth Avenue to Bushwick–Aberdeen. Look for the [teal 8](https://commons.wikimedia.org/wiki/File:8th_Avenue_Station_003.jpg), the [U between diamonds](https://commons.wikimedia.org/wiki/File:14th_Street_Union_Square_BMT_Canarsie_004.jpg) and the [Bedford B](https://commons.wikimedia.org/wiki/File:Bedford_Av_wall_vc.jpg). Edit a single character or enter a name to widen the center panel.
+Open **Station library → Collection → Canarsie Line** or choose it on the NYC map. It covers the 17 stops from Eighth Avenue to Bushwick–Aberdeen. Look for the [teal 8](https://commons.wikimedia.org/wiki/File:8th_Avenue_Station_003.jpg), the [U between diamonds](https://commons.wikimedia.org/wiki/File:14th_Street_Union_Square_BMT_Canarsie_004.jpg) and the [Bedford B](https://commons.wikimedia.org/wiki/File:Bedford_Av_wall_vc.jpg). Edit a single character or enter a name to widen the center panel.
 
 ![The Canarsie collection showing trackside initials, station names and the 1 Av exit arrow](docs/screenshots/canarsie.jpg)
 
 At Lorimer Street compare the [name tablet](https://commons.wikimedia.org/wiki/File:Lorimer_Street_BMT_IMG_9156.JPG) with the [Crosstown transfer](https://commons.wikimedia.org/wiki/File:Lorimer_Street_BMT_Canarsie_Mosaic_to_IND_Crosstown.jpg). **Directions** edits those black and white squares. At DeKalb Avenue the arrows are part of the mosaic itself. Choose **Design → Frame** to reverse one.
 
-Compare the [Montrose lettering](https://commons.wikimedia.org/wiki/File:Montrose_Avenue_Mosaic_Tile_005.jpg) with the [initial in the upper band](https://commons.wikimedia.org/wiki/File:Montrose_Av_mosaic_vc.jpg). **Wall → Plaque lettering** changes the initial separately. In [close-up](https://commons.wikimedia.org/wiki/File:Montrose_Avenue_Mosaic_Tile_008.jpg), two turquoise triangles flank the lower point of the blue shield. Choose **Full platform view** to see the next shield and the navy course above the floor. The [Bushwick pillar](https://commons.wikimedia.org/wiki/File:Bushwick-Aberdeen_Mosaic_Pillar-3.JPG) has a narrower alphabet than the two-line wall tablet. The platform around it is illustrative. [Leo Shirky’s walk along the line](https://secretsofthesubway.com/2020/08/19/l-bmt-canarsie-line/) shows how the frieze, name tablets and smaller exits vary within a stop.
+Compare the [Montrose lettering](https://commons.wikimedia.org/wiki/File:Montrose_Avenue_Mosaic_Tile_005.jpg) with the [initial in the upper band](https://commons.wikimedia.org/wiki/File:Montrose_Av_mosaic_vc.jpg). **Wall → Plaque lettering** changes the initial separately. In [close-up](https://commons.wikimedia.org/wiki/File:Montrose_Avenue_Mosaic_Tile_008.jpg), two turquoise triangles flank the lower point of the blue shield. Choose **Full platform** to see the next shield and the navy course above the floor. The [Bushwick pillar](https://commons.wikimedia.org/wiki/File:Bushwick-Aberdeen_Mosaic_Pillar-3.JPG) has a narrower alphabet than the two-line wall tablet. The platform around it is illustrative. [Leo Shirky’s walk along the line](https://secretsofthesubway.com/2020/08/19/l-bmt-canarsie-line/) shows how the frieze, name tablets and smaller exits vary within a stop.
 
 ## Follow Queens Boulevard
 
 At Grand Av–Newtown, compare the [left arrow to 54th Avenue](https://commons.wikimedia.org/wiki/File:IND_Queens_Boulevard_Grand_Avenue-Newton_Mosaic.jpg) with the [right arrow](https://commons.wikimedia.org/wiki/File:Grand_Avenue_Newtown_Mosaic_Tile_002.jpg). Both tablets have a hundred columns of glass across the black field. The second line drops from twelve pieces to ten, but each stem is still two pieces wide. In **Grand Av · Name tablet** a [strip of residue](https://commons.wikimedia.org/wiki/File:Grand_Avenue_Newtown_Mosaic_Tile_001.jpg) crosses the glass. You can still paint each piece beneath it. Change the wall or uncheck **Include surrounding wall** to remove the strip. The [stepped band](https://commons.wikimedia.org/wiki/File:Grand_Av_Newtown_td_%282019-11-02%29_01.jpg) shows the same lettering catching the light halfway down the first line. Switch to **Illustration** to see the upper row out of shadow.
 
-Both Broadway exits fit in twelve tiles. In **Full platform view**, compare the [single word GRAND above the posters](https://commons.wikimedia.org/wiki/File:Grand_Avenue-Newtown_-_Manhattan_Bound_Platform.jpg) with the [right arrow above the wooden bench](https://commons.wikimedia.org/wiki/File:IND_Queens_Boulevard_Grand_Avenue-Newton_Northbound_Platform.jpg).
+Both Broadway exits fit in twelve tiles. In **Full platform**, compare the [single word GRAND above the posters](https://commons.wikimedia.org/wiki/File:Grand_Avenue-Newtown_-_Manhattan_Bound_Platform.jpg) with the [right arrow above the wooden bench](https://commons.wikimedia.org/wiki/File:IND_Queens_Boulevard_Grand_Avenue-Newton_Northbound_Platform.jpg).
 
-Choose **Queens Boulevard** in **Collections** or the NYC archive. At **46 St**, the [left arrow to 48th Street](https://commons.wikimedia.org/wiki/File:IND_Queens_Boulevard_46th_Street_Mosaic.jpg) and the [right arrow to the same street](https://www.nycsubway.org/perl/show?130052) share the same nine squares. Try the [name alone](https://commons.wikimedia.org/wiki/File:46th_Street_Station_Mosaic_Tile_001.jpg) to see the raised TH, the small step at the foot of the 4 and the staggered brick above the violet stripe.
+Choose **Queens Boulevard** under **Collection** or **NYC map → All stations**. At **46 St**, the [left arrow to 48th Street](https://commons.wikimedia.org/wiki/File:IND_Queens_Boulevard_46th_Street_Mosaic.jpg) and the [right arrow to the same street](https://www.nycsubway.org/perl/show?130052) share the same nine squares. Try the [name alone](https://commons.wikimedia.org/wiki/File:46th_Street_Station_Mosaic_Tile_001.jpg) to see the raised TH, the small step at the foot of the 4 and the staggered brick above the violet stripe.
 
 Search for **46 St** in the station library to see all eight examples together. Use the same search in **Wall** to move a design to another part of the platform. A wall change keeps the exit lettering, arrow and any missing tiles.
+
+![46 St on the Queens Boulevard map with both directions to 48th Street](docs/screenshots/queens-archive.jpg)
 
 <img src="docs/screenshots/queens-library.jpg" width="410" alt="Eight 46 St library examples with complete, missing and shifted captions"> <img src="docs/screenshots/queens-walls.jpg" width="410" alt="A search for 46 St in Wall with the 46th Street exit selected">
 
@@ -186,9 +216,9 @@ Earlier shared designs keep their original letter spacing and tile numbering so 
 
 ## Find the IND mezzanine arrows
 
-Choose **IND mezzanines** in the station library or the NYC archive. At [65 St](https://commons.wikimedia.org/wiki/File:Manhattan_%26_Brooklyn_Mosaic_at_65th_Street_Queens_Blvd-2.jpg), four rows of glass spell AND beside the six-row BROOKLYN. On the [other panel](https://www.nycsubway.org/perl/show?1015), AND ends the first line. Searching the library for **Brooklyn** finds the arrow. The archive lists the installation at 65 St in Queens.
+Choose **IND mezzanines** in the station library or on the NYC map. At [65 St](https://commons.wikimedia.org/wiki/File:Manhattan_%26_Brooklyn_Mosaic_at_65th_Street_Queens_Blvd-2.jpg), four rows of glass spell AND beside the six-row BROOKLYN. On the [other panel](https://www.nycsubway.org/perl/show?1015), AND ends the first line. Searching the library for **Brooklyn** finds the arrow. The map lists the installation at 65 St in Queens.
 
-<img src="docs/screenshots/mezzanine-library.jpg" width="410" alt="Three Steinway stair views above the 65 St and Woodhaven arrows"> <img src="docs/screenshots/court-archive.jpg" width="410" alt="Court Square selected in the IND mezzanines archive, with High St in Brooklyn near the bottom of the map">
+<img src="docs/screenshots/mezzanine-library.jpg" width="410" alt="Three Steinway stair views above the 65 St and Woodhaven arrows"> <img src="docs/screenshots/court-archive.jpg" width="410" alt="Court Square on the map with two of the five IND mezzanine designs">
 
 Compare [MANHATTAN AND BROOKLYN at Steinway](https://www.nycsubway.org/perl/show?130079) with the same words at 65 St. Both inscriptions fit twelve wall squares. At Steinway, the two Ts share a stroke across the top.
 
@@ -212,9 +242,9 @@ Use **Wall** to change the setting while keeping your lettering. **Design → Fr
 
 ## Compare Crosstown platforms
 
-Choose **Crosstown Line** in the station library or NYC archive. The collection follows the original line from Court Square to Fulton Street. At Greenpoint Avenue, compare the [name above the wooden bench](https://www.nycsubway.org/perl/show?97213) with the [exit to India Street](https://commons.wikimedia.org/wiki/File:IND_Crosstown_Greenpoint_Avenue_Mosaic.jpg). Open **Short caption** to edit GREENPT itself. At Bedford–Nostrand, each street gets its own nameplate [across the tracks](https://www.nycsubway.org/perl/show?881).
+Choose **Crosstown Line** in the station library or on the NYC map. The collection follows the original line from Court Square to Fulton Street. At Greenpoint Avenue, compare the [name above the wooden bench](https://www.nycsubway.org/perl/show?97213) with the [exit to India Street](https://commons.wikimedia.org/wiki/File:IND_Crosstown_Greenpoint_Avenue_Mosaic.jpg). Open **Short caption** to edit GREENPT itself. At Bedford–Nostrand, each street gets its own nameplate [across the tracks](https://www.nycsubway.org/perl/show?881).
 
-<img src="docs/screenshots/greenpoint-platforms.jpg" width="410" alt="Seven Greenpoint studies, from the short GREENPT to the Brooklyn arrow"> <img src="docs/screenshots/bedford-archive.jpg" width="410" alt="Bedford and Nostrand at the same stop in the Crosstown archive">
+<img src="docs/screenshots/greenpoint-platforms.jpg" width="410" alt="Seven Greenpoint studies, from the short GREENPT to the Brooklyn arrow"> <img src="docs/screenshots/bedford-archive.jpg" width="410" alt="The two names paired with Bedford-Nostrand Avs on the map">
 
 Try a two-line name at [Myrtle–Willoughby](https://commons.wikimedia.org/wiki/File:IND_Crosstown_Myrtle-Willoughby_Avenues_Mosaic.jpg). A final hyphen hangs to the right of the centered first line. At Clinton–Washington, use **Wall** to compare the [school directory in 1999](https://www.nycsubway.org/perl/show?899) with [the bench bay](https://commons.wikimedia.org/wiki/File:Clinton_Washington_Crosstown_2_vc.jpg). The directory, small names flanking a large tablet and empty poster boards belong to the wall. Hiding the wall leaves your lettering and directions.
 
@@ -226,7 +256,7 @@ Search the library for **BRODAWAY** to find [two transposed letters](https://com
 
 ## Follow the Concourse Line
 
-Open **Collections → Concourse Line**. Start on the [lower level at 145 St](https://commons.wikimedia.org/wiki/File:145th_Street_Southbound_IND_Concourse_Line_Platform,_December_2026.jpg). Look across the tracks for the repeated three-tile number. At 161 St the [platform name](https://commons.wikimedia.org/wiki/File:161st_St_Yankee_Stadium_td_%282019-01-24%29_15_-_IND.jpg) includes River Avenue. The smaller brown mosaics direct passengers to the trains and the street. Their letters stand six pieces high, with a smaller TO above the arrow.
+Open **Collection → Concourse Line**. Start on the [lower level at 145 St](https://commons.wikimedia.org/wiki/File:145th_Street_Southbound_IND_Concourse_Line_Platform,_December_2026.jpg). Look across the tracks for the repeated three-tile number. At 161 St the [platform name](https://commons.wikimedia.org/wiki/File:161st_St_Yankee_Stadium_td_%282019-01-24%29_15_-_IND.jpg) includes River Avenue. The smaller brown mosaics direct passengers to the trains and the street. Their letters stand six pieces high, with a smaller TO above the arrow.
 
 ![Concourse Line library with the platform names, the short 155 caption and the three 161 St stairway mosaics](docs/screenshots/bronx.jpg)
 
@@ -240,10 +270,10 @@ At **170 St**, the [171st Street exit](https://www.nycsubway.org/perl/show?841) 
 
 At the same station, compare the white frame around the name with the [orange double arrow](https://commons.wikimedia.org/wiki/File:170th_Street_Station_02.jpg) on the stairs. Choose **Design → Frame** to point the stairway arrow left, right or both ways. The double arrow uses larger pieces and fills four courses of brick. **Materials → Gloss** controls how the individual pieces reflect light.
 
-In **NYC archive → Concourse Line**, select **174-175 Sts**. Both names stay on the platform tablet. The black squares below point to different streets. Scroll down to compare the [east side](https://commons.wikimedia.org/wiki/File:174th–175th_Streets_IND_Concourse;_East_Side_Mosaic.jpg) and [west side](https://commons.wikimedia.org/wiki/File:174th–175th_Streets_IND_Concourse;_West_Side_Mosaic.jpg) of the Grand Concourse. In these views the amber stripe touches the east side sign. Plain white tile surrounds the west side sign.
+In **NYC map → All stations → Concourse Line**, select **174-175 Sts**. Both names stay on the platform tablet. The black squares below point to different streets. Scroll down to compare the [east side](https://commons.wikimedia.org/wiki/File:174th–175th_Streets_IND_Concourse;_East_Side_Mosaic.jpg) and [west side](https://commons.wikimedia.org/wiki/File:174th–175th_Streets_IND_Concourse;_West_Side_Mosaic.jpg) of the Grand Concourse. In these views the amber stripe touches the east side sign. Plain white tile surrounds the west side sign.
 
 <img src="docs/screenshots/stairway.jpg" width="410" alt="170 St double arrow set into four courses of white brick with the glass finish controls open">
-<img src="docs/screenshots/concourse.jpg" width="410" alt="174-175 Sts in the archive with opposite arrows for the two exits">
+<img src="docs/screenshots/concourse.jpg" width="410" alt="174-175 Sts on the map with opposite arrows for the two exits">
 
 ## Follow Eighth Avenue
 
@@ -255,15 +285,15 @@ Compare [163 Street and Amsterdam Avenue](https://commons.wikimedia.org/wiki/Fil
 
 ![Editable two-line 163rd Street tablet and the row of grilles above it](docs/screenshots/amsterdam.jpg)
 
-Choose **NYC archive → Eighth Avenue → 42 St**. The [original number](https://www.nycsubway.org/perl/show?784) fits on two black tiles. The later white figures [interrupt the band](https://www.nycsubway.org/perl/show?50296) at different heights. Compare the arrows [side by side](https://www.nycsubway.org/perl/show?772) and [stacked](https://www.nycsubway.org/perl/show?95451) on the closed lower platform. Both destinations are editable in **Directions**.
+Choose **NYC map → All stations → Eighth Avenue → 42 St**. The [original number](https://www.nycsubway.org/perl/show?784) fits on two black tiles. The later white figures [interrupt the band](https://www.nycsubway.org/perl/show?50296) at different heights. Compare the arrows [side by side](https://www.nycsubway.org/perl/show?772) and [stacked](https://www.nycsubway.org/perl/show?95451) on the closed lower platform. Both destinations are editable in **Directions**.
 
-<img src="docs/screenshots/eighth-42.jpg" width="410" alt="42 St and the first two platform treatments in the archive"> <img src="docs/screenshots/lower-42.jpg" width="410" alt="Two exits on five upright tiles beneath 42nd Street">
+<img src="docs/screenshots/eighth-42.jpg" width="410" alt="42 St and the first two platform treatments beside the map"> <img src="docs/screenshots/lower-42.jpg" width="410" alt="Two exits on five upright tiles beneath 42nd Street">
 
 At [23 St](https://commons.wikimedia.org/wiki/File:23rd_St_IND_Eighth_Av_td_%282019-11-15%29_05.jpg) and [14 St](https://commons.wikimedia.org/wiki/File:14th_St–8th_Av_td_%282018-08-16%29_04_-_Mezzanine.jpg), look just below the tablet for a miniature of the sign. Change the name and the little copy follows. It belongs to the wall, so turning off **Include surrounding wall** leaves it out of the export.
 
 ## Compare the two levels at West 4 St
 
-In **Station library → Collections → West 4 St · Washington Square**, open **Lower step**. Follow the dark green edge in the [photograph](https://commons.wikimedia.org/wiki/File:West_4th_Street_Station_View_025.jpg). The top rises four squares before the bottom. Edit WEST 4 to change the name across the wall. When two names would meet, only the center one remains.
+In **Station library → Collection → West 4 St · Washington Square**, open **Lower step**. Follow the dark green edge in the [photograph](https://commons.wikimedia.org/wiki/File:West_4th_Street_Station_View_025.jpg). The top rises four squares before the bottom. Edit WEST 4 to change the name across the wall. When two names would meet, only the center one remains.
 
 ![Lower level of West 4 Street with a rise in the green band above the name and Overhead light at 10%](docs/screenshots/west-fourth-step.jpg)
 
@@ -271,7 +301,7 @@ Search for **West 4** under **Wall**. The [upper recess](https://commons.wikimed
 
 <img src="docs/screenshots/west-fourth-upper.jpg" width="410" alt="Upper recess with exposed mortar and the matching Wall choices"> <img src="docs/screenshots/west-fourth-phone.jpg" width="410" alt="Lower recess in a phone wallpaper with the signal post and rails visible">
 
-In **Upper recess** or **Lower recess**, turn on **Wall → Full platform view** to see both rails. Try **Export → Wallpaper → Phone** for a taller view of the recess. The track depth is an estimate from [views along the platform](https://commons.wikimedia.org/wiki/File:West_4th_Street_Station_View_013.jpg). Choose **Plain tile** to keep the lettering on a simple wall. In **Export → Mosaic**, turn off **Include surrounding wall** for the lettering on its own.
+In **Upper recess** or **Lower recess**, turn on **Full platform** to see both rails. Try **Export → Wallpaper → Phone** for a taller view of the recess. The track depth is an estimate from [views along the platform](https://commons.wikimedia.org/wiki/File:West_4th_Street_Station_View_013.jpg). Choose **Plain tile** to keep the lettering on a simple wall. In **Export → Mosaic**, turn off **Include surrounding wall** for the lettering on its own.
 
 ![Exporting the West 4 lower recess with the near rail inside the picture at one tile of wall margin](docs/screenshots/tracks-export.jpg)
 
@@ -279,13 +309,13 @@ Open **Across the platform** to stand farther back on the lower level. In the [J
 
 ![West 4 St collection with close views of the lower wall and the wider platform between two columns](docs/screenshots/west-platform-library.jpg)
 
-Change **Wall → Plaque lettering** to edit W4 on the left column. Clear **Full platform view** to keep that plate and the stepped band in a tighter crop. The posts move apart for a wide tablet. When you choose a taller tablet the camera keeps its height above the paving.
+Change **Wall → Plaque lettering** to edit W4 on the left column. Clear **Full platform** to keep that plate and the stepped band in a tighter crop. The posts move apart for a wide tablet. When you choose a taller tablet the camera keeps its height above the paving.
 
 <img src="docs/screenshots/west-platform.jpg" width="410" alt="Both columns, the tiled recess and the Wall controls with the W4 plaque field"> <img src="docs/screenshots/west-platform-export.jpg" width="410" alt="The export proof includes the yellow platform edge and paving under both columns">
 
 ## Compare the Spring Street tablets
 
-Choose **Station library → Collections → Spring St · Sixth Avenue**. The **South end · Original** and **North end · Replacement** sit in the same C and E station. Compare the [fourteen pieces down the I](https://commons.wikimedia.org/wiki/File:Spring_Street_Station_Mosaic_Tile_002.jpg) with the [eleven in the lighter panel](https://commons.wikimedia.org/wiki/File:Spring_Street_Station_Mosaic_Tile_006.jpg) at the former Prince Street exit. **Downtown in 2018** shows [the leg of the R following the diagonal](https://commons.wikimedia.org/wiki/File:Spring_St_IND_td_%282018-11-07%29_09.jpg). The [IRT mosaic at Lafayette Street](https://commons.wikimedia.org/wiki/File:Spring_Street_Station_Mosaic_Tile_007.jpg) belongs to a different station on the 6.
+Choose **Station library → Collection → Spring St · Sixth Avenue**. The **South end · Original** and **North end · Replacement** sit in the same C and E station. Compare the [fourteen pieces down the I](https://commons.wikimedia.org/wiki/File:Spring_Street_Station_Mosaic_Tile_002.jpg) with the [eleven in the lighter panel](https://commons.wikimedia.org/wiki/File:Spring_Street_Station_Mosaic_Tile_006.jpg) at the former Prince Street exit. **Downtown in 2018** shows [the leg of the R following the diagonal](https://commons.wikimedia.org/wiki/File:Spring_St_IND_td_%282018-11-07%29_09.jpg). The [IRT mosaic at Lafayette Street](https://commons.wikimedia.org/wiki/File:Spring_Street_Station_Mosaic_Tile_007.jpg) belongs to a different station on the 6.
 
 ![Spring Street collection showing the original and replacement lettering side by side](docs/screenshots/spring-library.jpg)
 
@@ -299,7 +329,7 @@ Search for **underpass** in the library and choose **Platform underpass**. The [
 
 ![Underpass search results for the two arrows and the wider view](docs/screenshots/platform-library.jpg)
 
-Clear **Full platform view** to frame the destination again. This choice travels with a copied link and applies to exports that include the wall. Switching walls resets the framing. Your painted pieces stay on the lettering.
+Clear **Full platform** to frame the destination again. This choice travels with a copied link and applies to exports that include the wall. Switching walls resets the framing. Your painted pieces stay on the lettering.
 
 ![The Spring Street underpass and its bench with Full platform view selected](docs/screenshots/spring-platform.jpg)
 
@@ -309,15 +339,15 @@ In **Twin lights**, lower **Materials → Overhead light** to zero to see the bl
 
 ## Find the hidden letters at Canal Street
 
-Choose **Station library → Collections → Canal St · Sixth Avenue** for the A, C and E. In [Blue frame](https://commons.wikimedia.org/wiki/File:Canal_Street_Mosaic_Tile_001.jpg), a row of white tiles separates the name from the blue stripe. In [Between the tracks](https://commons.wikimedia.org/wiki/File:IND_Eighth_Canal_Street_Mosaic_Name_Tablet.jpg), the black border meets the stripe and the opening in the C grows from three glass squares to four.
+Choose **Station library → Collection → Canal St · Sixth Avenue** for the A, C and E. In [Blue frame](https://commons.wikimedia.org/wiki/File:Canal_Street_Mosaic_Tile_001.jpg), a row of white tiles separates the name from the blue stripe. In [Between the tracks](https://commons.wikimedia.org/wiki/File:IND_Eighth_Canal_Street_Mosaic_Name_Tablet.jpg), the black border meets the stripe and the opening in the C grows from three glass squares to four.
 
 ![Canal Street collection with the two name tablets, the UPTOWN sign and the stepped blue stripe](docs/screenshots/canal-library.jpg)
 
-In **Between the tracks**, select **Wall → Full platform view**. Look through the gaps on either side of the sign to see the [opposite platform](https://www.nycsubway.org/perl/show?744). Count the [three white rows above the name](https://www.nycsubway.org/perl/show?97398). Switch to [Striped board in 2007](https://www.nycsubway.org/perl/show?78009) for a fourth row and a striped board closer to the base of the wall. In **Export**, clear **Include surrounding wall** to download just the tablet on a transparent background.
+In **Between the tracks**, select **Full platform**. Look through the gaps on either side of the sign to see the [opposite platform](https://www.nycsubway.org/perl/show?744). Count the [three white rows above the name](https://www.nycsubway.org/perl/show?97398). Switch to [Striped board in 2007](https://www.nycsubway.org/perl/show?78009) for a fourth row and a striped board closer to the base of the wall. In **Export**, clear **Include surrounding wall** to download just the tablet on a transparent background.
 
 <img src="docs/screenshots/canal-platform.jpg" width="410" alt="Tile partition between the tracks with the opposite platform visible on either side"> <img src="docs/screenshots/canal-striped-export.jpg" width="410" alt="Export preview of the 2007 wall with four rows above the name and a striped board across the piers">
 
-Try **Full platform view** on [Uptown](https://www.nycsubway.org/perl/show?122210). Seven white tiles separate the UPTOWN tablet from the granite below it. The floor depth is an estimate and the skyline on the display is an illustration.
+Try **Full platform** on [Uptown](https://www.nycsubway.org/perl/show?122210). Seven white tiles separate the UPTOWN tablet from the granite below it. The floor depth is an estimate and the skyline on the display is an illustration.
 
 On the local track wall, the bottom of the stripe [steps down four squares before the top](https://www.nycsubway.org/perl/show?742). Look for the older, heavier lettering under the white tile in [Open joint in 2011](https://www.nycsubway.org/perl/show?119031) and [Two layers in 2013](https://www.nycsubway.org/perl/show?140376). Type BOWERY on one line in **Design**. The last three letters appear one row lower in the opening. Keep the wall in the export to include both layers.
 
@@ -325,13 +355,13 @@ On the local track wall, the bottom of the stripe [steps down four squares befor
 
 ## Follow the renovations at Chambers Street and World Trade Center
 
-Choose **Station library → Collections → Chambers St · World Trade Center**. The three CHAMBERS captions belong to the A and C. The H AND M signs and the passage to St Pauls Church belong to the E side of the complex.
+Choose **Station library → Collection → Chambers St · World Trade Center**. The three CHAMBERS captions belong to the A and C. The H AND M signs and the passage to St Pauls Church belong to the E side of the complex.
 
-![Eight designs grouped by platform, starting with the three Chambers Street captions and the 1971 E wall](docs/screenshots/chambers-library.jpg)
+![The three Chambers Street captions and the 1971 World Trade Center wall](docs/screenshots/chambers-library.jpg)
 
-On [Platform lights](https://commons.wikimedia.org/wiki/File:Chambers_Street_Station_003.jpg), select **Wall → Full platform view** and compare the crossbars of the H in successive names. On [Red reflection](https://commons.wikimedia.org/wiki/File:R179_C_Train_011.jpg), count four squares between the two steps in the purple band, then look for a streak of red on the metal post. [Ten cars in 1998](https://www.nycsubway.org/perl/show?747) shows the pale joints soon after the tile was installed.
+On [Platform lights](https://commons.wikimedia.org/wiki/File:Chambers_Street_Station_003.jpg), select **Full platform** and compare the crossbars of the H in successive names. On [Red reflection](https://commons.wikimedia.org/wiki/File:R179_C_Train_011.jpg), count four squares between the two steps in the purple band, then look for a streak of red on the metal post. [Ten cars in 1998](https://www.nycsubway.org/perl/show?747) shows the pale joints soon after the tile was installed.
 
-In [H and M in 1971](https://www.nycsubway.org/perl/show?5673), the Hudson and Manhattan Railroad takes just three squares. Type **PARK AND PLACE** to keep AND on one tile. SAND still takes four. Choose **Wall → Full platform view** to reveal the yellow recess and [column plates](https://www.nycsubway.org/perl/show?2056). Change **Plaque lettering** to WTC without changing the name on the wall.
+In [H and M in 1971](https://www.nycsubway.org/perl/show?5673), the Hudson and Manhattan Railroad takes just three squares. Type **PARK AND PLACE** to keep AND on one tile. SAND still takes four. Choose **Full platform** to reveal the yellow recess and [column plates](https://www.nycsubway.org/perl/show?2056). Change **Plaque lettering** to WTC without changing the name on the wall.
 
 ![The E platform with CHMBRS on the columns, H AND M on the wall and the Plaque lettering control](docs/screenshots/hudson-columns.jpg)
 
@@ -343,9 +373,9 @@ The [September 1998](https://www.nycsubway.org/perl/show?760) and [April 1999](h
 
 ## Compare Broadway–Nassau and Fulton Street
 
-Choose **Station library → Collections → Fulton St · Broadway–Nassau** for the A and C in Manhattan. **Fulton St · Crosstown** opens the G stop in Brooklyn.
+Choose **Station library → Collection → Fulton St · Broadway–Nassau** for the A and C in Manhattan. **Fulton St · Crosstown** opens the G stop in Brooklyn.
 
-![The first four of nine Manhattan views, from two black captions in 1990 to FULTON ST in 2010](docs/screenshots/broadway-library.jpg)
+![The Broadway–Nassau and Fulton St captions grouped in one collection](docs/screenshots/broadway-library.jpg)
 
 Look for BWAY and NASSAU in the [1990 train shadow](https://www.nycsubway.org/perl/show?108105). The names are fifteen white squares apart at the [1999 corner](https://www.nycsubway.org/perl/show?733) and sixteen apart on the [2009 long wall](https://www.nycsubway.org/perl/show?98431). Try BEDFORD and NOSTRAND in **Left caption** and **Right caption**. Remove the right caption to use a single name.
 
@@ -355,17 +385,17 @@ In [August 2010](https://www.nycsubway.org/perl/show?114078), two black squares 
 
 ![Five FULTON captions above the red and white safety stripes, with the middle one beside the recess](docs/screenshots/fulton-stripes.jpg)
 
-Zoom in on the [2024 close-up](https://commons.wikimedia.org/wiki/File:Fulton_Street_NYC_Subway_IND_8th_Avenue_Line_Tiles.jpg) to see the flared T and the slightly raised O. In [Wall bracket in 2025](https://commons.wikimedia.org/wiki/File:Fulton_Street_Station_January_2025_001.jpg), choose **Wall → Full platform view** to see the second pipe below the iron one. The pipe positions beyond each photo, the tunnel depth and the track bed are estimates.
+Zoom in on the [2024 close-up](https://commons.wikimedia.org/wiki/File:Fulton_Street_NYC_Subway_IND_8th_Avenue_Line_Tiles.jpg) to see the flared T and the slightly raised O. In [Wall bracket in 2025](https://commons.wikimedia.org/wiki/File:Fulton_Street_Station_January_2025_001.jpg), choose **Full platform** to see the second pipe below the iron one. The pipe positions beyond each photo, the tunnel depth and the track bed are estimates.
 
 <img src="docs/screenshots/broadway-amber.jpg" width="270" alt="BWAY and NASSAU beneath a dark strip in the 1990 view on a phone"> <img src="docs/screenshots/fulton-close.jpg" width="270" alt="FULTON on six black tiles below a lilac band in the 2024 view on a phone">
 
 ## Read the wall at High Street
 
-Choose **Station library → Collections → High St · Brooklyn Bridge** for the A and C in Brooklyn. Start with the [purple band in 1999](https://www.nycsubway.org/perl/show?748). A row of white squares separates HIGH from two purple courses edged with half-height black tiles. Look for the little red notice below the [2007 lamps](https://www.nycsubway.org/perl/show?74756) and the metal bracket under the last H in the [2009 view](https://www.nycsubway.org/perl/show?97202).
+Choose **Station library → Collection → High St · Brooklyn Bridge** for the A and C in Brooklyn. Start with the [purple band in 1999](https://www.nycsubway.org/perl/show?748). A row of white squares separates HIGH from two purple courses edged with half-height black tiles. Look for the little red notice below the [2007 lamps](https://www.nycsubway.org/perl/show?74756) and the metal bracket under the last H in the [2009 view](https://www.nycsubway.org/perl/show?97202).
 
 ![High St library with the purple band, lamps, bracket and yellow 819+00 marker](docs/screenshots/high-library.jpg)
 
-In [Close-up in 2021](https://commons.wikimedia.org/wiki/File:IND_High_Street_Tile_Caption.jpg), choose **Zoom** to see how the I flares at each end. The short bar on the G stops before the center of its tile. Choose **Wall → Full platform view** to see how the name repeats. With HIGH, ten white squares separate the names. A second line or a name at least fourteen squares wide appears once.
+In [Close-up in 2021](https://commons.wikimedia.org/wiki/File:IND_High_Street_Tile_Caption.jpg), choose **Zoom** to see how the I flares at each end. The short bar on the G stops before the center of its tile. Choose **Full platform** to see how the name repeats. With HIGH, ten white squares separate the names. A second line or a name at least fourteen squares wide appears once.
 
 <img src="docs/screenshots/high-zoom-phone.jpg" width="270" alt="The four HIGH tiles filling the zoomed phone preview">
 
@@ -383,15 +413,15 @@ In the library, **Try my text** replaces only the first destination. In the edit
 
 <img src="docs/screenshots/high-gap.jpg" width="210" alt="One tile between the two blue panels in a zoomed phone preview"> <img src="docs/screenshots/high-custom.jpg" width="586" alt="Illustrative edit with Jay St on the left and Pearl St on the right">
 
-**Wall → Full platform view** shows the passage down to the floor. The fourteen white courses come from a [wider photograph](https://commons.wikimedia.org/wiki/File:High_St_IND_td_%282019-07-04%29_07.jpg). The depth of the pipes, the floor and the lighting are estimates.
+**Full platform** shows the passage down to the floor. The fourteen white courses come from a [wider photograph](https://commons.wikimedia.org/wiki/File:High_St_IND_td_%282019-07-04%29_07.jpg). The depth of the pipes, the floor and the lighting are estimates.
 
 ### Find three versions of Fulton Street
 
-The same name appears on three different panels at High St. Compare the ten-tile sign beside Adams with **Fulton by Cranberry St** and **Hotel St. George** at the west end. In **NYC archive → IND mezzanines → High St**, choose **Compare photo** on each card.
+The same name appears on three different panels at High St. Compare the ten-tile sign beside Adams with **Fulton by Cranberry St** and **Hotel St. George** at the west end. In **NYC map → All stations → IND mezzanines → High St**, choose **Compare photo** on each card.
 
 <img src="docs/screenshots/west-library-bottom.jpg" width="410" alt="Cranberry Street and Hotel St. George choices in the High St library"> <img src="docs/screenshots/west-archive.jpg" width="410" alt="High St selected on the Brooklyn map beside the two west-end Fulton panels">
 
-The arrow [beside Cranberry Street](https://commons.wikimedia.org/wiki/File:High_St_IND_td_%282019-08-23%29_12.jpg) points left. Look at the first T. Moving the stem half a piece toward the L leaves room for the whole name on eight wall tiles. Choose **Full platform view** to see the peeling poster and steel barrier in the [wider view](https://commons.wikimedia.org/wiki/File:High_St_IND_td_%282019-08-23%29_08.jpg).
+The arrow [beside Cranberry Street](https://commons.wikimedia.org/wiki/File:High_St_IND_td_%282019-08-23%29_12.jpg) points left. Look at the first T. Moving the stem half a piece toward the L leaves room for the whole name on eight wall tiles. Choose **Full platform** to see the peeling poster and steel barrier in the [wider view](https://commons.wikimedia.org/wiki/File:High_St_IND_td_%282019-08-23%29_08.jpg).
 
 ![Cranberry Street wall with the overhead pipe turning down above the mosaic and the barrier standing in front of the posters](docs/screenshots/west-depth.jpg)
 
@@ -405,9 +435,9 @@ Both west-end walls have fifteen rows below the glass, visible in the [view from
 
 Choose **Adams St close-up**, then **Adams St bench**. Both signs occupy nine wall tiles. Zoom in on the first A. It spans four pieces of glass in the [lower passage](https://commons.wikimedia.org/wiki/File:High_St_IND_td_%282019-07-04%29_04.jpg) and five [above the bench](https://commons.wikimedia.org/wiki/File:High_St_IND_td_%282019-07-04%29_17.jpg). The lower arrow has a deep V at the tail. Upstairs the mason clipped each of the two end pieces separately.
 
-<img src="docs/screenshots/adams-library-bottom.jpg" width="410" alt="Two Adams St and two Fulton St panels in the High St library"> <img src="docs/screenshots/adams-archive.jpg" width="410" alt="High St in the NYC archive with a photo comparison for the upper Adams St panel">
+<img src="docs/screenshots/adams-library-bottom.jpg" width="410" alt="The paired exit signs and both Adams St panels in the High St collection"> <img src="docs/screenshots/adams-archive.jpg" width="410" alt="The High St station panel offers a photo comparison for the Adams St bench">
 
-In **Adams St bench**, select **Wall → Full platform view** to see the six seats, floor drain and curved gate. The [view past the blue columns](https://commons.wikimedia.org/wiki/File:High_St_IND_td_%282019-07-04%29_13.jpg) shows the rest of the wall to the left. The editor leaves the columns out of the way. The posters are simplified illustrations, and the depth of the gate is an estimate.
+In **Adams St bench**, select **Full platform** to see the six seats, floor drain and curved gate. The [view past the blue columns](https://commons.wikimedia.org/wiki/File:High_St_IND_td_%282019-07-04%29_13.jpg) shows the rest of the wall to the left. The editor leaves the columns out of the way. The posters are simplified illustrations, and the depth of the gate is an estimate.
 
 ![Adams St above the wooden bench, with the gate projecting out from the wall](docs/screenshots/adams-depth.jpg)
 
@@ -417,7 +447,7 @@ Try **CLINTON ST.** in **Caption**. Under **Export**, turn off the wall to keep 
 
 ## See Jay Street before and after the renovation
 
-Choose **Jay St · MetroTech** in the station library for five mosaics. In the NYC archive, [search for Jay Street](docs/screenshots/jay-search.jpg) to open the A, C and F platforms first. The R platform has a separate entry. Choose **Eighth Avenue** to see the mosaics without the modern elevator sign. Click **Compare photo** to see where each example came from.
+Choose **Jay St · MetroTech** in the station library for five mosaics. On the NYC map, [search for Jay Street](docs/screenshots/jay-search.jpg) to open the A, C and F platforms first. The R platform has a separate entry. Choose **Eighth Avenue** to see the mosaics without the modern elevator sign. Click **Compare photo** to see where each example came from.
 
 ![Jay Street mosaics showing the selector, shutter, stripes and utility bay](docs/screenshots/jay-library.jpg)
 
@@ -429,15 +459,15 @@ Open **Money train door** and type **DOWNTOWN**. The name repeats every fourteen
 
 ![Illustrative edit of the 2008 wall with DOWNTOWN below an exposed patch of mortar](docs/screenshots/jay-edit.jpg)
 
-In **Wall**, search for **Jay St**. Compare the [red and white diagonal tiles](https://commons.wikimedia.org/wiki/File:NYC,_Jay_St.jpg) with the short [striped plates behind the pipes](https://commons.wikimedia.org/wiki/File:Jay_Street_MetroTech_td_12_-_IND.jpg). Switch to **Rebuilt caption** and enable **Full platform view** to see the black base, blue columns and signal diagram above the next JAY. The rail distances, hidden stretches of wall and small print on the notices are illustrative.
+In **Wall**, search for **Jay St**. Compare the [red and white diagonal tiles](https://commons.wikimedia.org/wiki/File:NYC,_Jay_St.jpg) with the short [striped plates behind the pipes](https://commons.wikimedia.org/wiki/File:Jay_Street_MetroTech_td_12_-_IND.jpg). Switch to **Rebuilt caption** and enable **Full platform** to see the black base, blue columns and signal diagram above the next JAY. The rail distances, hidden stretches of wall and small print on the notices are illustrative.
 
 ![Jay Street platform viewed between two blue columns with the five wall choices below](docs/screenshots/jay-depth.jpg)
 
 ## Compare Penn Station across the years
 
-Choose **Station library → Collections → 34 St · Penn Station**. The [1999 tablet](https://www.nycsubway.org/perl/show?692) has a single red border. On the [later tablet](https://commons.wikimedia.org/wiki/File:34th_Street_Penn_Station_Mosaic_Tile.jpg) a second black frame wraps around the red. Use **NYC archive → Eighth Avenue → 34 St-Penn Station** to compare each design with its photo.
+Choose **Station library → Collection → 34 St · Penn Station**. The [1999 tablet](https://www.nycsubway.org/perl/show?692) has a single red border. On the [later tablet](https://commons.wikimedia.org/wiki/File:34th_Street_Penn_Station_Mosaic_Tile.jpg) a second black frame wraps around the red. Use **NYC map → All stations → Eighth Avenue → 34 St-Penn Station** to compare each design with its photo.
 
-<img src="docs/screenshots/penn-library.jpg" width="410" alt="34 St collection with the Penn tablets and the 1999 caption"> <img src="docs/screenshots/penn-archive.jpg" width="410" alt="34 St-Penn Station selected on the Eighth Avenue archive map">
+<img src="docs/screenshots/penn-library.jpg" width="410" alt="34 St collection with the Penn tablets and the 1999 caption"> <img src="docs/screenshots/penn-archive.jpg" width="410" alt="34 St-Penn Station selected on the Eighth Avenue map">
 
 In **Across the tracks**, try **Materials → Overhead light**. At zero the tubes go dark. **Gloss** changes their reflections in the glass. In **Wall**, change **Plaque lettering** to replace both little numbers beside the [illuminated tablet](https://commons.wikimedia.org/wiki/File:34_Street_IND_wall_vc.jpg).
 
@@ -451,7 +481,7 @@ The arrow runs through the second line on the [Garden panels](https://commons.wi
 
 ## Visit both levels of 81 St
 
-Open **Station library → Collections → 81 St · Natural History**. On the [upper level](https://commons.wikimedia.org/wiki/File:81st_Street-Museum_of_Natural_History_station_mosaic,_New_York_City,_November_2024.jpg), look for a short underline beneath the raised ST and a separate 81 in the arrow. On the [lower level](https://commons.wikimedia.org/wiki/File:81st_Street_Museum_of_Natural_History_Mosaic_Tile_005.jpg), small pieces of glass spell MUSEUM between the black end tiles. Use **Directions** to edit either exit. On **81 St · Museum exit**, turn on **Wall → Full platform view** to see the [tail below the arrow](https://www.nycsubway.org/perl/show?130233) and the [open jaws beyond the tablet](https://www.nycsubway.org/perl/show?40895).
+Open **Station library → Collection → 81 St · Natural History**. On the [upper level](https://commons.wikimedia.org/wiki/File:81st_Street-Museum_of_Natural_History_station_mosaic,_New_York_City,_November_2024.jpg), look for a short underline beneath the raised ST and a separate 81 in the arrow. On the [lower level](https://commons.wikimedia.org/wiki/File:81st_Street_Museum_of_Natural_History_Mosaic_Tile_005.jpg), small pieces of glass spell MUSEUM between the black end tiles. Use **Directions** to edit either exit. On **81 St · Museum exit**, turn on **Full platform** to see the [tail below the arrow](https://www.nycsubway.org/perl/show?130233) and the [open jaws beyond the tablet](https://www.nycsubway.org/perl/show?40895).
 
 <img src="docs/screenshots/museum-library.jpg" width="410" alt="The two museum exits, the composite wall and the lizard in the 81 St collection"> <img src="docs/screenshots/museum-arrow.jpg" width="410" alt="A left arrow with six mosaic letters under the museum name and the Directions controls">
 
@@ -459,17 +489,21 @@ The MTA Arts & Design Collaborative worked with the American Museum of Natural H
 
 Search for **81 St** in **Wall** to try seven settings with the same inscription. On the lizard wall, type a longer number and watch the tail follow it. To export just the number, uncheck **Include surrounding wall**.
 
-<img src="docs/screenshots/museum-archive.jpg" width="410" alt="The archive locates 81 St on Central Park West beside the Museum of Natural History mosaic"> <img src="docs/screenshots/museum-wall.jpg" width="410" alt="A lizard loops its tail around 81 above seven wall choices">
+<img src="docs/screenshots/museum-archive.jpg" width="410" alt="81 St on Central Park West with the street and museum exits"> <img src="docs/screenshots/museum-wall.jpg" width="410" alt="A lizard loops its tail around 81 above seven wall choices">
+
+To find artwork at other stations, choose **Mosaic → Wall artwork** in **Designs**. This includes imagery built into the wall and designs with separate motifs you can replace in **Artwork**.
+
+![Wall artwork results including the museum animals, the Prince St bench and the eyes at World Trade Center](docs/screenshots/artworks.jpg)
 
 ## Explore early New York tilework
 
-Choose **Collections** → **72 St · Broadway** for the 1, 2 and 3. Look for the decorative wall, an editable name, the column lettering and the stairs to the local and express tracks.
+Choose **Collection** → **72 St · Broadway** for the 1, 2 and 3. Look for the decorative wall, an editable name, the column lettering and the stairs to the local and express tracks.
 
 ![The four 72 Street designs with separate examples of the original ornament and the lettering adaptation](docs/screenshots/72-street.jpg)
 
 The [Landmarks Preservation Commission report](https://s-media.nyc.gov/agencies/lpc/lp/1096.pdf#page=9) describes a five-by-eight-foot panel in blue, buff and cream. Look for the gold curls between the squares and the loose ends of the ropes. The station name appeared on platform signs. Compare the [five central squares and floral ropes](https://commons.wikimedia.org/wiki/File:72nd_Street_IRT_Broadway_001.JPG) with the [smaller pendants along the wall](https://commons.wikimedia.org/wiki/File:72nd_Street_IRT_9263.JPG).
 
-Choose **Wall → Full platform view** to see the bowed brickwork, the [brackets above the glass](https://commons.wikimedia.org/wiki/File:72nd_Street_IRT_9259.JPG) and the [handholds between bays](https://commons.wikimedia.org/wiki/File:72nd_Street_IRT_9262.JPG). In a phone wallpaper the view extends to the tracks. Their depth is estimated. A transparent export keeps the panel flat and leaves off the steelwork.
+Choose **Full platform** to see the bowed brickwork, the [brackets above the glass](https://commons.wikimedia.org/wiki/File:72nd_Street_IRT_9259.JPG) and the [handholds between bays](https://commons.wikimedia.org/wiki/File:72nd_Street_IRT_9262.JPG). In a phone wallpaper the view extends to the tracks. Their depth is estimated. A transparent export keeps the panel flat and leaves off the steelwork.
 
 ![The unlettered Broadway panel in the editor, with the Add lettering button and Early IRT frame menu](docs/screenshots/broadway.jpg)
 
@@ -545,7 +579,7 @@ The editor and library open in **3D**. Under **MTA → Station**, **Wayfinding**
 
 <img src="docs/screenshots/models-mosaic.jpg" width="410" alt="Raised tiles with a monarch and direction strip on the 81 St mosaic"> <img src="docs/screenshots/models-subway.jpg" width="410" alt="A transfer and museum exit on one suspended MTA board with 3D and Flat controls">
 
-<img src="docs/screenshots/models-library.jpg" width="410" alt="Muni light rail examples using the 3D renderer"> <img src="docs/screenshots/models-phone.jpg" width="205" alt="Daly City in a BART train cab at night"> <img src="docs/screenshots/models-wallpaper.jpg" width="205" alt="LIRR name and direction boards framed for a phone wallpaper">
+<img src="docs/screenshots/models-library.jpg" width="410" alt="Market Street on several generations of Muni light rail displays"> <img src="docs/screenshots/models-phone.jpg" width="205" alt="Daly City in a BART train cab at night"> <img src="docs/screenshots/models-wallpaper.jpg" width="205" alt="LIRR name and direction boards framed for a phone wallpaper">
 
 </details>
 
@@ -612,7 +646,7 @@ Choose **Flat** to print the lettering and stripe on white boards. **PNG** and *
 
 ## Choose a station wall
 
-Open **MTA → Mosaic → Wall**. Search by station or plaque, then select a thumbnail to change the setting around your name. Try moving Prince St from its hanging diamonds to the green arch at Old City Hall, then select **Plain tile** to see the tablet on its own. The photo link above the choices opens a view of the selected station.
+Open **MTA → Mosaic → Wall**. The current wall scrolls into view. Search by station or plaque, then select a thumbnail to change the setting around your name. Try moving Prince St from its hanging diamonds to the green arch at Old City Hall, then select **Plain tile** to see the tablet on its own. **View photo** opens a reference for the selected station.
 
 ![Prince Street with a hanging diamond frieze and both Prince St settings under Wall](docs/screenshots/walls.jpg)
 
@@ -622,9 +656,9 @@ These six examples use **Realistic**. The Prince St and Wall St pairs show the f
 
 ![Two settings each for Prince St, Canal St and Wall St. Compare the white courses above the checked stripe, the position of the blue band and the stockade reliefs.](docs/screenshots/station-walls.jpg)
 
-In **Collections → Prince Street**, compare the two-course gap below [Prince St](https://commons.wikimedia.org/wiki/File:Prince_Street_BMT_002.JPG) with the single course over the [four-seat bench](https://commons.wikimedia.org/wiki/File:NYC_Subway_-_Prince_Street_Station_-_Sign_2.jpg). The second name ends with [one ivory square after the T](https://commons.wikimedia.org/wiki/File:Prince_Street_Station_Mosaic_Tile_001.jpg). The two pedestrians are original studies inspired by [*Carrying On* by Janet Zweig and Edward del Rosario](https://www.janetzweig.com/public/CarryingOn.html).
+In **Collection → Prince Street**, compare the two-course gap below [Prince St](https://commons.wikimedia.org/wiki/File:Prince_Street_BMT_002.JPG) with the single course over the [four-seat bench](https://commons.wikimedia.org/wiki/File:NYC_Subway_-_Prince_Street_Station_-_Sign_2.jpg). The second name ends with [one ivory square after the T](https://commons.wikimedia.org/wiki/File:Prince_Street_Station_Mosaic_Tile_001.jpg). The two pedestrians are original studies inspired by [*Carrying On* by Janet Zweig and Edward del Rosario](https://www.janetzweig.com/public/CarryingOn.html).
 
-Turn on **Full platform view** to see both plaques. **Plaque lettering** changes both initials while leaving the name alone. Clear it to restore the [P with curved courses of glass](https://commons.wikimedia.org/wiki/File:Prince_Street_BMT_001.JPG).
+Turn on **Full platform** to see both plaques. **Plaque lettering** changes both initials while leaving the name alone. Clear it to restore the [P with curved courses of glass](https://commons.wikimedia.org/wiki/File:Prince_Street_BMT_001.JPG).
 
 Search the library for **Canal St**. On the [Broadway local platforms](https://commons.wikimedia.org/wiki/File:Canal_Street_Mosaic_Tile.jpg), the blue band meets the characters 華埠 at the ends of the name. In [Canal St · Manhattan Bridge](https://www.nycsubway.org/perl/show?1662), the band runs above the name and the glass around the characters forms a braid.
 
@@ -636,23 +670,23 @@ Each photo-based mosaic starts on its station wall. For **South Ferry (loop)** t
 
 ![South Ferry with russet panels, a pair of sailing vessels and editable initials](docs/screenshots/south-ferry.jpg)
 
-In **Collections → Columbus Circle**, compare the green mosaic under a beam with the [same lettering below a carved cornice](https://commons.wikimedia.org/wiki/File:Columbus_Circle_Mosaic_Tile.jpg). The latter runs into a horizontal band between ship plaques. Look for the [rope, flowers and fruit garland](https://www.nycsubway.org/perl/show?7871) around each ship.
+In **Collection → Columbus Circle**, compare the green mosaic under a beam with the [same lettering below a carved cornice](https://commons.wikimedia.org/wiki/File:Columbus_Circle_Mosaic_Tile.jpg). The latter runs into a horizontal band between ship plaques. Look for the [rope, flowers and fruit garland](https://www.nycsubway.org/perl/show?7871) around each ship.
 
 **Columbus Circle · Number pier** keeps the [white 59 over yellow brick](https://commons.wikimedia.org/wiki/File:Columbus_Circle_IRT_004.JPG) editable under **Wall → Plaque lettering**. The [straight view](https://commons.wikimedia.org/wiki/File:Columbus_Circle_IRT_003.JPG) shows half a course between the glass and the green molding and six courses above the marble.
 
-The [two-line ceramic tablet](https://forgotten-ny.com/wp-content/gallery/original-28-2-columbus-tablets/columbusterracotta.jpg) has semicircular fans and larger slabs. Its green glaze follows the [restoration photographs](https://bostonvalley.com/custom-glaze-59th-street-columbus-circle-station-nyc-looking-great/). Turn on **Full platform view** for a reconstruction of the setting in the [early station drawing](https://images.cf.nycsubway.org/images/articles/subwaystations-2.jpg).
+The [two-line ceramic tablet](https://forgotten-ny.com/wp-content/gallery/original-28-2-columbus-tablets/columbusterracotta.jpg) has semicircular fans and larger slabs. Its green glaze follows the [restoration photographs](https://bostonvalley.com/custom-glaze-59th-street-columbus-circle-station-nyc-looking-great/). Turn on **Full platform** for a reconstruction of the setting in the [early station drawing](https://images.cf.nycsubway.org/images/articles/subwaystations-2.jpg).
 
-![Four Columbus Circle settings with the numbered pier, carved vine cornice and two-line ceramic name tablet](docs/screenshots/columbus.jpg)
+![Columbus Circle settings with the numbered pier, carved vine cornice, ceramic tablet and inlaid 59](docs/screenshots/columbus.jpg)
 
 The two blue bands in the same collection belong to the Eighth Avenue platforms. **Original 59** places [small numbers below the band](https://www.nycsubway.org/perl/show?709). **Inlaid 59** cuts [cream numerals through the band](https://commons.wikimedia.org/wiki/File:59th_Street_NYC_subway_tilework.jpg).
 
 **137 St · Broadway** pairs the earlier shield with the later [City College relief](https://commons.wikimedia.org/wiki/File:137th_Street_City_College_Mosaic_Tile.jpg).
 
-On Eighth Avenue at 23 St, compare the [gold glass below the reflected light](https://commons.wikimedia.org/wiki/File:IND_Eighth_23rd_Street_Mosaic_Name_Tablet.jpg) with a [darker view of the same exit](https://commons.wikimedia.org/wiki/File:23rd_Street_Mosaic_Tile_003.jpg). Look for one white course between the tablet and the six black squares below it. **23 St · Iron gate** opens in **Full platform view**. Look for the [bent pipe above the glass](https://commons.wikimedia.org/wiki/File:23rd_St_IND_Eighth_Av_td_(2018-11-23)_06.jpg) and the [WOMEN mosaic next to the gate](https://commons.wikimedia.org/wiki/File:23rd_St_IND_Eighth_Av_td_(2018-11-23)_07_-_Women%27s_Bathroom.jpg).
+On Eighth Avenue at 23 St, compare the [gold glass below the reflected light](https://commons.wikimedia.org/wiki/File:IND_Eighth_23rd_Street_Mosaic_Name_Tablet.jpg) with a [darker view of the same exit](https://commons.wikimedia.org/wiki/File:23rd_Street_Mosaic_Tile_003.jpg). Look for one white course between the tablet and the six black squares below it. **23 St · Iron gate** opens in **Full platform**. Look for the [bent pipe above the glass](https://commons.wikimedia.org/wiki/File:23rd_St_IND_Eighth_Av_td_(2018-11-23)_06.jpg) and the [WOMEN mosaic next to the gate](https://commons.wikimedia.org/wiki/File:23rd_St_IND_Eighth_Av_td_(2018-11-23)_07_-_Women%27s_Bathroom.jpg).
 
 The original 50 St example combines the [tablet](https://commons.wikimedia.org/wiki/File:50th_St_IND_8th_Av_04.jpg) with [details elsewhere on the platform](https://commons.wikimedia.org/wiki/File:50th_St_IND_8th_Av_15.jpg).
 
-If an edited plaque falls outside the preview, choose **Wall → Full platform view**. Try it with the S at **Spring St** or the 116 at **Columbia University · Seal**.
+If an edited plaque falls outside the preview, choose **Full platform**. Try it with the S at **Spring St** or the 116 at **Columbia University · Seal**.
 
 Your words, directions, artwork and painted pieces stay in place when you change walls. Under **Materials**, the **Wall** color overrides the base tile or brick color. **Restore palette and finish** brings back the station colors for the wall. An editable link remembers your choice. Older links keep their original tile or Broadway panel.
 
@@ -761,11 +795,11 @@ MOSAIC_URL=http://localhost:4397/ mise exec -- npm run test:browser -w Web/Subwa
 
 Most interaction tests use a 522-pixel draft preview with the same layout, editing controls, paint worker and tile picking as the editor. They skip WebGL and use the vector proof to avoid lighting and surface effects. Use `@finish` with `prepareWebGL` for surface checks at the same size. Only tests of the unavailable state explicitly disable WebGL. The expanded editor needs a wider draft so landscape crops meet the minimum height. The wall suite uses a 900-pixel draft for `@paint` so it can tap the same tile in a reduced preview and at full resolution. For mosaic sizing tests, `openExport(page, { draft: true })` renders the same crop without 3D lighting in the proof. Tests that check the finished pixels or proof reuse keep the full proof. PNG downloads always use the finished render.
 
-For tests that render 3D, call [prepareWebGL](tests/browser/webgl.ts) before loading the design and use `webGLTimeout()` when waiting for a render. On shared desktop CI workers this limits the editor canvas to 1,024 pixels and allows up to 60 seconds per render. Use `@tiled` for the boundary between captures or `@draft` to exercise the 3D controls and links with a cheap preview. Use `@png` in the editor, wall and sign suites for tests that need a real 3D export from a draft preview. Export sizes are independent of the preview.
+For tests that render 3D, call [prepareWebGL](tests/browser/webgl.ts) before loading the design and use `webGLTimeout()` when waiting for a render. On shared desktop CI workers this limits the editor canvas to 1,024 pixels and allows up to 60 seconds per render. The `@tiled` test keeps two worker columns and widens the window when it checks the join between WebGL captures. Use `@draft` to exercise 3D controls and links with a quick preview. Use `@png` in the editor, wall and sign suites for tests that need a real 3D export from a draft preview. Export sizes are independent of the preview.
 
 ### Rendering snapshots
 
-The [renderings suite](tests/browser/renderings.spec.ts) opens real catalog links and captures the finished 928 × 320 canvas. A separate 46 St bench view captures what the browser displays in a 393 × 852 viewport. It checks the raised TH and the small joints after the browser’s final scaling step. The Union Square reference captures a 1,024 px transparent PNG download to check the light on the ivory border without a wall. Each worker reuses one editor page so the WebGL context and lighting environment stay warm across groups. Chromium paints 2D textures on the CPU and uses SwiftShader for WebGL. Keep these settings when recording references because they affect the edges of lettering and fine surface details.
+The [renderings suite](tests/browser/renderings.spec.ts) opens real catalog links and captures the finished 928 × 320 canvas. Its 820 × 1,180 portrait viewport keeps the wide crop. Larger desktops and landscape phones put the controls beside a taller mosaic preview. This layout change leaves export dimensions alone. A separate 46 St bench view captures what the browser displays in a 393 × 852 viewport. It checks the raised TH and the small joints after the browser’s final scaling step. The Union Square reference captures a 1,024 px transparent PNG download to check the light on the ivory border without a wall. Each worker reuses one editor page so the WebGL context and lighting environment stay warm across groups. Chromium paints 2D textures on the CPU and uses SwiftShader for WebGL. Keep these settings when recording references because they affect the edges of lettering and fine surface details.
 
 The snapshots cover mosaics, signs, vehicles and street plates in 3D, plus Flat examples. Prince St, Steinway St and Woodside each have references for both mosaic looks. Night references include vehicles, station panels and two generations of San Francisco street signs. These catch changes in glow, reflections and readability that are hard to see under station lighting. A separate BART specimen shows both alphabets at equal cap height, including the numbers, accents and punctuation. The full browser command runs these once alongside the desktop and phone tests. To run just one group, use either command below.
 
@@ -785,6 +819,10 @@ mise exec -- npm run test:browser --workspace stuff-subway-mosaic -- --project=r
 ### Where to make changes
 
 The [Astro page](src/pages/index.astro) loads the [editor](src/editor/), where the controls, styles and export dialog live. The [rendering code](src/rendering/) coordinates the paint worker, lighting and 3D capture.
+
+The [library](src/editor/library.ts) loads the [design gallery](src/editor/gallery.ts) and [station browser](src/archive/browser.ts) on demand. Both draw from the [catalog](src/editor/catalog.ts). Astro builds a small [index of walls and platforms](src/archive/walls.ts) so station shortcuts work before either view loads. An editable link needs a stop code only when several stops share a wall.
+
+The [map network](src/archive/network.ts) joins each platform and train to a position on the [diagram](src/archive/diagram.ts) and a [geographic path](src/archive/traces.ts). Match stops by GTFS code. Two platforms with the same name can be in different boroughs. The [landscape](src/archive/landscape.ts) pairs shoreline and park vertices for the same transition. [Map drawing](src/archive/cartography.ts) and [type placement](src/archive/labels.ts) supply the touch targets for each frame. Check both layouts at city and street scale when moving a line or a label.
 
 For tile lettering and borders, start in [mosaic](src/mosaic/). For modern signs, start in [signs](src/signs/). The [MTA](src/signs/mta/), [Muni](src/signs/muni/) and [BART](src/signs/bart/) folders contain agency-specific artwork. Muni and BART share [station and vehicle models](src/signs/bay/).
 
