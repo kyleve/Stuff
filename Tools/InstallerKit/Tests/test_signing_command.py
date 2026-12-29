@@ -130,7 +130,6 @@ sys.exit(42)
     def test_invalid_input_and_ci_maintenance_precede_tools(self):
         (self.caller / "dangling").symlink_to("absent")
         for args in [
-            ("archive", "--app", "missing", "--output", "new"),
             ("archive", "--app", "where"),
             ("archive", "--app", "where", "--output", "."),
             ("archive", "--app", "where", "--output", "dangling"),

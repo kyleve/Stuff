@@ -47,6 +47,14 @@ from Tools.InstallerKit.Examples.releases import (
 )
 
 
+def without_registered_apps():
+    # A product can enroll with the same ID as a sample release.
+    return patch(
+        "Tools.InstallerKit.installer_update_site.registered_branding",
+        return_value=None,
+    )
+
+
 def run_site(output, source):
     return main(
         [
@@ -136,7 +144,8 @@ class InstallerUpdateSiteTests(unittest.TestCase):
                 },
             }
         )
-        files = build_installer(value, REPO, FEED_URL)
+        with without_registered_apps():
+            files = build_installer(value, REPO, FEED_URL)
         self.assertEqual(json.loads(files["updates.json"]), value)
         retired = files["apps/where/pr-42/index.html"]
         self.assertIn(b"Channel retired", retired)
@@ -159,6 +168,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             path.write_text(json.dumps(value))
             output = Path(temporary) / "site"
             with (
+                without_registered_apps(),
                 redirect_stderr(io.StringIO()) as stderr,
                 redirect_stdout(io.StringIO()) as stdout,
             ):
@@ -227,7 +237,8 @@ class InstallerUpdateSiteTests(unittest.TestCase):
         for channel in value["apps"][0]["channels"]:
             for release in channel["releases"]:
                 del release["buildDetails"]
-        files = build_installer(value, REPO, FEED_URL)
+        with without_registered_apps():
+            files = build_installer(value, REPO, FEED_URL)
         self.assertFalse(any(path.startswith("assets/") for path in files))
         detail = files["apps/example/main/index.html"].decode()
         self.assertIn('class="app-icon placeholder"', detail)
@@ -301,7 +312,8 @@ class InstallerUpdateSiteTests(unittest.TestCase):
 
     def test_homepage_only_installs_main_and_app_pages_keep_prs_separate(self):
         value = where_and_example()
-        files = build_installer(value, REPO, FEED_URL)
+        with without_registered_apps():
+            files = build_installer(value, REPO, FEED_URL)
         home = files["apps/index.html"].decode()
         self.assertIn("Where Dev", home)
         self.assertIn("Example Dev", home)
@@ -326,7 +338,8 @@ class InstallerUpdateSiteTests(unittest.TestCase):
     def test_app_without_main_has_navigation_but_no_pr_install_on_homepage(self):
         value = catalog(WHERE_DEV)
         value["apps"][0]["channels"] = value["apps"][0]["channels"][1:]
-        files = build_installer(value, REPO, FEED_URL)
+        with without_registered_apps():
+            files = build_installer(value, REPO, FEED_URL)
         self.assertIn(b"Where Dev", files["apps/index.html"])
         self.assertIn(b"No main build", files["apps/index.html"])
         self.assertNotIn(b"itms-services", files["apps/index.html"])
@@ -343,6 +356,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
                 [], 23, stdout="build log", stderr="template failed"
             )
             with (
+                without_registered_apps(),
                 patch(
                     "Tools.Web.astro_site.run",
                     return_value=failure,
@@ -364,7 +378,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             catalog(identity("first", "First App", "com.example.first")),
             catalog(identity("second", "Second App", "com.example.second")),
         )
-        with ThreadPoolExecutor(max_workers=2) as executor:
+        with without_registered_apps(), ThreadPoolExecutor(max_workers=2) as executor:
             results = list(
                 executor.map(
                     lambda value: build_installer(value, REPO, FEED_URL), inputs

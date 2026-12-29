@@ -258,6 +258,7 @@ class InstallerSetupTests(SigningCommandFixture):
     def test_invalid_arguments_and_ci_precede_github_and_fastlane(self):
         cases = [
             ("setup", "--app", "missing"),
+            ("archive", "--app", "missing", "--output", str(self.root / "new")),
             ("setup", "--app", "throw", "--source", "/missing"),
             ("setup", "--app", "throw", "--output", "/tmp/out"),
             ("refresh", "--app", "throw", "--dry-run"),
@@ -268,7 +269,7 @@ class InstallerSetupTests(SigningCommandFixture):
         for args in cases:
             with self.subTest(args=args):
                 result = self.command(*args)
-                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.returncode, 1, result.stderr)
                 self.assertIn("error:", result.stderr)
                 self.assertEqual(result.stdout, "")
                 self.assertEqual(self.calls(), [])
