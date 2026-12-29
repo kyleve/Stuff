@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { examplesFor } from '../../src/signs/agencies.ts';
 import { interactionPreview, waitForPreview } from './preview.ts';
 import { prepareWebGL } from './webgl.ts';
+import { chooseDesign } from './navigation.ts';
 
 async function ready(page: Page) {
     await waitForPreview(page);
@@ -12,8 +13,7 @@ async function ready(page: Page) {
 }
 
 async function choose(page: Page, id: string) {
-    const control = page.locator(`[data-agency="${id}"], [data-family="${id}"], [data-vehicle="${id}"]`);
-    await control.click();
+    const control = await chooseDesign(page, id);
     await expect(control).toHaveAttribute('aria-pressed', 'true');
     await ready(page);
 }
@@ -57,7 +57,7 @@ test('custom text seeds a new agency while separate drafts survive switching and
     await expect(page.locator('#bay-name')).toHaveValue('Fruitvale');
     await choose(page, 'mta');
     await expect(page.locator('#name')).toHaveValue('City Hall');
-    await page.locator('[data-agency=muni]').click();
+    await chooseDesign(page, 'muni');
     await expect(page.locator('#bay-name')).toHaveValue('');
     await expect(page.locator('#export-button')).toBeDisabled();
     await page.locator('#reset').click();

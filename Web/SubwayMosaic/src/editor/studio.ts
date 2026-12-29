@@ -477,13 +477,9 @@ for (const input of looks) input.onclick = () => {
     changed.add('mosaic');
     edit({ look: input.value as MosaicLook });
 };
-const quickFamily = byId<HTMLSelectElement>('quick-family');
-quickFamily.onchange = () => {
-    const family = quickFamily.value as DesignFamily;
-    const system = systemFor(family);
-    if (system === 'sf' || currentFamily() === 'street') selectFamily(family);
-    else switchAgency(system, family);
-};
+const menu = byId('design-menu');
+const shortcuts = byId('shortcuts');
+const switcher = byId('switch-design');
 const agencyButtons = document.querySelectorAll<HTMLButtonElement>('[data-agency]');
 const familyButtons = document.querySelectorAll<HTMLButtonElement>('[data-family]');
 const headings = {
@@ -492,7 +488,6 @@ const headings = {
 
 function show(next: Artwork) {
     const family = familyFor(next);
-    quickFamily.value = family;
     byId('fields').scrollTop = 0;
     const street = family === 'street';
     const mtaSign = !street && family !== 'mosaic' && !isBay(family);
@@ -505,17 +500,18 @@ function show(next: Artwork) {
         lastFamily[agency] = family;
         lastTransit = family;
     }
-    byId('transit').setAttribute('aria-pressed', String(!street));
-    byId('streets').setAttribute('aria-pressed', String(street));
+    byId('transit').hidden = !street;
+    byId('system-name').textContent = street ? 'Streets' : systems[agency];
+    byId('type-name').textContent = allFamilies[family];
+    switcher.ariaLabel = (street ? 'Streets, San Francisco' : systems[agency] + ' ' + allFamilies[family]) + ', change design';
     byId('street-controls').hidden = !street;
     const library = street ? 'Street library' : 'Station library';
-    byId('library-label').textContent = library;
     byId('library-button').title = library;
     byId('library-button').setAttribute('aria-label', library);
     document.documentElement.dataset.network = agency;
     for (const button of agencyButtons) button.setAttribute('aria-pressed', String(button.dataset.agency === agency));
     for (const button of familyButtons) {
-        button.hidden = systemFor(button.dataset.family as DesignFamily) !== agency;
+        if (button.parentElement === shortcuts) button.hidden = systemFor(button.dataset.family as DesignFamily) !== agency;
         button.setAttribute('aria-pressed', String(button.dataset.family === family));
     }
     byId('mosaic-tabs').hidden = byId('mosaic-controls').hidden = family !== 'mosaic';
@@ -545,10 +541,19 @@ function selectFamily(family: DesignFamily) {
     }
 }
 
-// Street names and transit destinations keep independent, unfinished drafts.
 byId('transit').onclick = () => selectFamily(lastTransit);
-byId('streets').onclick = () => selectFamily('street');
-for (const button of familyButtons) button.onclick = () => selectFamily(button.dataset.family as DesignFamily);
+menu.onclick = event => {
+    if (event.target instanceof Element && event.target.closest('button')) {
+        menu.hidePopover();
+        switcher.focus({ preventScroll: true });
+    }
+};
+for (const button of familyButtons) button.onclick = () => {
+    const family = button.dataset.family as DesignFamily;
+    const system = systemFor(family);
+    if (system === 'sf') selectFamily(family);
+    else switchAgency(system, family);
+};
 for (const id of ['mosaic-controls', 'sign-controls', 'bay-controls', 'street-controls']) {
     const controls = byId(id);
     controls.addEventListener('input', event => {
@@ -583,9 +588,9 @@ function customName() {
 function switchAgency(agency: Agency, choice?: DesignFamily) {
     const from = currentFamily();
     const target = choice ?? lastFamily[agency];
-    // An explicit Mosaic selection must always open the tile editor. Only
-    // the general MTA shortcut can use a platform sign for an incoming name.
-    if (agency === systemFor(from) || choice === 'mosaic') {
+    // Street names never seed transit destinations. Only the general MTA
+    // shortcut can use a platform sign for an incoming transit name.
+    if (from === 'street' || agency === systemFor(from) || choice === 'mosaic') {
         selectFamily(target);
         return;
     }

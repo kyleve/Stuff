@@ -2,6 +2,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { catalog } from '../../src/editor/catalog.ts';
 import { interactionPreview } from './preview.ts';
+import { chooseDesign } from './navigation.ts';
 
 test.beforeEach(async ({ context }) => {
     await interactionPreview(context);
@@ -300,11 +301,11 @@ test('the map uses the space from each sidebar and restores the current selectio
 
 test('undoing a station switch restores unfinished lettering and the active mosaic tool', async ({ page }) => {
     await page.goto('./');
-    await page.click('#streets');
+    await chooseDesign(page, 'street');
     await page.click('#library-button');
     await expect(page.locator('#library-title')).toHaveText('Street library');
     await page.getByRole('button', { name: 'Back to editor' }).click();
-    await page.click('#transit');
+    await chooseDesign(page, 'transit');
     await page.fill('#name', 'My stop');
     await page.click('#directions-tab');
     await page.fill('#direction-1', 'Exit 🗽');

@@ -1,0 +1,335 @@
+header {
+    --header-height: 56px;
+    --nav-ink: white;
+    --nav-active: var(--yellow);
+
+    color: var(--nav-ink);
+    background: var(--ink);
+    border-top: 5px solid transparent;
+    box-shadow: inset 0 2px white;
+}
+
+:root:not([data-network='mta']) header {
+    --nav-ink: var(--ink);
+    --nav-active: var(--accent);
+
+    background: var(--top) top / 100% 7px no-repeat, var(--mast, var(--paper));
+    border-top: none;
+    padding-top: 5px;
+    box-shadow: inset 0 -1px var(--line);
+}
+
+.signboard {
+    display: flex;
+    align-items: center;
+    height: calc(var(--header-height) - 5px);
+    gap: clamp(14px, 1.8vw, 32px);
+    padding-top: 2px;
+    white-space: nowrap;
+}
+
+.signboard h1, .actions, .routes {
+    display: flex;
+    align-items: center;
+    flex: none;
+}
+
+.signboard h1 {
+    font-size: 22px;
+    line-height: 1;
+    gap: 10px;
+    letter-spacing: -0.035em;
+}
+
+.routes {
+    gap: 3px;
+    font-size: 15px;
+    letter-spacing: 0;
+}
+
+.routes span {
+    display: grid;
+    place-items: center;
+    width: 1.6em;
+    height: 1.6em;
+    border-radius: 50%;
+    background: #e02626;
+}
+
+.routes span:first-child {
+    color: var(--ink);
+    background: var(--yellow);
+}
+
+.routes span:last-child { background: #1264c5; }
+
+.muni-mark, .bart-mark, .street-mark {
+    width: auto;
+    height: 1.18em;
+    stroke: none;
+    fill: #cd2d22;
+    display: none;
+}
+
+.street-mark { fill: currentcolor; }
+:root:not([data-network='mta']) .routes { display: none; }
+
+[data-network='muni'] .muni-mark,
+[data-network='bart'] .bart-mark,
+[data-network='sf'] .street-mark { display: block; }
+
+.signboard button {
+    gap: 7px;
+    padding-inline: 10px;
+    min-height: 36px;
+    font-size: 14px;
+    letter-spacing: -0.01em;
+    font-weight: 700;
+}
+
+.actions svg {
+    stroke-width: 2.2;
+    width: 17px;
+    height: 17px;
+}
+
+.signboard :focus-visible {
+    outline: 2px solid var(--nav-ink);
+    outline-offset: 2px;
+}
+
+#switch-design {
+    min-width: 0;
+    background: var(--switch);
+    anchor-name: --design-switch;
+}
+
+#switch-design:hover,
+#switch-design:has(+ :popover-open) {
+    background: color-mix(in srgb, var(--switch) 84%, currentcolor);
+}
+
+#switch-design svg, #design-menu svg {
+    width: 15px;
+    height: 15px;
+    flex: none;
+    stroke-width: 2;
+}
+
+#type-name {
+    display: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#type-name::before {
+    content: '·';
+    margin-right: 6px;
+    opacity: .65;
+}
+
+#shortcuts {
+    display: flex;
+    height: 100%;
+    gap: clamp(16px, 1.7vw, 26px);
+}
+
+#shortcuts button {
+    padding: 0;
+    border-radius: 0;
+    font-size: 15px;
+    letter-spacing: -0.02em;
+    color: color-mix(in srgb, var(--nav-ink) 76%, transparent);
+    outline-offset: -2px;
+}
+
+#shortcuts button:is([aria-pressed='true'], :hover) {
+    color: var(--nav-ink);
+    background: transparent;
+    box-shadow: inset 0 -3px var(--nav-active);
+}
+
+.actions {
+    margin-left: auto;
+    gap: 6px;
+}
+
+:is(#library-button, #exit-fullscreen):hover { background: var(--switch); }
+
+#export-button {
+    background: var(--accent);
+    color: var(--selected);
+    padding-inline: 14px;
+}
+
+#export-button:enabled:hover { background: color-mix(in srgb, var(--accent) 90%, var(--selected)); }
+#exit-fullscreen { display: none; }
+
+/* The switcher always offers every design. Wide headers also have
+   one-click shortcuts for the current agency. */
+#design-menu {
+    margin: 0;
+    inset: var(--header-height) auto auto var(--gutter);
+    left: anchor(--design-switch left, var(--gutter));
+    width: min(480px, 100vw - 2 * var(--gutter));
+    max-height: calc(100dvh - var(--header-height) - 10px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    background: var(--paper);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-top: none;
+    border-radius: 0 0 7px 7px;
+    padding: 0 14px;
+    box-shadow: 0 10px 32px #0003;
+}
+
+#design-menu :focus-visible { outline-color: var(--ink); }
+
+.menu-title, .agency-row {
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.menu-title h2 {
+    margin: 0 auto 0 0;
+    font-size: 17px;
+    letter-spacing: -0.02em;
+}
+
+.menu-title button[popovertarget] {
+    font-size: 24px;
+    font-weight: 400;
+    width: 40px;
+    min-height: 44px;
+}
+
+#transit { color: #174b80; }
+
+.agency-row {
+    padding-block: 8px;
+}
+
+.agency-row > [data-agency] {
+    width: 76px;
+    padding: 0 8px;
+    justify-content: space-between;
+    min-height: 44px;
+    font-size: 15px;
+}
+
+.agency-row > div {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2px;
+}
+
+.agency-row [data-family] {
+    font-weight: 500;
+    min-height: 38px;
+    justify-content: start;
+}
+
+#design-menu [data-family][aria-pressed='true'] {
+    background: var(--accent);
+    color: var(--selected);
+    font-weight: bold;
+}
+
+#streets {
+    display: flex;
+    width: 100%;
+    padding-inline: 8px;
+    min-height: 42px;
+    margin-block: 6px;
+    font-size: 16px;
+}
+
+#streets span {
+    font-size: 14px;
+    font-weight: 400;
+    margin-left: 10px;
+    margin-right: auto;
+}
+
+@media (width < 1160px) {
+    #exit-fullscreen span { display: none; }
+    .immersive #exit-fullscreen { padding: 0; }
+}
+
+@media (width < 1024px) {
+    #shortcuts { display: none; }
+    :root:not([data-network='sf']) #type-name { display: block; }
+}
+
+@media (width < 760px) {
+    header {
+        --header-height: 53px;
+    }
+
+    .signboard { gap: 6px; }
+    .brand, #export-button svg { display: none; }
+
+    .routes { font-size: 13px; }
+    .actions { gap: 4px; }
+
+    .actions button {
+        padding-inline: 6px;
+        min-width: 40px;
+        min-height: 40px;
+    }
+
+    #switch-design {
+        flex-shrink: 1;
+        gap: 5px;
+        padding-inline: 8px;
+        min-height: 38px;
+    }
+
+    #export-button { padding-inline: 10px; }
+
+    #design-menu {
+        left: 50%;
+        transform: translateX(-50%);
+    }
+}
+
+@media (width < 490px) {
+    .immersive h1 { display: none; }
+
+    .agency-row {
+        display: block;
+        padding-block: 4px 8px;
+    }
+
+    .agency-row > [data-agency] { min-height: 36px; }
+
+    .agency-row [data-family] {
+        padding: 0 5px;
+        justify-content: center;
+    }
+}
+
+@media (width < 430px) {
+    #library-button svg { display: none; }
+}
+
+@media (width < 390px) {
+    :root:not([data-network='sf'], .immersive) #system-name,
+    :root:not(.immersive) #type-name::before { display: none; }
+}
+
+@media (width < 374px) {
+    #library-button svg { display: block; }
+    #library-button span { display: none; }
+    #design-menu { padding-inline: 8px; }
+    .routes { font-size: 12px; }
+    .signboard { gap: 4px; }
+    .immersive #export-button span { display: none; }
+    .immersive #export-button svg { display: block; }
+}
+
+.immersive #exit-fullscreen { display: inline-flex; }

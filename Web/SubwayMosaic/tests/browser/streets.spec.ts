@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { interactionPreview, waitForPreview } from './preview.ts';
 import { webGLTimeout, prepareWebGL } from './webgl.ts';
+import { chooseDesign } from './navigation.ts';
 
 test.beforeEach(async ({ page }, { tags }) => {
     if (tags.includes('@finish')) {
@@ -12,16 +13,18 @@ test.beforeEach(async ({ page }, { tags }) => {
 
 test('Streets and Transit keep unfinished drafts and share the full-window selector', async ({ page }) => {
     await page.goto('./');
-    await page.locator('[data-agency=muni]').click();
+    const mosaicName = await page.locator('#name').inputValue();
+    await chooseDesign(page, 'muni');
     await page.locator('#bay-name').fill('Civic Center');
-    await page.getByRole('button', { name: 'Streets', exact: true }).click();
+    await page.locator('#switch-design').click();
+    await page.getByRole('button', { name: 'Streets San Francisco', exact: true }).click();
     await waitForPreview(page);
     await expect(page.locator('#street-name')).toHaveValue('Scott');
     await page.locator('#street-name').fill('');
     await expect(page.locator('#export-button')).toBeDisabled();
-    await page.locator('#transit').click();
+    await chooseDesign(page, 'transit');
     await expect(page.locator('#bay-name')).toHaveValue('Civic Center');
-    await page.locator('#streets').click();
+    await chooseDesign(page, 'street');
     await expect(page.locator('#street-name')).toHaveValue('');
     await page.locator('#street-name').fill('Sutter');
     await page.locator('#street-block').clear();
@@ -31,18 +34,21 @@ test('Streets and Transit keep unfinished drafts and share the full-window selec
     await page.locator('#reset').click();
     await expect(page.locator('#street-name')).toHaveValue('Sutter');
     await page.locator('#fullscreen').click();
-    await page.locator('#quick-family').selectOption('metro');
+    await chooseDesign(page, 'metro');
     await expect(page.locator('#bay-name')).toHaveValue('Civic Center');
-    await page.locator('#quick-family').selectOption('street');
+    await chooseDesign(page, 'street');
     await expect(page.locator('#street-name')).toHaveValue('Sutter');
     await expect(page.locator('#street-block')).toHaveValue('');
     await page.keyboard.press('Escape');
     await expect(page.locator('#streets')).toHaveAttribute('aria-pressed', 'true');
+    await chooseDesign(page, 'mta');
+    await expect(page.locator('#name')).toBeVisible();
+    await expect(page.locator('#name')).toHaveValue(mosaicName);
 });
 
 test('street library examples, editable links and vector exports use the same plates', async ({ page }) => {
     await page.goto('./');
-    await page.locator('#streets').click();
+    await chooseDesign(page, 'street');
     await page.getByRole('button', { name: 'Street library', exact: true }).click();
     await page.locator('#library-family').selectOption('sf');
     await expect(page.locator('#library-title')).toHaveText('Street library');
@@ -85,7 +91,7 @@ test('a failed street image can be retried with the next edit', async ({ page })
     await page.goto('./');
     await waitForPreview(page);
     await failNextImage(page);
-    await page.locator('#streets').click();
+    await chooseDesign(page, 'street');
     await expect(page.getByText('Could not render this design. Edit it to try again.')).toBeVisible();
     await page.locator('#street-name').fill('Pine');
     await expect(page.locator('#export-button')).toBeEnabled();
@@ -93,7 +99,7 @@ test('a failed street image can be retried with the next edit', async ({ page })
 
 test('era changes keep the draft, isolate the blue plate, and restore the street lighting', { tag: '@finish' }, async ({ page }) => {
     await page.goto('./');
-    await page.locator('#streets').click();
+    await chooseDesign(page, 'street');
     const light = page.locator('#sign-lighting');
     const era = page.locator('#street-era');
     await page.locator('#street-name').fill('Market');
@@ -107,10 +113,10 @@ test('era changes keep the draft, isolate the blue plate, and restore the street
     }
     await expect(page.locator('#street-block')).toBeHidden();
     await expect(page.locator('#sign')).not.toHaveAttribute('aria-label', /1952/);
-    await page.locator('#transit').click();
-    await page.locator('[data-agency=bart]').click();
+    await chooseDesign(page, 'transit');
+    await chooseDesign(page, 'bart');
     await expect(light.locator('option[value=station]')).toHaveText('Station');
-    await page.locator('#streets').click();
+    await chooseDesign(page, 'street');
     await expect(light).toHaveValue('sunset');
     await era.selectOption('embossed');
     await expect(page.locator('#street-block')).toHaveValue('1952');

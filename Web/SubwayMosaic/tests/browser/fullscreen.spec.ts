@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { interactionPreview, waitForPreview } from './preview.ts';
+import { chooseDesign } from './navigation.ts';
 
 async function framed(page: Page) {
     const sign = page.locator('#sign');
@@ -120,13 +121,16 @@ test('the expanded editor keeps dialogs, invalid edits and other agencies usable
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    const type = page.locator('#quick-family');
-    await type.selectOption('metro');
+    await page.locator('#switch-design').click();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#design-menu')).toBeHidden();
+    await expect(page.locator('#exit-fullscreen')).toBeVisible();
+    await chooseDesign(page, 'metro');
     await expect(page.locator('#bay-name')).toHaveValue('14 ST');
     await page.locator('#bay-name').fill('Powell');
-    await type.selectOption('mosaic');
+    await chooseDesign(page, 'mosaic');
     await expect(page.locator('#name')).toHaveValue('14 ST');
-    await type.selectOption('station');
+    await chooseDesign(page, 'station');
     const strip = await page.locator('.view-bar').boundingBox();
     expect(strip!.x + strip!.width).toBeLessThan(320);
     await page.locator('#flat-mode').check();
@@ -134,15 +138,15 @@ test('the expanded editor keeps dialogs, invalid edits and other agencies usable
     await page.locator('#export-button').click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.keyboard.press('Escape');
-    await type.selectOption('lrv');
+    await chooseDesign(page, 'lrv');
     await expect(page.locator('#vehicles')).toBeVisible();
-    await type.selectOption('bartArrivals');
+    await chooseDesign(page, 'bartArrivals');
     await page.setViewportSize({ width: 844, height: 390 });
     await framed(page);
     await page.keyboard.press('Escape');
     await framed(page);
-    await expect(page.locator('[data-family="bartArrivals"]')).toHaveAttribute('aria-pressed', 'true');
-    await page.locator('[data-agency=mta]').click();
-    await page.locator('[data-family=mosaic]').click();
+    await expect(page.locator('#design-menu [data-family="bartArrivals"]')).toHaveAttribute('aria-pressed', 'true');
+    await chooseDesign(page, 'mta');
+    await chooseDesign(page, 'mosaic');
     await expect(page.locator('#name')).toHaveValue('14 ST');
 });

@@ -1,6 +1,7 @@
 :root {
     color-scheme: light;
 
+    --gutter: clamp(12px, 2vw, 36px);
     --paper: #faf9f6;
     --ink: #101010;
     --yellow: #fccc0a;
@@ -27,11 +28,10 @@ body {
 }
 
 .signboard,
-header nav,
 main {
-    max-width: 1264px;
     margin: auto;
-    padding-inline: clamp(20px, 5vw, 64px);
+    max-width: 1264px;
+    padding-inline: var(--gutter);
 }
 
 main {
@@ -100,12 +100,6 @@ button {
     font-weight: 500;
 }
 
-.actions button {
-    font-size: 16px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-}
-
 #guide-button,
 #restore,
 .line-options button {
@@ -141,52 +135,11 @@ button.primary:enabled:hover {
     outline-offset: 4px;
 }
 
-.signboard,
 .caption,
 .palette-line {
     display: flex;
     justify-content: space-between;
     align-items: center;
-}
-
-header {
-    background: var(--ink);
-    color: white;
-    border-top: 10px solid var(--ink);
-    box-shadow: inset 0 3px white;
-}
-
-.signboard {
-    padding-block: 14px 4px;
-}
-
-header nav {
-    display: flex;
-    align-items: stretch;
-    gap: clamp(24px, 3.4vw, 42px);
-}
-
-header [data-family] {
-    border-radius: 0;
-    padding: 0;
-    min-height: 50px;
-    font-size: 18px;
-    font-weight: 700;
-    letter-spacing: -0.03em;
-    color: #c9c9c9;
-    white-space: nowrap;
-    outline-offset: -2px;
-}
-
-header [data-family][aria-pressed='true'] {
-    color: white;
-    box-shadow: inset 0 -5px var(--yellow);
-}
-
-header [data-family]:enabled:hover {
-    color: white;
-    background: transparent;
-    box-shadow: inset 0 -3px white;
 }
 
 #sign-heading {
@@ -195,70 +148,6 @@ header [data-family]:enabled:hover {
     line-height: 1.2;
     padding-block: 13px;
     margin: 0;
-}
-
-.actions,
-h1 {
-    display: flex;
-    align-items: center;
-    gap: 17px;
-}
-
-h1 {
-    font-size: 36px;
-    letter-spacing: -0.035em;
-    line-height: 1;
-    font-weight: 700;
-}
-
-.routes {
-    display: flex;
-    gap: 0.16em;
-    font-size: 0.8em;
-    letter-spacing: 0;
-}
-
-.routes span {
-    display: grid;
-    place-items: center;
-    width: 1.54em;
-    height: 1.54em;
-    border-radius: 50%;
-    background: #e02626;
-}
-
-.routes span:where(:first-child) {
-    color: var(--ink);
-    background: var(--yellow);
-}
-
-.routes span:where(:last-child) {
-    background: #1264c5;
-}
-
-.actions svg {
-    stroke-width: 2.2;
-}
-
-.actions :focus-visible {
-    outline-color: white;
-}
-
-#library-button b {
-    display: none;
-}
-
-@media (width <= 860px) {
-    #library-button span { display: none; }
-}
-
-:is(#library-button, #exit-fullscreen):hover {
-    background: #333;
-}
-
-#export-button {
-    color: var(--ink);
-    background: var(--yellow);
 }
 
 #preview { position: relative; }
@@ -316,10 +205,6 @@ h1 {
 #export-button:disabled,
 #zoom:disabled {
     transition: opacity 0.1s 0.15s;
-}
-
-#export-button:enabled:hover {
-    background: #ffdc51;
 }
 
 #message {
@@ -686,52 +571,13 @@ a {
 @media (width <= 700px) {
     #wall { aspect-ratio: 1.8; }
 
-    header nav {
-        justify-content: space-between;
-        gap: 0;
-    }
-
-    header [data-family] {
-        min-height: 41px;
-        font-size: clamp(12px, 3.6vw, 17px);
-    }
-
     #sign-heading {
         font-size: 17px;
     }
 
-    header {
-        border-width: 7px;
-        box-shadow: inset 0 2px white;
-    }
-
-    .signboard {
-        padding-block: 9px 5px;
-    }
-
     main {
         padding-top: 14px;
-    }
-
-    h1 {
-        font-size: clamp(18px, 5.35vw, 29px);
-        gap: 9px;
-    }
-
-    .actions {
-        gap: 9px;
-    }
-
-    #library-button {
-        min-width: 42px;
-        padding: 0;
-    }
-
-    #export-button {
-        padding-inline: 13px;
-        font-size: 15px;
-        gap: 6px;
-        min-height: 40px;
+        padding-inline: 20px;
     }
 
     .progress {
@@ -743,6 +589,10 @@ a {
         padding: 6px 9px;
         font-size: 13px;
     }
+}
+
+@media (width <= 370px) {
+    main { padding-inline: 14px; }
 }
 
 #editor-panel {
@@ -834,39 +684,6 @@ a {
     dialog { padding: 22px; }
 }
 
-@media (371px <= width <= 700px) {
-    #library-button b {
-        display: inline;
-        font-size: 14px;
-    }
-}
-
-@media (371px <= width <= 500px) {
-    #library-button svg { display: none; }
-}
-
-@media (width <= 450px) {
-    #export-button svg {
-        display: none;
-    }
-}
-
-@media (width <= 370px) {
-    .signboard,
-    header nav,
-    main {
-        padding-inline: 14px;
-    }
-
-    h1 {
-        gap: 6px;
-        font-size: 5.4vw;
-    }
-
-    #export-button {
-        padding-inline: 10px;
-    }
-}
 [hidden] { display: none !important; }
 
 .toolbar,
@@ -1292,7 +1109,7 @@ label[for="plaque"] {
         top: 0;
         z-index: 2;
         background: var(--paper);
-        box-shadow: 0 -10px var(--paper), 0 6px var(--paper);
+        box-shadow: 0 6px var(--paper);
     }
 
     :root:not(.immersive) { --pinned-preview: var(--stage-height); }
@@ -1435,7 +1252,6 @@ main:has(#editor-panel:not([hidden]) #mosaic-controls:not([hidden]) #materials:n
 
 @media (width >= 960px), (width >= 800px) and (orientation: landscape) {
     .signboard,
-    header nav,
     :root:not(.immersive) main:has(#mosaic-controls:not([hidden])) {
         max-width: 1740px;
         padding-inline: min(3vw, 52px);

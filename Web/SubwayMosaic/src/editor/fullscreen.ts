@@ -86,7 +86,7 @@ export function setupFullscreen(reframe: () => void) {
     };
     exit.onclick = leave;
     document.addEventListener('keydown', event => {
-        if (event.key === 'Escape' && root.classList.contains('immersive') && !document.querySelector('dialog[open]')) {
+        if (event.key === 'Escape' && root.classList.contains('immersive') && !document.querySelector('dialog[open], :popover-open')) {
             leave();
         }
     });

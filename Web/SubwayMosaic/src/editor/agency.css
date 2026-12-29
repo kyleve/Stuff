@@ -37,95 +37,6 @@
     accent-color: var(--accent);
 }
 
-.signboard {
-    gap: 12px;
-}
-
-.agencies {
-    display: flex;
-    border-radius: 7px;
-    background: var(--switch);
-    padding: 3px;
-    gap: 3px;
-}
-
-.agencies button {
-    flex: 1;
-    font-weight: bold;
-    min-width: 78px;
-    min-height: 38px;
-    outline-offset: 1px;
-}
-
-.agencies button[aria-pressed='false']:hover {
-    color: var(--ink);
-    background: white;
-}
-
-.agencies button[aria-pressed='true'] {
-    color: var(--selected);
-    background: var(--accent);
-}
-
-.agencies button[aria-pressed='true']::before {
-    content: '';
-    width: 5px;
-    height: 10px;
-    border: solid currentcolor;
-    border-width: 0 2px 2px 0;
-    transform: rotate(45deg);
-    margin-top: -3px;
-}
-
-.muni-mark,
-.bart-mark,
-:root:not([data-network='mta']) .routes {
-    display: none;
-}
-
-.muni-mark,
-.bart-mark {
-    width: auto;
-    height: 1.23em;
-    stroke: none;
-    fill: #cd2d22;
-}
-
-[data-network='muni'] .muni-mark,
-[data-network='bart'] .bart-mark {
-    display: block;
-}
-
-:root:not([data-network='mta']) header {
-    color: var(--ink);
-    border-top: 0;
-    box-shadow: inset 0 -1px var(--line);
-    background: var(--top) top / 100% 10px no-repeat, var(--mast, var(--paper));
-    padding-top: 10px;
-}
-
-:root:not([data-network='mta']) header [data-family] {
-    color: var(--ink);
-}
-
-:root:not([data-network='mta']) header [data-family]:is([aria-pressed='true'], :hover) {
-    color: var(--accent);
-    box-shadow: inset 0 -4px var(--accent);
-}
-
-:root:not([data-network='mta']) #export-button {
-    background: var(--accent);
-    color: white;
-}
-
-:root:not([data-network='mta']) :is(#library-button, #exit-fullscreen):hover {
-    background: var(--soft);
-}
-
-:root:not([data-network='mta']) .actions :focus-visible {
-    outline-color: var(--ink);
-}
-
 #vehicles {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -196,31 +107,7 @@
     #bay-controls.led .bay-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-@media (701px <= width <= 1050px) {
-    .agencies button {
-        min-width: 66px;
-        padding-inline: 8px;
-    }
-
-    h1 {
-        font-size: 3.35vw;
-        gap: 10px;
-    }
-    .actions { gap: 3px; }
-    #library-button span { display: none; }
-}
-
 @media (width <= 700px) {
-    .signboard {
-        flex-wrap: wrap;
-        gap: 7px 0;
-    }
-
-    .agencies {
-        order: 1;
-        width: 100%;
-    }
-    .agencies button { min-height: 34px; }
     #bay-controls { padding-top: 14px; }
     .bay-fields { gap: 12px; }
     .bay-fields label { flex-basis: 44%; }

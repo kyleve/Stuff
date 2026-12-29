@@ -1,4 +1,4 @@
-#collapse, #exit-fullscreen, #quick-family, #ambient { display: none; }
+#collapse, #ambient { display: none; }
 
 .immersive {
     overflow: hidden;
@@ -16,47 +16,13 @@
     background: #181716;
 }
 
-.immersive header {
-    border-top: 0;
-    box-shadow: none;
-    padding-top: env(safe-area-inset-top);
-}
-
 .immersive .signboard {
-    width: 100%;
     max-width: none;
-    padding: 6px max(10px, env(safe-area-inset-right)) 6px max(10px, env(safe-area-inset-left));
-    flex-wrap: nowrap;
-    gap: 8px;
+    padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right));
 }
 
-.immersive .agencies, .immersive nav, .immersive #fullscreen { display: none; }
+.immersive #fullscreen { display: none; }
 
-.immersive h1 {
-    font-size: 24px;
-    gap: 12px;
-    margin-inline: 10px;
-}
-
-.immersive #quick-family {
-    display: block;
-    margin-right: auto;
-    min-width: 0;
-    height: 42px;
-    padding-inline: 10px;
-    border-radius: 6px;
-    font: inherit;
-    font-weight: 600;
-    min-height: 42px;
-    text-overflow: ellipsis;
-}
-
-.immersive .actions {
-    flex: none;
-    gap: 4px;
-}
-
-.immersive #exit-fullscreen,
 .immersive #collapse {
     display: inline-flex;
     min-width: 44px;
@@ -167,18 +133,10 @@
     border-top: 0;
 }
 
-@media (width <= 980px) {
-    .immersive h1 { display: none; }
-}
-
 @media (width <= 700px) {
-    .view-actions span, #exit-fullscreen span { display: none; }
-    .immersive #exit-fullscreen { padding: 0; }
+    .view-actions span { display: none; }
     .immersive #editor-panel { height: 41%; }
     .immersive .toolbar { padding-inline: 8px; }
-    .immersive #library-button svg { display: block; }
-    .immersive #library-button b { display: none; }
-    .immersive #quick-family { flex: 1; }
 }
 
 @media (width <= 389px) {
@@ -188,13 +146,10 @@
     }
 
     .view-actions button { min-width: 39px; }
-    .immersive #export-button svg { display: block; }
-    .immersive #export-button span { display: none; }
 }
 
 @media (height <= 520px) {
     .immersive #editor-panel { height: 47%; }
-    .immersive .signboard { padding-block: 0; }
 }
 
 /* A landscape keyboard can leave less height than the two rows of
