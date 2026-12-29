@@ -1,4 +1,4 @@
-import { rectangle, type PlaceTile } from '../../rendering/geometry.ts';
+import { rectangle, type PlaceTile, type Polygon } from '../../rendering/geometry.ts';
 import { broadway, courses } from '../broadway.ts';
 import { broadway as broadwayDesign, colorsFor, type Design } from '../design.ts';
 import { backgroundFor, isExpressWall, wallInfo } from './catalog.ts';
@@ -137,6 +137,19 @@ function broadwayWall({ area, crop, tile, white }: WallContext) {
     }
 }
 
+// Each long edge meets two shorter edges in the neighboring course.
+// Cut it at their joint before perturbing the corners. Otherwise the
+// three vertices can move apart and leave a dark crack across a brick.
+function brick(x: number, y: number, w: number, h: number, upright = false): Polygon {
+    const right = x + w, bottom = y + h;
+    if (upright) {
+        const mid = y + h / 2;
+        return [[x, y], [right, y], [right, mid], [right, bottom], [x, bottom], [x, mid]];
+    }
+    const mid = x + w / 2;
+    return [[mid, y], [right, y], [right, bottom], [mid, bottom], [x, bottom], [x, y]];
+}
+
 // Above the amber stripe smaller bricks run vertically into the
 // vault at 170 St, horizontally at 167 St. At a step the higher
 // part of the stripe covers the short ends of the extra course.
@@ -146,16 +159,18 @@ function upperBricks({ crop, sign, tile, white }: WallContext, { bottom, bond, c
     const span = Math.ceil((bottom - crop.y) / side);
     const first = Math.floor((crop.x - sign.x) / side);
     const last = Math.ceil((crop.x + crop.width - sign.x) / side);
-    const brick = (col: number, row: number, w: number, h: number) =>
-        tile(rectangle(sign.x + col * side, bottom - (row + h) * side, w * side, h * side), white);
+    const lay = (col: number, row: number, w: number, h: number) => {
+        const x = sign.x + col * side, y = bottom - (row + h) * side;
+        tile(w === h ? rectangle(x, y, side, side) : brick(x, y, w * side, h * side, h > w), white);
+    };
     if (bond === 'upright') {
         for (let col = first; col < last; col++) {
-            if (col % 2) brick(col, 0, 1, 1);
-            for (let row = col & 1; row < span; row += 2) brick(col, row, 1, 2);
+            if (col % 2) lay(col, 0, 1, 1);
+            for (let row = col & 1; row < span; row += 2) lay(col, row, 1, 2);
         }
     } else {
         for (let row = 0; row < span; row++) {
-            for (let col = first - ((first + row) & 1); col < last; col += 2) brick(col, row, 2, 1);
+            for (let col = first - ((first + row) & 1); col < last; col += 2) lay(col, row, 2, 1);
         }
     }
 }
@@ -189,7 +204,7 @@ export function layWall(wall: Wall, design: Design, context: WallContext, place:
             for (let col = Math.floor((crop.x - start) / w); col * w + start < right; col++) {
                 const x = col * w + start;
                 if (context.solid && behind && x >= sign.x && x + w <= sign.x + sign.width) continue;
-                const face = rectangle(x, y, w, h);
+                const face = stagger === undefined ? rectangle(x, y, w, h) : brick(x, y, w, h);
                 if (wall.grid === 'concourseBrick') place(face, 'wall', 0, concourseBrick);
                 else {
                     const stock = replacement?.(col, row);
