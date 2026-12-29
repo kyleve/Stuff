@@ -1,7 +1,7 @@
-import { toScreen } from './projection.ts';
+import { clamp, toScreen } from './projection.ts';
 import { accessMark } from './access.ts';
 import { places } from './surroundings.ts';
-import { annotationOpacity, font, ink, type Box, type Frame, type Hit } from './cartography.ts';
+import { annotationOpacity, font, ink, type Box, type Frame, type Symbols } from './cartography.ts';
 import type { Point } from './diagram.ts';
 import { onDiagram, positionAt, type Position } from './landscape.ts';
 import type { Network, Platform } from './network.ts';
@@ -69,6 +69,32 @@ function outside(p: Point, frame: Frame) {
 
 function intersects(a: Box, b: Box) {
     return Math.abs(a.x - b.x) * 2 < a.w + b.w && Math.abs(a.y - b.y) * 2 < a.h + b.h;
+}
+
+// On the geographic map a row of train circles can run at any angle.
+// Leave four pixels beyond its outer edge and keep the name clear of
+// the zoom and expand buttons, including on a short landscape screen.
+function calloutBoxes({ width, height }: Frame, point: Point, row: Box[], length: number): Box[] {
+    const above = Math.min(point.y - 34, ...row.map(m => m.y - m.h / 2 - 20));
+    const below = Math.max(point.y + 34, ...row.map(m => m.y + m.h / 2 + 20));
+    const east = Math.max(point.x, ...row.map(m => m.x + m.w / 2)) + length / 2 + 4;
+    const west = Math.min(point.x, ...row.map(m => m.x - m.w / 2)) - length / 2 - 4;
+    const boxes: Box[] = [];
+    const positions = [
+        [point.x, above], [point.x, below], [east, point.y], [west, point.y],
+        [east, above], [west, above], [east, below], [west, below],
+        [point.x, above - 32], [point.x, below + 32],
+    ];
+    for (const [cx, y] of positions) {
+        if (y < 20 || y > height - 20) continue;
+        const left = y < 193 ? 60 : 5;
+        const right = width - (y < 85 ? 60 : 5);
+        const w = Math.min(right - left, length);
+        const x = clamp(cx, left + w / 2, right - w / 2);
+        const box = { x, y, w, h: 32 };
+        if (!row.some(m => intersects(box, m))) boxes.push(box);
+    }
+    return boxes;
 }
 
 const placeColor = { borough: '#1c1b1a48', water: '#fff', park: '#a4ab76', beach: '#c99b57', rail: '#898989' };
@@ -177,7 +203,7 @@ export function captions(ctx: CanvasRenderingContext2D, network: Network) {
         if (!widths.has(text)) widths.set(text, ctx.measureText(text).width);
         return widths.get(text)!;
     }
-    return (frame: Frame, { pitch, rows, hits, reserved }: { pitch: number; rows: Platform[]; hits: Hit[]; reserved: Box[] }) => {
+    return (frame: Frame, { pitch, rows, hits, reserved, marks, highlightDiameter }: Symbols) => {
         const { mix, width, height, selected, hover, matches } = frame;
         const screen = (p: Position) => toScreen(positionAt(p, mix), frame);
         const opacity = annotationOpacity(mix);
@@ -186,20 +212,26 @@ export function captions(ctx: CanvasRenderingContext2D, network: Network) {
         ctx.globalAlpha = opacity;
         ctx.textBaseline = 'alphabetic';
         const occupied: Box[] = [...reserved, { x: 30, y: 93, w: 60, h: 186 }, { x: width - 30, y: 30, w: 60, h: 60 }];
+        // Keep the selected name in the same place when the pointer
+        // enlarges a neighboring train. Place the hover label last.
+        const highlight = (stop: Platform) => marks.filter(m => m.stop === stop)
+            .map(m => ({ x: m.x, y: m.y, w: highlightDiameter, h: highlightDiameter }));
+        const selection = selected ? highlight(selected) : [];
+        occupied.push(...selection);
         const card = pitch < 6.5 || mix > .5 && matches.size < 20 ? selected : undefined;
-        function callout(card: Platform) {
-            if (outside(screen(card), frame)) return;
-            const point = screen(card);
-            const name = card.station.name;
+        function callout(stop: Platform) {
+            const point = screen(stop);
+            if (outside(point, frame)) return false;
+            const name = stop.station.name;
             ctx.font = '700 14px ' + font;
-            const y = point.y < 60 ? point.y + 34 : point.y - 34;
-            const left = y < 193 ? 60 : 5;
-            const space = width - left - (y < 85 ? 60 : 5);
-            const w = Math.min(space, ctx.measureText(name).width + 22);
-            const x = Math.max(left + w / 2, Math.min(left + space - w / 2, point.x));
-            const box = { x, y, w, h: 32, stop: card };
+            const row = stop === selected ? selection : highlight(stop);
+            const options = calloutBoxes(frame, point, row, ctx.measureText(name).width + 22);
+            const clear = options.find(b => !marks.some(m => intersects(b, m)) && !occupied.some(o => intersects(b, o)));
+            const box = clear ?? (pitch < 6.5 ? options[0] : undefined);
+            if (!box) return false;
+            const { x, y, w } = box;
             occupied.push(box);
-            hits.push(box);
+            hits.push({ ...box, stop });
             ctx.fillStyle = ink;
             ctx.beginPath();
             ctx.roundRect(x - w / 2, y - 16, w, 32, 4);
@@ -207,8 +239,11 @@ export function captions(ctx: CanvasRenderingContext2D, network: Network) {
             ctx.textAlign = 'center';
             ctx.fillStyle = '#fff';
             ctx.fillText(name, x, y + 5, w - 16);
+            return true;
         }
-        if (card) callout(card);
+        const identifier = ({ station }: Platform) => station.complex + '/' + station.name;
+        const named = new Set<string>();
+        if (card && callout(card)) named.add(identifier(card));
         const blocked = grid(frame, network, pitch, screen);
         // A ribbon whose centerline falls just outside the grid can
         // still cover the outer half of a lane along the canvas edge.
@@ -229,8 +264,6 @@ export function captions(ctx: CanvasRenderingContext2D, network: Network) {
             (overview && terminals.has(p) ? 6 : 0) +
             (callouts[p.station.gtfs] ? 6 : 0) + (landmarks[p.station.gtfs] ? 4 : 0) + (p.covered ? 2 : 0) + (names[p.station.gtfs] ? 1 : 0);
         rows.sort((a, b) => score(b) - score(a));
-        const identifier = ({ station }: Platform) => station.complex + '/' + station.name;
-        const named = new Set(card ? [identifier(card)] : []);
         const access: { box: Box; align: string; note: string; stop: Platform }[] = [];
         const size = Math.min(25, Math.max(9.5, pitch * .925));
         const line = size * 1.035;

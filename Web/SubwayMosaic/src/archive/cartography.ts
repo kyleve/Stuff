@@ -199,10 +199,12 @@ function terminals(ctx: CanvasRenderingContext2D, network: Network, frame: Frame
 function symbols(ctx: CanvasRenderingContext2D, network: Network, frame: Frame, width: number) {
     const { scale, mix, selected, matches } = frame;
     const hits: Hit[] = [];
+    const marks: Hit[] = [];
     const rows: Platform[] = [];
     const filtered = matches.size !== network.platforms.size;
     const ratio = width * scale;
     const radius = Math.max(.95 / scale, width * .476);
+    const highlightRadius = Math.max(8 / scale, radius * 1.5);
     const margin = Math.max(12, ratio * 3);
     const visible = (p: Point) => Math.abs(p.x - frame.center.x) < (frame.width / 2 + margin) / scale &&
         Math.abs(p.y - frame.center.y) < (frame.height / 2 + margin) / scale;
@@ -246,20 +248,16 @@ function symbols(ctx: CanvasRenderingContext2D, network: Network, frame: Frame, 
                 ? [{ key: '', point: positionAt(stop, mix) }]
                 : routes.map(key => ({ key, point: positionAt(stop.tracks[key], mix) }));
             markers.push({ stop, closed, symbols, color });
-            if (active) {
-                for (const { point } of symbols) {
-                    hits.push({ ...toScreen(point, frame), w: ratio, h: ratio, stop });
-                }
+            for (const { point } of symbols) {
+                // Gray trains need room for their letters too. Only trains
+                // in the results can receive taps.
+                const mark = { ...toScreen(point, frame), w: ratio, h: ratio, stop };
+                if (active) hits.push(mark);
+                marks.push(mark);
             }
             if (stop !== selected && stop !== frame.hover) continue;
-            const r = Math.max(8 / scale, radius * 1.5);
+            const r = highlightRadius;
             const fill = stop === selected ? '#fccc0a' : '#fff';
-            if (stop === selected) {
-                const diameter = 2 * r * scale + 3;
-                for (const { point } of symbols) {
-                    reserved.push({ ...toScreen(point, frame), w: diameter, h: diameter });
-                }
-            }
             if (symbols.length === 1) {
                 circle(ctx, symbols[0].point, r + 1.5 / scale, ink);
                 circle(ctx, symbols[0].point, r, fill);
@@ -285,8 +283,10 @@ function symbols(ctx: CanvasRenderingContext2D, network: Network, frame: Frame, 
             }
         }
     }
-    return { hits, rows, reserved, pitch: ratio };
+    return { hits, rows, reserved, marks, pitch: ratio, highlightDiameter: 2 * highlightRadius * scale + 3 };
 }
+
+export type Symbols = ReturnType<typeof symbols>;
 
 export function cartography(ctx: CanvasRenderingContext2D, network: Network) {
     const endpoints = new Map<number, ReturnType<typeof artwork>>();
