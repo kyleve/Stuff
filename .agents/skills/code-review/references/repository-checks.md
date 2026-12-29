@@ -49,6 +49,7 @@ Compare [Bumper coverage](../../../../.bumper/RULES.md) with the [architecture](
 
 ## Rendering and fixtures
 
+- For a [Station Type PNG](../../../../Web/SubwayMosaic/README.md#rendering-and-limits), keep a 256 × 128 crop and the shading fixed. Extend only the bottom edge of a rectangular tile from row 128 to 1,024. Do the pixels stay identical while the renderer visits more rows? Clipping writes alone can leave the entire scan in place.
 - For [snapshot readiness](../../../../Apple/Shared/SnapshotKit/AGENTS.md), trace a lazy descriptor through [hosted capture](../../../../Apple/Shared/SnapshotKitTesting/AGENTS.md). See [HTML capture](../../../../Apple/Shared/SnapshotKitTesting/Sources/AssertHTMLSnapshots.swift) and its [constraint and cancellation tests](../../../../Apple/Shared/SnapshotKitTesting/Tests/AssertHTMLSnapshotsTests.swift).
 - Does a [service-backed preview](../../../../Apple/Shared/InstallerKitUI/Sources/InstallerPreview.swift) exercise the production path? Raw wire fixtures still suit serialization tests.
 

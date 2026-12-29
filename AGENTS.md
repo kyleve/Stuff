@@ -92,6 +92,6 @@ includes GitHub replies** on the threads you touch — not code-only fixes.
 
 Use [`review-lessons`](.agents/skills/review-lessons/SKILL.md) for historical PR audits,
 recurring feedback and designs simplified after review.
-Use [`code-review`](.agents/skills/code-review/SKILL.md) for PR or branch reviews
-and the completed-diff review before publication. It owns review procedure and evidence.
+[`code-review`](.agents/skills/code-review/SKILL.md) owns reviewer selection, procedure and evidence.
+Use it for substantial or performance-sensitive designs, PR or branch reviews and the completed diff before publication or handoff.
 `github-workflow` owns publication and replies.
