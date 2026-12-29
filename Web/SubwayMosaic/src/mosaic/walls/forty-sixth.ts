@@ -1,4 +1,4 @@
-import { curve, random, rectangle, type Point, type Polygon } from '../../rendering/geometry.ts';
+import { curve, penStrokes, random, rectangle, type Point, type Polygon } from '../../rendering/geometry.ts';
 import { indSquare as pitch, disc, type WallContext } from './geometry.ts';
 import type { IndWall } from './ind-catalog.ts';
 import { conduit } from './track-pipe.ts';
@@ -10,14 +10,8 @@ function positions({ sign }: WallContext) {
 
 function pen(context: WallContext, x: number, y: number, path: Polygon, color: string) {
     const point = positions(context);
-    for (let i = 1; i < path.length; i++) {
-        const [a, b] = path[i - 1], [c, d] = path[i];
-        const r = .011 / Math.hypot(c - a, d - b);
-        const u = (b - d) * r, v = (c - a) * r;
-        context.stencil([
-            point(x + a + u, y + b + v), point(x + c + u, y + d + v),
-            point(x + c - u, y + d - v), point(x + a - u, y + b - v),
-        ], color);
+    for (const segment of penStrokes(path, .022)) {
+        context.stencil(segment.map(([u, v]) => point(x + u, y + v)), color);
     }
 }
 

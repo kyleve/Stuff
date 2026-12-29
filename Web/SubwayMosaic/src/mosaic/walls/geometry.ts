@@ -4,7 +4,7 @@ import type { Tile, View } from '../layout.ts';
 
 // All cuts share the tablet's coordinate system. The wall can extend beyond
 // the visible crop, but moving that crop must never shift the tile courses.
-export type WallSurface = 'faience' | 'smalti' | 'granite' | 'paving' | 'curb' | 'bronze' | 'cement' | 'steel' | 'plaster' | 'vault' | 'ink' | 'glazed' | 'track' | 'satin' | 'streaked' | 'wood' | 'matteWood' | 'varnishedWood' | 'uprightWood' | 'rubbedWood' | 'oak';
+export type WallSurface = 'faience' | 'smalti' | 'granite' | 'paving' | 'curb' | 'bronze' | 'cement' | 'steel' | 'plaster' | 'vault' | 'ink' | 'glazed' | 'track' | 'satin' | 'streaked' | 'wood' | 'matteWood' | 'scuffedWood' | 'varnishedWood' | 'uprightWood' | 'rubbedWood' | 'oak';
 
 // Maximum distance, in drawing units, that the ceramic shader
 // samples the relief map on either side of the current pixel.
@@ -25,7 +25,7 @@ export function plastered(surface: WallSurface | undefined) {
 }
 
 export function wooden(surface: WallSurface | undefined) {
-    return surface === 'wood' || surface === 'matteWood' || surface === 'varnishedWood' || surface === 'uprightWood' || surface === 'rubbedWood' || surface === 'oak';
+    return surface === 'wood' || surface === 'matteWood' || surface === 'scuffedWood' || surface === 'varnishedWood' || surface === 'uprightWood' || surface === 'rubbedWood' || surface === 'oak';
 }
 
 // Replacement tile can have fresh mortar next to the original,

@@ -850,9 +850,11 @@ void test('the small names beside the 46 St bench clear an edited exit and stay 
     const long: Design = { ...short, text: 'MUSEUM OF', line2: 'NATURAL HISTORY', layout: 'equal' };
     for (const edit of [short, long]) {
         const sign = compose(edit, { margin: 0 });
-        const ink = (m: typeof sign) => m.tiles.filter(t => t.wallSurface === 'ink');
-        const labels = ink(sign);
-        assert.deepEqual(ink(compose(edit, { wallpaper: devices.phone })), labels);
+        // The poster below the two captions is also printed.
+        const captions = (m: typeof sign) => m.tiles.filter(t =>
+            t.wallSurface === 'ink' && t.y < 3 * m.wallTile.height - m.inset);
+        const labels = captions(sign);
+        assert.deepEqual(captions(compose(edit, { wallpaper: devices.phone })), labels);
         const first = labels.slice(0, labels.length / 2), next = labels.slice(first.length);
         assert.ok(first.length && next.length === first.length);
         const end = sign.bounds.x + sign.bounds.width;

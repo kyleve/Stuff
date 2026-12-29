@@ -218,11 +218,11 @@ export const queensWalls = {
         sides: { left: 10, right: 16 }, step: { after: 10, direction: 'down', stagger: 3 },
         aboveBand: { bond: 'running', gap: 1 },
         vault: { height: 5.43, span: 14, offset: -2, finish: 'concrete', rib: 'flush' },
-        repeat: { nameAfter: 10, spacing: 14, pipe: 'iron' },
+        repeat: { nameAfter: 10, spacing: 14, year: 2022 },
         base: {
             kind: 'platform', courses: 12, view: { distance: 29, paving: '#807259', light: 'diffuse' },
             bench: { offset: .79, finish: 'walnut', timber: 'divided' },
-            stone: { sockets: { offset: -1.5, spacing: 14 }, height: 3, step: { after: 13, direction: 'down' }, granite: '#b29e7e' },
+            stone: { sockets: { offset: -1.5, spacing: 14, face: 'covered' }, height: 3, step: { after: 13, direction: 'down' }, granite: '#b29e7e' },
         },
         reflection: {
             target: 'platform', nearTubeSeparation: .265, tint: [.99, 1.04, 1.14],
@@ -240,16 +240,16 @@ export const queensWalls = {
         sides: { left: 9, right: 17 }, step: { after: 10, direction: 'down', stagger: 3 },
         aboveBand: { bond: 'running', gap: 1 },
         vault: { height: 5.43, span: 14, offset: -2, finish: 'concrete', rib: 'flush' },
-        repeat: { nameAfter: 10, spacing: 14, pipe: 'ivory' },
+        repeat: { nameAfter: 10, spacing: 14, year: 2007 },
         base: {
             kind: 'platform', courses: 12, view: { distance: 27.9, paving: '#6a6459', light: 'diffuse' },
             bench: { offset: 1.36, finish: 'stripped', timber: 'open' },
-            stone: { sockets: { offset: -1.5, spacing: 14 }, step: { after: 13, direction: 'down' }, granite: '#d7ccc3' },
+            stone: { sockets: { offset: -1.5, spacing: 14, face: 'open' }, step: { after: 13, direction: 'down' }, granite: '#d7ccc3' },
         },
         reflection: {
             target: 'platform', nearTubeSeparation: .24, tint: [1.17, 1.04, .71],
-            main: { course: 1.28, power: .66, slope: .006 },
-            second: { course: 1.02, power: .35, span: { center: 21, radius: 11.1 } },
+            main: { course: .63, power: .45, slope: .006 },
+            second: { course: 1.37, power: .43, span: { center: 21, radius: 11.1 } },
         },
         illumination: {
             ambient: .22,

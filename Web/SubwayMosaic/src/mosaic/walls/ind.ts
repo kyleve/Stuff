@@ -108,7 +108,7 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
             else if (tracks) tracks.draw(context, face);
             else stoneBase(context, pitch, curb, platform?.stone, view);
             if (id === 'springGate' && view) springGate(context, paving, view);
-            if (wall.vault) bays?.mountToVault?.(context, paving, wall.vault);
+            if (wall.vault && view) bays?.mountToVault?.(context, view, wall.vault);
             panel?.draw(context);
             furniture?.draw(context);
         },

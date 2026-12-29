@@ -29,6 +29,21 @@ export function rectangle(x: number, y: number, width: number, height: number): 
     ];
 }
 
+// A thin painted line follows the bends in its path. Keep the same
+// width on steep and horizontal stretches, including at small sizes.
+export function penStrokes(path: Polygon, width: number): Polygon[] {
+    const cuts: Polygon[] = [];
+    for (let i = 1; i < path.length; i++) {
+        const [a, b] = path[i - 1], [x, y] = path[i];
+        const length = Math.hypot(x - a, y - b);
+        if (!length) continue;
+        const r = width / (2 * length);
+        const u = (b - y) * r, v = (x - a) * r;
+        cuts.push([[a + u, b + v], [x + u, y + v], [x - u, y - v], [a - u, b - v]]);
+    }
+    return cuts;
+}
+
 // Keep cuts and surface variation repeatable across the preview and both exports.
 export function random(seed: number): () => number {
     return () => {

@@ -32,12 +32,12 @@ export const boards = {
         back: '#975c33', top: '#d69b62', edge: '#381b11', seat: '#6b4226', lip: '#773816', rim: '#ddb490',
     },
     walnut: {
-        backSurface: 'matteWood', seatSurface: 'matteWood',
-        back: '#695d4a', top: '#8e785b', edge: '#302013', seat: '#302517', lip: '#392611', rim: '#805332',
+        backSurface: 'scuffedWood', seatSurface: 'matteWood',
+        back: '#635746', top: '#8e785b', edge: '#302013', seat: '#302517', lip: '#392611', rim: '#805332',
     },
     stripped: {
-        backSurface: 'matteWood', seatSurface: 'matteWood',
-        back: '#916e45', top: '#b38e61', edge: '#352416', seat: '#67503d', lip: '#966536', rim: '#bd8e60',
+        backSurface: 'scuffedWood', seatSurface: 'scuffedWood',
+        back: '#906b42', top: '#b38e61', edge: '#352416', seat: '#5f452a', lip: '#916737', rim: '#bd8e60',
     },
     amber: {
         backSurface: 'wood', seatSurface: 'wood',
@@ -89,6 +89,16 @@ export function rubbedVarnish(x: number, y: number, wear: number) {
     const flecks = noise(x * .46, y * 1.08) + noise(x * 1.72, y * 6);
     const bare = pressure + .52 * flecks + .33 * noise(x * .09, y * .12);
     return 71 * Math.min(1, 3 * wear) * Math.max(0, Math.min(1, 9 * (bare + .69 * wear - .236)));
+}
+
+// At 46 St, wear spreads along the length of the boards. Sample
+// the wall coordinates so the back, seat and lip all wear differently.
+// https://commons.wikimedia.org/wiki/File:46th_Street_Station_by_David_Shankbone.jpg
+export function scuffedTimber(x: number, y: number, wear: number, grain: number, fleck: number) {
+    const scrape = noise(x * .066, y * .173) + .36 * noise(x * .4, y * 3.2);
+    const bare = Math.max(0, Math.min(1, 4 * (scrape + .42 * fleck + 1.2 * wear - .42)));
+    const split = Math.max(0, .48 * scrape + noise(.33 * x, 4.5 * y) + .6 * fleck - .38);
+    return .65 * grain + 23 * fleck + Math.min(1, 3 * wear) * (53 * bare + 217 * split);
 }
 
 // The boards are laminated from narrower strips. Each has its

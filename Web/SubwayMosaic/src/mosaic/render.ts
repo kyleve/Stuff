@@ -10,7 +10,7 @@ import { backgroundFor, isExpressWall, wallInfo, type WallInfo } from './walls/c
 import { overheadShade, softenDistance, wallLighting } from './walls/platform-depth.ts';
 import { clearPigment, faience, indSquare, plastered, seamless, smaltiPitch, stencilWear, wooden } from './walls/geometry.ts';
 import { limewash } from './walls/vault.ts';
-import { grain, oakGrain, rubbedVarnish, varnish } from './walls/wood.ts';
+import { grain, oakGrain, rubbedVarnish, scuffedTimber, varnish } from './walls/wood.ts';
 import { platformGlint, reflectionMap } from './walls/platform-light.ts';
 import { bandLight, reflectedStrip } from './walls/band-light.ts';
 import { periodFinish } from './walls/period-finish.ts';
@@ -468,6 +468,7 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
                 const upright = tile.wallSurface === 'uprightWood';
                 face = grain(upright ? y : x, upright ? x : y, wear, rim) + 8 * rough + 12 * dust;
                 if (tile.wallSurface === 'matteWood') face = .47 * face + 14 * fleck + 18 * dust;
+                if (tile.wallSurface === 'scuffedWood') face = scuffedTimber(x, y, wear, face, fleck);
                 if (tile.wallSurface === 'oak') face += oakGrain(x - tile.x, y - tile.y, pitch);
                 if (tile.wallSurface === 'rubbedWood') face += rubbedVarnish(x - tile.x, y - tile.y, wear);
                 bevel *= .4;

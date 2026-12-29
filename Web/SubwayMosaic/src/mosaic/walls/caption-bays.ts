@@ -7,7 +7,9 @@ import { accessCovers } from './access.ts';
 import { vaultJoint, type Vault } from './vault.ts';
 import { newtownSheets } from './newtown.ts';
 import { posterTrace, steinwayPosters } from './steinway-posters.ts';
-import { servicePipe } from './service-pipe.ts';
+import { benchPoster } from './bench-posters.ts';
+import type { Projection } from './perspective.ts';
+import { benchFloor, servicePipe } from './service-pipe.ts';
 import { squarePlaques, type SquarePlaques } from './square-plaques.ts';
 import { firedNumber } from './eighth-marker.ts';
 import type { TrackFitting } from './trackside.ts';
@@ -52,7 +54,7 @@ interface BrickNumbers {
 interface ServiceBay {
     nameAfter: number;
     spacing: number;
-    pipe: 'iron' | 'ivory';
+    year: 2007 | 2022;
 }
 
 export type CaptionBays = { chambers: ChambersBay } | { canal: 1999 | 2011 | 2013 } | SquarePlaques | BrickNumbers | ServiceBay | StreetBays | RepeatedCaption | FlankingCaptions | GroupedPosters | CaptionPair;
@@ -63,7 +65,7 @@ interface Layout {
     preview?: number;
     curb?: number;
     draw(context: WallContext, bottom: number, blocks?: TrackFitting['blocks']): void;
-    mountToVault?(context: WallContext, paving: number, roof: Vault): void;
+    mountToVault?(context: WallContext, view: Projection, roof: Vault): void;
 }
 
 type Foot = (x: number) => number;
@@ -99,7 +101,7 @@ export function captionBays(subject: WallSubject, bays: CaptionBays | undefined,
         };
     }
     if ('plaques' in bays) return squarePlaques(subject, bays, foot);
-    if ('pipe' in bays) return serviceBay(subject, bays, foot);
+    if ('year' in bays) return serviceBay(subject, bays, foot);
     if ('streetGap' in bays) return streetBays(subject, bays, foot);
     if ('badge' in bays) {
         // At 167 St the second number follows the step down. Two
@@ -219,7 +221,7 @@ function streetBays(
 // shares a square and the period on the main tablet is omitted.
 // Move the whole bay past an unusually long exit or motif.
 function serviceBay(
-    { sign, bounds, text, line2 }: WallSubject, { nameAfter, spacing, pipe }: ServiceBay, foot: Foot,
+    { sign, bounds, text, line2 }: WallSubject, { nameAfter, spacing, year }: ServiceBay, foot: Foot,
 ): Layout {
     const name = [text, line2].filter(Boolean).join(' ');
     const squares = streetSquares(name.replace(/\.$/, '') || name);
@@ -232,23 +234,34 @@ function serviceBay(
     // A long replacement name can span two bays. Skip occupied
     // bays so the next copy stays on the original centers.
     const span = Math.ceil((width + 3) / spacing) * spacing * pitch;
+    // Cool replacement squares stand out along two vertical joints
+    // and in a short row above the right end of the bench.
+    // https://commons.wikimedia.org/wiki/File:46th_St_IND_td_(2022-10-03)_07.jpg
+    const columns = Math.round(sign.width / pitch);
+    const rows = Math.round(sign.height / pitch);
+    const stock = { color: '#dedee0', surface: 'satin' } as const;
     return {
+        replacement: year === 2022 ? (column, row) => {
+            if ((column === -8 || column === -2) && (row === 1 || row === 6 || row === 10)) return stock;
+            const right = column - columns;
+            const down = row - rows;
+            return (down === 6 && right >= -2 && right <= 5) || (right === 0 && down >= 4 && down <= 7)
+                || (right === -1 && down === 7) ? stock : undefined;
+        } : undefined,
         margin: { left: 0, right: left + (Math.max(3, width) + 1) * pitch - edge },
         preview: y + 2 * pitch,
         draw(context) {
             for (const x of [left, left + span]) {
                 inscription(context, x, y, squares, '#100e10', '#ede7cf');
             }
-            // Leave the poster paper bare. The 2007 view shows a
-            // second caption above a single 15-square-wide sheet.
             const x = left + 6 * pitch, top = y + 2.68 * pitch;
             board(context, x, top, 15, 10.5);
-            const sheet = rectangle(x + .09 * pitch, top + .09 * pitch, 14.82 * pitch, 10.32 * pitch);
-            context.tile(sheet, '#c7beb5', .53, 'plaster');
+            benchPoster(context, x, top, year);
         },
-        mountToVault(context, paving, roof) {
+        mountToVault(context, view, roof) {
             const center = left + 2 * pitch;
-            servicePipe(context, center, vaultJoint(roof, context, center), paving, pipe);
+            benchFloor(context, view, year);
+            servicePipe(context, center, vaultJoint(roof, context, center), view.project(0, 0, 0)[1], year === 2022 ? 'iron' : 'ivory');
         },
     };
 }
