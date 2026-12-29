@@ -7,9 +7,10 @@ import tempfile
 import unittest
 
 from Tools.Apple.ios_inputs import Graph, GROUP
+from Tools.Apple import ios_inputs
 from Tools.CI import ios
 from Tools.Testing.grouped_tests import only_expectations
-from Tools.InstallerKit.Examples.snapshot_inputs import fixture_inputs
+from Tools.InstallerKit.Examples.fixture_files import fixture_inputs
 
 
 EDIT = "Apple/Feature.swift"
@@ -45,6 +46,19 @@ def graph():
 
 
 class SelectionTests(unittest.TestCase):
+    def test_a_preexisting_scheme_script_can_read_outside_the_graph(self):
+        def action():
+            return {"preActions": [], "postActions": []}
+
+        schemes = [
+            dict(name=name, buildAction=action(), testAction=action())
+            for name in (ios_inputs.UNIT, ios_inputs.FULL, ios_inputs.SNAPSHOTS)
+        ]
+        ios_inputs.aggregate_schemes(schemes)
+        schemes[-1]["testAction"]["preActions"].append({"script": "cat Plans/today.md"})
+        with self.assertRaisesRegex(ios_inputs.UnknownInput, "Unaccounted"):
+            ios_inputs.aggregate_schemes(schemes)
+
     def select(self, left, right, old=None, new=None, isolated=False):
         return ios.select(
             left,

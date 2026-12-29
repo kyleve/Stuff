@@ -81,6 +81,9 @@ def timing(phase: str, started: float, status: int, scheme: str = "") -> None:
     }
     if scheme:
         payload["scheme"] = scheme
+    if output := os.environ.get("TEST_PHASE_TIMINGS"):
+        with Path(output).open("a") as stream:
+            print(json.dumps(payload), file=stream)
     try:
         print("CI_TIMING " + json.dumps(payload, separators=(",", ":")), flush=True)
     except BrokenPipeError:
@@ -281,4 +284,19 @@ class Session:
         )
         status = exit_status(child.returncode)
         timing("test", started, status, name)
+        if product and not status:
+            # The verifier compares what we actually passed to Xcode with the
+            # independent request and with the cases in the result bundle.
+            (self.work / f"{name}-invocation.json").write_text(
+                json.dumps(
+                    {
+                        "scheme": name,
+                        "product": str(product),
+                        "filters": filters,
+                        "response": response.read_text().splitlines()
+                        if use_file
+                        else None,
+                    }
+                )
+            )
         return TestOutput(status, log, result)

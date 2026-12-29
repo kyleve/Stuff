@@ -8,7 +8,7 @@ import subprocess
 import sys
 import tempfile
 
-from Tools.InstallerKit.Examples.snapshot_inputs import fixture_inputs
+from Tools.InstallerKit.Examples.fixture_files import fixture_inputs, write_fixture
 from Tools.repository import checkout_files, repository_root
 from Tools.Web.astro_site import build_environment, resolve_mise
 
@@ -60,6 +60,8 @@ def main():
                 check=True,
             )
             # Strip PYTHONPATH, user site packages and Xcode's source paths.
+            # Even the caller's output can point back into the real checkout.
+            result = stage / "pages.json"
             subprocess.run(
                 [
                     sys.executable,
@@ -67,12 +69,13 @@ def main():
                     "-m",
                     "Tools.InstallerKit.Examples.installer_update_site_snapshots",
                     "--output",
-                    args.output.absolute(),
+                    result,
                 ],
                 cwd=stage,
                 env=env,
                 check=True,
             )
+            write_fixture(args.output, result.read_bytes())
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1

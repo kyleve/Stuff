@@ -24,9 +24,9 @@ from urllib.parse import urlsplit
 
 from Tools.InstallerKit.installer_site_data import prepared_sites
 from Tools.InstallerKit.installer_update_site import render_site
+from Tools.InstallerKit.Examples.fixture_files import write_fixture
 from Tools.InstallerKit.Examples.installer_update_fixtures import (
     example_branding,
-    write_fixture,
     site_scenarios,
 )
 from Tools.InstallerKit.Examples.releases import FEED_URL, REPO

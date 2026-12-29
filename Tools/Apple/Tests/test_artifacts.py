@@ -6,7 +6,7 @@ import pathlib
 import tempfile
 import unittest
 
-from Tools.Apple import artifacts
+from Tools.Apple import artifacts, ios_products
 from Tools.Apple.xcode import Scheme
 
 METADATA = {
@@ -26,6 +26,14 @@ class ArtifactTests(unittest.TestCase):
         (products / "Debug-iphonesimulator").mkdir(parents=True)
         (products / "StuffSnapshotTests_iphonesimulator27.0-arm64.xctestrun").touch()
         return root
+
+    def test_restoring_a_filtered_run_file_changes_the_product_fingerprint(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = self.make_artifacts(directory)
+            expected = ios_products.fingerprint(root)
+            [file] = (root / artifacts.PRODUCTS).glob("*.xctestrun")
+            file.write_text("OnlyTestIdentifiers = [OneMethod]")
+            self.assertNotEqual(ios_products.fingerprint(root), expected)
 
     def test_manifest_resolves_verified_paths_without_rereading_the_file(self):
         with tempfile.TemporaryDirectory() as directory:

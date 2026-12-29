@@ -13,7 +13,7 @@ import tempfile
 from Tools.Apple.artifacts import FULL, SNAPSHOTS, UNIT
 from Tools.Testing import snapshot_shards, test_targets
 from Tools.Testing.grouped_tests import GROUPED_BUNDLE
-from Tools.InstallerKit.Examples.snapshot_inputs import fixture_inputs
+from Tools.InstallerKit.Examples.fixture_files import fixture_inputs
 
 GROUP = f"Tests/{GROUPED_BUNDLE}"
 
@@ -77,6 +77,16 @@ def walk(start, edges):
 
 def pairs(array):
     return zip(array[::2], array[1::2], strict=True)
+
+
+def aggregate_schemes(schemes):
+    actions = {s["name"]: s for s in schemes}
+    for name in (UNIT, FULL, SNAPSHOTS):
+        for kind in ("buildAction", "testAction"):
+            action = actions[name][kind]
+            if action["preActions"] or action["postActions"]:
+                raise UnknownInput(f"Unaccounted {kind} script on {name}")
+    return actions
 
 
 def read_graph(root, files, tuist, package, manifest):
@@ -237,7 +247,7 @@ def read_graph(root, files, tuist, package, manifest):
         ):
             raise UnknownInput(f"SwiftPM and Tuist disagree about {key}")
 
-    schemes = {s["name"]: s for s in workspace["schemes"]}
+    schemes = aggregate_schemes(workspace["schemes"])
 
     def identifiers(refs):
         return unique(target(ref["projectPath"], ref["name"]) for ref in refs)

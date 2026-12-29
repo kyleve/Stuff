@@ -2,12 +2,12 @@
 
 import argparse
 import json
-import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 
+from Tools.InstallerKit.Examples.fixture_files import write_fixture
 from Tools.InstallerKit.Examples.releases import FEED_URL, REPO, catalog, identity
 from Tools.InstallerKit.installer_site_data import SiteBranding, prepared_sites
 from Tools.repository import INSTALLER_WORKSPACE, repository_root
@@ -98,15 +98,6 @@ def unit_data():
     ) as sites:
         data = [json.loads((site.web / "site.json").read_bytes()) for site in sites]
     return json.dumps(data, ensure_ascii=False).encode()
-
-
-def write_fixture(output, content):
-    """Only replace a prior fixture once the complete new file is ready."""
-    output.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=output.parent) as temporary:
-        staged = Path(temporary) / output.name
-        staged.write_bytes(content)
-        os.replace(staged, output)
 
 
 def main():

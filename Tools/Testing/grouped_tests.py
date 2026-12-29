@@ -44,6 +44,16 @@ def only_expectations(before, after, paths):
     )
 
 
+def grouped_bundles(root: Path) -> set[str]:
+    suites = (root / TEST_SUITES).read_text()
+    names = re.search(
+        r"let groupedLibraryTestNames: Set<String> = \[(.*?)\]", suites, re.S
+    )
+    if not names:
+        raise ValueError(f"{TEST_SUITES} has no groupedLibraryTestNames declaration")
+    return set(re.findall(r'"(\w+)"', names[1]))
+
+
 @dataclass
 class GroupedTestSuites:
     bundles: set[str]
@@ -51,15 +61,7 @@ class GroupedTestSuites:
 
     @classmethod
     def from_repository(cls, root: Path) -> "GroupedTestSuites":
-        suites = (root / TEST_SUITES).read_text()
-        names = re.search(
-            r"let groupedLibraryTestNames: Set<String> = \[(.*?)\]", suites, re.S
-        )
-        if not names:
-            raise ValueError(
-                f"{TEST_SUITES} has no groupedLibraryTestNames declaration"
-            )
-        members = set(re.findall(r'"(\w+)"', names[1]))
+        members = grouped_bundles(root)
         targets = declarations((root / TEST_PROJECT_MANIFEST).read_text())
         paths = {}
         for name in sorted(members):

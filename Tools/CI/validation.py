@@ -5,6 +5,7 @@ from urllib.parse import urlencode
 from urllib.request import urlopen
 
 from Tools.circleci_pipeline import uuid
+from Tools.CI.ios_scope import roles as native_roles
 
 
 # Unit and snapshot workers already stamp their JUnit files with job IDs.
@@ -20,7 +21,15 @@ CHECKS = {
     "test-web": {"test-web"},
 }
 VERIFIER = "verify-validation"
-JOBS = {*CHECKS, "test-ios", "snapshot", VERIFIER}
+
+
+def expected_jobs(layout):
+    return (
+        (CHECKS.keys() - {"build-ios-tests"}) | native_roles(layout).keys() | {VERIFIER}
+    )
+
+
+JOBS = expected_jobs("sharded")
 GUARDS = {
     "Tools.CI.Tests.test_ci_workflows.CIWorkflowTests." + method
     for method in (
@@ -57,10 +66,11 @@ def jobs(workflow, fetch=read):
         page = fetch(f"{url}?{urlencode({'page-token': token})}")
 
 
-def job_ids(items, verifier, event):
+def job_ids(items, verifier, event, layout="sharded"):
     # GitHub receives per-job statuses as well as the workflow check.
     # A manual run on a PR head needs its own set of status names.
-    roles = {f"{name} ({event})": name for name in JOBS}
+    required = expected_jobs(layout)
+    roles = {f"{name} ({event})": name for name in required}
     ids = {}
     for item in items:
         label = item["name"]
@@ -74,8 +84,8 @@ def job_ids(items, verifier, event):
         elif item["status"] != "success":
             raise ValueError(f"Expected success for {name}, found {item['status']}")
         ids[name] = job
-    if JOBS - ids.keys():
-        raise ValueError(f"Missing CircleCI jobs: {sorted(JOBS - ids.keys())}")
+    if required - ids.keys():
+        raise ValueError(f"Missing CircleCI jobs: {sorted(required - ids.keys())}")
     return ids
 
 
