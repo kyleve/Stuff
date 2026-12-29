@@ -1,15 +1,22 @@
-"""Fixed release inputs for the catalog read by existing Swift clients."""
+"""App identities for tests that exercise Where's real publication paths."""
 
-from Tools.InstallerKit.Examples.installer_update_fixtures import catalog
+from Tools.InstallerKit.Examples.releases import catalog, identity
+
+
+WHERE_DEV = identity("where", "Where Dev", "com.stuff.where.development")
+UNREGISTERED = identity("example", "Example Dev", "com.example.development")
+
+
+def where_and_example(*, latest_subjects=()):
+    value = catalog(WHERE_DEV, latest_subjects=latest_subjects)
+    value["apps"] += catalog(UNREGISTERED)["apps"]
+    return value
 
 
 def swift_feed_catalog():
     # The reviewed feed includes the subjects and their synthetic commit IDs.
     # Keep this input independent of visual examples and installed app settings.
-    value = catalog(
-        "where",
-        "Where Dev",
-        "com.stuff.where.development",
+    return where_and_example(
         latest_subjects=(
             "Install development updates directly from Settings",
             "Keep the update badge visible until the newer build is installed",
@@ -21,7 +28,3 @@ def swift_feed_catalog():
             "Retain complete release notes when several builds arrive between checks",
         ),
     )
-    value["apps"] += catalog("example", "Example Dev", "com.example.development")[
-        "apps"
-    ]
-    return value

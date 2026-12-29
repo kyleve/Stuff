@@ -18,6 +18,18 @@ SOURCE_ROOT = repository_root(__file__)
 
 
 @dataclass(frozen=True)
+class SiteBranding:
+    """Icon paths are relative to the directory supplied with these registrations."""
+
+    registrations: list
+    artwork_root: Path
+
+
+def registered_branding():
+    return SiteBranding(display_registrations(REGISTRY), SOURCE_ROOT)
+
+
+@dataclass(frozen=True)
 class PreparedSite:
     """Only web is an Astro input. Installation files are joined after rendering."""
 
@@ -52,8 +64,8 @@ def prepared_sites(
     repository,
     feed_url,
     *,
+    branding: Optional[SiteBranding],
     install=False,
-    registry=REGISTRY,
 ):
     """Yield a fresh directory per input in order, only after the entire batch succeeds."""
     with tempfile.TemporaryDirectory(prefix="installer-inputs-") as temporary:
@@ -64,6 +76,11 @@ def prepared_sites(
         )
         web = root / "web"
         public = root / "install"
+        if branding is None:
+            artwork = root / "empty"
+            artwork.mkdir()
+        else:
+            artwork = branding.artwork_root
         args = [
             "--catalogs",
             inputs,
@@ -72,13 +89,13 @@ def prepared_sites(
             "--feed-url",
             feed_url,
             "--artwork-root",
-            SOURCE_ROOT,
+            artwork,
             "--web",
             web,
         ]
-        if registry is not None:
+        if branding is not None:
             display = root / "registrations.json"
-            display.write_bytes(json.dumps(display_registrations(registry)).encode())
+            display.write_bytes(json.dumps(branding.registrations).encode())
             args.extend(["--registrations", display])
         if install:
             args.extend(["--install", public])

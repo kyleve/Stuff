@@ -17,16 +17,18 @@ from Tools.Web.astro_preview import serve_astro
 from Tools.Web.site_files import join_files, read_tree, write_site
 
 from Tools.InstallerKit.Examples.installer_update_fixtures import (
+    example_branding,
     site_scenarios,
-    FEED_URL,
-    REPO,
 )
+from Tools.InstallerKit.Examples.releases import FEED_URL, REPO
 
 
 def prepare_fixture(workspace, mode, catalog):
     # The producer discards its output on leaving prepared_sites. The server
     # must own every path in its environment until the last child has stopped.
-    with prepared_sites([catalog], REPO, FEED_URL, install=True) as (prepared,):
+    with prepared_sites(
+        [catalog], REPO, FEED_URL, branding=example_branding(), install=True
+    ) as (prepared,):
         web = read_tree(prepared.web)
         install = read_tree(prepared.install)
         if mode == "preview":

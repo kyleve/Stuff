@@ -14,9 +14,9 @@ from Tools.InstallerKit.installer_apps import (
     validate_app_id,
 )
 from Tools.InstallerKit.distribution_policy import Publication
-from Tools.InstallerKit.installer_site_data import prepared_sites
+from Tools.InstallerKit.installer_site_data import prepared_sites, registered_branding
 from Tools.InstallerKit.ipa import open_for_run
-from Tools.InstallerKit.Examples.installer_update_fixtures import FEED_URL, REPO
+from Tools.InstallerKit.Examples.releases import FEED_URL, REPO
 from Tools.png import validate_png
 from Tools.repository import repository_root
 
@@ -29,7 +29,9 @@ class InstallerAppsTests(unittest.TestCase):
             "schemaVersion": 3,
             "apps": [{**app.metadata, "channels": []} for app in apps.values()],
         }
-        with prepared_sites([catalog], REPO, FEED_URL) as (site,):
+        with prepared_sites(
+            [catalog], REPO, FEED_URL, branding=registered_branding()
+        ) as (site,):
             data = json.loads((site.web / "site.json").read_bytes())
             self.assertCountEqual([row["id"] for row in data["apps"]], apps)
             for row in data["apps"]:

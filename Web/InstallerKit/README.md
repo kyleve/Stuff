@@ -41,7 +41,7 @@ mise exec -- npm run dev --prefix Web/InstallerKit -- --fixture retired --port 4
 ```
 
 Available fixtures are `full`, `retired`, `empty`, `unavailable-history`, `missing-details`, `preparing`, `failed`, `rebuilding`, and `unpublished`.
-These catalogs also supply the WebKit snapshots.
+These catalogs also supply the WebKit snapshots. Lantern Dev has light and dark [icons](../../Tools/InstallerKit/Examples/Artwork). Example Dev exercises the monogram fallback. Both are fictional, so changing a real app’s registration leaves these pages alone.
 
 Build and serve the production output locally:
 

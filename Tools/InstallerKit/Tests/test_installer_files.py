@@ -6,7 +6,7 @@ import unittest
 
 from Tools.InstallerKit.installer_files import assemble
 from Tools.InstallerKit.installer_installation import install_url
-from Tools.InstallerKit.Examples.installer_update_fixtures import FEED_URL
+from Tools.InstallerKit.Examples.releases import FEED_URL
 
 
 class InstallerFilesTests(unittest.TestCase):

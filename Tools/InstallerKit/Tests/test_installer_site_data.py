@@ -12,9 +12,9 @@ from Tools.Web.astro_site import build_environment
 from Tools.Web.site_files import read_tree
 from Tools.InstallerKit.Examples.installer_update_fixtures import (
     site_scenarios,
-    FEED_URL,
-    REPO,
+    example_branding,
 )
+from Tools.InstallerKit.Examples.releases import FEED_URL, REPO
 
 
 class InstallerSiteDataTests(unittest.TestCase):
@@ -23,7 +23,9 @@ class InstallerSiteDataTests(unittest.TestCase):
         examples = site_scenarios()
         names = ("preparing", "failed", "rebuilding", "unpublished", "retired")
         catalogs = [examples[name] for name in names]
-        with prepared_sites(catalogs, REPO, FEED_URL, install=True) as sites:
+        with prepared_sites(
+            catalogs, REPO, FEED_URL, branding=example_branding(), install=True
+        ) as sites:
             cls.outputs = {
                 name: (
                     json.loads((site.web / "site.json").read_bytes()),
@@ -32,18 +34,18 @@ class InstallerSiteDataTests(unittest.TestCase):
                 for name, site in zip(names, sites)
             }
 
-    def where_pr(self, scenario):
+    def lantern_pr(self, scenario):
         data, install = self.outputs[scenario]
-        where = next(app for app in data["apps"] if app["id"] == "where")
+        lantern = next(app for app in data["apps"] if app["id"] == "lantern")
         channel = next(
-            channel for channel in where["channels"] if channel["name"] == "pr-42"
+            channel for channel in lantern["channels"] if channel["name"] == "pr-42"
         )
         return channel, install
 
     def test_channels_without_an_install_offer_show_the_reason(self):
         for state in ("preparing", "failed", "unpublished", "retired"):
             with self.subTest(state=state):
-                channel, install = self.where_pr(state)
+                channel, install = self.lantern_pr(state)
                 expected = {"name": "pr-42", "state": state}
                 if state in ("preparing", "failed"):
                     expected["runURL"] = (
@@ -51,14 +53,14 @@ class InstallerSiteDataTests(unittest.TestCase):
                     )
                 self.assertEqual(channel, expected)
                 self.assertFalse(
-                    any(path.startswith("manifests/where/pr-42/") for path in install)
+                    any(path.startswith("manifests/lantern/pr-42/") for path in install)
                 )
 
     def test_rebuilding_keeps_the_previous_build_installable(self):
-        channel, install = self.where_pr("rebuilding")
+        channel, install = self.lantern_pr("rebuilding")
         self.assertEqual(channel["state"], "active")
         self.assertEqual(channel["buildStatus"]["state"], "preparing")
-        self.assertIn("manifests/where/pr-42/2-1.plist", install)
+        self.assertIn("manifests/lantern/pr-42/2-1.plist", install)
 
 
 class FeedCompatibilityTests(unittest.TestCase):
@@ -68,7 +70,7 @@ class FeedCompatibilityTests(unittest.TestCase):
             / "Apple/Shared/InstallerKit/Tests/Fixtures/installer-catalog-v3.json"
         )
         with prepared_sites(
-            [swift_feed_catalog()], REPO, FEED_URL, registry=None, install=True
+            [swift_feed_catalog()], REPO, FEED_URL, branding=None, install=True
         ) as (site,):
             self.assertEqual(
                 (site.install / "updates.json").read_bytes(), fixture.read_bytes()

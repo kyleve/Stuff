@@ -411,6 +411,5 @@ Run `./test InstallerKitTests InstallerKitUITests` for the Swift engine and nati
 Run `./test InstallerKitUISnapshotTests ToolsSnapshotTests --review` for native and site images.
 The retained suite builds a public feed from [fixed releases](Tests/Support/release_catalogs.py) without app registrations or artwork and compares it with the [reviewed Swift fixture](../../Apple/Shared/InstallerKit/Tests/Fixtures/installer-catalog-v3.json) byte for byte. The Swift tests load that file directly. Review any change with both readers and keep setup and test runs from regenerating it.
 The [registration tests](Tests/test_installer_apps.py) check each enrolled app’s declared images even before its first release. Unsigned project checks validate its signing settings even before optional source arrives.
-The site fixtures include two apps, matching PR numbers, main-only browsing, retirement, and empty states.
-They also cover long names, missing artwork, and older builds without display metadata.
-The second app is synthetic. Real signing, installation, and update confirmation require a registered device.
+The fictional Lantern Dev and Example Dev share a PR number. Retiring Lantern’s build leaves Example’s link working. Previews and WebKit exercise [Lantern’s light and dark icons](Examples/Artwork), Example’s monogram, main-only browsing, empty states, long names and older builds without display metadata. Node reads the same scenarios without registrations or artwork.
+Real signing, installation and update confirmation require a registered device.

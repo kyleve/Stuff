@@ -104,7 +104,7 @@ sys.exit(17)
             served[mode] = {
                 name: data
                 for name, data in read_tree(root).items()
-                if name == "updates.json" or name.startswith("manifests/")
+                if name == "updates.json" or name.startswith(("manifests/", "assets/"))
             }
             return nullcontext(Mock(wait=Mock(return_value=0)))
 
@@ -119,13 +119,15 @@ sys.exit(17)
             self.assertEqual(
                 json.loads(served["dev"]["updates.json"]), site_scenarios()["retired"]
             )
-        # Both apps have PR 42. Only Where retired it.
+        # Both apps have PR 42. Only Lantern retired it.
         manifests = {
             f"manifests/{channel}/{build}.plist"
-            for channel in ("where/main", "example/main", "example/pr-42")
+            for channel in ("lantern/main", "example/main", "example/pr-42")
             for build in ("1-1", "2-1")
         }
-        self.assertEqual(set(served["dev"]), {"updates.json", *manifests})
+        images = {name for name in served["dev"] if name.startswith("assets/lantern/")}
+        self.assertEqual(len(images), 2)
+        self.assertEqual(set(served["dev"]), {"updates.json", *manifests, *images})
 
     def test_production_preview_builds_before_serving_and_stops_on_build_failure(self):
         with (
@@ -168,4 +170,4 @@ sys.exit(17)
             public = Path(env["INSTALLER_SITE_PUBLIC"])
             self.assertTrue(catalog.is_file())
             self.assertTrue((public / "updates.json").is_file())
-            self.assertTrue((public / "manifests/where/main/1-1.plist").is_file())
+            self.assertTrue((public / "manifests/lantern/main/1-1.plist").is_file())

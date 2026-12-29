@@ -1,7 +1,6 @@
 """Public catalog fixtures shared by site validation and local visual previews."""
 
 import argparse
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -9,77 +8,26 @@ import subprocess
 import sys
 import tempfile
 
-from Tools.InstallerKit.installer_installation import asset_url, manifest_url
-from Tools.InstallerKit.installer_site_data import prepared_sites
+from Tools.InstallerKit.Examples.releases import FEED_URL, REPO, catalog, identity
+from Tools.InstallerKit.installer_site_data import SiteBranding, prepared_sites
 from Tools.repository import INSTALLER_WORKSPACE, repository_root
 from Tools.Web.astro_site import build_environment
 
 
-REPO = "fixture/Stuff"
-FEED_URL = "https://fixture.github.io/Stuff/updates.json"
+LANTERN = identity("lantern", "Lantern Dev", "com.example.lantern")
+EXAMPLE = identity("example", "Example Dev", "com.example.development")
 
 
-def catalog(
-    app_id="where",
-    name="Where Dev",
-    bundle_identifier="com.stuff.where.development",
-    *,
-    latest_subjects=(),
-):
-    channels = []
-    for channel in ("main", "pr-42"):
-        releases = []
-        for run in (2, 1):
-            identifier = {"run": run, "attempt": 1}
-            releases.append(
-                {
-                    "id": identifier,
-                    "sha": str(run) * 40,
-                    "publishedAt": "2026-10-18T00:00:00Z",
-                    "manifestURL": manifest_url(FEED_URL, app_id, channel, identifier),
-                    "ipaURL": asset_url(REPO, app_id, channel, identifier),
-                    "bundleVersion": "1",
-                    "buildDetails": {
-                        "version": "0.9.2",
-                        "minimumOSVersion": "27.0",
-                        "sizeBytes": 48300000,
-                    },
-                    "baseSHA": "1" * 40 if run > 1 else None,
-                    "historyChanged": False,
-                    "commits": [
-                        {
-                            "sha": str(run) * 40,
-                            "subject": "Show <script> & commit notes",
-                        }
-                    ],
-                }
-            )
-        if latest_subjects:
-            # Synthetic commits need stable identities without a checkout.
-            releases[0]["commits"] = [
-                {"sha": hashlib.sha1(subject.encode()).hexdigest(), "subject": subject}
-                for subject in latest_subjects
-            ]
-        channels.append({"name": channel, "active": True, "releases": releases})
-    return {
-        "schemaVersion": 3,
-        "apps": [
-            {
-                "id": app_id,
-                "name": name,
-                "bundleIdentifier": bundle_identifier,
-                "channels": channels,
-            }
-        ],
+def example_branding():
+    site = {
+        "subtitle": "A field guide for nights outside.",
+        "icon": "Lantern.png",
+        "darkIcon": "Lantern-Dark.png",
     }
-
-
-def multiple_apps(*, latest_subjects=()):
-    result = catalog(latest_subjects=latest_subjects)
-    result["apps"] += catalog("example", "Example Dev", "com.example.development")[
-        "apps"
-    ]
-    return result
+    return SiteBranding(
+        registrations=[{**LANTERN, "site": site}, EXAMPLE],
+        artwork_root=Path(__file__).resolve().with_name("Artwork"),
+    )
 
 
 def site_scenarios():
@@ -87,26 +35,27 @@ def site_scenarios():
     from copy import deepcopy
 
     # Long release notes exercise wrapping and scrolling.
-    full = multiple_apps(
+    full = catalog(
+        LANTERN,
         latest_subjects=(
-            "Install development updates directly from Settings",
-            "Keep the update badge visible until the newer build is installed",
+            "Keep the last map available after leaving the trailhead",
+            "Restore the saved route when returning from Settings",
             "Show every incoming commit, including changes from skipped builds",
-            "Improve long region names on narrow screens and large displays",
-            "Preserve the last successful update check while offline",
-            "Keep main and pull request builds available from the install site",
-            "Clarify installation confirmation and preserve existing Where Dev data",
+            "Make campsite names easier to read on narrow screens",
+            "Keep the compass visible when the device is offline",
+            "Display the next sunrise in the time zone of the campsite",
+            "Save the last campfire location when closing the map",
             "Retain complete release notes when several builds arrive between checks",
-        )
+        ),
     )
+    full["apps"] += catalog(EXAMPLE)["apps"]
+
     # Copy each state so one preview cannot change another fixture.
     unavailable = deepcopy(full)
     unavailable["apps"][0]["channels"][1]["releases"][0]["historyChanged"] = True
     retired = deepcopy(unavailable)
     retired["apps"][0]["channels"][1]["active"] = False
-    legacy = catalog(
-        "example", "Example Development With a Longer Name", "com.example.development"
-    )
+    legacy = catalog({**EXAMPLE, "name": "Example Development With a Longer Name"})
     legacy["apps"][0]["channels"] = legacy["apps"][0]["channels"][1:]
     for release in legacy["apps"][0]["channels"][0]["releases"]:
         del release["buildDetails"]
@@ -145,7 +94,7 @@ def site_scenarios():
 
 def unit_data():
     with prepared_sites(
-        list(site_scenarios().values()), REPO, FEED_URL, registry=None
+        list(site_scenarios().values()), REPO, FEED_URL, branding=None
     ) as sites:
         data = [json.loads((site.web / "site.json").read_bytes()) for site in sites]
     return json.dumps(data, ensure_ascii=False).encode()

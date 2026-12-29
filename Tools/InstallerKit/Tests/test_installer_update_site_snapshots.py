@@ -11,10 +11,10 @@ from unittest.mock import patch
 
 from Tools.InstallerKit.Examples import installer_update_site_snapshots as snapshots
 from Tools.InstallerKit.Examples.installer_update_fixtures import (
-    catalog,
-    REPO,
-    FEED_URL,
+    example_branding,
+    site_scenarios,
 )
+from Tools.InstallerKit.Examples.releases import REPO, FEED_URL
 from Tools.InstallerKit.installer_site_data import prepared_sites
 from Tools.InstallerKit.installer_update_site import render_site
 from Tools.repository import repository_root
@@ -121,14 +121,18 @@ class InstallerUpdateSiteSnapshotsTests(unittest.TestCase):
         self.assertIn("itms-services:", fixtures["Rebuilding"])
         self.assertIn("New build preparing", fixtures["Rebuilding"])
 
-    def test_offline_fixtures_inline_exact_production_artwork_for_both_appearances(
+    def test_offline_index_inlines_the_built_css_and_both_example_icons(
         self,
     ):
         import base64
 
-        with prepared_sites([catalog()], REPO, FEED_URL) as (site,):
+        with prepared_sites(
+            [site_scenarios()["full"]], REPO, FEED_URL, branding=example_branding()
+        ) as (site,):
             files = render_site(site.web)
-        html = snapshots.offline_html(files, "apps/index.html")
+        html = next(
+            page["html"] for page in reference_pages() if page["name"] == "Index"
+        )
         assets = {
             path: data for path, data in files.items() if path.startswith("assets/")
         }

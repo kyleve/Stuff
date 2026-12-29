@@ -28,7 +28,7 @@ from Tools.InstallerKit.installer_distribution import (
 )
 from Tools.InstallerKit.Tests.Support.github_releases_fixtures import ReleaseServer
 from Tools.InstallerKit.Tests.Support.isolated_command import invoke
-from Tools.InstallerKit.Examples.installer_update_fixtures import multiple_apps
+from Tools.InstallerKit.Tests.Support.release_catalogs import where_and_example
 from Tools.InstallerKit.publication import check_build
 from Tools.InstallerKit.Tests.Support.where_distribution_fixtures import (
     SHA,
@@ -379,7 +379,7 @@ class InstallerDistributionTests(unittest.TestCase):
     def test_retirement_module_entry_point_rechecks_live_pr_and_deploys(self):
         # Executing as __main__ catches different plan types in the command and writer.
         closed = pr_event("closed", state="closed")
-        catalog = multiple_apps()
+        catalog = where_and_example()
         for app in catalog["apps"]:
             app["channels"][1]["buildStatus"] = {
                 "id": {"run": 3, "attempt": 1},

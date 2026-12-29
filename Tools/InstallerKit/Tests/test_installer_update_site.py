@@ -15,7 +15,12 @@ from unittest.mock import patch
 from Tools.InstallerKit.catalog_project import tool_paths
 from Tools.InstallerKit.installer_installation import asset_url, manifest_url
 from Tools.InstallerKit.installer_apps import load_app
-from Tools.InstallerKit.installer_site_data import display_registrations, prepared_sites
+from Tools.InstallerKit.installer_site_data import (
+    display_registrations,
+    SiteBranding,
+    prepared_sites,
+    registered_branding,
+)
 from Tools.InstallerKit.installer_update_site import (
     BUILD_ROOT,
     ASTRO_ROOT,
@@ -27,9 +32,13 @@ from Tools.InstallerKit.installer_update_site import (
 from Tools.repository import repository_root
 from Tools.Web.astro_site import build_astro
 from Tools.Web.site_files import read_tree
-from Tools.InstallerKit.Examples.installer_update_fixtures import (
+from Tools.InstallerKit.Tests.Support.release_catalogs import (
+    WHERE_DEV,
+    where_and_example,
+)
+from Tools.InstallerKit.Examples.releases import (
     catalog,
-    multiple_apps,
+    identity,
     FEED_URL,
     REPO,
 )
@@ -110,7 +119,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
         self.assertEqual(run.call_args.args[0][:2], ["mise", "which"])
 
     def test_retired_history_stays_visible_without_install_actions(self):
-        value = multiple_apps()
+        value = where_and_example()
         value["apps"][0]["channels"][1]["active"] = False
         value["apps"][1]["channels"].append(
             {
@@ -138,7 +147,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
         )
 
     def test_untrusted_ipa_url_stops_the_site_command_before_output(self):
-        value = catalog()
+        value = catalog(WHERE_DEV)
         value["apps"][0]["channels"][0]["releases"][0]["ipaURL"] = (
             "https://evil.example/Where.ipa"
         )
@@ -182,7 +191,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             self.assertEqual(help_result.returncode, 0, help_result.stderr)
             self.assertIn("--catalog", help_result.stdout)
             source = root / "updates.json"
-            source.write_text(json.dumps(catalog()))
+            source.write_text(json.dumps(catalog(WHERE_DEV)))
             result = subprocess.run(
                 [
                     *command,
@@ -209,7 +218,9 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             self.assertEqual(len(list((root / "site/assets/where").glob("*.png"))), 2)
 
     def test_missing_artwork_and_older_build_details_have_explicit_fallbacks(self):
-        value = catalog("example", 'Example <Dev> & "App"', "com.example.development")
+        value = catalog(
+            identity("example", 'Example <Dev> & "App"', "com.example.development")
+        )
         for channel in value["apps"][0]["channels"]:
             for release in channel["releases"]:
                 del release["buildDetails"]
@@ -223,7 +234,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
         self.assertIn("itms-services:", detail)
 
     def test_an_app_needs_only_public_registration_fields_to_render(self):
-        value = catalog("sample", "Sample Dev", "com.example.sample")
+        value = catalog(identity("sample", "Sample Dev", "com.example.sample"))
         fields = {
             "id": "sample",
             "name": "Sample Dev",
@@ -233,7 +244,12 @@ class InstallerUpdateSiteTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             registry = Path(temporary) / "apps.json"
             registry.write_text(json.dumps([fields]))
-            with prepared_sites([value], REPO, FEED_URL, registry=registry) as (site,):
+            with prepared_sites(
+                [value],
+                REPO,
+                FEED_URL,
+                branding=SiteBranding(display_registrations(registry), Path(temporary)),
+            ) as (site,):
                 self.assertIsNone(site.install)
                 self.assertEqual(
                     {path.name for path in site.web.iterdir()}, {"site.json", "public"}
@@ -265,7 +281,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             source = root / "updates.json"
-            source.write_text(json.dumps(catalog()))
+            source.write_text(json.dumps(catalog(WHERE_DEV)))
             with (
                 patch(
                     "Tools.InstallerKit.installer_site_data.display_registrations",
@@ -283,7 +299,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             self.assertFalse((root / "site").exists())
 
     def test_homepage_only_installs_main_and_app_pages_keep_prs_separate(self):
-        value = multiple_apps()
+        value = where_and_example()
         files = build_installer(value, REPO, FEED_URL)
         home = files["apps/index.html"].decode()
         self.assertIn("Where Dev", home)
@@ -307,7 +323,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             self.assertIn(f"installer-{app_id}-pr-42-2-1", item["assets"][0]["url"])
 
     def test_app_without_main_has_navigation_but_no_pr_install_on_homepage(self):
-        value = catalog()
+        value = catalog(WHERE_DEV)
         value["apps"][0]["channels"] = value["apps"][0]["channels"][1:]
         files = build_installer(value, REPO, FEED_URL)
         self.assertIn(b"Where Dev", files["apps/index.html"])
@@ -320,7 +336,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
     ):
         with tempfile.TemporaryDirectory() as temporary:
             source = Path(temporary) / "updates.json"
-            source.write_text(json.dumps(catalog()))
+            source.write_text(json.dumps(catalog(WHERE_DEV)))
             output = Path(temporary) / "site"
             failure = subprocess.CompletedProcess(
                 [], 23, stdout="build log", stderr="template failed"
@@ -344,8 +360,8 @@ class InstallerUpdateSiteTests(unittest.TestCase):
         from concurrent.futures import ThreadPoolExecutor
 
         inputs = (
-            catalog("first", "First App", "com.example.first"),
-            catalog("second", "Second App", "com.example.second"),
+            catalog(identity("first", "First App", "com.example.first")),
+            catalog(identity("second", "Second App", "com.example.second")),
         )
         with ThreadPoolExecutor(max_workers=2) as executor:
             results = list(
@@ -364,7 +380,9 @@ class InstallerUpdateSiteTests(unittest.TestCase):
     def test_dependency_optimizer_cache_is_written_inside_the_build_workspace(self):
         BUILD_ROOT.mkdir(exist_ok=True)
         with (
-            prepared_sites([catalog()], REPO, FEED_URL) as (site,),
+            prepared_sites([catalog(WHERE_DEV)], REPO, FEED_URL, branding=None) as (
+                site,
+            ),
             tempfile.TemporaryDirectory(prefix="cache-", dir=BUILD_ROOT) as temporary,
         ):
             workspace = Path(temporary)
@@ -385,7 +403,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             "https://installs.example/",
             "https://installs.example/nested/catalog/",
         ):
-            value = catalog()
+            value = catalog(WHERE_DEV)
             feed = base + "updates.json"
             for channel in value["apps"][0]["channels"]:
                 for release in channel["releases"]:
@@ -411,13 +429,15 @@ class InstallerUpdateSiteTests(unittest.TestCase):
 class PublishedInstallerSiteTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.files = MappingProxyType(build_installer(catalog(), REPO, FEED_URL))
+        cls.files = MappingProxyType(
+            build_installer(catalog(WHERE_DEV), REPO, FEED_URL)
+        )
 
     def test_site_feed_and_manifests_share_exact_releases_and_escape_commit_subjects(
         self,
     ):
         files = self.files
-        self.assertEqual(json.loads(files["updates.json"]), catalog())
+        self.assertEqual(json.loads(files["updates.json"]), catalog(WHERE_DEV))
         self.assertIn(b"Install Where Dev", files["apps/index.html"])
         detail = files["apps/where/pr-42/index.html"].decode()
         self.assertNotIn("<script>", detail)
@@ -475,7 +495,13 @@ class PublishedInstallerSiteTests(unittest.TestCase):
     def test_astro_preserves_exact_publication_files_and_does_not_ship_client_scripts(
         self,
     ):
-        with prepared_sites([catalog()], REPO, FEED_URL, install=True) as (site,):
+        with prepared_sites(
+            [catalog(WHERE_DEV)],
+            REPO,
+            FEED_URL,
+            branding=registered_branding(),
+            install=True,
+        ) as (site,):
             assets = read_tree(site.web / "public")
             self.assertTrue(all(name.startswith("assets/") for name in assets))
             expected = {**assets, **read_tree(site.install)}

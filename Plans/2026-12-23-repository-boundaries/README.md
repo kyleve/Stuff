@@ -11,7 +11,7 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-**December 28, 2026.** The owner requested execution of [08.2](08.2-installer-configuration.md) in [#862](https://github.com/kyleve/Stuff/pull/862). Step 1 passed. Next, separate the examples and review the WebKit images. [08.3](08.3-repository-structure.md) and [08](08-affected-checks.md) remain outlines. Full validation continues.
+**December 28, 2026.** The owner requested execution of [08.2](08.2-installer-configuration.md) in [#862](https://github.com/kyleve/Stuff/pull/862). Steps 1 and 2 passed. Next, migrate enrollment, app settings and the readers. [08.3](08.3-repository-structure.md) and [08](08-affected-checks.md) remain outlines. Full validation continues.
 
 The [reviewed results](#reviewing-the-savings-results) leave the time for a smaller run unknown. The owner will decide whether to [time WebKit and feed tests together versus all four InstallerKit bundles](08.1-estimate-savings.md#3-stop-for-discussion) and whether to try predicting checks.
 

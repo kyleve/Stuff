@@ -23,7 +23,11 @@ from Tools.InstallerKit.catalog_snapshot import CatalogSnapshot
 from Tools.InstallerKit.github_catalog import GitHubUpdateFeed, main as catalog_command
 from Tools.InstallerKit.installer_update_feed import main
 from Tools.InstallerKit.Tests.Support.where_distribution_fixtures import SHA
-from Tools.InstallerKit.Examples.installer_update_fixtures import catalog as app_catalog
+from Tools.InstallerKit.Examples.releases import catalog as app_catalog
+from Tools.InstallerKit.Tests.Support.release_catalogs import (
+    UNREGISTERED,
+    where_and_example,
+)
 from Tools.InstallerKit.installer_installation import asset_url, manifest_url
 from Tools.InstallerKit.installer_update_site import build_installer
 
@@ -60,11 +64,11 @@ class GitHubCatalogTests(unittest.TestCase):
             return status
 
     def test_verification_requires_both_the_accepted_blob_and_the_decoded_feed(self):
-        server = FeedServer(app_catalog())
+        server = FeedServer(app_catalog(APP))
         revision = f"{1:040x}"
-        self.assertEqual(self.verify(server, revision, app_catalog()), 0)
-        self.assertEqual(self.verify(server, SHA, app_catalog()), 1)
-        changed = app_catalog()
+        self.assertEqual(self.verify(server, revision, app_catalog(APP)), 0)
+        self.assertEqual(self.verify(server, SHA, app_catalog(APP)), 1)
+        changed = app_catalog(APP)
         changed["apps"][0]["channels"][0]["active"] = 1
         self.assertEqual(changed, server.catalog)  # Python treats True as 1.
         self.assertEqual(self.verify(server, revision, changed), 1)
@@ -140,10 +144,7 @@ class GitHubCatalogTests(unittest.TestCase):
         )
 
     def test_deployment_preserves_the_published_catalog_without_writing(self):
-        published = app_catalog()
-        published["apps"] += app_catalog(
-            "example", "Example Dev", "com.example.development"
-        )["apps"]
+        published = where_and_example()
         published["apps"][0]["channels"][1]["active"] = False
         published["apps"][1]["channels"].append(
             {
@@ -630,7 +631,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
         feed.deploy.assert_not_called()
 
     def test_cas_conflict_reloads_and_preserves_concurrent_app(self):
-        other = app_catalog("example", "Example Dev", "com.example.development")
+        other = app_catalog(UNREGISTERED)
         service = FeedServer(empty())
         service.rejected_write = (409, other)
         feed = GitHubUpdateFeed(REPO, "fake", service)
@@ -717,7 +718,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
                     self.assertEqual(service.dispatches, 0)
 
     def test_conflicted_receipt_discards_permission_and_title_before_reloading(self):
-        other = app_catalog("example", "Example Dev", "com.example.development")
+        other = app_catalog(UNREGISTERED)
         missing = pull_request()
         del missing["title"]
         for code in (409, 422):
