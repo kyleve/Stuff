@@ -18,7 +18,6 @@ function served({ gtfs, closed, year }: Stop, date: DateMark) {
     if (date === 'opening') return true;
     if (closed && date >= closed || date < year && !rebuilt.has(gtfs)) return false;
     if (gtfs === '138') return date < 2001 || date >= 2018;
-    if (gtfs === 'E01') return date !== 2001;
     if (gtfs === 'R25') return date !== 2001 && (date < 2005 || date >= 2009);
     return true;
 }

@@ -63,15 +63,44 @@ void test('reopenings work in reverse, including South Ferry and Cortlandt', () 
         const map = at(year);
         assert.equal(map.platforms.has('138'), year === 2000 || year === 2018);
         assert.equal(map.platforms.has('139'), year !== 2001);
+        assert.equal(map.platforms.has('E01'), year !== 2001);
+        assert.ok(neighbors(map, 'A34', 'A36'));
         assert.equal(map.platforms.has('142'), year === 2011 || year >= 2017);
         assert.equal(map.platforms.has('South Ferry (loop)'), [2000, 2002, 2008, 2013, 2016].includes(year));
     }
 });
 
+void test('Myrtle reconstruction breaks the connection but keeps the outer shuttle', () => {
+    for (const year of [2016, 2017, 2018, 2017, 2016]) {
+        const map = at(year);
+        assert.equal(map.platforms.has('M09'), year !== 2017);
+        assert.equal(neighbors(map, 'M11', 'M10'), year !== 2017);
+        assert.ok(neighbors(map, 'M08', 'M06'));
+    }
+});
+
+void test('skipping a shutdown leaves the reopened tunnel at full opacity', () => {
+    const before = at(2012), after = at(2014);
+    const court = before.platforms.get('R28')!, whitehall = before.platforms.get('R27')!;
+    const tunnel = before.tracks.find(t => t.path.includes(court) && t.path.includes(whitehall))!;
+    assert.ok(tunnel);
+    assert.ok(!neighbors(at(2013), 'R27', 'R28'));
+    assert.ok(neighbors(after, 'R27', 'R28'));
+    assert.ok(!transition(before, after, 0)(90)!.tracks.has(tunnel));
+});
+
 void test('all current platforms are reached before the timeline returns to the service map', () => {
     const seen = new Set<Network['tracks'][number]>();
     for (let year = 1904; year < today; year++) {
-        for (const track of at(year).tracks) {
+        const { platforms, tracks } = at(year);
+        const served = new Set<object>(platforms.values());
+        for (const track of tracks) {
+            // A track may end at a junction after its platform closes
+            // (Myrtle Av in 1956). A passenger dead end needs a live stop.
+            for (const tip of [track.path[0], track.path.at(-1)!]) {
+                assert.ok(served.has(tip) || tracks.some(t => t !== track && t.path.includes(tip)),
+                    `${year} · ${track.route} ends without a stop`);
+            }
             if (seen.has(track)) continue;
             seen.add(track);
             for (const { diagram, geographic } of track.path) {

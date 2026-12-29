@@ -7,18 +7,23 @@ export type DateMark = 'opening' | number;
 
 type Color = '1' | '4' | '7' | 'A' | 'D' | 'G' | 'J' | 'L' | 'N' | 'S';
 
-function section(from: DateMark, route: Color, via: string, until?: number) {
-    const codes = via.split(' ').map(code => code.replaceAll('_', ' '));
-    return { from, until, route, codes };
-}
+type Period = [from: DateMark, until?: number];
 
-export type Section = ReturnType<typeof section>;
+// A reopened stretch is the same piece of track. When someone jumps over
+// a closure, the rails can stay in place without a second set fading in.
+function section(from: DateMark, route: Color, via: string, until?: number, ...later: Period[]) {
+    const periods: Period[] = [[from, until], ...later];
+    const codes = via.split(' ').map(code => code.replaceAll('_', ' '));
+    return { periods, route, codes };
+}
 
 // Each regular tick shows year end. The first tick precedes the November
 // 1904 extensions. A closure removes service in the year it takes effect.
-export function running({ from, until }: Section, date: DateMark) {
-    if (date === 'opening') return from === 'opening';
-    return (from === 'opening' || from <= date) && (until === undefined || date < until);
+export function running({ periods }: ReturnType<typeof section>, date: DateMark) {
+    return periods.some(([from, until]) => {
+        if (date === 'opening') return from === 'opening';
+        return (from === 'opening' || from <= date) && (until === undefined || date < until);
+    });
 }
 
 const eastSide = '640 Worth_St 639 638 637 636 635 18_St 634 633 632';
@@ -26,8 +31,6 @@ const jamaica = 'M18 M16 M14 M13 M12 M11 J31 J30 J29 J28 J27 J24 J23 J22 J21 J20
 const bridge = 'Q01 Myrtle R30';
 const culver = 'B12 Fort 13Av F29';
 const franklin = 'S01 Dean S03 S04 Consumers D26';
-const rockaway = 'H03 H04 H06';
-const park = 'H04 H12 H13 H14 H15';
 
 export const sections = [
     // IRT. The first subway crossed 42 St. The Penn Station shuttle
@@ -64,7 +67,13 @@ export const sections = [
     section(1918, '4', '416 222'),
     section(1918, '4', '640 418 419 420'),
     section(1918, '4', '420 South_Ferry_(loop)', 1977),
-    section(1918, '1', '137 138 139 South_Ferry_(loop)', 2001),
+    // The 1 ran through Cortlandt for years before the station returned.
+    // Sandy put the old South Ferry platform back into passenger service.
+    // https://www.mta.info/document/18981
+    // https://en.wikipedia.org/wiki/South_Ferry/Whitehall_Street_station
+    section(1918, '1', '137 138 139', 2001, [2002]),
+    section(1918, '1', '139 South_Ferry_(loop)', 2001, [2002, 2009], [2013, 2017]),
+    section(2009, '1', '139 142', 2012, [2017]),
     section(1919, '4', '420 423 234'),
     section(1919, '1', '230 231 232 233 234'),
     section(1919, '4', '619 618 617 616 615 614 613'),
@@ -97,7 +106,11 @@ export const sections = [
     section(1908, 'L', 'L24 L25 L26 L27 L28 L29'),
     section(1908, 'L', 'L29 Flatlands AvL Pier', 1920),
     section(1913, 'J', 'M18 M19 M20 M21'),
-    section(1914, 'J', 'M11 M10 M09 M08 M06 M05 M04 M01'),
+    // During the viaduct rebuild a shuttle still ran east of Myrtle-Wyckoff.
+    // https://qns.com/2017/09/m-train-shuttle-queens-returns-saturday-work-continues-brooklyn-8-months/
+    // https://www.cbsnews.com/newyork/news/m-train-service-returns-to-bushwick/
+    section(1914, 'J', 'M11 M10 M09 M08', 2017, [2018]),
+    section(1914, 'J', 'M08 M06 M05 M04 M01'),
     section(1915, 'J', 'M21 Myrtle', 1967),
     section(1915, 'N', 'Myrtle R30', 1917),
     section(1915, 'N', 'R30 R31 R32 R33 R34 R35 R36 R39 R40 R41'),
@@ -121,7 +134,7 @@ export const sections = [
     section(1917, 'N', 'R08 R06 R05 R04 R03 R01'),
     section(1920, 'N', 'R14 R13 R11 R09'),
     section(1949, 'N', 'R09 R08'),
-    section(1920, 'N', 'R27 R28', 2013),
+    section(1920, 'N', 'R27 R28', 2013, [2014]),
     section(1920, 'N', 'R28 R29 R30'),
     section(1920, 'N', 'R30 D24 D25 D26 D27 D28 D29 D30 D31 D32 D33 D34 D35 D37 D38 D39 D40 D41 D42 D43'),
     section(1920, 'S', franklin, 1998),
@@ -145,7 +158,8 @@ export const sections = [
     // https://www.nycsubway.org/wiki/IND_Division_Timeline
     // https://www.nycsubway.org/wiki/IND_1939_Worlds_Fair_Line
     section(1932, 'A', 'A02 A03 A05 A06 A07 A09 A10 A11 A12 A14 A15 A16 A17 A18 A19 A20 A21 A22 A24 A25 A27 A28 A30 A31 A32 A33 A34 A36'),
-    section(1932, 'A', 'A34 E01'),
+    // https://www.metro-magazine.com/news/wtc-subway-station-reopens
+    section(1932, 'A', 'A34 E01', 2001, [2002]),
     section(1933, 'A', 'A36 A38 A40 A41 F20 F21 F22 F23 F24 F25 F26 F27'),
     section(1933, 'D', 'A14 D13 D12 D11 D10 D09 D08 D07 D06 D05 D04 D03 D01'),
     section(1933, 'A', 'A25 D14 F12 F11 F09 G21 G20 G19 G18 G16 G15 G14'),
@@ -167,8 +181,8 @@ export const sections = [
     section(1954, 'D', 'F27 F29'),
     section(1956, 'A', 'A55 A57 A59 A60 A61 A63 A64 A65'),
     section(1956, 'A', 'A61 H01 H02 H03'),
-    section(1956, 'A', rockaway, 2012),
-    section(1956, 'A', park, 2012),
+    section(1956, 'A', 'H03 H04 H06', 2012, [2013]),
+    section(1956, 'A', 'H04 H12 H13 H14 H15', 2012, [2013]),
     section(1956, 'A', 'H06 H07 H08 H09 H10'),
     section(1958, 'A', 'H10 H11'),
 
@@ -176,31 +190,17 @@ export const sections = [
     // https://www.nycsubway.org/wiki/IND_6th_Avenue_Line
     // https://www.nycsubway.org/wiki/63rd_Street_Tunnel_and_the_Second_Avenue_Subway
     section(1967, 'D', 'D21 D22'),
-    section(1967, 'D', 'D22 R30', 1986),
+    section(1967, 'D', 'D22 R30', 1986, [1988, 2001], [2004]),
     section(1968, 'D', 'D15 B10'),
-    section(1968, 'D', 'D21 M18', 1976),
-    section(1988, 'D', 'D22 R30', 2001),
+    section(1968, 'D', 'D21 M18', 1976, [2010]),
     section(1988, 'A', 'F05 G07 G06 G05'),
     section(1988, 'J', 'J12 G06'),
     section(1989, 'D', 'B10 B08 B06 B04'),
     section(2001, 'N', 'Q01 R30'),
     section(2001, 'D', 'B04 G20'),
-    section(2004, 'D', 'D22 R30'),
-    section(2010, 'D', 'D21 M18'),
-
-    // The 1 ran through Cortlandt for years before the station returned.
-    // Sandy put the old South Ferry platform back into passenger service.
-    // https://www.mta.info/document/18981
-    // https://en.wikipedia.org/wiki/South_Ferry/Whitehall_Street_station
-    section(2002, '1', '137 138 139'),
-    section(2002, '1', '139 South_Ferry_(loop)', 2009),
-    section(2009, '1', '139 142', 2012),
+    // The post-Sandy H shuttle crossed the wye instead of Jamaica Bay.
+    // https://www.nyc.gov/html/dot/downloads/pdf/2014-01-far-rockaway-traffic-study.pdf
     section(2012, 'S', 'H12 H06', 2013),
-    section(2013, 'A', rockaway),
-    section(2013, 'A', park),
-    section(2013, '1', '139 South_Ferry_(loop)', 2017),
-    section(2014, 'N', 'R27 R28'),
     section(2015, '7', '725 726'),
-    section(2017, '1', '139 142'),
     section(2017, 'N', 'R14 B08 Q03 Q04 Q05'),
 ];
