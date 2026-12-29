@@ -1,8 +1,8 @@
 """Signing settings come from the selected project and rules from the controller."""
 
 from contextlib import redirect_stderr, redirect_stdout
+from dataclasses import replace
 from datetime import datetime, timezone
-from functools import cached_property
 from io import StringIO
 import json
 import os
@@ -14,7 +14,6 @@ import unittest
 from unittest.mock import patch
 
 from Tools.InstallerKit import signing_project as signing
-from Tools.InstallerKit.installer_apps import load_app
 from Tools.InstallerKit.Tests.Support.registrations import (
     ROOT,
     copy_settings,
@@ -43,7 +42,7 @@ def rows():
     ]
 
 
-class SigningProjectTests(unittest.TestCase):
+class ProjectFixture(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory(prefix="source ü ")
         self.addCleanup(directory.cleanup)
@@ -53,16 +52,8 @@ class SigningProjectTests(unittest.TestCase):
         self.project = self.source / "Apps/Stuff.xcodeproj"
         self.project.mkdir(parents=True)
 
-    @cached_property
-    def descriptor(self):
-        return json.loads(
-            (ROOT / product_settings("Where") / "signing.json").read_text()
-        )
 
-    @cached_property
-    def registration(self):
-        return signing.registered_project(WHERE_APP, self.descriptor)
-
+class SigningProjectTests(ProjectFixture):
     def test_unsigned_check_uses_only_present_apps_and_their_own_settings(self):
         copy_settings(self.source, "Where", "MrReview")
         listed = {"workspace": {"schemes": ["Where Development", "MrReview"]}}
@@ -101,7 +92,7 @@ class SigningProjectTests(unittest.TestCase):
             signing.check(self.source, controller=self.source)
 
     def test_links_and_files_are_not_absent_apps(self):
-        app = load_app("mrreview")
+        app = replace(WHERE_APP, source_directory="Apple/Apps/Example/App")
         component = self.source / "Apple"
         component.symlink_to(self.source / "missing")
         with self.assertRaisesRegex(ValueError, "real directory"):
@@ -110,6 +101,16 @@ class SigningProjectTests(unittest.TestCase):
         component.touch()
         with self.assertRaisesRegex(ValueError, "real directory"):
             signing.source_present(self.source, app)
+
+
+class WhereSigningRuleTests(ProjectFixture):
+    def setUp(self):
+        super().setUp()
+        # A broken starting descriptor must fail before a case expects a bad edit.
+        self.descriptor = json.loads(
+            (ROOT / product_settings("Where") / "signing.json").read_text()
+        )
+        self.registration = signing.registered_project(WHERE_APP, self.descriptor)
 
     def test_root_package_project_and_other_schemes_cannot_stand_in(self):
         with patch.object(
@@ -235,6 +236,8 @@ class SigningProjectTests(unittest.TestCase):
                     self.source,
                 )
 
+
+class ProfileDecoderTests(ProjectFixture):
     def test_decoder_failure_hides_private_paths_and_both_streams(self):
         security = self.source / "security"
         # A decoder can also exit successfully and give the parser a malformed

@@ -243,8 +243,17 @@ class InstallerSetupTests(SigningCommandFixture):
         super().setUp()
         self.main = self.root / "main" / SHA
         self.updated_main = self.root / "main" / NEXT_SHA
-        for directory in (self.root, self.main, self.updated_main):
-            copy_settings(directory, *PRODUCTS)
+        self.checkouts = (self.root, self.main, self.updated_main)
+        for directory in self.checkouts:
+            copy_settings(directory, "Throw")
+
+    def include_where_record(self):
+        # Resolving Throw reads every app record but only Throw's signing rules.
+        path = settings("Where") / "app.json"
+        record = json.loads((ROOT / path).read_text())
+        for directory in self.checkouts:
+            write_json(directory / ENROLLMENT, PRODUCTS)
+            write_json(directory / path, record)
 
     def test_invalid_arguments_and_ci_precede_github_and_fastlane(self):
         cases = [
@@ -269,6 +278,7 @@ class InstallerSetupTests(SigningCommandFixture):
         self.assertEqual(self.calls(), [])
 
     def test_dry_run_uses_exact_main_and_ignores_gh_repo(self):
+        self.include_where_record()
         result = self.command(
             "setup", "--app", "throw", "--source", str(self.source), "--dry-run"
         )
@@ -316,13 +326,14 @@ class InstallerSetupTests(SigningCommandFixture):
         (self.main / settings("Throw").parent).rename(
             self.main / settings("Moved").parent
         )
-        write_json(self.main / ENROLLMENT, ["Where", "Moved"])
+        write_json(self.main / ENROLLMENT, ["Moved"])
         result = self.command("setup", "--app", "throw")
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertIn("Merge this app", result.stderr)
         self.assert_no_mutations()
 
     def test_same_id_claimed_by_a_second_product_stops_setup(self):
+        self.include_where_record()
         other = self.main / settings("Where") / "app.json"
         write_json(other, {**json.loads(other.read_bytes()), "id": "throw"})
         result = self.command("setup", "--app", "throw")
@@ -404,7 +415,8 @@ class InstallerSetupTests(SigningCommandFixture):
         self.assertFalse((self.root / "publication").exists())
 
     def test_success_refreshes_selected_source_then_enables_only_selected_app(self):
-        for directory in (self.root, self.main, self.updated_main):
+        for directory in self.checkouts:
+            copy_settings(directory, *PRODUCTS)
             path = directory / settings("Throw") / "app.json"
             value = {**json.loads(path.read_text()), "id": "throw-dev"}
             # File formatting and key order may differ without changing the app.
@@ -519,6 +531,7 @@ class InstallerSetupTests(SigningCommandFixture):
         self.assertFalse((self.root / "enabled").exists())
 
     def test_pr_success_cleans_checkout_and_dispatches_without_removing_label(self):
+        self.include_where_record()
         self.change_during("install", settings("Where") / "app.json", name="Unrelated")
         result = self.command("setup", "--app", "throw", "--pr", "295")
         self.assertEqual(result.returncode, 0, result.stderr)
