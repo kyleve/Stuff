@@ -521,10 +521,12 @@ void test('a one-row HIGH caption leaves both neighboring signs above the High S
 void test('extending the wall leaves the shaded edges of arches and steelwork in place', () => {
     // A long beam crosses the whole picture. Cutting its ends at
     // the crop moves the highlights even in the middle of the wall.
-    for (const background of ['overlookArch', 'fiftyJunction', 'fiftyTrack'] as const) {
-        const { design } = stations.find(s => s.design.background === background)!;
+    const walls = ['overlookArch', 'fiftyJunction', 'fiftyTrack', 'circleBeam', 'grandStep', 'sheridan'] as const;
+    for (const background of walls) {
+        const { design: preset } = stations.find(s => s.design.background === background)!;
+        const design = hasFullPlatform(background) ? { ...preset, fullPlatform: true as const } : preset;
         const close = compose(design);
-        const wide = compose(design, { margin: 12 });
+        const wide = compose(design, { wallpaper: { width: 2048, height: 384 } });
         const frame = framing(close, true, 'compact');
         const a = render(close, frame, 372);
         const b = render(wide, frame, 372);
@@ -850,9 +852,11 @@ void test('the small names beside the 46 St bench clear an edited exit and stay 
     const long: Design = { ...short, text: 'MUSEUM OF', line2: 'NATURAL HISTORY', layout: 'equal' };
     for (const edit of [short, long]) {
         const sign = compose(edit, { margin: 0 });
-        const ink = (m: typeof sign) => m.tiles.filter(t => t.wallSurface === 'ink');
-        const labels = ink(sign);
-        assert.deepEqual(ink(compose(edit, { wallpaper: devices.phone })), labels);
+        // The poster below the two captions is also printed.
+        const captions = (m: typeof sign) => m.tiles.filter(t =>
+            t.wallSurface === 'ink' && t.y < 3 * m.wallTile.height - m.inset);
+        const labels = captions(sign);
+        assert.deepEqual(captions(compose(edit, { wallpaper: devices.phone })), labels);
         const first = labels.slice(0, labels.length / 2), next = labels.slice(first.length);
         assert.ok(first.length && next.length === first.length);
         const end = sign.bounds.x + sign.bounds.width;
@@ -987,6 +991,15 @@ void test('SVG keeps wood and bronze free of grout while outlining surrounding s
     }
 });
 
+void test('the square tiles at Steinway meet the smaller bricks without holes in the ID map', () => {
+    const wall = compose(stations.find(s => s.design.background === 'steinwayPatch')!.design);
+    // The change of bond is five courses above the name. Center an
+    // odd number of rows on that joint so a sample lands on the seam.
+    const step = wall.wallTile.height;
+    const view = { x: 0, y: -wall.inset - 5.05 * step, width: 10 * step, height: .1 * step };
+    assert.ok(!render(wall, view, 500).ids.includes(grout));
+});
+
 void test('a stenciled wall retains the relief of the tiles under the lettering', () => {
     const sign = compose(stations.find(s => s.design.background === 'elmhurstHospital')!.design);
     const view = framing(sign, true);
@@ -1005,6 +1018,22 @@ void test('a stenciled wall retains the relief of the tiles under the lettering'
     const covered = { ...sign, tiles: [...sign.tiles.filter(t => t.stencil), ...plain.tiles] };
     const behind = render(covered, view, 460, true);
     assert.ok(behind.pixels.every((value, i) => value === blank.pixels[i]));
+});
+
+void test('residue on installed glass leaves the painted pieces selectable and the cutout clean', () => {
+    const mosaic = compose({ ...stations.find(s => s.design.background === 'blue')!.design, wear: 0 });
+    const clean = { ...mosaic, tiles: mosaic.tiles.filter(t => typeof t.stencil !== 'object') };
+    const view = framing(mosaic, true);
+    assert.ok(clean.tiles.length < mosaic.tiles.length);
+    assert.deepEqual(render(mosaic, view, 460).ids, render(clean, view, 460).ids);
+    assert.equal(svg(mosaic, view, false), svg(clean, view, false));
+    // With no wear the SVG must preserve the deposit's opacity.
+    // Multiplying by a pale deposit would leave black lettering black.
+    const installed = svg(mosaic, view, true);
+    const mark = mosaic.tiles.find(tile => typeof tile.stencil === 'object')!.stencil;
+    assert.ok(typeof mark === 'object');
+    assert.ok(installed.includes(`fill-opacity="${mark.deposit}"`));
+    assert.doesNotMatch(installed, /mix-blend-mode:multiply/);
 });
 
 void test('the Concourse exit stays in two complete courses when the main lettering wraps', () => {

@@ -13,6 +13,8 @@ import { canalPartition } from './canal-partition.ts';
 import { captionBays } from './caption-bays.ts';
 import { springGate } from './spring-gate.ts';
 import { springConduit, springNeighbor, springPoster, vandamRepairs } from './spring-street.ts';
+import { fortySixth } from './forty-sixth.ts';
+import { broadwayExits, newtownPatch, newtownTraces, steppedBand } from './newtown.ts';
 import { steinwayExit } from './steinway.ts';
 import { directory } from './directory.ts';
 import { benchFrame, benchRise } from './bench.ts';
@@ -92,6 +94,7 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
             bond: wall.aboveBand.bond, course: brickCourse,
             bottom: stripe.top + (wall.step?.direction === 'down' ? pitch : 0) - (wall.aboveBand.gap ?? 0) * pitch,
         },
+        mount: id === 'blue' ? newtownPatch : undefined,
         draw(context, face) {
             stripe.draw(face);
             // Additional captions are glazed squares over the setting bed.
@@ -106,7 +109,7 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
             else if (tracks) tracks.draw(context, face);
             else stoneBase(context, pitch, curb, platform?.stone, view);
             if (id === 'springGate' && view) springGate(context, paving, view);
-            if (wall.vault) bays?.mountToVault?.(context, paving, wall.vault);
+            if (wall.vault && view) bays?.mountToVault?.(context, view, wall.vault);
             panel?.draw(context);
             furniture?.draw(context);
         },
@@ -138,6 +141,10 @@ function drawWall(id: IndWall, context: WallContext, top: number, horizon?: numb
     if (id === 'inwoodBand') trackOpening(context, false);
     if (id === 'circle59' || id === 'orchid42') trackOpening(context, true);
     if (id === 'elmhurstHospital') hospital(context);
+    fortySixth[id]?.(context);
+    if (id === 'grand54') newtownTraces(context);
+    if (id === 'grandBench' || id === 'grandBroadway') broadwayExits(context, id);
+    if (id === 'grandStep') steppedBand(context);
     if (id === 'flushingName') {
         // Two sets of mounting holes stay centered under the tablet,
         // even when the frame extends past the original 29 squares.

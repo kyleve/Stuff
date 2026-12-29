@@ -1,10 +1,12 @@
 import { random, rectangle, type Point, type Polygon } from '../../rendering/geometry.ts';
-import { mixedGlass } from '../canarsie.ts';
+import { montroseWall } from './montrose.ts';
+import { mixedGlass } from '../glass-colors.ts';
 import { badge as placeBadge, shards } from '../canarsie-panel.ts';
 import { canarsieWalls, trackWalls, type CanarsieWall, type TrackWall } from './canarsie-catalog.ts';
 import { disc, type Wall, type WallContext, type WallSubject, type WallTile } from './geometry.ts';
 
-type Glazes = typeof canarsieWalls[CanarsieWall];
+type PanelWall = Exclude<CanarsieWall, 'montrose'>;
+type Glazes = typeof canarsieWalls[PanelWall];
 const ivory = '#eee2c6';
 const pitch = 7;
 const height = 24, span = 74;
@@ -39,7 +41,7 @@ function panel(tile: WallTile, index: number, badge: string, { border, glass }: 
     if (index % 3 === 0) placeBadge(badge, (piece, material) => tile(piece, material === 'letter' ? ivory : pick(body)));
 }
 
-function band(id: CanarsieWall, { crop, sign, badge, tile, area, bounds }: WallContext) {
+function band(id: PanelWall, { crop, sign, badge, tile, area, bounds }: WallContext) {
     const glazes = canarsieWalls[id];
     const center = sign.x + sign.width / 2;
     const end = crop.x + crop.width;
@@ -60,7 +62,7 @@ function band(id: CanarsieWall, { crop, sign, badge, tile, area, bounds }: WallC
     if (y >= bottom) return;
     for (let i = Math.floor((crop.x - sign.x) / pitch); sign.x + i * pitch < end; i++) {
         const x = sign.x + i * pitch;
-        tile(rectangle(x, y, pitch, pitch), glazes.base);
+        tile(rectangle(x, y, pitch, pitch), glazes.stripe);
         tile(rectangle(x, y + pitch, pitch, 2 * pitch), '#53504f');
         for (let row = y + 3 * pitch; row < bottom; row += 5 * pitch) {
             tile(rectangle(x, row, pitch, 5 * pitch), '#6c655d');
@@ -68,7 +70,9 @@ function band(id: CanarsieWall, { crop, sign, badge, tile, area, bounds }: WallC
     }
 }
 
-export function canarsieWall(id: CanarsieWall, { sign, bounds }: WallSubject): Wall {
+export function canarsieWall(id: CanarsieWall, subject: WallSubject): Wall {
+    if (id === 'montrose') return montroseWall(subject);
+    const { sign, bounds } = subject;
     const y = sign.y - 5 * pitch;
     return {
         area: { x: bounds.x - 2 * pitch, y, width: bounds.width + 4 * pitch, height: bounds.y + bounds.height + 2 * pitch - y },

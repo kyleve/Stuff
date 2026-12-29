@@ -1,26 +1,40 @@
-import type { Point, Polygon } from '../../rendering/geometry.ts';
+import { rectangle, type Glass, type Point, type Polygon } from '../../rendering/geometry.ts';
 import type { CaptionLine } from '../caption.ts';
-import type { View } from '../layout.ts';
+import type { Tile, View } from '../layout.ts';
 
 // All cuts share the tablet's coordinate system. The wall can extend beyond
 // the visible crop, but moving that crop must never shift the tile courses.
-export type WallSurface = 'smalti' | 'granite' | 'paving' | 'curb' | 'bronze' | 'cement' | 'steel' | 'plaster' | 'vault' | 'ink' | 'glazed' | 'track' | 'satin' | 'streaked' | 'wood' | 'matteWood' | 'varnishedWood' | 'uprightWood' | 'rubbedWood' | 'oak';
+export type WallSurface =
+    | 'faience' | 'smalti' | 'granite' | 'paving' | 'curb' | 'bronze' | 'cement' | 'steel'
+    | 'plaster' | 'limewash' | 'ink' | 'glazed' | 'track' | 'satin' | 'streaked'
+    | 'wood' | 'matteWood' | 'scuffedWood' | 'varnishedWood' | 'uprightWood' | 'rubbedWood' | 'flakedWood' | 'oak';
 
 // Maximum distance, in drawing units, that the ceramic shader
 // samples the relief map on either side of the current pixel.
 export const reliefReach = .4;
 
+// Two courses of different widths have independent corners. Carry
+// the lower edge of the backing under the next material by the full
+// vertical variation of a hand-cut joint in layout.ts.
+export const jointOverlap = .18;
+
 // Pieces in these reliefs model changes of depth in a continuous surface.
-export function seamless(surface: WallSurface | undefined) {
-    return plastered(surface) || surface === 'cement' || surface === 'steel' || surface === 'bronze' || wooden(surface);
+// Both the paint pass and SVG omit grout between adjacent pieces.
+export function continuousFinish(tile: Tile) {
+    const surface = tile.wallSurface;
+    if (tile.cast === 'faience' || surface === 'faience') return 'faience';
+    if (surface === 'cement' || surface === 'steel' || surface === 'bronze') return surface;
+    if (plastered(surface)) return 'plaster';
+    if (wooden(surface)) return 'wood';
 }
 
 export function plastered(surface: WallSurface | undefined) {
-    return surface === 'plaster' || surface === 'vault';
+    return surface === 'plaster' || surface === 'limewash';
 }
 
 export function wooden(surface: WallSurface | undefined) {
-    return surface === 'wood' || surface === 'matteWood' || surface === 'varnishedWood' || surface === 'uprightWood' || surface === 'rubbedWood' || surface === 'oak';
+    return surface === 'wood' || surface === 'matteWood' || surface === 'scuffedWood' || surface === 'varnishedWood'
+        || surface === 'uprightWood' || surface === 'rubbedWood' || surface === 'flakedWood' || surface === 'oak';
 }
 
 // Replacement tile can have fresh mortar next to the original,
@@ -35,13 +49,13 @@ export type WallFinish<T extends WallSurface = WallSurface> = T | {
 // The joins between these broad, flat sections are construction
 // cuts in a single coat of paint. Narrow trim and curved reveals
 // still have distinct edges.
-export type PaintCoat = { surface: 'plaster' | 'vault'; edge: 'panel' | 'curve' };
+export type PaintCoat = { surface: 'plaster' | 'limewash'; edge: 'panel' | 'curve' };
 export const paintedWall = { surface: 'plaster', edge: 'panel' } as const;
-export const paintedVault = { surface: 'vault', edge: 'panel' } as const;
+export const limewashed = { surface: 'limewash', edge: 'panel' } as const;
 
 export type WallTile = (
     shape: Polygon, color: string, elevation?: number,
-    finish?: WallFinish | PaintCoat,
+    finish?: WallFinish | PaintCoat | { surface: 'smalti'; glass: Glass },
 ) => void;
 
 // Stencils multiply the color of the tile under them. This channel
@@ -74,6 +88,9 @@ export interface WallLighting {
     key: LightPool;
     fill: LightPool;
     bounce?: LightPool;
+    // A low beam can shade the upper half of the same tablet.
+    // Measure the center and half-width of the penumbra in courses.
+    shade?: { y: number; radius: number; transmission: LightPool['color'] };
 }
 
 // On glazed color bands, only part of the opposite platform's
@@ -211,7 +228,7 @@ export interface Wall {
     horizon?: number;
     tubeMask?: TubeMask;
     pitch: number;
-    grid: 'square' | 'halfRow' | 'halfColumn' | 'brick' | 'longBrick' | 'concourseBrick' | 'upright';
+    grid: 'square' | 'halfRow' | 'halfColumn' | 'brick' | 'longBrick' | 'concourseBrick' | 'upright' | 'uprightBrick';
     upperBrick?: { bond: UpperBond; bottom: number; course: number };
     // Replaced tiles occupy the original grid and share its joints.
     replacement?: (column: number, row: number) => { color: string; surface: WallFinish } | undefined;
@@ -219,6 +236,9 @@ export interface Wall {
     // The floor, platform and rails still have their own perspective.
     tiledFace?: (context: WallContext) => WallContext;
     draw?: (context: WallContext, face: WallContext) => void;
+    // Install a layer over the name but behind added directions
+    // and artwork. Leave it out of a transparent export.
+    mount?: (context: WallContext) => void;
 }
 
 // Chambers' caption starts halfway across the white tile above it.
@@ -239,6 +259,7 @@ export function wallTile({ grid, pitch }: Pick<Wall, 'grid' | 'pitch'>) {
         // ten white bricks below it, two courses above the name.
         case 'concourseBrick': return { width: 1.9 * pitch, height: .6 * pitch };
         case 'upright': return { width: pitch, height: 1.5 * pitch };
+        case 'uprightBrick': return { width: pitch, height: 2 * pitch };
     }
 }
 
@@ -267,6 +288,10 @@ export interface Overhang {
     shadow: Shadow;
 }
 
+// Pigment tints the glaze underneath. A deposit has its own
+// color and opacity. Use mount to carry it over the name.
+export type Stencil = 'multiply' | { deposit: number };
+
 export interface WallContext extends WallSubject {
     fixture?: MountedFixture;
     solid: boolean;
@@ -278,11 +303,44 @@ export interface WallContext extends WallSubject {
     // Each color uses the same normalized coordinates on the face.
     fired: (shape: Polygon, color: string, layers: { marks: Polygon[]; color: string }[], elevation?: number) => void;
     // Painted remnants continue over grout without a bevel of their own.
-    stencil: (shape: Polygon, color: string) => void;
+    stencil: (shape: Polygon, color: string, finish?: Stencil) => void;
     white: string;
+    mortar: string;
     // A swatch replaces every era of white tile, even when the
     // station photograph gives the new panels their own glaze.
     customWall?: string;
+}
+
+// Anchor the repeats to a fixed point on the wall, with space
+// for a name between the two halves of an interrupted band.
+export function friezePanels(crop: View, start: number, width: number, opening = 0) {
+    const right = crop.x + crop.width;
+    const panels: { left: number; index: number }[] = [];
+    const first = Math.floor((crop.x - start - opening) / width);
+    for (let index = first; start + index * width < right; index++) {
+        const left = start + index * width + (index < 0 ? 0 : opening);
+        if (left + width > crop.x && left < right) panels.push({ left, index });
+    }
+    return panels;
+}
+
+// Lay all beds before the first glass. A long bed edge cuts across
+// the small irregular pieces at the end of the neighboring panel.
+export function glassPanels(context: WallContext, { x, y, width, height }: View, opening = 0) {
+    const panels = friezePanels(context.crop, x, width, opening);
+    for (const { left } of panels) glassBed(context, left, y, width, height);
+    return panels;
+}
+
+// The hand-cut pieces in neighboring rows of a frieze have different
+// lengths. A narrow gap between them should expose the grout beneath
+// the glass, even when the rest of the wall is white porcelain.
+export function glassBed({ tile, mortar }: WallContext, left: number, top: number, width: number, height: number) {
+    tile(rectangle(left, top + jointOverlap, width, height - 2 * jointOverlap), mortar, -.1, 'cement');
+}
+
+export function diamond(tile: WallTile, x: number, y: number, r: number, color: string) {
+    tile([[x, y - r], [x + r, y], [x, y + r], [x - r, y]], color);
 }
 
 export function disc(x: number, y: number, r: number) {

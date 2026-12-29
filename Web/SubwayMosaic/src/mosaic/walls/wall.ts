@@ -1,11 +1,19 @@
-import { rectangle, type PlaceTile } from '../../rendering/geometry.ts';
-import { broadway, courses } from '../broadway.ts';
-import { broadway as broadwayDesign, colorsFor, type Design } from '../design.ts';
+import { brick, rectangle, type PlaceTile } from '../../rendering/geometry.ts';
+import { broadwayWall } from './broadway.ts';
+import type { Design } from '../design.ts';
 import { backgroundFor, isExpressWall, wallInfo } from './catalog.ts';
 import { isCanarsieWall, isTrackWall } from './canarsie-catalog.ts';
 import { canarsieWall, trackWall } from './canarsie.ts';
+import { sheridanWall } from './sheridan.ts';
+import { springExit, springStreet } from './lafayette.ts';
+import { wallStreet } from './wall-street.ts';
+import { columbiaWall } from './columbia.ts';
+import { gruebyWall } from './grueby.ts';
+import { columbusWall } from './columbus.ts';
+import { circlePier } from './circle-pier.ts';
+import { canalWall } from './canal.ts';
 import { pierWall } from './bushwick.ts';
-import { dualArea, dualWall } from './dual.ts';
+import { dualWall } from './dual.ts';
 import { concourseBrick, indSquare, passagePitch, columnOrigin, wallTile, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 import { isMidtownWall } from './midtown-catalog.ts';
 import { midtownWall } from './midtown.ts';
@@ -70,7 +78,7 @@ export function stationWall(design: Design, subject: WallSubject): Wall {
         return { area: lostArea(id, subject), grid, pitch, draw: context => lostWall(id, context) };
     }
     if (isPlatform(id)) {
-        const ind = id === 'chelsea' || id === 'eighth50';
+        const ind = id === 'eighth50';
         const irt = id === 'bridge181' || id === 'ferry';
         return {
             area: platformArea(id, subject), grid: irt ? 'brick' : 'square', pitch: irt ? 4.5 : ind ? indSquare : 9,
@@ -78,6 +86,7 @@ export function stationWall(design: Design, subject: WallSubject): Wall {
         };
     }
     switch (id) {
+        case 'caravels': return gruebyWall(subject, design.tablet === 'caravel');
         case 'lower42': case 'lowerTrack42': return lowerLevel(id, subject);
         case 'heightsGrilles': return ventilation(subject);
         case 'sugarHill': case 'parkWest': return localPlatform(subject);
@@ -88,51 +97,25 @@ export function stationWall(design: Design, subject: WallSubject): Wall {
         case 'stairHall': return { area: bounds, grid: 'square', pitch: passagePitch };
         case 'jamaicaPassage': return { area: bounds, grid: 'upright', pitch: passagePitch };
         case 'bushwickPier': return pierWall(subject);
-        case 'caravels':
-            return {
-                area: originalArea('columbus', subject), grid: 'brick', pitch: 4.5,
-                draw: context => originalWall('columbus', context, true),
-            };
         case 'viaduct':
             return { area: viaductArea(subject), grid: 'brick', pitch: 4.5, draw: viaductWall };
         case 'plain':
             return { area: bounds, grid: design.style === 'ind' ? 'square' : 'brick', pitch: design.style === 'ind' ? indSquare : 4.5 };
-        case 'broadway': {
-            if (design.tablet === 'panel') return { area: bounds, grid: 'brick', pitch: 4.5 };
-            // Fit both ornaments and the original 14- and 9-course bands.
-            const height = Math.max(116, bounds.height + 40);
-            const scale = height / 116;
-            const area = {
-                x: bounds.x - 80 * scale, y: bounds.y + (bounds.height - height) / 2 - 2.5 * scale,
-                width: bounds.width + 160 * scale, height,
-            };
-            return { area, grid: 'brick', pitch: 4.5, draw: broadwayWall };
-        }
-        case 'astor': case 'bleecker': case 'stockade': case 'city':
+        case 'broadway': return broadwayWall(subject, design);
+        case 'stockade': case 'wallGreen': return wallStreet(id, subject);
+        case 'astor': case 'bleecker': case 'city':
             return { area: irtArea(id, subject), grid: 'brick', pitch: 4.5, draw: context => irtWall(id, context) };
-        case 'prince': case 'canal': case 'cypress':
-            return {
-                area: dualArea(id, subject), grid: id === 'prince' ? 'brick' : 'square',
-                pitch: id === 'prince' ? 4.5 : 9,
-                draw: context => dualWall(id, context),
-            };
+        case 'spring1904': return springStreet(subject);
+        case 'springExit': return springExit(subject);
+        case 'columbia': case 'columbiaExit': return columbiaWall(id, subject);
+        case 'columbus': return circlePier(subject);
+        case 'circleBeam': return columbusWall(subject);
+        case 'sheridan': return sheridanWall(subject);
+        case 'canal': case 'canalBridge': return canalWall(id, subject);
+        case 'prince': case 'princeBench': case 'cypress':
+            return dualWall(id, subject);
         default:
             return indWall(id, subject);
-    }
-}
-
-function broadwayWall({ area, crop, tile, white }: WallContext) {
-    const colors = colorsFor(broadwayDesign);
-    const scale = area.height / 116;
-    const offset = (left: number): PlaceTile => (points, material, elevation) => {
-        tile(points.map(([x, y]) => [left + x * scale, area.y + y * scale]),
-            material === 'porcelain' ? white : colors[material], elevation);
-    };
-    const left = 4 * Math.floor(crop.x / (4 * scale));
-    const right = 4 * Math.ceil((crop.x + crop.width) / (4 * scale));
-    courses(left, right, 116, offset(0));
-    for (const x of [area.x, area.x + area.width - 80 * scale]) {
-        broadway(80, 116, 'ornament', offset(x));
     }
 }
 
@@ -145,16 +128,18 @@ function upperBricks({ crop, sign, tile, white }: WallContext, { bottom, bond, c
     const span = Math.ceil((bottom - crop.y) / side);
     const first = Math.floor((crop.x - sign.x) / side);
     const last = Math.ceil((crop.x + crop.width - sign.x) / side);
-    const brick = (col: number, row: number, w: number, h: number) =>
-        tile(rectangle(sign.x + col * side, bottom - (row + h) * side, w * side, h * side), white);
+    const lay = (col: number, row: number, w: number, h: number) => {
+        const x = sign.x + col * side, y = bottom - (row + h) * side;
+        tile(w === h ? rectangle(x, y, side, side) : brick(x, y, w * side, h * side, h > w), white);
+    };
     if (bond === 'upright') {
         for (let col = first; col < last; col++) {
-            if (col % 2) brick(col, 0, 1, 1);
-            for (let row = col & 1; row < span; row += 2) brick(col, row, 1, 2);
+            if (col % 2) lay(col, 0, 1, 1);
+            for (let row = col & 1; row < span; row += 2) lay(col, row, 1, 2);
         }
     } else {
         for (let row = 0; row < span; row++) {
-            for (let col = first - ((first + row) & 1); col < last; col += 2) brick(col, row, 2, 1);
+            for (let col = first - ((first + row) & 1); col < last; col += 2) lay(col, row, 2, 1);
         }
     }
 }
@@ -171,10 +156,8 @@ export function layWall(wall: Wall, design: Design, context: WallContext, place:
     const id = backgroundFor(design);
     const { surface } = wallInfo(design);
     const replacement = context.customWall ? undefined : wall.replacement;
-    const extend = id === 'broadway' && design.tablet === 'panel';
-    // The Roman brick vault, elevated platform and period scenes each
-    // draw their own surface to the edge of the crop.
-    if (id !== 'city' && id !== 'viaduct' && id !== 'bushwickPier' && !isVintage(id)) {
+    // These walls draw their own surfaces to the edge of the crop.
+    if (id !== 'broadway' && id !== 'city' && id !== 'viaduct' && id !== 'bushwickPier' && !isVintage(id)) {
         // The stripe beside Penn starts halfway down a wall square.
         // The white courses and the little 34s meet at its lower edge.
         const left = columnOrigin(sign.x, wall);
@@ -184,11 +167,10 @@ export function layWall(wall: Wall, design: Design, context: WallContext, place:
             const start = left - ((row & 1) === stagger ? w / 2 : 0);
             const y = row * h + origin;
             const behind = y >= sign.y && y + h <= sign.y + sign.height;
-            if (extend && behind) continue;
             for (let col = Math.floor((crop.x - start) / w); col * w + start < right; col++) {
                 const x = col * w + start;
                 if (context.solid && behind && x >= sign.x && x + w <= sign.x + sign.width) continue;
-                const face = rectangle(x, y, w, h);
+                const face = stagger === undefined ? rectangle(x, y, w, h) : brick(x, y, w, h);
                 if (wall.grid === 'concourseBrick') place(face, 'wall', 0, concourseBrick);
                 else {
                     const stock = replacement?.(col, row);
@@ -198,9 +180,5 @@ export function layWall(wall: Wall, design: Design, context: WallContext, place:
         }
     }
     if (wall.upperBrick && crop.y < wall.upperBrick.bottom) upperBricks(context, wall.upperBrick);
-    if (extend) {
-        courses(4 * Math.floor(crop.x / 4), 0, sign.height, place);
-        courses(sign.width, 4 * Math.ceil(right / 4), sign.height, place);
-    }
     wall.draw?.(context, surfaceContext);
 }

@@ -25,11 +25,14 @@ test('a saved platform view follows edits and resets with the station wall', asy
     await panel(page, 'Wall');
     const platform = page.getByRole('checkbox', { name: 'Full platform view' });
     await expect(platform).toBeChecked();
-    await page.locator('#plaque').fill('HALE');
+    const plaque = page.locator('#plaque');
+    await expect(plaque).not.toHaveAccessibleDescription(/Full platform view/);
+    await plaque.fill('HALE');
     const sign = page.locator('#sign');
     await expect(sign).toHaveAttribute('aria-description', /Full platform view.*HALE/);
     await platform.uncheck();
     await expect(sign).toHaveAttribute('aria-description', /Station wall.*HALE/);
+    await expect(plaque).toHaveAccessibleDescription(/Full platform view/);
     await platform.check();
     await page.check('[name=background][value=westLower]');
     await expect(platform).not.toBeChecked();
@@ -396,9 +399,35 @@ test('the 72 St panel can become a named tablet and keep its frame in an editabl
     await other.close();
 });
 
-test('legacy 72 St links keep their wall through lettering and a named frame selects its matching wall', async ({ page }) => {
-    await page.goto('./#v=1&name=72+ST&style=irt&palette=1&wear=0.4&tablet=panel');
+test('a brush tap on the steel post at 72 St ignores the glass behind it and reaches a sign in front', async ({ page }) => {
+    await page.goto('./#v=1&name=72+ST&style=irt&palette=1&wear=0.32&tablet=panel&background=broadway&platform=1&sign=BROADWAY&arrow=left');
     await ready(page);
+    await panel(page, 'Materials');
+    await page.check('#paint');
+    await page.locator('#brush').fill('#ff0077');
+    const sign = page.locator('#sign');
+    await sign.scrollIntoViewIfNeeded();
+    const box = (await sign.boundingBox())!;
+    const x = box.x + box.width / 2, y = box.y + box.height / 2;
+    // The post sits half a bay from the center. Wide previews
+    // show more bays but both cameras show the same wall height.
+    const post = x + box.height * .178;
+    await page.mouse.click(post, y);
+    await expect(page.locator('#paint-tip')).toContainText('Choose a tile');
+    await expect(page.locator('#undo')).toBeDisabled();
+    // The BROADWAY arrow crosses the very same post.
+    const arrow = .872;
+    await page.mouse.click(post, box.y + box.height * arrow);
+    await ready(page);
+    await expect(page.locator('#undo')).toBeEnabled();
+    expect(await hasPinkTile(page, (post - box.x) / box.width, arrow)).toBe(true);
+});
+
+test('legacy 72 St links keep their wall through lettering and a named frame selects its matching wall', async ({ page }) => {
+    await page.goto('./#v=1&name=72+ST&style=irt&palette=1&wear=0.4&tablet=panel&paint=41cff0077');
+    await ready(page);
+    await expect(page.locator('#notice')).toContainText('without its old brush strokes');
+    await expect(page.locator('#undo')).toBeDisabled();
     await page.locator('#add-name').click();
     await ready(page);
     await expect(page.locator('#sign')).toHaveAttribute('aria-description', 'Station wall, 72 St · Broadway');

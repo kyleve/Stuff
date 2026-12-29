@@ -17,7 +17,7 @@ export function miniature({ sign, fired, tile, text, line2 }: WallContext, desig
     tile(box(-.014, .012, 1.032, .504), '#68523a', 0, 'plaster');
     tile(box(0, 0, 1, .49), '#d6c5a9', .28, 'plaster');
     const y = mezzanine ? .113 : .045;
-    const tablet = mezzanine ? 'indFourteenth' : 'indMidtown';
+    const tablet = mezzanine ? 'indFourteenth' : 'indChelsea';
     if (mezzanine) tile(box(0, .007, 1, .068), '#b76a18', .3, 'plaster');
     const seams: Polygon[] = [];
     for (let i = 1; i < 16; i++) seams.push(rectangle(i / 16, 0, .005, 1));

@@ -14,7 +14,7 @@ import { fullscreenFrame, setupFullscreen, shadePanel } from './fullscreen.ts';
 import { setupExport } from './export.ts';
 import { isLighting } from '../rendering/lighting.ts';
 import { balanceLines } from '../mosaic/lines.ts';
-import { editableLink, readDesign } from '../mosaic/links.ts';
+import { editableLink, readMosaicLink } from '../mosaic/links.ts';
 import { byId, drawSample, progressIndicator, raster, retrySamples } from '../rendering/painting.ts';
 import { setupSignControls } from './sign-controls.ts';
 import { readSign, signLink, validateSign } from '../signs/sign-links.ts';
@@ -138,6 +138,9 @@ function updatePalette(look: MosaicLook) {
     byId('lettering').hidden = design.tablet === 'panel';
     byId('panel-note').hidden = design.tablet !== 'panel';
     const palettes = styles[design.style].palettes;
+    // Spring St's extension has a solid ceramic border. Only the
+    // optional exit strip has an extra rim of glass.
+    const simpleBorder = design.style === 'ind' || design.tablet === 'springTile';
     swatches.forEach((input, i) => {
         const p = palettes[i];
         input.checked = !design.colors && i === design.palette;
@@ -145,19 +148,19 @@ function updatePalette(look: MosaicLook) {
         const label = input.labels![0];
         label.title = p.name;
         label.style.setProperty('--base', borderless(design.tablet) ? p.outer : p.field);
-        label.style.setProperty('--stripe', design.style === 'ind' ? p.outer : p.trim);
-        label.style.setProperty('--end', design.style === 'ind' ? p.letter : p.accent);
+        label.style.setProperty('--stripe', simpleBorder ? p.outer : p.trim);
+        label.style.setProperty('--end', simpleBorder ? p.letter : p.accent);
     });
     byId('palette-name').textContent = design.colors ? 'Custom colors' : palettes[design.palette].name;
     const palette = colorsFor(design);
     const frame = indFrame(design.tablet);
     const mixed = frame?.form === 'name' && frame.grid.mixed;
-    const rim = hasRim(frame);
+    const rim = design.tablet === 'springTile' ? !!design.directions?.length : hasRim(frame);
     for (const input of colors) {
         const key = input.dataset.color as TileColor | 'grout';
         input.parentElement!.hidden = key === 'outer'
             ? borderless(design.tablet) || canarsieArrow(design.tablet)
-            : design.style === 'ind' && (key === 'trim' || key === 'rim' && !rim || key === 'accent' && !mixed);
+            : simpleBorder && (key === 'trim' || key === 'rim' && !rim || key === 'accent' && !mixed);
         input.value = key === 'grout' ? groutColor(design) : palette[key];
     }
     for (const key of finishKeys) {
@@ -188,16 +191,17 @@ function paintTile(x: number, y: number) {
     const frame = display.current;
     if (!frame?.tileMap || (design.paint?.length ?? 0) >= maxPaint) return;
     const { width, height } = frame;
-    const { ids, first } = frame.tileMap;
+    const { ids, paintRanges } = frame.tileMap;
     const column = Math.floor(x * width);
     const row = Math.floor(y * height);
     if (column < 0 || column >= width || row < 0 || row >= height) return;
     const id = ids[row * width + column];
-    if (id === undefined || id === 0xffffffff || id < first) {
+    const range = paintRanges.find(({ start, end }) => id >= start && id < end);
+    if (!range) {
         tip.textContent = 'Choose a tile on the sign or artwork. Use Wall to change the surrounding tiles.';
         return;
     }
-    const stroke = { tile: id - first, color: byId<HTMLInputElement>('brush').value };
+    const stroke = { tile: id - range.offset, color: byId<HTMLInputElement>('brush').value };
     edit({ paint: [...(design.paint ?? []), stroke] });
 }
 
@@ -822,9 +826,12 @@ function openLink() {
     // Browser history can restore another design under a modal. Invalidate
     // the old file, preview and manual-copy link before switching walls.
     for (const dialog of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) dialog.close();
-    const shared = readStreet(location.hash) ?? readBay(location.hash) ?? readSign(location.hash) ?? readDesign(location.hash);
+    const other = readStreet(location.hash) ?? readBay(location.hash) ?? readSign(location.hash);
+    const mosaic = other ? undefined : readMosaicLink(location.hash);
+    const shared = other ?? mosaic?.design;
     load(shared ?? princeStreet);
     if (shared) changed.add(currentFamily());
+    if (mosaic?.paintReset) notice.textContent = 'The tile shapes have changed. This design opened without its old brush strokes.';
     if (location.hash && !shared) notice.textContent = 'This link could not be read. Showing the original design.';
 }
 window.addEventListener('hashchange', openLink);

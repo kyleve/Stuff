@@ -1,5 +1,20 @@
 import { random, rectangle } from '../../rendering/geometry.ts';
+import type { Projection } from './perspective.ts';
 import { disc, indSquare as pitch, type WallContext } from './geometry.ts';
+
+// The deposits are concentrated along the front of the seat and
+// beside a foot plate. Project them before drawing the timber so
+// the legs hide the paving, including in an expanded wallpaper.
+export function benchFloor({ stencil }: WallContext, { project }: Projection, year: 2007 | 2022) {
+    const roll = random(year);
+    for (let i = 0; i < 244; i++) {
+        const x = i < 120 ? (roll() - .5) * 38 : (year === 2022 ? 7 : -8) + (roll() - .5) * 7;
+        const depth = .73 + 6.15 * roll();
+        const radius = .024 + .16 * roll() ** 3;
+        const stain = disc(x, depth, radius).map(([u, v]) => project(u, 0, v + .064 * roll()));
+        stencil(stain, i % 5 ? '#998d7c' : '#504138');
+    }
+}
 
 // The riser cuts through the second joint in the small name.
 // In 2007 the pipe was painted white up to the beam. The 2022

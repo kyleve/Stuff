@@ -21,10 +21,22 @@ function platformSign(tablet: string | undefined) {
 function description(design: Artwork) {
     if (!('kind' in design)) {
         if (design.tablet === 'pillar') return 'Stacked enamel plate';
+        if (design.tablet === 'columbiaVine') return 'Book and lamp';
+        if (design.tablet === 'caravel') return 'Cast fans';
+        if (design.tablet === 'columbusVine') return '59 St rosettes';
+        if (design.tablet === 'springVine') return 'Copper rosettes';
+        if (design.tablet === 'springTile') return 'Blue tile frame';
+        if (design.tablet === 'wallVine') return 'Gold diamonds';
+        if (design.tablet === 'indChelsea') return 'Gold glass';
+        if (design.tablet === 'princeStop') return 'Small wedge';
+        if (design.tablet === 'sheridan') return 'Two-tone glass';
+        if (design.tablet === 'canal') return 'Stepped panels';
+        if (design.tablet === 'canalBraid') return 'Braided panels';
         const frame = indFrame(design.tablet);
         switch (frame?.form) {
             case 'guide': return 'Concourse arrow';
             case 'passage': return 'Platform arrow';
+            case 'newtown': return 'Newtown tablet';
             case 'penn': return 'Penn Station tablet';
             case 'crosstown': return 'Crosstown tablet';
             case 'museum': return 'Museum tablet';
@@ -186,12 +198,12 @@ export const collections: Collection[] = [
     },
     {
         name: 'Columbus Circle',
-        note: 'Manhattan · Compare the single-line mosaic, two rows of raised ceramic letters and modern entrance sign.',
+        note: 'Manhattan · Follow the glass lettering from the green 59 plaque to the ship reliefs. Compare the cast tablet and modern entrance sign.',
         includes: item => item.name.includes('Columbus Circle'),
     },
     {
         name: 'Prince Street',
-        note: 'SoHo · Compare the serif lettering in the mosaic with the street entrance.',
+        note: 'SoHo · Find the single ivory period over the bench. Compare both mosaics with the street entrance.',
         includes: item => item.name.startsWith('Prince St'),
     },
 ];

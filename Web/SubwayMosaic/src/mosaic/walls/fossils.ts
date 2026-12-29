@@ -1,5 +1,6 @@
-import type { Point } from '../../rendering/geometry.ts';
-import type { WallTile } from './geometry.ts';
+import type { Point, Polygon } from '../../rendering/geometry.ts';
+import { castRim, eroded } from './bronze.ts';
+import type { WallContext, WallTile } from './geometry.ts';
 
 // Original reliefs inspired by the bronze fossil casts on the lower platform.
 // https://commons.wikimedia.org/wiki/File:81_Street_wall_vc.jpg
@@ -8,12 +9,14 @@ const bronze = '#54483c';
 const patina = '#566057';
 const edge = '#928064';
 
-function trilobite(tile: WallTile) {
+function trilobite(tile: WallTile, rim: (shape: Polygon) => void) {
     // The shield ends in two swept-back spines, free of the rib cage.
-    tile([[0, -15.6], [4, -15], [7.5, -13.5], [9.8, -10.6], [10.7, -7], [10.9, .2],
+    const shield: Polygon = [[0, -15.6], [4, -15], [7.5, -13.5], [9.8, -10.6], [10.7, -7], [10.9, .2],
         [8, -4.9], [7.6, 3], [6.5, 7.9], [4.1, 12.8], [1.4, 15.2], [-1.8, 15.1],
         [-4.3, 12.7], [-6.7, 7.8], [-7.7, 3.2], [-8.1, -4.9], [-11, .6], [-10.5, -7.6],
-        [-9.5, -10.7], [-7.6, -13.5], [-4, -15]], recess, .45);
+        [-9.5, -10.7], [-7.6, -13.5], [-4, -15]];
+    rim(shield);
+    tile(shield, recess, .45);
     for (const side of [-1, 1]) {
         const half: WallTile = (shape, color, height) =>
             tile(shape.map(([x, y]) => [x * side, y]), color, height);
@@ -59,7 +62,7 @@ function trilobite(tile: WallTile) {
     }
 }
 
-function ammonite(tile: WallTile) {
+function ammonite(tile: WallTile, rim: (shape: Polygon) => void) {
     // Each complete turn meets the previous one. Bow the ribs forward
     // between the inner suture and the scalloped outer edge of the shell.
     const turn = 2 * Math.PI;
@@ -70,6 +73,7 @@ function ammonite(tile: WallTile) {
         const theta = angle + .88 + .16 * Math.sin(Math.PI * across);
         return [-2.6 + radius * Math.cos(theta), radius * Math.sin(theta)];
     };
+    rim(Array.from({ length: 53 }, (_, i) => point(i / 2 - 26, 1)));
     // The innermost whorl is too small for individual ridges.
     const core = Array.from({ length: 37 }, (_, i) => point(i - 81, 1));
     tile(core.slice(-26), recess, .45);
@@ -86,11 +90,13 @@ function ammonite(tile: WallTile) {
     }
 }
 
-export function fossil(kind: 'left' | 'right', cx: number, cy: number, size: number, tile: WallTile) {
+export function fossil(kind: 'left' | 'right', cx: number, cy: number, size: number, context: WallContext) {
     const angle = kind === 'left' ? .48 : 0;
     const c = Math.cos(angle) * size / 32;
     const s = Math.sin(angle) * size / 32;
     const creature = kind === 'left' ? trilobite : ammonite;
-    creature((shape, color, height) => tile(shape.map(([x, y]) =>
-        [cx + c * x - s * y, cy + s * x + c * y]), color, height));
+    const cast = (shape: Polygon) => eroded(shape, .072).map(([x, y]): Point =>
+        [cx + c * x - s * y, cy + s * x + c * y]);
+    creature((shape, color, height) => context.tile(cast(shape), color, height, 'bronze'),
+        shape => castRim(context, cast(shape)));
 }

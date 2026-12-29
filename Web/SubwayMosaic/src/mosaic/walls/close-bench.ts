@@ -1,5 +1,5 @@
 import type { Bench } from './bench.ts';
-import { timberFinish, type Boards } from './wood.ts';
+import { fourSeatScale, timberFinish, type Boards } from './wood.ts';
 import type { Polygon } from '../../rendering/geometry.ts';
 import { disc, type Shadow, type WallContext, type WallSurface } from './geometry.ts';
 import type { Projection } from './perspective.ts';
@@ -20,8 +20,15 @@ type Part = { shape: Polygon; color: string; relief: number } & (
 export function closeBench({ project, pitch, light }: Projection, offset: number, wood: Boards, timber?: Bench['timber']) {
     const parts: Part[] = [];
     const finish = timberFinish(wood);
-    const fullBack = timber === 'fullBack';
-    const point = (x: number, h: number, distance: number) => project(offset + x, h, distance);
+    // The four seats under PRINCE ST have broad dividers and a
+    // low back. Measure the timber against the white brick courses.
+    // https://commons.wikimedia.org/wiki/File:NYC_Subway_-_Prince_Street_Station_-_Sign_2.jpg
+    const wide = timber === 'fourSeats';
+    const fullBack = timber === 'fullBack' || wide;
+    const along = (x: number) => offset + (wide ? fourSeatScale.width * x : x);
+    const point = (x: number, h: number, distance: number) => wide
+        ? project(along(x), fourSeatScale.height * h, fourSeatScale.depth * distance)
+        : project(along(x), h, distance);
     const material = (shape: Polygon, color: string, relief: number, surface: WallSurface = 'plaster') =>
         parts.push({ shape, color, relief, surface });
     function face(x: number, y: number, w: number, h: number, z: number) {
@@ -100,7 +107,7 @@ export function closeBench({ project, pitch, light }: Projection, offset: number
     // Project the shadow from the rear edge onto the wall. It
     // extends past the feet to the front edge of the seat.
     const floor = project(0, 0, 0)[1];
-    const shadowEnd = project(0, 0, front)[1];
+    const shadowEnd = point(0, 0, front)[1];
     parts.push({
         shape: face(-14.7, seat - .63, 29.4, .3, 1.2), color: wood.edge, relief: 1.4,
         shadow: { kind: 'ledge', floor, reach: shadowEnd - floor, light },
@@ -127,7 +134,7 @@ export function closeBench({ project, pitch, light }: Projection, offset: number
         const z = end ? front : 4.94;
         const base = end ? seat - .66 : seat;
         const left = x - w / 2;
-        const inner = x + w / 2 - (x + offset > 0 ? w : 0);
+        const inner = x + w / 2 - (along(x) > 0 ? w : 0);
         const cap = base + h;
         // The upper landing tube runs along the bench. Each
         // divider screens a little light from the adjacent seats.
@@ -143,7 +150,7 @@ export function closeBench({ project, pitch, light }: Projection, offset: number
         material(top(left - .14, seat, w + .31, 1.31, z), '#342618', 1.7, 'wood');
         material(side(inner, base, h, 1.21, z), finish.arm, 1.81, finish.side);
         material(side(inner, cap - .11, .11, 1.21, z), wood.lip, 1.85, 'wood');
-        material(top(left, cap, w, 1.21, z), wood.back, 1.88, wood.backSurface);
+        material(top(left, cap, w, 1.21, z), wide ? wood.top : wood.back, 1.88, wide ? 'wood' : wood.backSurface);
         material(top(left, cap + .01, .054, 1.21, z), wood.top, 1.89, 'wood');
         if (polished) {
             material(top(left + w - .045, cap, .045, 1.25, z), '#806042', 1.9, 'wood');
@@ -158,9 +165,10 @@ export function closeBench({ project, pitch, light }: Projection, offset: number
         material(face(left + .035, base + .04, .04, h - .16, z), wood.lip, 1.99, 'uprightWood');
     }
 
-    for (let i = -3; i <= 3; i++) {
-        const x = 4.68 * i;
-        const end = Math.abs(i) === 3;
+    const seatsPerSide = wide ? 2 : 3;
+    for (let i = -seatsPerSide; i <= seatsPerSide; i++) {
+        const x = (wide ? fourSeatScale.spacing : 4.68) * i;
+        const end = Math.abs(i) === seatsPerSide;
         if (timber) {
             timberDivider(x + (end ? .37 * Math.sign(i) : 0), end);
             continue;
@@ -192,7 +200,9 @@ export function closeBench({ project, pitch, light }: Projection, offset: number
     const xs = points.map(([x]) => x);
     const x = Math.min(...xs);
     return {
-        x, width: Math.max(...xs) - x, bottom: Math.max(shadowEnd, ...points.map(([, y]) => y)),
+        x, width: Math.max(...xs) - x,
+        top: Math.min(...points.map(([, y]) => y)),
+        bottom: Math.max(shadowEnd, ...points.map(([, y]) => y)),
         draw({ overhang, tile, stencil }: WallContext) {
             for (const piece of parts) {
                 const { shape, color, relief } = piece;

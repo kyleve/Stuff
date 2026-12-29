@@ -81,6 +81,10 @@ function projectLighting(mosaic: Mosaic, view: Origin, illumination: WallLightin
     return {
         ambient: illumination.ambient, key: project(illumination.key), fill: project(illumination.fill),
         bounce: illumination.bounce && project(illumination.bounce),
+        shade: illumination.shade && {
+            y: mosaic.height / 2 - view.y + illumination.shade.y * h,
+            radius: illumination.shade.radius * h, transmission: illumination.shade.transmission,
+        },
     };
 }
 

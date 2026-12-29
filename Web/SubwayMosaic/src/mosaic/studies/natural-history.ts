@@ -26,7 +26,7 @@ export const naturalHistory = [
     study('A21', '81 St · Street exit', ['d7', '81st_Street-Museum_of_Natural_History_station_mosaic,_New_York_City,_November_2024.jpg'], tablet,
         'A raised ST and short underline sit beside the narrow 1. On the upper level a glass kiwi stands below the arrow to 81 Street.', art),
     study('A21', '81 St · Museum exit', ['5b', '81st_Street_Museum_of_Natural_History_Mosaic_Tile_005.jpg'], museum,
-        'Look closely at the left arrow. Six small mosaic letters fill the gap between the black tiles at either end.'),
+        'Glass letters fill the gap between the black ends of the arrow. Open Full platform view to follow the bronze tail below it.'),
     study('A21', '81 St · Lizard', ['8c', 'For_Want_of_a_Nail_155.jpg'], { ...number, background: 'museumLizard', light: .36 },
         'Two fired number tiles sit in the loop of a glass tail. Follow the yellow stripe from the eye around the 81.', art),
     study('A21', '81 St · Quail', ['42', 'For_Want_of_a_Nail_190.jpg'], { ...number, background: 'museumQuail', light: .43 },

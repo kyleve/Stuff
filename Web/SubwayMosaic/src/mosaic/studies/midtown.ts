@@ -26,9 +26,14 @@ const fifty: Design = {
     colors: { field: '#2c1a42', letter: '#d7d0c4', outer: '#090909' }, grout: '#a48e84', gloss: .59,
 };
 const chelsea: Design = {
-    style: 'ind', tablet: 'indMidtown', background: 'midtownTile', palette: 4, text: '23RD ST.', wear: .28,
+    style: 'ind', tablet: 'indChelsea', background: 'chelsea', palette: 4, text: '23RD ST.', wear: .28,
     colors: { field: '#c6800c', letter: '#dbdfe1', outer: '#d08b11' }, grout: '#9c7848', gloss: .68,
 };
+export const originalChelsea = study('A30', '23 St', ['5c', 'IND_Eighth_23rd_Street_Mosaic_Name_Tablet.jpg'], {
+    ...chelsea, ...exit('25', 'right'), wear: .36, grout: '#413632', light: .456, gloss: .66,
+    colors: { field: '#c98700', letter: '#dadce2', outer: '#d28c00' },
+}, 'Count the glass under the raised RD. Both letters share a single underline, thirteen pieces long.');
+
 const fourteenth: Design = {
     style: 'ind', tablet: 'indFourteenth', background: 'mezzanine14', palette: 4, text: '14TH ST.', wear: .25,
     colors: { field: '#ce932d', letter: '#ede3d0', outer: '#782d11' }, grout: '#d2ad7c', gloss: .32,
@@ -81,8 +86,15 @@ export const midtown = [
         'The field and border are both gold. The large numerals in glass repeat in white on the right arrow.'),
     study('A30', '23 St · 24 Street exit', ['09', '23rd_Street_Station_Mosaic.jpg'], { ...chelsea, ...exit('24', 'left') },
         'At this tablet, the left arrow gives the middle of three exit streets.'),
-    study('A30', '23 St · 25 Street exit', ['5c', 'IND_Eighth_23rd_Street_Mosaic_Name_Tablet.jpg'], { ...chelsea, ...exit('25', 'right') },
-        'Read the last digit on the black tiles. This end of the platform has an arrow to 25 Street.'),
+    study('A30', '23 St · 25 Street exit', ['9d', '23rd_Street_Mosaic_Tile_003.jpg'], {
+        ...chelsea, ...exit('25', 'right'), background: 'midtownTile', light: .32, gloss: .35, grout: '#62584d',
+        colors: { field: '#a35f1d', letter: '#d8d4c9', outer: '#ab6a1f' },
+    }, 'In this view the white reflection runs above the frame. The gold glass looks almost brown.'),
+    study('A30', '23 St · Iron gate', ['ef', '23rd_St_IND_Eighth_Av_td_(2018-11-23)_05.jpg'], {
+        ...chelsea, ...exit('23', 'right'), background: 'chelseaGate', fullPlatform: true,
+        gloss: .61, wear: .43, grout: '#4a3728',
+        colors: { field: '#ac7521', outer: '#bd8017', letter: '#fef7ed' },
+    }, 'A short pipe bends down above the name. Beside the gate, the gold surrounding WOMEN has lost some of its glaze.'),
     study('A30', '23 St · Miniature', ['f7', '23rd_St_IND_Eighth_Av_td_(2019-11-15)_05.jpg'], { ...chelsea, background: 'mini23', ...exit('23', 'right') },
         'In this 2019 view a tiny orange copy of the tablet fits in the gap above the exit number. Look for a second arrow on it.'),
     study('A30', '23 St · Name tablet', ['91', '23rd_Street_Mosaic_Tile_002.jpg'], chelsea,

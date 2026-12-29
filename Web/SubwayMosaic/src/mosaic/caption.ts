@@ -3,7 +3,7 @@ import type { Size } from '../rendering/size.ts';
 import { classicGlyph } from './classic.ts';
 import { exitTilesFor, type ExitTiles } from './ind/exit-tiles.ts';
 import { indFrame, type CaptionArrangement, type ExitPlacement, type Frame } from './ind/frames.ts';
-import { ordinalKeys, type Design } from './design.ts';
+import { irtExit, ordinalKeys, type Design } from './design.ts';
 import { lowerExits } from './lower-level.ts';
 import { stairLine } from './ind-stairs.ts';
 import { indGlyph } from './ind.ts';
@@ -51,6 +51,7 @@ function withEighthNumbers(letters: Alphabet): Alphabet {
 
 const alphabets: Record<NonNullable<Frame['captionFace']>, Alphabet> = {
     eighth: key => numberInk(key, 'eighth'),
+    chelsea: key => numberInk(key, 'chelsea'),
     penn: key => numberInk(key, 'penn'),
     museum: key => numberInk(key, 'museum'),
     street: key => numberInk(key, 'eighth') ?? crosstownInk(key),
@@ -64,7 +65,7 @@ const alphabets: Record<NonNullable<Frame['captionFace']>, Alphabet> = {
 export function captionInk(key: string, design: Pick<Design, 'tablet' | 'style'>) {
     // A wall can reletter this tile in an older alphabet. Carry over
     // the entire three-letter mark when that alphabet has no AND.
-    const face = key === 'AND' ? 'hudson' : indFrame(design.tablet)?.captionFace;
+    const face = key === 'AND' ? 'hudson' : irtExit(design.tablet) ? 'eighth' : indFrame(design.tablet)?.captionFace;
     const fired = face && alphabets[face](key);
     if (fired) return fired;
     const ind = design.style === 'ind';
@@ -116,6 +117,26 @@ function arrowEnd(head: boolean): Polygon[] {
     ];
 }
 
+// At 23 St both shoulders of the head are clipped. The notch in
+// the tail is twice as deep as the one on the 50 Street arrows.
+// https://commons.wikimedia.org/wiki/File:23rd_Street_Mosaic_Tile_003.jpg
+function chelseaEnd(head: boolean): Polygon[] {
+    return head ? [
+        [[.14, .497], [.99, .331], [.99, .669], [.14, .503]],
+        [[.01, .331], [.32, .274], [.408, .426], [.99, .426], [.99, .574], [.408, .574], [.32, .726], [.01, .669]],
+    ] : [
+        [[.186, .287], [.99, .287], [.99, .713], [.186, .713], [.381, .5]],
+        [[.01, .287], [.294, .287], [.434, .426], [.99, .426], [.99, .574], [.434, .574], [.294, .713], [.01, .713]],
+    ];
+}
+
+// The Spring Street extension has a two-square head and only
+// the short end of a straight shaft beyond the lettering.
+// https://commons.wikimedia.org/wiki/File:SpringmosaicDWN.JPG
+function irtEnd(head: boolean): Polygon[] {
+    return head ? arrowEnd(true) : [rectangle(.36, .422, .63, .156)];
+}
+
 // At India St and South Portland Av the tip ends just inside the
 // joint and a shallow scallop cuts into the broad end of the shaft.
 function crosstownEnd(head: boolean): Polygon[] {
@@ -157,14 +178,17 @@ export interface CaptionGrid extends Size {
 export function captionStrip(design: Design, grid: CaptionGrid) {
     const frame = indFrame(design.tablet);
     const squares = frame?.form === 'lower' ? lowerExits(design, frame.stacked) : captionSquares(design);
-    if (squares?.length) return row(squares, grid, exitTilesFor(design, design.exitTiles));
+    if (!squares?.length) return;
+    if (irtExit(design.tablet)) return irtRow(squares, grid);
+    return row(squares, grid, exitTilesFor(design, design.exitTiles));
 }
 
 export function captionSquares(design: Pick<Design, 'style' | 'tablet' | 'directions'>) {
     const frame = indFrame(design.tablet);
     const exit = frame?.exit;
     const curved = frame?.captionFace === 'street' || frame?.captionFace === 'crosstown';
-    const cut = exit === 'long' ? longEnd : curved ? crosstownEnd : arrowEnd;
+    const cut = irtExit(design.tablet) ? irtEnd : frame?.captionFace === 'chelsea' ? chelseaEnd
+        : exit === 'long' ? longEnd : curved ? crosstownEnd : arrowEnd;
     const squares: Square[] = [];
     for (const { text, arrow } of design.directions ?? []) {
         if (squares.length) squares.push([]);
@@ -269,6 +293,30 @@ function drawSquares(squares: Square[], x: number, y: number, pitch: number, hei
         if (Array.isArray(square)) tile(rectangle(left, y, pitch, height), 'caption', 0, { print: square });
         else glassSquare(square.glass, left, y, pitch, tile);
     });
+}
+
+// The earlier IRT stations have a one-piece-wide glass rim around
+// the caption. Fit its top and bottom to two courses of white brick.
+function irtRow(squares: Square[], grid: CaptionGrid) {
+    const pitch = grid.width, face = grid.height;
+    const edge = face / 6, glass = { glass: glassTile(edge, .061) };
+    const width = pitch * squares.length + 2 * edge;
+    const height = face + 2 * edge;
+    const across = Math.round(width / edge);
+    function draw(cx: number, cy: number, tile: PlaceTile) {
+        const x = cx - width / 2, y = cy - height / 2;
+        for (let i = 0; i < across; i++) {
+            for (const v of [y, y + face + edge]) {
+                tile(rectangle(x + width * i / across, v, width / across, edge), 'rim', 0, glass);
+            }
+        }
+        for (let i = 1; i <= 6; i++) {
+            for (const u of [x, x + width - edge]) tile(rectangle(u, y + i * edge, edge, edge), 'rim', 0, glass);
+        }
+        drawSquares(squares, x + edge, y + edge, pitch, face, tile);
+        return { x, y, width, height };
+    }
+    return { width, height, draw, offset: 0 };
 }
 
 function row(squares: Square[], { width: pitch, height: face, brickCourse }: CaptionGrid, setting?: ExitTiles) {

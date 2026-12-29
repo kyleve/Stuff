@@ -4,10 +4,13 @@ import { indSquare as pitch, type Wall, type WallContext, type WallSubject } fro
 import { salamanders } from './salamanders.ts';
 import { quail } from './quail.ts';
 import { kiwi } from './kiwi.ts';
-import { stoneBase, stoneTop } from './stone.ts';
+import { pavingSlabs, stoneTop } from './stone.ts';
+import { platformView } from './perspective.ts';
+import { vault } from './vault.ts';
+import { museumCasts } from './museum-casts.ts';
 import { coelophysis } from './coelophysis.ts';
 import { lizardWall } from './lizard.ts';
-import type { MuseumWall } from './museum-catalog.ts';
+import { museumWalls, type MuseumWall } from './museum-catalog.ts';
 
 export function museumWall(id: MuseumWall, subject: WallSubject): Wall {
     switch (id) {
@@ -16,7 +19,8 @@ export function museumWall(id: MuseumWall, subject: WallSubject): Wall {
         case 'museumSalamanders': return salamanderWall(subject);
         case 'museumQuail': return quailWall(subject);
         case 'museumKiwi': return kiwiWall(subject);
-        case 'museum': case 'museumBand': return lowerWall(subject, id === 'museum');
+        case 'museum': return fossilWall(subject);
+        case 'museumBand': return lowerPlatform(subject);
         default: return id satisfies never;
     }
 }
@@ -56,25 +60,43 @@ function kiwiWall({ bounds, sign }: WallSubject): Wall {
     const ground = sign.y + Math.ceil((top - sign.y) / pitch - 1e-6) * pitch;
     const area = { x, y, width: bounds.x + bounds.width + pitch - x, height: ground + 2 * pitch - y };
     return { area, pitch, grid: 'square', draw(context) {
+        vault(context, museumWalls.museumKiwi.vault);
         kiwi(bird, ground, pitch, context.tile);
         curb(context, ground);
     } };
 }
 
-function lowerWall(subject: WallSubject, cast: boolean): Wall {
+function fossilWall(subject: WallSubject): Wall {
     const { bounds, sign } = subject;
-    const margin = (cast ? 10 : 1) * pitch;
     const y = sign.y - 4 * pitch;
-    const bottom = cast ? stoneTop(subject, pitch) + 2 * pitch : bounds.y + bounds.height + pitch;
-    const area = { x: bounds.x - margin, y, width: bounds.width + 2 * margin, height: bottom - y };
+    // Leave room for the tail when both the arrow and the monarch are removed.
+    const bottom = Math.max(bounds.y + bounds.height + pitch, sign.y + sign.height + 4 * pitch);
+    const area = { x: bounds.x - 10 * pitch, y, width: bounds.width + 20 * pitch, height: bottom - y };
     return { area, pitch, grid: 'square', draw(context) {
         band(context, 'lower');
-        if (cast) {
-            // Flank the entire composition, including long arrow strips.
-            fossil('left', area.x + 5 * pitch, sign.y + sign.height - pitch, 8.5 * pitch, context.tile);
-            fossil('right', area.x + area.width - 5 * pitch, sign.y + 3.5 * pitch, 8.5 * pitch, context.tile);
-        }
-        stoneBase(context, pitch);
+        // Flank the entire composition, including long arrow strips.
+        fossil('left', area.x + 5 * pitch, sign.y + sign.height - pitch, 8.5 * pitch, context);
+        fossil('right', area.x + area.width - 5 * pitch, sign.y + 3.5 * pitch, 8.5 * pitch, context);
+        curb(context, stoneTop(subject, pitch));
+    } };
+}
+
+function lowerPlatform(subject: WallSubject): Wall {
+    const { bounds, sign } = subject;
+    const x = bounds.x - pitch, y = sign.y - 4 * pitch;
+    const area = { x, y, width: bounds.width + 2 * pitch, height: bounds.y + bounds.height + pitch - y };
+    // The curb runs nineteen courses below the top of the tablet.
+    // Leave room for both legs even with only one row of letters.
+    const ground = Math.max(sign.y + 19 * pitch, stoneTop(subject, pitch, 0, 10));
+    const floor = ground + 2 * pitch;
+    const view = platformView(subject, floor, pitch, { distance: 24, paving: '#8a7761', eyeHeight: 10.5 });
+    const top = sign.y - 9.25 * pitch;
+    const platform = { x: x - 20 * pitch, y: top, width: area.width + 40 * pitch, height: floor + 2 * pitch - top };
+    return { area, platform, pitch, grid: 'square', horizon: view.horizon, draw(context) {
+        vault(context, museumWalls.museumBand.vault, view.horizon);
+        band(context, 'lower');
+        curb(context, ground, view);
+        museumCasts(context);
     } };
 }
 
@@ -102,7 +124,9 @@ function band({ area, sign, crop, tile }: WallContext, style: 'lower' | 'upper' 
     }
 }
 
-function curb({ crop, sign, tile }: WallContext, ground: number) {
+function curb(context: WallContext, ground: number, view?: ReturnType<typeof platformView>) {
+    const { crop, sign, tile } = context;
+    if (crop.y + crop.height <= ground) return;
     const center = sign.x + sign.width / 2;
     const width = 5.5 * pitch;
     const right = crop.x + crop.width;
@@ -110,10 +134,12 @@ function curb({ crop, sign, tile }: WallContext, ground: number) {
     for (let i = Math.floor((crop.x - center) / width); center + i * width < right; i++) {
         const x = center + i * width;
         tile(rectangle(x, ground, width, 2 * pitch), '#6d6760', .75, 'granite');
+        if (view) continue;
         for (let y = ground + 2 * pitch; y < bottom; y += width) {
             tile(rectangle(x, y, width, width), '#574a3d', .5);
         }
     }
+    if (view) pavingSlabs(context, view);
     const span = 13.5 * pitch;
     for (let i = Math.floor((crop.x - center) / span); center + i * span < right; i++) {
         const x = center + i * span;

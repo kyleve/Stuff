@@ -1,5 +1,13 @@
 import { indFrame, isIndTablet, type IndTablet, type Spacing } from './ind/frames.ts';
+import { newtownRows } from './ind/newtown.ts';
 import { pairedLetters } from './eighth-letters.ts';
+import { montroseLine } from './dual/montrose-letters.ts';
+import { sheridanLine } from './dual/sheridan-letters.ts';
+import { canalLine } from './dual/canal-letters.ts';
+import { universityGlyph } from './irt/university-letters.ts';
+import { lexingtonGlyph } from './irt/lexington-letters.ts';
+import { castCapital } from './irt/caravel-letters.ts';
+import { circleGlyph } from './irt/circle-letters.ts';
 import { classicGlyph } from './classic.ts';
 import { squareName } from './caption.ts';
 import { ribbonLine } from './ribbon-letters.ts';
@@ -14,8 +22,8 @@ import { stairLine } from './ind-stairs.ts';
 import { passageLine } from './ind/passage-letters.ts';
 import { guideLine } from './ind-guide.ts';
 import {
-    canarsieArrow, isCanarsie, lettering, maxLength, ordinalKeys, trackPanelFrame,
-    type CanarsieTablet, type Design, type Style,
+    canarsieArrow, isCanal, isCanarsie, isIrtGlass, lettering, maxLength, ordinalKeys, trackPanelFrame,
+    type CanarsieTablet, type Design, type Style, type IrtGlass,
 } from './design.ts';
 import { rectangle, type Glyph, type PlaceTile, type Point, type Polygon } from '../rendering/geometry.ts';
 import { indGlyph, indPitch } from './ind.ts';
@@ -111,13 +119,37 @@ function stationGap(keys: string[], i: number, spacing: Spacing) {
     return 1;
 }
 
-export function typeset(text: string, style: Style | IndTablet, cast = false, ordinals: boolean | 'enamel' = false) {
-    const ind = style !== 'irt' && style !== 'dual';
+function irtGap(previous: string, key: string, style: IrtGlass) {
+    if (key === ' ' || previous === ' ') return 0;
+    if (style === 'columbiaVine') {
+        // L just touches U and the tail of R tucks under S.
+        switch (previous + key) {
+            case 'LU': case 'RS': return .16;
+            case 'NI': case 'IT': return 2.21;
+            case 'SI': case 'UN': return 1.81;
+            case 'CO': case 'IA': case 'TY': return .87;
+            default: return 1.3;
+        }
+    }
+    if (style === 'wallVine') {
+        if (previous === 'W' && key === 'A') return -.71;
+        if (previous === 'S' && key === 'T') return 3.18;
+        return 2.1;
+    }
+    if (style === 'columbusVine') return 1.62;
+    if (previous === 'P' && key === 'R') return 3.34;
+    if (previous === 'S' || (previous === 'R' && key === 'I')) return 2.91;
+    return previous === 'I' ? 2.55 : 2.08;
+}
+
+export function typeset(text: string, style: Style | IndTablet | IrtGlass | 'caravel' | 'princeStop', cast = false, ordinals: boolean | 'enamel' = false) {
+    const irtGlass = isIrtGlass(style);
+    const ind = style === 'ind' || isIndTablet(style);
     const frame = indFrame(style);
     const name = frame?.form === 'name' || frame?.form === 'lower' ? frame : undefined;
     const cut = frame ? name?.face ?? 'tablet' : 'standard';
     const spacing = name?.spacing ?? name?.face ?? 'tablet';
-    const early = style === 'irt';
+    const early = style === 'irt' || irtGlass;
     const gap = ind ? 2 * indPitch : early ? 2.15 : 2.86;
     const keys = ind || ordinals ? ordinalKeys(text) : Array.from(text);
     let width = 0;
@@ -125,14 +157,29 @@ export function typeset(text: string, style: Style | IndTablet, cast = false, or
         const seed = 7319 + 1337 * i + key.charCodeAt(0);
         let glyph = ind ? indGlyph(key, seed, cut)
             : key.length === 2 ? suffix(key, seed, cast, ordinals === 'enamel')
-            : classicGlyph(key, early, seed, cast);
+            : style === 'princeStop' && key === '.' ? { width: 1, face: [rectangle(0, 15, 1, 1)], outline: [] }
+            : style === 'caravel' ? castCapital(key) ?? classicGlyph(key, false, seed, true)
+            : style === 'columbiaVine' ? universityGlyph(key, seed)
+            : style === 'columbusVine' ? circleGlyph(key, seed)
+            : irtGlass ? lexingtonGlyph(key, seed, style) : classicGlyph(key, early, seed, cast);
+        // A smaller wedge separates the words on the second Prince St
+        // tablet. One ivory piece sits tight against the end of the T.
+        // https://commons.wikimedia.org/wiki/File:Prince_Street_Station_Mosaic_Tile_001.jpg
+        if (style === 'princeStop' && key === ' ') smallWedge(glyph);
         // The West End plate sets the period beside the raised suffix.
         if (ordinals === 'enamel' && key === '.' && keys[i - 1]?.length === 2) {
             const lift = (shapes: Polygon[]): Polygon[] => shapes.map(shape => shape.map(([x, y]) => [x, y - 8]));
             glyph = { width: glyph.width, face: lift(glyph.face), outline: lift(glyph.outline) };
         }
         if (i > 0) {
-            if (frame) width += stationGap(keys, i, spacing) * indPitch;
+            if (irtGlass) width += irtGap(keys[i - 1], key, style);
+            else if (style === 'caravel') {
+                const pair = keys[i - 1] + key;
+                width += pair === 'CO' ? 2.65 : pair === 'US' || pair === 'BU' ? .91 : 1.84;
+            } else if (style === 'princeStop') {
+                const pair = keys[i - 1] + key;
+                width += pair === 'T.' ? -.42 : pair === 'ST' ? 2.55 : '.,'.includes(key) ? 1 : gap;
+            } else if (frame) width += stationGap(keys, i, spacing) * indPitch;
             else width += !ind && '.,'.includes(key) ? .85 : gap;
         }
         const x = width;
@@ -142,25 +189,28 @@ export function typeset(text: string, style: Style | IndTablet, cast = false, or
     return { letters, width };
 }
 
+function smallWedge(glyph: Glyph, gap = false) {
+    const taper = (pieces: Polygon[]) => gap ? [] : pieces.map(piece => piece.map(([x, y]): Point =>
+        [3.25 + (x - 3.25) * .72, 8 + (y - 8) * .72]));
+    glyph.face = taper(glyph.face);
+    glyph.outline = taper(glyph.outline);
+}
+
 function canarsieLine(text: string, frame: CanarsieTablet) {
+    if (frame === 'interlocked') return montroseLine(text);
     const line = typeset(text, 'dual');
-    // At Montrose the A and V nest. The flared tips of V and E
-    // almost touch. The rest of the name keeps its usual spacing.
     let kern = 0;
     for (const [i, letter] of line.letters.entries()) {
         const pair = text.slice(i - 1, i + 1);
-        if (pair === 'AV') kern += frame === 'interlocked' ? 8.2 : 4;
-        if (pair === 'VE') kern += frame === 'interlocked' ? 2.8 : 1.4;
+        if (pair === 'AV') kern += 4;
+        if (pair === 'VE') kern += 1.4;
         if (pair === 'ST') kern += 1.25;
         letter.x -= kern;
         if (letter.key !== ' ') continue;
         // First and Third Avenues omit the wedge. The arrows have a
         // gap after TO but retain the separator within the street name.
         const gap = frame === 'openWords' || (canarsieArrow(frame) && i === text.indexOf(' '));
-        const wedge = (pieces: Polygon[]) => gap ? [] : pieces.map(piece => piece.map(([x, y]): Point =>
-            [3.25 + (x - 3.25) * .72, 8 + (y - 8) * .72]));
-        letter.glyph.face = wedge(letter.glyph.face);
-        letter.glyph.outline = wedge(letter.glyph.outline);
+        smallWedge(letter.glyph, gap);
     }
     return { ...line, width: line.width - kern };
 }
@@ -168,8 +218,11 @@ function canarsieLine(text: string, frame: CanarsieTablet) {
 type Lettering = Pick<Design, 'style' | 'tablet' | 'ordinals'>;
 
 export function nameLine(text: string, { style, tablet, ordinals }: Lettering) {
+    if (tablet === 'caravel') return typeset(text, 'caravel', true, ordinals);
+    if (tablet === 'sheridan') return sheridanLine(text);
+    if (isCanal(tablet)) return canalLine(text);
     if (isCanarsie(tablet) && !trackPanelFrame(tablet) && tablet !== 'mosaicPier') return canarsieLine(text, tablet);
-    const form = isIndTablet(tablet) ? tablet : style;
+    const form = tablet === 'princeStop' || isIrtGlass(tablet) || isIndTablet(tablet) ? tablet : style;
     return typeset(text, form, false, ordinals);
 }
 
@@ -191,6 +244,7 @@ function measureRows(text: string, design: Lettering, layout: Design['layout']):
         case 'marker': return { upper: markerLine(text) };
         case 'squares': return { upper: squareName(text, design.tablet) };
         case 'guide': return { upper: guideLine(text) };
+        case 'newtown': return newtownRows({ text, line2: text, layout });
         case 'museum': return { upper: museumLine(text) };
         case 'transfer': return transferRows(frame, { text, line2: text, layout });
         case 'downtown': return downtownRows({ text, line2: text, layout }, frame);
