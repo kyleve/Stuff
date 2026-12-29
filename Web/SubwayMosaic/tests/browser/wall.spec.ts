@@ -401,6 +401,7 @@ test('a brush tap on the steel post at 72 St ignores the glass behind it and rea
     await ready(page);
     await panel(page, 'Materials');
     await page.check('#paint');
+    await page.locator('#brush').fill('#ff0077');
     const sign = page.locator('#sign');
     await sign.scrollIntoViewIfNeeded();
     const box = (await sign.boundingBox())!;
@@ -412,8 +413,11 @@ test('a brush tap on the steel post at 72 St ignores the glass behind it and rea
     await expect(page.locator('#paint-tip')).toContainText('Choose a tile');
     await expect(page.locator('#undo')).toBeDisabled();
     // The BROADWAY arrow crosses the very same post.
-    await page.mouse.click(post, box.y + box.height * .872);
+    const arrow = .872;
+    await page.mouse.click(post, box.y + box.height * arrow);
+    await ready(page);
     await expect(page.locator('#undo')).toBeEnabled();
+    expect(await hasPinkTile(page, (post - box.x) / box.width, arrow)).toBe(true);
 });
 
 test('legacy 72 St links keep their wall through lettering and a named frame selects its matching wall', async ({ page }) => {
