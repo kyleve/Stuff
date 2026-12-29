@@ -97,28 +97,26 @@ struct SnapshotReferenceURLTests {
         #expect(url.lastPathComponent == "thing.\(configuration.identifier).png")
     }
 
-    @Test(arguments: [
-        (
-            configuration: SnapshotConfiguration(device: .iPhone),
-            expected: "thing.Loaded_iPhone.png",
-        ),
-        (
-            configuration: SnapshotConfiguration(dynamicType: .accessibility5, device: .iPhone),
+    @Test func namedCaseKeepsItsReferencePath() {
+        func check(_ configuration: SnapshotConfiguration, expected: String) {
+            let url = snapshotReferenceURL(
+                testFilePath: "/repo/ThingSnapshotTests.swift",
+                testName: "thing()",
+                identifier: "Loaded_\(configuration.identifier)",
+                configuration: configuration,
+            )
+            #expect(url.path == "/repo/__Snapshots__/ThingSnapshotTests/\(expected)")
+        }
+
+        check(.init(device: .iPhone), expected: "thing.Loaded_iPhone.png")
+        check(
+            .init(dynamicType: .accessibility5, device: .iPhone),
             expected: "other/thing.Loaded_iPhone_ax5.png",
-        ),
-        (
-            configuration: SnapshotConfiguration(device: .iPhone, snapshotType: .accessibility),
-            expected: "thing.Loaded_iPhone_accessibility.png",
-        ),
-    ])
-    func namedCaseKeepsItsReferencePath(configuration: SnapshotConfiguration, expected: String) {
-        let url = snapshotReferenceURL(
-            testFilePath: "/repo/ThingSnapshotTests.swift",
-            testName: "thing()",
-            identifier: "Loaded_\(configuration.identifier)",
-            configuration: configuration,
         )
-        #expect(url.path == "/repo/__Snapshots__/ThingSnapshotTests/\(expected)")
+        check(
+            .init(device: .iPhone, snapshotType: .accessibility),
+            expected: "thing.Loaded_iPhone_accessibility.png",
+        )
     }
 
     @Test(arguments: [
