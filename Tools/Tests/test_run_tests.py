@@ -55,6 +55,15 @@ class TestSelection(unittest.TestCase):
         self.assertFalse(
             select("MrReviewHostTests", "--all", "--skip-host-tests").checks
         )
+        for arguments, launches in (
+            (["--build-artifacts", "build"], 1),
+            (["--build-artifacts", "build", "--snapshots"], 0),
+            (["--test-artifacts", "build"], 0),
+            (["--all", "--skip-host-tests"], 0),
+        ):
+            with self.subTest(arguments=arguments):
+                plan = select(*arguments, mr_review=command)
+                self.assertEqual(plan.checks.count(command), launches)
         with self.assertRaisesRegex(ValueError, "does not include"):
             select("MrReviewHostTests")
 
@@ -82,8 +91,6 @@ class NativeCleanupTests(unittest.TestCase):
             tempfile.TemporaryDirectory() as temporary,
             redirect_stdout(io.StringIO()),
             patch.dict(os.environ, TEST_CONFIRM_SHUTDOWN="1"),
-            patch.object(run_tests.xcode, "snapshots", return_value=[]),
-            patch.object(run_tests.mr_review, "host_command", return_value=None),
             patch.object(
                 run_tests.xcode, "work_directory", return_value=Path(temporary)
             ),

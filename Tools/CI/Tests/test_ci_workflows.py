@@ -149,6 +149,13 @@ class CIWorkflowTests(unittest.TestCase):
                         capture_output=True,
                     )
                     self.assertEqual(failure.returncode, 53)
+                if api and not app:
+                    runner.unlink()
+                    missing = subprocess.run(
+                        run, cwd=root, env=env, capture_output=True, text=True
+                    )
+                    self.assertNotEqual(missing.returncode, 0)
+                    self.assertIn("host_tests.py", missing.stderr)
 
     def test_both_controllers_check_the_same_generated_source_without_fallback(self):
         host = self.circle["jobs"]["test-macos"]

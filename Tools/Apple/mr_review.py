@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-import os
 import sys
 
+from Tools import process_group
 from Tools.Apple import xcode
 
 
@@ -19,4 +19,5 @@ def host_command() -> tuple[str, ...] | None:
 if __name__ == "__main__":
     command = host_command()
     if command is not None:
-        os.execve(command[0], command, xcode.clean_environment())
+        result = process_group.run(command, env=xcode.clean_environment())
+        sys.exit(xcode.exit_status(result.returncode))
