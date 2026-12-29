@@ -1,7 +1,8 @@
 import { previews } from '../editor/previews.ts';
 import type { LibraryActions } from '../editor/library.ts';
 import { byId } from '../rendering/painting.ts';
-import { bullets, routePicker } from './routes.ts';
+import { bullets } from './bullets.ts';
+import { routePicker } from './routes.ts';
 import { atStop, coverage, covered, featured, findStops, platforms, stopByCode, stops, works, type Filters, type Stop, type Work } from './index.ts';
 import type { Camera } from './projection.ts';
 import { network } from './network.ts';
@@ -76,7 +77,6 @@ export function setupArchive({ load, render }: LibraryActions) {
         filters.route = route;
         update();
     });
-    trains.showRoutes(new Set(stops.flatMap(stop => stop.routes)));
     const initial = stopByCode.get('123')!;
     let selected: Stop | undefined = initial;
     let visible: Stop[] = [];

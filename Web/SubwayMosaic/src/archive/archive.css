@@ -409,7 +409,36 @@
 
 }
 
-@media (width <= 710px) {
+@media (560px <= width <= 1080px) and (height <= 540px) {
+    .archive-tools {
+        padding-block: 3px;
+        gap: 3px 6px;
+    }
+
+    .archive-body {
+        grid-template-columns: minmax(0, 1fr) clamp(255px, 40%, 400px);
+        min-height: 202px;
+    }
+
+    .archive-key {
+        padding-block: 4px;
+        gap: 3px;
+    }
+
+    #archive[data-view='map'] .archive-tools {
+        display: none;
+    }
+}
+
+@media (560px <= width <= 1080px) and (height < 360px) {
+    /* Leave enough height for the map. Expose the trains with the other
+       filters, keeping the strip visible when a train is selected. */
+    #archive-fields[hidden] + #archive-routes:has([value='']:checked) {
+        display: none;
+    }
+}
+
+@media (width <= 710px) and (height > 540px), (width < 560px) {
     .archive-tools {
         padding-block: 9px 4px;
         gap: 6px 8px;
@@ -462,4 +491,8 @@
         grid-area: 1 / 1 / -1;
     }
 
+    #archive[data-view='map'] .archive-body {
+        grid-template-rows: 1fr;
+        min-height: 294px;
+    }
 }

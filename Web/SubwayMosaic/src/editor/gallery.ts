@@ -1,6 +1,7 @@
 import { selectDesigns } from '../archive/designs.ts';
 import { stopByCode } from '../archive/index.ts';
-import { bullets, routePicker } from '../archive/routes.ts';
+import { bullets } from '../archive/bullets.ts';
+import { routePicker } from '../archive/routes.ts';
 import type { LibraryActions } from './library.ts';
 import { previews } from './previews.ts';
 import { byId } from '../rendering/painting.ts';

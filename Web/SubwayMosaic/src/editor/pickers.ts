@@ -3,7 +3,7 @@ import { placeMotif } from '../mosaic/motifs.ts';
 import { stations } from '../mosaic/stations.ts';
 import { backgroundFor, backgrounds, hasFullPlatform, plaqueLimit, plaqueText, type Background } from '../mosaic/walls/catalog.ts';
 import { matchesStation, namesFirst, stationTerms, stationWords } from '../archive/search.ts';
-import { bullets } from '../archive/routes.ts';
+import { bullets } from '../archive/bullets.ts';
 import type { WallIndex } from '../archive/walls.ts';
 import { previews } from './previews.ts';
 import { byId } from '../rendering/painting.ts';

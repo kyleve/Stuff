@@ -355,7 +355,7 @@
     }
 }
 
-@media (width > 920px) {
+@media (width > 920px), (width >= 560px) and (height <= 540px) {
     #library-routes .route-strip {
         display: grid;
         grid-template-columns: repeat(7, 1fr);
@@ -372,13 +372,16 @@
         padding-left: 0;
         font-size: 15px;
     }
+}
 
+@media (width > 920px) {
+    /* Keep the Broadway trains together on the fourth row. */
     #library-routes:not(:has([hidden])) label:has([value='N']) {
         grid-column: 1;
     }
 }
 
-@media (width <= 920px) {
+@media (width <= 920px) and (height > 540px), (width < 560px) {
     #library {
         --gutter: 14px;
     }
@@ -494,7 +497,64 @@
     }
 }
 
-@media (width <= 740px) {
+@media (560px <= width <= 920px) and (height <= 540px) {
+    #library {
+        --sidebar: clamp(240px, 30vw, 268px);
+        --gutter: 12px;
+    }
+
+    .library-filters {
+        padding-block: 10px;
+        gap: 9px;
+    }
+
+    .library-filter span {
+        display: none;
+    }
+
+    .library-filter select {
+        font-size: 16px;
+    }
+
+    #gallery {
+        grid-template-rows: auto minmax(120px, 1fr);
+    }
+
+    .library-summary {
+        min-height: 60px;
+        padding-block: 6px;
+        gap: 8px;
+    }
+
+    .library-summary:has(:checked) {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        row-gap: 4px;
+    }
+
+    #library-text {
+        max-width: none;
+    }
+
+    #library-count {
+        grid-column: 1 / -1;
+        font-size: 13px;
+    }
+
+    #library-count strong {
+        font-size: 17px;
+    }
+
+    #library-routes .route-strip {
+        grid-template-columns: repeat(5, 1fr);
+    }
+
+    #library-routes {
+        padding-block: 4px;
+    }
+}
+
+@media (width <= 740px), (height <= 540px) {
     .library-heading {
         padding-block: 8px 6px;
     }
