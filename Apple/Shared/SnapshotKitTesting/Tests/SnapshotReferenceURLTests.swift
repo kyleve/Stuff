@@ -97,34 +97,26 @@ struct SnapshotReferenceURLTests {
         #expect(url.lastPathComponent == "thing.\(configuration.identifier).png")
     }
 
-    @Test(arguments: [
-        SnapshotConfiguration(device: .iPhone),
-        SnapshotConfiguration(dynamicType: .accessibility5, device: .iPhone),
-        SnapshotConfiguration(device: .iPhone, snapshotType: .accessibility),
-    ])
-    func derivedPathFindsExistingReferences(configuration: SnapshotConfiguration) throws {
-        var directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-        while !FileManager.default
-            .fileExists(atPath: directory.appendingPathComponent("Workspace.swift").path)
-        {
-            let parent = directory.deletingLastPathComponent()
-            try #require(
-                parent.path != directory.path,
-                "Unable to find the workspace for \(#filePath)",
+    @Test func namedCaseKeepsItsReferencePath() {
+        func check(_ configuration: SnapshotConfiguration, expected: String) {
+            let url = snapshotReferenceURL(
+                testFilePath: "/repo/ThingSnapshotTests.swift",
+                testName: "thing()",
+                identifier: "Loaded_\(configuration.identifier)",
+                configuration: configuration,
             )
-            directory = parent
+            #expect(url.path == "/repo/__Snapshots__/ThingSnapshotTests/\(expected)")
         }
-        let source = directory.appendingPathComponent(
-            "Apple/Apps/Where/WhereUI/SnapshotTests/DataSettingsViewSnapshotTests.swift",
+
+        check(.init(device: .iPhone), expected: "thing.Loaded_iPhone.png")
+        check(
+            .init(dynamicType: .accessibility5, device: .iPhone),
+            expected: "other/thing.Loaded_iPhone_ax5.png",
         )
-        try #require(FileManager.default.fileExists(atPath: source.path))
-        let url = snapshotReferenceURL(
-            testFilePath: source.path,
-            testName: "data()",
-            identifier: "Default_\(configuration.identifier)",
-            configuration: configuration,
+        check(
+            .init(device: .iPhone, snapshotType: .accessibility),
+            expected: "thing.Loaded_iPhone_accessibility.png",
         )
-        #expect(FileManager.default.fileExists(atPath: url.path), "Missing reference: \(url.path)")
     }
 
     @Test(arguments: [

@@ -132,20 +132,22 @@ class Checkout(unittest.TestCase):
         self.resources = self.root / "Sources/Resources"
         self.resources.mkdir(parents=True)
         (self.resources / "Localizable.xcstrings").write_text("unrelated")
-        shutil.copytree(
-            TOOLS,
-            self.tools,
-            ignore=shutil.ignore_patterns("source", "Tests", "__pycache__"),
-        )
+        for package in (TOOLS, TOOLS / "bundle"):
+            destination = self.tools / package.relative_to(TOOLS)
+            destination.mkdir()
+            for module in package.glob("*.py"):
+                shutil.copy2(module, destination)
         self.launcher = self.root / "regions"
         shutil.copy2(TOOLS.parent / "regions", self.launcher)
-        europe(self.tools)
         self.release = self.tools / "source/release"
-        north_america(self.release)
         self.journal = self.root / fmt.JOURNAL
         self.env = dict(
             os.environ, PATH=str(Path(sys.executable).parent), HOME=str(self.work)
         )
+
+    def install_release(self):
+        europe(self.tools)
+        north_america(self.release)
 
     def invoke(self, *args, error=None):
         result = subprocess.run(

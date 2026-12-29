@@ -6,7 +6,10 @@ Keep these expected values independent of the production command's implementatio
 
 from datetime import datetime
 import plistlib
+from types import MappingProxyType
 import zipfile
+
+from Tools.InstallerKit.installer_apps import InstallerApp
 
 
 SHA = "a" * 40
@@ -34,6 +37,25 @@ BUNDLE_IDS = (
     "com.stuff.where.development",
     "com.stuff.where.development.widgets",
     "com.stuff.where.development.share",
+)
+
+WHERE_APP = InstallerApp(
+    id="where",
+    name="Where Dev",
+    bundle_identifier=BUNDLE_IDS[0],
+    bundle_path="Payload/Where.app",
+    signed_bundles=(
+        "Payload/Where.app",
+        "Payload/Where.app/PlugIns/WhereWidgets.appex",
+        "Payload/Where.app/PlugIns/WhereShareExtension.appex",
+    ),
+    required_info=MappingProxyType(
+        {
+            "WhereAudience": "development",
+            "WhereConfiguration": "Debug",
+            "WhereSwiftOptimizationLevel": "-O",
+        }
+    ),
 )
 
 
@@ -69,23 +91,17 @@ def write_ipa(path, changes=None, omit=None):
         "CFBundleVersion": "1",
         "CFBundleShortVersionString": "0.9.2",
         "MinimumOSVersion": "27.0",
-        "WhereAudience": "development",
+        **WHERE_APP.required_info,
         "WhereGitStatus": "clean",
-        "WhereConfiguration": "Debug",
-        "WhereSwiftOptimizationLevel": "-O",
         "WhereGitSHA": SHA[:12],
-        "InstallerAppID": "where",
+        "InstallerAppID": WHERE_APP.id,
         "InstallerGitStatus": "clean",
         "InstallerGitSHA": SHA,
     }
     info.update(changes or {})
     with zipfile.ZipFile(path, "w") as archive:
-        archive.writestr("Payload/Where.app/Info.plist", plistlib.dumps(info))
-        for bundle in (
-            "Payload/Where.app",
-            "Payload/Where.app/PlugIns/WhereWidgets.appex",
-            "Payload/Where.app/PlugIns/WhereShareExtension.appex",
-        ):
+        archive.writestr(f"{WHERE_APP.bundle_path}/Info.plist", plistlib.dumps(info))
+        for bundle in WHERE_APP.signed_bundles:
             for resource in (
                 "embedded.mobileprovision",
                 "_CodeSignature/CodeResources",

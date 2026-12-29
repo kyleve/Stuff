@@ -14,7 +14,6 @@ from unittest.mock import patch
 
 from Tools.InstallerKit.catalog_project import tool_paths
 from Tools.InstallerKit.installer_installation import asset_url, manifest_url
-from Tools.InstallerKit.installer_apps import load_app
 from Tools.InstallerKit.Tests.Support.registrations import (
     ENROLLMENT,
     settings,
@@ -46,6 +45,15 @@ from Tools.InstallerKit.Examples.releases import (
     FEED_URL,
     REPO,
 )
+
+
+def where_only_branding():
+    # Keep history for a removed app alongside a registered one, even if the
+    # checkout later enrolls a real product named "example".
+    return patch(
+        "Tools.InstallerKit.installer_update_site.registered_branding",
+        return_value=SiteBranding([WHERE_DEV], Path(__file__).parent),
+    )
 
 
 def run_site(output, source):
@@ -137,7 +145,8 @@ class InstallerUpdateSiteTests(unittest.TestCase):
                 },
             }
         )
-        files = build_installer(value, REPO, FEED_URL)
+        with where_only_branding():
+            files = build_installer(value, REPO, FEED_URL)
         self.assertEqual(json.loads(files["updates.json"]), value)
         retired = files["apps/where/pr-42/index.html"]
         self.assertIn(b"Channel retired", retired)
@@ -160,6 +169,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             path.write_text(json.dumps(value))
             output = Path(temporary) / "site"
             with (
+                where_only_branding(),
                 redirect_stderr(io.StringIO()) as stderr,
                 redirect_stdout(io.StringIO()) as stdout,
             ):
@@ -228,7 +238,8 @@ class InstallerUpdateSiteTests(unittest.TestCase):
         for channel in value["apps"][0]["channels"]:
             for release in channel["releases"]:
                 del release["buildDetails"]
-        files = build_installer(value, REPO, FEED_URL)
+        with where_only_branding():
+            files = build_installer(value, REPO, FEED_URL)
         self.assertFalse(any(path.startswith("assets/") for path in files))
         detail = files["apps/example/main/index.html"].decode()
         self.assertIn('class="app-icon placeholder"', detail)
@@ -276,9 +287,8 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             self.assertEqual(registered_branding(root).registrations, [fields])
 
     def test_missing_registered_artwork_fails_command_before_any_site_is_written(self):
-        app = load_app("where")
         broken = {
-            **app.metadata,
+            **WHERE_DEV,
             "site": {"subtitle": "An app", "icon": "missing-icon.png"},
         }
         with tempfile.TemporaryDirectory() as temporary:
@@ -303,7 +313,8 @@ class InstallerUpdateSiteTests(unittest.TestCase):
 
     def test_homepage_only_installs_main_and_app_pages_keep_prs_separate(self):
         value = where_and_example()
-        files = build_installer(value, REPO, FEED_URL)
+        with where_only_branding():
+            files = build_installer(value, REPO, FEED_URL)
         home = files["apps/index.html"].decode()
         self.assertIn("Where Dev", home)
         self.assertIn("Example Dev", home)
@@ -328,7 +339,8 @@ class InstallerUpdateSiteTests(unittest.TestCase):
     def test_app_without_main_has_navigation_but_no_pr_install_on_homepage(self):
         value = catalog(WHERE_DEV)
         value["apps"][0]["channels"] = value["apps"][0]["channels"][1:]
-        files = build_installer(value, REPO, FEED_URL)
+        with where_only_branding():
+            files = build_installer(value, REPO, FEED_URL)
         self.assertIn(b"Where Dev", files["apps/index.html"])
         self.assertIn(b"No main build", files["apps/index.html"])
         self.assertNotIn(b"itms-services", files["apps/index.html"])
@@ -345,6 +357,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
                 [], 23, stdout="build log", stderr="template failed"
             )
             with (
+                where_only_branding(),
                 patch(
                     "Tools.Web.astro_site.run",
                     return_value=failure,
@@ -366,7 +379,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             catalog(identity("first", "First App", "com.example.first")),
             catalog(identity("second", "Second App", "com.example.second")),
         )
-        with ThreadPoolExecutor(max_workers=2) as executor:
+        with where_only_branding(), ThreadPoolExecutor(max_workers=2) as executor:
             results = list(
                 executor.map(
                     lambda value: build_installer(value, REPO, FEED_URL), inputs

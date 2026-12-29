@@ -9,20 +9,17 @@ from Tools.InstallerKit.installer_apps import checkout_reader, registration
 from Tools.InstallerKit.ipa import open_for_run
 from Tools.InstallerKit.Tests.Support.where_distribution_fixtures import (
     SHA,
+    WHERE_APP,
     publication_stamps,
     write_ipa,
 )
 
 
 class IPAInspectionTests(unittest.TestCase):
-    def setUp(self):
-        self.registration = registration("where", checkout_reader())
-        self.app = self.registration.app
-
-    def inspect(self, stream):
+    def inspect(self, stream, app=WHERE_APP):
         return open_for_run(
             stream,
-            self.app,
+            app,
             Publication(SHA, 42),
             repository="fixture/Stuff",
             run="12",
@@ -49,10 +46,11 @@ class IPAInspectionTests(unittest.TestCase):
     def test_product_requirements_cannot_change_during_the_catalog_check(self):
         stream = io.BytesIO()
         write_ipa(stream, {**publication_stamps(), "WhereAudience": "beta"})
-        with self.inspect(stream) as inspection:
+        entry = registration("where", checkout_reader())
+        with self.inspect(stream, entry.app) as inspection:
             with self.assertRaises(TypeError):
-                self.app.required_info["WhereAudience"] = "beta"
-            self.registration.fields["requiredInfo"]["WhereAudience"] = "beta"
+                entry.app.required_info["WhereAudience"] = "beta"
+            entry.fields["requiredInfo"]["WhereAudience"] = "beta"
             with self.assertRaisesRegex(ValueError, "WhereAudience"):
                 inspection.check_product()
 

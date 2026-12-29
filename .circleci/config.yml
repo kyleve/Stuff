@@ -583,10 +583,7 @@ jobs:
           command: python3 -B -m Tools.Apple.macros
       - run:
           name: Test Mr Review on the Mac
-          command: |
-            if [[ -f Apple/Apps/MrReview/API/Package.swift ]]; then
-              ./test MrReviewHostTests
-            fi
+          command: python3 -B -m Tools.Apple.mr_review
       - run:
           name: Build the shared Mr Review app for Mac Catalyst
           command: |

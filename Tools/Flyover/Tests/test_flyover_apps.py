@@ -3,7 +3,9 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from Tools.Flyover.flyover_apps import load_app, load_apps
+from Tools.Apple import xcode
+from Tools.Flyover import flyover_cli
+from Tools.Flyover.flyover_apps import load_apps
 
 
 class FlyoverAppsTests(unittest.TestCase):
@@ -43,6 +45,11 @@ class FlyoverAppsTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     load_apps(source)
 
-    def test_unknown_app_fails_before_capture(self):
-        with self.assertRaisesRegex(ValueError, "Unknown"):
-            load_app("missing")
+    def test_registered_apps_have_snapshot_targets_and_include_the_default(self):
+        apps = load_apps()
+        default = flyover_cli.parser().parse_args(["export"]).app
+        self.assertIn(default, {app.app_id for app in apps})
+        bundles = xcode.snapshots()
+        for app in apps:
+            with self.subTest(app=app.app_id):
+                self.assertIn(app.test_identifier.partition("/")[0], bundles)

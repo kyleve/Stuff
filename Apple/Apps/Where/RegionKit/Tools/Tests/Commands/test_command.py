@@ -51,13 +51,12 @@ def prepare(source,cache,stage,*,fetch):
 
 
 class CommandTests(fixtures.Checkout):
-    def setUp(self):
-        super().setUp()
-        (self.tools / "gis/north_america.py").write_text(_NORTH)
-        (self.tools / "gis/europe.py").write_text(_EUROPE)
+    def install_converter(self, name, source):
+        directory = self.tools / "gis"
+        directory.mkdir()
+        (directory / name).write_text(source)
 
     def test_help_and_usage_errors_need_no_converters_and_write_nothing(self):
-        shutil.rmtree(self.tools / "gis")
         before = fmt.digest(self.root)
         self.assertIn("usage: regions", self.invoke().stdout)
         self.invoke("--help")
@@ -79,6 +78,8 @@ class CommandTests(fixtures.Checkout):
         self.assertFalse((self.work / "unused").exists())
 
     def test_prepare_rereview_and_adopt(self):
+        self.install_release()
+        self.install_converter("north_america.py", _NORTH)
         converted = self.work / "converted"
         fixtures.north_america(converted)
         self.invoke("generate")
@@ -142,6 +143,7 @@ class CommandTests(fixtures.Checkout):
     def test_check_reports_drift_without_repair_and_generate_only_touches_owned_files(
         self,
     ):
+        self.install_release()
         self.invoke("generate")
         file = self.resources / "Regions/us-CA/display/small.twkb"
         expected = file.read_bytes()
@@ -158,12 +160,12 @@ class CommandTests(fixtures.Checkout):
         self.assertEqual(
             (self.resources / "Localizable.xcstrings").read_text(), "unrelated"
         )
-        shutil.rmtree(self.tools / "gis")
         for name in ("candidate.py", "installer.py"):
             (self.tools / name).unlink()
         self.invoke("check")
 
     def test_europe_cache_defaults_and_publication_race(self):
+        self.install_converter("europe.py", _EUROPE)
         self.invoke("europe", "replay", "--output", "review")
         self.assertEqual(
             (self.work / "review/result").read_text(),
@@ -184,6 +186,7 @@ class CommandTests(fixtures.Checkout):
         self.assertEqual(list((self.work / "occupied").iterdir()), [])
 
     def test_unsafe_paths_fail_before_acquisition(self):
+        self.install_converter("north_america.py", _NORTH)
         (self.work / "linked").symlink_to(self.root)
         (self.work / "dangling").symlink_to("missing")
         for cache, out, reason in (

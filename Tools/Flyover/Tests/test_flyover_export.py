@@ -13,11 +13,7 @@ from Tools.Flyover.Tests.Support.flyover_test_support import (
     write_viewer,
 )
 
-APP = FlyoverApp(
-    "where",
-    "Where",
-    "WhereUISnapshotTests/WhereFlyoverWebExportTests/exportsRequestedAtlas()",
-)
+APP = FlyoverApp("example", "Example", "ExampleSnapshotTests/Atlas/record()")
 METADATA = {"FLYOVER_EXPORT_COMMIT": "abc123", "FLYOVER_EXPORT_DIRTY": "false"}
 
 
@@ -41,11 +37,16 @@ class FlyoverExportTests(unittest.TestCase):
                     self.assertFalse(destination.exists())
                     write_capture(
                         Path(env["FLYOVER_EXPORT_DIRECTORY"]),
+                        app_id=APP.app_id,
                         profiles=("phone-light",),
                     )
 
             with (
                 patch.dict(os.environ, {"FLYOVER_WEB_BUILD_RUNNER": "build"}),
+                patch(
+                    "Tools.Flyover.flyover_export.xcode.snapshots",
+                    return_value=["ExampleSnapshotTests"],
+                ),
                 patch(
                     "Tools.Flyover.flyover_export.build_environment",
                     return_value=METADATA,
@@ -81,7 +82,7 @@ class FlyoverExportTests(unittest.TestCase):
                     elif phase.startswith("wrong-"):
                         write_capture(
                             Path(env["FLYOVER_EXPORT_DIRECTORY"]),
-                            app_id="other" if phase == "wrong-app" else "where",
+                            app_id="other" if phase == "wrong-app" else APP.app_id,
                             profiles=("phone-dark",)
                             if phase == "wrong-profiles"
                             else ("phone-light",),
@@ -90,13 +91,16 @@ class FlyoverExportTests(unittest.TestCase):
                 with (
                     patch.dict(os.environ, {"FLYOVER_WEB_BUILD_RUNNER": "build"}),
                     patch(
+                        "Tools.Flyover.flyover_export.xcode.snapshots",
+                        return_value=["ExampleSnapshotTests"],
+                    ),
+                    patch(
                         "Tools.Flyover.flyover_export.build_environment",
                         return_value=METADATA,
                     ),
                     patch(
-                        "Tools.Flyover.flyover_export.run",
-                        side_effect=run,
-                    ),
+                        "Tools.Flyover.flyover_export.run", side_effect=run
+                    ) as runner,
                 ):
                     with self.assertRaises((ValueError, subprocess.CalledProcessError)):
                         export_atlas(
@@ -104,6 +108,7 @@ class FlyoverExportTests(unittest.TestCase):
                             root,
                             viewer=True,
                         )
+                runner.assert_called_once()
                 self.assertEqual((destination / "retained").read_text(), "old")
                 self.assertEqual(list(root.iterdir()), [destination])
 

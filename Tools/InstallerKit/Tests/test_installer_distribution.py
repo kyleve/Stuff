@@ -32,12 +32,12 @@ from Tools.InstallerKit.Tests.Support.release_catalogs import where_and_example
 from Tools.InstallerKit.publication import check_build
 from Tools.InstallerKit.Tests.Support.where_distribution_fixtures import (
     SHA,
+    WHERE_APP,
     publication_stamps,
     write_ipa,
 )
 
 
-APP = load_app("where")
 REPO = "fixture/Stuff"
 FEED_URL = "https://fixture.github.io/Stuff/updates.json"
 IPA_URL = "https://github.com/fixture/Stuff/releases/download/installer-where-pr-42-2-1/app.ipa"
@@ -54,7 +54,7 @@ def checked_build(ipa, plan=Publication(SHA, 42)):
     )
     return check_build(
         ipa,
-        APP,
+        WHERE_APP,
         plan,
         repository=REPO,
         run="2",
@@ -209,7 +209,7 @@ class InstallerDistributionTests(unittest.TestCase):
                 ):
                     result = finish_retirement(
                         plan(event),
-                        APP,
+                        WHERE_APP,
                         REPO,
                         lambda _: event["pull_request"],
                         run="2",
@@ -240,12 +240,12 @@ class InstallerDistributionTests(unittest.TestCase):
         self.assertIsNone(skipped.receipt)
         service.publish.assert_not_called()
         retired = finish_retirement(
-            Retirement(42), APP, REPO, current, run="2", attempt="1"
+            Retirement(42), WHERE_APP, REPO, current, run="2", attempt="1"
         )
         self.assertEqual(retired.receipt["action"], "retire")
         current.return_value = pr_event()["pull_request"]
         kept = finish_retirement(
-            Retirement(42), APP, REPO, current, run="2", attempt="1"
+            Retirement(42), WHERE_APP, REPO, current, run="2", attempt="1"
         )
         self.assertIn("Skipped", kept.summary)
         self.assertIsNone(kept.receipt)

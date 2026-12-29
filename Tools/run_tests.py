@@ -12,7 +12,7 @@ import subprocess
 import sys
 
 from Tools import process_group
-from Tools.Apple import macros, native, xcode
+from Tools.Apple import macros, mr_review, native, xcode
 
 FLYOVER = ("bash", "Apple/Shared/Flyover/Tools/Tests/flyover_test.sh")
 VIEWER = (
@@ -39,7 +39,6 @@ BACKUPS = (
     "Tools.Testing.run_unittests",
     "Apple/Apps/Where/Tools/Tests/Host",
 )
-MR_REVIEW = (sys.executable, "-B", "Apple/Apps/MrReview/Tools/host_tests.py")
 HOST_BUNDLES = {"PeriscopeMacrosTests", "MrReviewHostTests"}
 
 SCOPE_HELP = """Run tests. Run ./lint separately for checkout and architecture checks.
@@ -187,7 +186,7 @@ class Plan:
     schemes: tuple[xcode.Scheme, ...]
 
 
-def select(options, scopes, *, has_mr_review: bool) -> Plan:
+def select(options, scopes, *, mr_review_command: tuple[str, ...] | None) -> Plan:
     broad = None
     named = []
     for word in scopes:
@@ -230,8 +229,6 @@ def select(options, scopes, *, has_mr_review: bool) -> Plan:
     hosts = HOST_BUNDLES.intersection(named)
     if hosts and (options.skip_host_tests or options.test_artifacts):
         raise ValueError(f"{min(hosts)} requires host tests to be enabled")
-    if "MrReviewHostTests" in hosts and not has_mr_review:
-        raise ValueError("this checkout does not include MrReviewHostTests")
 
     checks = []
     if not named and not explicit:
@@ -246,7 +243,7 @@ def select(options, scopes, *, has_mr_review: bool) -> Plan:
                 checks.extend((FLYOVER, VIEWER, ATTRIBUTION))
             if units:
                 hosts.add("PeriscopeMacrosTests")
-                if has_mr_review:
+                if mr_review_command is not None:
                     hosts.add("MrReviewHostTests")
                 if not options.build_artifacts:
                     checks.append(BACKUPS)
@@ -256,7 +253,9 @@ def select(options, scopes, *, has_mr_review: bool) -> Plan:
         if options.only_file and len(schemes) != 1:
             raise ValueError("--only-file requires identifiers for one test scheme")
     if "MrReviewHostTests" in hosts:
-        checks.append(MR_REVIEW)
+        if mr_review_command is None:
+            raise ValueError("this checkout does not include MrReviewHostTests")
+        checks.append(mr_review_command)
     if options.build_artifacts and not schemes:
         raise ValueError("--build-artifacts needs at least one iOS scheme")
     return Plan(tuple(checks), "PeriscopeMacrosTests" in hosts, schemes)
@@ -264,9 +263,7 @@ def select(options, scopes, *, has_mr_review: bool) -> Plan:
 
 def main(arguments=None) -> int:
     options, scopes = parse(arguments)
-    # The API requires coverage even if its test runner goes missing.
-    has_mr_review = (xcode.ROOT / "Apple/Apps/MrReview/API/Package.swift").is_file()
-    plan = select(options, scopes, has_mr_review=has_mr_review)
+    plan = select(options, scopes, mr_review_command=mr_review.host_command())
     for command in plan.checks:
         print(f"==> {shlex.join(command)}", flush=True)
         process_group.run(command, check=True, env=xcode.clean_environment())

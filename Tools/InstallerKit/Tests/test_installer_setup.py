@@ -17,37 +17,39 @@ from Tools.InstallerKit.Tests.Support.registrations import (
     write_json,
 )
 
-PRODUCTS = ("Where", "Throw", "MrReview")
+PRODUCTS = ("Where", "Throw")
 SHA = "a" * 40
 NEXT_SHA = "c" * 40
 
 
-class InstallerSetupTests(unittest.TestCase):
+class SigningCommandFixture(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name).resolve() / "checkout with spaces ü"
-        for name in ("signing", "Tools/repository.py", "Tools/json_objects.py"):
+        # The controller runs from source before any package install.
+        for name in (
+            "signing",
+            "Tools/repository.py",
+            "Tools/json_objects.py",
+            "Tools/InstallerKit/signing-python.sh",
+            "Tools/InstallerKit/signing_command.py",
+            "Tools/InstallerKit/signing_lane.py",
+            "Tools/InstallerKit/signing_profiles.py",
+            "Tools/InstallerKit/signing_project.py",
+            "Tools/InstallerKit/installer_setup.py",
+            "Tools/InstallerKit/installer_setup_credentials.py",
+            "Tools/InstallerKit/installer_setup_pr.py",
+            "Tools/InstallerKit/distribution_checks.py",
+            "Tools/InstallerKit/distribution_policy.py",
+            "Tools/InstallerKit/workspace.py",
+            "Tools/InstallerKit/installer_apps.py",
+            "Tools/InstallerKit/Catalog/src/installer_catalog/__init__.py",
+            "Tools/InstallerKit/Catalog/src/installer_catalog/registration.py",
+        ):
             destination = self.root / name
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / name, destination)
-        # The trusted command runs from a checkout, before any package install.
-        shutil.copytree(
-            ROOT / "Tools/InstallerKit",
-            self.root / "Tools/InstallerKit",
-            ignore=shutil.ignore_patterns(
-                "Tests",
-                "Fastlane",
-                "tests",
-                "__pycache__",
-                "installer_distribution.py",
-                "installer_update_feed.py",
-            ),
-        )
-        self.main = self.root / "main" / SHA
-        self.updated_main = self.root / "main" / NEXT_SHA
-        for directory in (self.root, self.main, self.updated_main):
-            copy_settings(directory, *PRODUCTS)
         (self.root / ".git").mkdir()
         (self.root / "xcode").touch(mode=0o755)
         self.source = self.root / "source checkout ü"
@@ -222,16 +224,41 @@ if sys.argv[1:4] != ['exec', '--', 'bundle']:
             )
         )
 
+
+class SigningHelpTests(SigningCommandFixture):
     def test_setup_help_needs_only_the_interpreter(self):
-        result = self.command("setup", "--help")
+        result = self.command(
+            "setup",
+            "--help",
+            overrides={"MATCH_PASSWORD": "", "INSTALLER_API_KEY_PATH": "/missing"},
+        )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("--dry-run", result.stdout)
         self.assertEqual(result.stderr, "")
         self.assertEqual(self.calls(), [])
 
+
+class InstallerSetupTests(SigningCommandFixture):
+    def setUp(self):
+        super().setUp()
+        self.main = self.root / "main" / SHA
+        self.updated_main = self.root / "main" / NEXT_SHA
+        self.checkouts = (self.root, self.main, self.updated_main)
+        for directory in self.checkouts:
+            copy_settings(directory, "Throw")
+
+    def include_where_record(self):
+        # Resolving Throw reads every app record but only Throw's signing rules.
+        path = settings("Where") / "app.json"
+        record = json.loads((ROOT / path).read_text())
+        for directory in self.checkouts:
+            write_json(directory / ENROLLMENT, PRODUCTS)
+            write_json(directory / path, record)
+
     def test_invalid_arguments_and_ci_precede_github_and_fastlane(self):
         cases = [
             ("setup", "--app", "missing"),
+            ("archive", "--app", "missing", "--output", str(self.root / "new")),
             ("setup", "--app", "throw", "--source", "/missing"),
             ("setup", "--app", "throw", "--output", "/tmp/out"),
             ("refresh", "--app", "throw", "--dry-run"),
@@ -242,7 +269,7 @@ if sys.argv[1:4] != ['exec', '--', 'bundle']:
         for args in cases:
             with self.subTest(args=args):
                 result = self.command(*args)
-                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.returncode, 1, result.stderr)
                 self.assertIn("error:", result.stderr)
                 self.assertEqual(result.stdout, "")
                 self.assertEqual(self.calls(), [])
@@ -252,6 +279,7 @@ if sys.argv[1:4] != ['exec', '--', 'bundle']:
         self.assertEqual(self.calls(), [])
 
     def test_dry_run_uses_exact_main_and_ignores_gh_repo(self):
+        self.include_where_record()
         result = self.command(
             "setup", "--app", "throw", "--source", str(self.source), "--dry-run"
         )
@@ -299,13 +327,14 @@ if sys.argv[1:4] != ['exec', '--', 'bundle']:
         (self.main / settings("Throw").parent).rename(
             self.main / settings("Moved").parent
         )
-        write_json(self.main / ENROLLMENT, ["Where", "Moved", "MrReview"])
+        write_json(self.main / ENROLLMENT, ["Moved"])
         result = self.command("setup", "--app", "throw")
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertIn("Merge this app", result.stderr)
         self.assert_no_mutations()
 
     def test_same_id_claimed_by_a_second_product_stops_setup(self):
+        self.include_where_record()
         other = self.main / settings("Where") / "app.json"
         write_json(other, {**json.loads(other.read_bytes()), "id": "throw"})
         result = self.command("setup", "--app", "throw")
@@ -387,7 +416,8 @@ if sys.argv[1:4] != ['exec', '--', 'bundle']:
         self.assertFalse((self.root / "publication").exists())
 
     def test_success_refreshes_selected_source_then_enables_only_selected_app(self):
-        for directory in (self.root, self.main, self.updated_main):
+        for directory in self.checkouts:
+            copy_settings(directory, *PRODUCTS)
             path = directory / settings("Throw") / "app.json"
             value = {**json.loads(path.read_text()), "id": "throw-dev"}
             # File formatting and key order may differ without changing the app.
@@ -502,6 +532,7 @@ if sys.argv[1:4] != ['exec', '--', 'bundle']:
         self.assertFalse((self.root / "enabled").exists())
 
     def test_pr_success_cleans_checkout_and_dispatches_without_removing_label(self):
+        self.include_where_record()
         self.change_during("install", settings("Where") / "app.json", name="Unrelated")
         result = self.command("setup", "--app", "throw", "--pr", "295")
         self.assertEqual(result.returncode, 0, result.stderr)

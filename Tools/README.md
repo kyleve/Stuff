@@ -526,7 +526,9 @@ python3 -B -m Tools.Testing.run_unittests Apple/Apps/Where/Tools/Tests/Host
 python3 -B -m Tools.Apple.macros
 ```
 
-When `Apple/Apps/MrReview/API/Package.swift` is present, `./test MrReviewHostTests` runs `Apple/Apps/MrReview/Tools/host_tests.py`. Removing the runner fails the check. CI builds Mac Catalyst once the app has Swift sources. The [web worker](CI/web_worker.py) runs the viewer units with all workspaces. The [Mac job](../.circleci/config.yml) requests attribution, backups and macros separately. Use `--skip-host-tests` when another invocation owns these checks.
+[Mr Review’s host command](Apple/mr_review.py) checks for `Apple/Apps/MrReview/API/Package.swift` on both broad local runs and the [Mac job](../.circleci/config.yml). When the package exists, both run `Apple/Apps/MrReview/Tools/host_tests.py`. A missing runner or a failing test fails the check. An explicit `./test MrReviewHostTests` also fails when the package is absent. CI builds Mac Catalyst independently once the app has Swift sources.
+
+The [web worker](CI/web_worker.py) runs the viewer units with all workspaces. The Mac job requests attribution, backups and macros separately. Use `--skip-host-tests` when another invocation owns these checks.
 
 Full units share a host across grouped library modules. Named bundles and `--only ModuleTests/Suite/test()` keep their logical names. The same identifiers work with `--test-artifacts` from a full build. Suite ownership in the build manifest lets the JUnit exporter and failure reports recover the original module.
 

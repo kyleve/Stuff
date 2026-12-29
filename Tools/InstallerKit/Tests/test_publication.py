@@ -6,7 +6,6 @@ import unittest
 from unittest.mock import Mock, patch
 
 from Tools.InstallerKit.distribution_policy import Publication
-from Tools.InstallerKit.installer_apps import load_app
 from Tools.InstallerKit.publication import check_build, read_ipa
 from Tools.InstallerKit.Tests.Support.catalog_fixtures import (
     FEED_URL,
@@ -17,6 +16,7 @@ from Tools.InstallerKit.Tests.Support.where_distribution_fixtures import (
     PRODUCT_MISMATCHES,
     RUN_MISMATCHES,
     SHA,
+    WHERE_APP,
     WIDGET_PROFILE,
     publication_stamps,
     write_ipa,
@@ -28,12 +28,11 @@ class PublicationTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.ipa = Path(temporary.name) / "app.ipa"
-        self.app = load_app("where")
 
     def check(self, load_catalog):
         return check_build(
             self.ipa,
-            self.app,
+            WHERE_APP,
             Publication(SHA, 42),
             repository=REPO,
             run="12",

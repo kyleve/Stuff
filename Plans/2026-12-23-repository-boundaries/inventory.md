@@ -4,7 +4,7 @@
 
 The most important split is between **making a thing, checking it, and giving it permission to ship**. Today InstallerKit means a Swift update client, an archive controller, a catalog writer and a website. Only the controller needs an identity capable of asking for signing. The website needs the resulting public data. Testing the appearance of the website needs neither a signed archive nor a real catalog.
 
-Counts below use [main on December 23](https://github.com/kyleve/Stuff/tree/04ee600398a170de52c5b326573f2a8fbb910a63) unless a different revision is named. A file, an importable module, a package, a build target and a test invocation need different counts.
+Counts below use [main on December 23](https://github.com/kyleve/Stuff/tree/04ee600398a170de52c5b326573f2a8fbb910a63) unless a different revision is named. A file, an importable module, a package, a build target and a test invocation need different counts. See the [December 29 inventory](#december-29-inventory) for the latest comparison.
 
 ## Languages, entry points and inputs
 
@@ -109,3 +109,43 @@ For the table, read tracked blobs with `git ls-tree -r` and `git cat-file --batc
 A [352-file change](https://github.com/kyleve/Stuff/pull/818) left the Python cycles intact and fixed one Ruby cycle. A local `git merge-tree --write-tree --name-only` preview against the reset reported 90 conflicted paths, 42 under `Tools/CI`. The branches overlap precisely where code has been deleted. Neither proposal needs the other to land.
 
 Keep `Apple/Apps/<Product>/App` for the shipping host, sibling product modules, `Apple/Shared` for reuse, and each website's existing `src/` and `tests/`. Take the RegionKit separation, private test support and small compatibility launchers as individual changes with real callers. Use each language's package layout in Tools. An extra `Sources/` outside Python `src/` or Ruby `lib/` adds little. If #818 lands first, reapply the behavior to its current paths, keep the public launchers needed by older controllers and verify the resulting product and test inventories. Never restore the deleted selectors just to resolve a rename.
+
+## December 29 inventory
+
+[08.3](08.3-repository-structure.md#what-would-justify-more-prework) traced eight ordinary edits at [`ae7a9bdbf`](https://github.com/kyleve/Stuff/tree/ae7a9bdbf286dd3938389486619b97447673c60d). The December 23 counts above remain historical. For each revision I split `git ls-tree -r -z --full-tree "$rev"` at NULs, counted each path once by first component and compared path sets. New names count as additions and the old names as removals, including moves.
+
+| Tracked paths | December 23 | December 29 |
+| --- | ---: | ---: |
+| All | 4,537 | 4,718 |
+| Executable, including root commands | 39 | 41 |
+| Root commands | 22 | 24 |
+| Swift · Python · Ruby by suffix | 1,807 · 207 · 49 | 1,808 · 324 · 11 |
+| TypeScript · Astro · CSS · JavaScript (`.mjs` and `.js`) | 214 · 30 · 20 · 8 | 215 · 30 · 20 · 10 |
+| Shell by `.sh` · TLA+ · TLC configurations | 8 · 13 · 108 | 10 · 13 · 108 |
+| PNGs under `__Snapshots__` · other PNGs | 1,074 · 16 | 1,078 · 18 |
+
+The **362 added and 181 removed paths** leave 4,677 ordinary files and 41 executables. Neither tree had tracked links or submodules. Both modes matter. The [ShellCheck pattern](../../shellcheck) matched 41 paths too, with only **37 in common**. It includes four non-executable scripts, including [signing cleanup](../../.github/installer-signing.sh). It excludes `web-prototype`, `xcstrings` and two executable Python shard files. The [root command rule](08-affected-checks.md#what-if-a-root-command-changes) would still cover the first two. Reproduce the intersection with the wrapper’s `git grep` expression at `"$rev"` and mode `100755`.
+
+### Who owns the 71 root entries?
+
+The first column accounts for all **17 directories** with recursive path counts. The second groups the **30 other root files** besides commands. The last names the nearest review case for each responsibility. A shared row does not establish that every file has the same consumers.
+
+| Directories | Other root files | Producers, readers and representative case |
+| --- | --- | --- |
+| `Apple` 3,419 · `Apps` 1 · `Tests` 1 · `Tuist` 4 | `Package.swift`, `Package.resolved`, `Tuist.swift`, `Workspace.swift`, `.xcode-version` | [Targets](#products-and-targets) still include the Where host and extensions, RegionViewer, BroadwayCatalog, shared libraries, compiler and test support. [Project generation](../../xcode) supplies schemes to Xcode and the artifact workers. The standalone benchmark and Tuist use their own pins. Mr Review has two records and two images, Throw just two records. Neither has app source here. |
+| `Web` 403 | `package.json`, `package-lock.json` | Three Astro workspaces share npm installation. [Web validation](../../Tools/CI/web_worker.py) runs their checks. The [offline builder](../../Tools/Pages/stage.py) combines the installer, editor and viewers from published inputs. Local preview state does not authorize deployment. |
+| `Tools` 325 | `pyproject.toml`, `uv.lock` | [Commands](../../Tools/README.md), tests and generators. The [catalog package](../../Tools/InstallerKit/Catalog/pyproject.toml), [tool environment](../../Tools/Python) and [Linear CLI](../../Tools/Linear) have different installation inputs. Follow each reader. InstallerKit also has [checkout imports](../../Tools/InstallerKit/installer_installation.py). |
+| `fastlane` 1 | `Gemfile`, `Gemfile.lock` | [The Fastfile](../../fastlane/Fastfile) loads the [local signing gem](../../Tools/InstallerKit/Fastlane). All 11 `.rb` files live under InstallerKit. CI exercises the gem separately from Python and from privileged signing. |
+| `.circleci` 8 · `.github` 7 · `.installerkit` 1 | — | CircleCI consumes the shard plan, Xcode results and job reports. [GitHub workflows](../../.github/workflows) manage releases and Pages. [Installer enrollment](../../.installerkit/apps.json) and [Flyover registration](../../.github/flyover-apps.json) answer different questions. |
+| `Specifications` 148 · `.mrreview` 1 | — | [13 Where concerns](../../Specifications/Where) supply models and cases to TLC. The review viewer matches paths. The model inventory also reads types, modes and declarations. |
+| `.bumper` 10 | `BumperBowling.swift`, `.importlinter`, `.swiftformat`, `ruff.toml`, `eslint.config.mjs`, `stylelint.config.mjs` | [Lint](../../Tools/lint.py) combines checks with different input rules. A changed rule or matcher can change results even with unchanged application files. |
+| `.agents` 64 · `.codex` 2 · `.githooks` 5 | `.gitattributes`, `.gitignore`, `.mise.toml`, `.worktreeinclude` | [Setup](../../Tools/Environments/setup.sh) prepares pinned tools, hooks, LFS resources and agent links. [Guidance checks](../../Tools/Agents/guidance.py) read targets too. Agent and tool pins also feed [attribution](../../Apple/Apps/Where/App/attribution-sources.json). |
+| `Plans` 264 | `AGENTS.md`, `README.md`, `LICENSE`, `BACKLOG.md`, `.linear.toml`, `MODULE_AUDIT.md`, `CI_BENCHMARK.md`, `CI_COST.md`, `FLAKY_TESTS.md` | Guidance, plans, Linear and generated reports. For example, [flaky](../../Tools/Apple/flaky.py) consumes Xcode results to update a Markdown report. Check the reader before assuming a documentation edit is free. |
+
+The **24 commands** are 22 shell launchers, Python `web-prototype` and Swift `xcstrings`. `setup` and `lint` joined the root. `xcode` and `web-prototype` replaced `ide` and `prototype`. `sync-agents` now launches Python. The remaining names are `attribution`, `circleci-artifacts`, `codex-watchdog`, `flaky`, `flyover`, `icons`, `loc`, `pr-change-counts`, `profile`, `sf-symbols`, `shellcheck`, `signing`, `simulator`, `snapshot-shards`, `swiftformat`, `test`, `tla-check` and `worktree`.
+
+### How do tests enter the run?
+
+Of the 324 Python paths, 260 are in `Tools`, 58 in `Apple` and six in `.circleci`. [Discovery](../../Tools/Testing/tool_tests.py#L14-L33) scans indexed and unignored new files under `Tools` and `Apple`. [The group rule](../../Tools/repository.py#L41-L60) selects shared tests, tool groups and product command tests. It excludes fixtures. The runner [imports selected files before listing cases](../../Tools/Testing/tool_tests.py#L46-L83). This is how a real app read in [one distribution test](08.3-repository-structure.md#why-can-an-unrelated-app-stop-test-discovery) can affect discovery.
+
+[Other steps](../../.circleci/config.yml#L537-L579) own the installed catalog, Fastlane, RegionKit generation and GIS, CircleCI checks, CreditKit and backup host tests. The [web worker](../../Tools/CI/web_worker.py#L146-L155) even runs a shell suite under `Apple`. These paths explain why neither the language nor the nearest folder determines the test command. This inventory does not remeasure the earlier graph or claim complete runtime coverage.

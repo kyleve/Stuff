@@ -1,14 +1,14 @@
 # 08 · Prove useful selection before skipping anything
 
 - Status: outline
-- Depends on: [01](01-run-every-test.md), [02](02-boundary-trials.md), [03](03-installer-handoff.md), [07a · Verified full layout](07a-ci-migration.md), [08.1 · Estimate savings](08.1-estimate-savings.md), [08.3 · Review the repository layout](08.3-repository-structure.md)
+- Depends on: [01](01-run-every-test.md), [02](02-boundary-trials.md), [03](03-installer-handoff.md), [07a · Verified full layout](07a-ci-migration.md), [08.1 · Estimate savings](08.1-estimate-savings.md), [08.4a · Test fixtures](08.4a-test-fixtures.md)
 - Shared context: [Overview](README.md)
 
 ## Summary
 
 A shorter test run only helps if it catches the failures a full run would find.
 
-1. **Check which dependencies remain** after [separating InstallerKit’s examples](08.2-installer-configuration.md) and [reviewing the layout](08.3-repository-structure.md). Decide whether to [time two bundles against four](08.1-estimate-savings.md#which-changes-are-we-comparing) for either a homepage heading edit or a catalog edit. The smaller set runs WebKit and feed tests. The larger one adds both native UI bundles.
+1. **Decide whether to [time two bundles against four](08.1-estimate-savings.md#which-changes-are-we-comparing).** The [recheck after cleanup](08.4-test-inputs-and-commands.md#which-native-tests-can-see-the-original-edits) confirmed that the homepage heading and catalog both reach WebKit. Only the catalog also reaches the Swift feed tests. The larger set adds both native UI bundles.
 2. **Identify [what can invalidate each check](#what-can-invalidate-a-check).** Follow dependencies, match files the check reads or include the check in every validation run.
 3. **If requested, predict which InstallerKit checks a change needs.** Consider whole native bundles, site workspaces and tool package suites. If we cannot rule out a [shared color](#could-a-flyover-color-change-break-installerkit), predict both site suites. On PRs targeting `main` that run validation, predict a full run if [any root command changes](#what-if-a-root-command-changes).
 4. **Test predictions while every check still runs.** Compare the results with deliberately introduced failures. Enabling any reduction requires a separate decision.
@@ -135,7 +135,7 @@ Use the [fifth InstallerKit test](#could-a-flyover-color-change-break-installerk
 
 ## Refinement trigger and resume point
 
-Review the remaining product dependencies from [08.2](08.2-installer-configuration.md) and [08.3](08.3-repository-structure.md) first. Check whether the two bundle sets still cover [the original edits](08.1-estimate-savings.md#which-changes-are-we-comparing). Discuss [08.1’s results](08.1-estimate-savings.md#3-stop-for-discussion) under [Q-14](README.md#questions-and-resolutions).
+[08.4](08.4-test-inputs-and-commands.md#which-native-tests-can-see-the-original-edits) confirmed the [08.3 findings](08.3-repository-structure.md#does-this-change-the-two-versus-four-comparison) for [the original edits](08.1-estimate-savings.md#which-changes-are-we-comparing). [08.4a](08.4a-test-fixtures.md#outcome) completed [the remaining fixture work](README.md#q-97). Keep uncertain consumers together. Discuss [08.1’s results](08.1-estimate-savings.md#3-stop-for-discussion) under [Q-14](README.md#questions-and-resolutions).
 
 [Q-89](README.md#q-89) leaves two decisions with the owner. If the owner requests measurements, compare the two fixed sets on one build. If the owner requests a prediction trial, refine this outline before implementation and include [the cost of root command changes](#what-if-a-root-command-changes).
 
@@ -143,4 +143,4 @@ During an approved prediction trial, replay the **same** inputs with the simples
 
 Only after review of measured savings and correctness should a separate change enable one class of skips, with an immediate switch back to full execution. Keep full main validation and explicit manual full runs as controls. The product and provider changes can proceed independently of this experiment.
 
-[US-01–05 and R-01, R-05–07, R-09–12, R-15–16 and R-21–23](README.md#requirements) apply. [X-01–03](README.md#not-required-and-explicitly-avoided) apply to the reset. No forecasting, selection or adoption started in production.
+[US-01–05 and R-01, R-05–07, R-09–12, R-15–16 and R-21–24](README.md#requirements) apply. [X-01–03](README.md#not-required-and-explicitly-avoided) apply to the reset. No forecasting, selection or adoption started in production.

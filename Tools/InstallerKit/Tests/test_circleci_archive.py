@@ -17,6 +17,7 @@ from Tools.InstallerKit.Tests.Support.archive import (
     invalid_archives,
     mismatched_product,
     pull_request,
+    where_only_controller,
     write_archive,
 )
 from Tools.repository import repository_root
@@ -65,17 +66,22 @@ class CircleCIArchiveTests(unittest.TestCase):
         return code, stderr.getvalue()
 
     def test_invalid_request_values_fail_before_processes(self):
-        for change in (
-            {"sha": "main"},
-            {"repository": "../other"},
-            {"app_id": "missing"},
-            {"channel": "pr-1; touch /tmp/file"},
-            {"run": "0"},
-            {"attempt": "bad"},
-            {"feed_url": "http://example.org/updates.json"},
+        with (
+            tempfile.TemporaryDirectory() as temporary,
+            where_only_controller(Path(temporary)),
         ):
-            with self.subTest(change=change), self.assertRaises(ValueError):
-                replace(archive_request(), **change)
+            request = archive_request()
+            for change in (
+                {"sha": "main"},
+                {"repository": "../other"},
+                {"app_id": "missing"},
+                {"channel": "pr-1; touch /tmp/file"},
+                {"run": "0"},
+                {"attempt": "bad"},
+                {"feed_url": "http://example.org/updates.json"},
+            ):
+                with self.subTest(change=change), self.assertRaises(ValueError):
+                    replace(request, **change)
 
     def test_wrong_signing_product_stops_before_checkout(self):
         env = archive_environment(archive_request())

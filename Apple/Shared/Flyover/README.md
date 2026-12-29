@@ -228,8 +228,11 @@ Each `--profile` adds one capture profile. Omit the option for both default phon
 ./flyover export --output /tmp/where-flyover --profile tablet-light
 ```
 
-The default export directory is `.build/flyover/where`, resolved from the caller's
-directory. The command stages the complete site and replaces only an existing
+Export writes to `.build/flyover/<app>` under the caller's directory unless you specify `--output`.
+Export, preview and dev [share the default app](../../../Tools/Flyover/flyover_preview.py), currently `where`.
+To preview a different app, pass its export directory with `--output`.
+
+Export stages the complete site and replaces only an existing
 directory marked with `.flyover-generated`. A failed build or capture leaves the last
 successful atlas unchanged. Before replacement, the command validates all
 schema fields, references, image mappings, and generated PNG files. A repeated

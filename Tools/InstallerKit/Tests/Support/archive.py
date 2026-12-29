@@ -32,13 +32,18 @@ def archive_request():
     )
 
 
-def mismatched_product(directory):
+def where_only_controller(directory):
     copy_settings(directory, "Where")
-    write_json(directory / settings("Where") / "signing.json", {"product": "Throw"})
     return patch(
         "Tools.InstallerKit.archive_request.archive_product",
         partial(archive_product, root=directory),
     )
+
+
+def mismatched_product(directory):
+    controller = where_only_controller(directory)
+    write_json(directory / settings("Where") / "signing.json", {"product": "Throw"})
+    return controller
 
 
 def write_archive(path, changes=None, *, omit=None):
