@@ -43,8 +43,10 @@ const fleet: Car[] = [
     // https://www.nycsubway.org/perl/show?5193 and /perl/show?87197
     { ...slant, year: 1968, handrail: 'low' },
     { ...slant, year: 1969, handrail: 'high' },
+    // The single-unit World's Fair R33s kept their fans through their
+    // Redbird years. https://collections.trolleymuseum.org/items/287
     { year: 1984, name: 'Redbird', number: 9327, width: 128, paint: '#d5221a',
-        roof: 'AC', livery: 'plain', doors: redbird },
+        roof: 'vents', livery: 'plain', doors: redbird },
     // Represent the R46 after overhaul and renumbering, with bare steel
     // between two groups of ribs. https://www.nycsubway.org/perl/show?133068
     { year: 1995, name: 'R46', number: 6244, width: 168, paint: stainless,
