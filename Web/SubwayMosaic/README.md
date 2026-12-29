@@ -786,6 +786,12 @@ The [Astro page](src/pages/index.astro) loads the [editor](src/editor/), where t
 
 For tile lettering and borders, start in [mosaic](src/mosaic/). For modern signs, start in [signs](src/signs/). The [MTA](src/signs/mta/), [Muni](src/signs/muni/) and [BART](src/signs/bart/) folders contain agency-specific artwork. Muni and BART share [station and vehicle models](src/signs/bay/).
 
+### Shared studio light
+
+The 3D renderer loads a [neutral reflection map](src/rendering/room.ts) with the camera. All scenes share the same room. Filtering it once saves the browser from rendering the room and calculating six levels of gloss before it can show the first design. The colored lights, surface detail and reflections from the opposite platform still come from the selected design.
+
+After a Three.js update or a change to the studio, run `mise exec -- node Web/SubwayMosaic/scripts/bake-room.mjs` from the repository root. The [generator](scripts/bake-room.mjs) uses the workspace’s Chromium and Three.js with software rendering. Review the [rendering snapshots](#rendering-snapshots) before committing a changed `room.bin`. Normal builds use the checked-in data and need no browser.
+
 ## GitHub Pages
 
 The [Pages workflow](../../.github/workflows/installer-pages.yml) publishes [Station Type](https://kyleve.github.io/Stuff/subway-tile/) alongside the [app library](https://kyleve.github.io/Stuff/apps/) and Flyover. The [editor builder](../../Tools/SubwayMosaic/site.py) takes the final public directory URL and checks the canonical link, sharing URLs and linked files. Astro uses the URL for its asset paths. Local previews default to `/`. Editable links keep the current host and path, so a link copied from a local preview only works where that server is reachable.
