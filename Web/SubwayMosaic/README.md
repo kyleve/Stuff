@@ -369,6 +369,22 @@ In the library, **Try my text** replaces only the first destination. In the edit
 
 **Wall → Full platform view** shows the passage down to the floor. The fourteen white courses come from a [wider photograph](https://commons.wikimedia.org/wiki/File:High_St_IND_td_%282019-07-04%29_07.jpg). The depth of the pipes, the floor and the lighting are estimates.
 
+### Find three versions of Fulton Street
+
+The same name appears on three different panels at High St. Compare the ten-tile sign beside Adams with **Fulton by Cranberry St** and **Hotel St. George** at the west end. In **NYC archive → IND mezzanines → High St**, choose **Compare photo** on each card.
+
+<img src="docs/screenshots/west-library-bottom.jpg" width="410" alt="Cranberry Street and Hotel St. George choices in the High St library"> <img src="docs/screenshots/west-archive.jpg" width="410" alt="High St selected on the Brooklyn map beside the two west-end Fulton panels">
+
+The arrow [beside Cranberry Street](https://commons.wikimedia.org/wiki/File:High_St_IND_td_%282019-08-23%29_12.jpg) points left. Look at the first T. Moving the stem half a piece toward the L leaves room for the whole name on eight wall tiles. Choose **Full platform view** to see the peeling poster and steel barrier in the [wider view](https://commons.wikimedia.org/wiki/File:High_St_IND_td_%282019-08-23%29_08.jpg).
+
+![Cranberry Street wall with the overhead pipe turning down above the mosaic and the barrier standing in front of the posters](docs/screenshots/west-depth.jpg)
+
+At the [escalator landing](https://commons.wikimedia.org/wiki/File:High_St_IND_td_%282023-04-17%29_05_-_Lower_Mezzanine.jpg) the arrow points right and the sign spans nine tiles. Try **CLINTON ST.** in **Caption**. The [old hotel directions](https://commons.wikimedia.org/wiki/File:High_St_IND_td_%282023-04-17%29_06_-_Lower_Mezzanine.jpg) stay on whole wall squares beside the new lettering. The wire and plaster stop at the edge of the editable glass so you can paint every letter.
+
+![Illustrative edit showing CLINTON ST. under the red pipe beside the remains of the hotel directions](docs/screenshots/west-hotel-edit.jpg)
+
+Both west-end walls have fifteen rows below the glass, visible in the [view from the stairs](https://commons.wikimedia.org/wiki/File:High_St_IND_td_%282023-04-17%29_04_-_Lower_Mezzanine.jpg) and the wider Cranberry Street photograph. The posters are simplified illustrations. Pipe depth and reflections are estimates.
+
 ## Compare Penn Station across the years
 
 Choose **Station library → Collections → 34 St · Penn Station**. The [1999 tablet](https://www.nycsubway.org/perl/show?692) has a single red border. On the [later tablet](https://commons.wikimedia.org/wiki/File:34th_Street_Penn_Station_Mosaic_Tile.jpg) a second black frame wraps around the red. Use **NYC archive → Eighth Avenue → 34 St-Penn Station** to compare each design with its photo.

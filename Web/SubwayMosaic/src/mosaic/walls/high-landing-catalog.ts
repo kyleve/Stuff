@@ -10,6 +10,14 @@ const lower = {
     },
 } as const;
 
+// The two western walls have one more white course below the arrows.
+// https://commons.wikimedia.org/wiki/File:High_St_IND_td_(2019-08-23)_08.jpg
+// https://commons.wikimedia.org/wiki/File:High_St_IND_td_(2023-04-17)_04_-_Lower_Mezzanine.jpg
+const west = {
+    ...lower.base, courses: 15,
+    stone: { height: 1.95, granite: '#9c8970' },
+} as const;
+
 const bounce = { x: -2.8, y: 12.7, spreadX: 24, spreadY: 3.79, color: [1.35, 1.28, 1.17] } as const;
 
 // The strongest reflection crosses the white tile between exits.
@@ -62,6 +70,37 @@ export const highLandings = {
             ambient: .048, bounce,
             key: { x: -1.82, y: 3.23, spreadX: 6.71, spreadY: 2.71, color: [1.736, 1.369, .746] },
             fill: { x: -3.03, y: 3.24, spreadX: 7.87, spreadY: 1.71, color: [.351, .782, 1.531] },
+        },
+    },
+    highCranberry: {
+        ...lower, surface: { surface: 'glazed', grout: [76, 65, 60] },
+        title: 'High St · Fulton by Cranberry St', above: 3.11, below: 2.97, sides: 1.68,
+        photo: 'https://commons.wikimedia.org/wiki/File:High_St_IND_td_(2019-08-23)_12.jpg',
+        base: { ...west, stone: { ...west.stone, sockets: { offset: 1.15, spacing: 10.57 } } },
+        reflection: {
+            target: 'platform', tint: [1.04, 1.02, .91], nearTubeSeparation: .117,
+            main: { course: 1.81, power: .83, heightScale: .76, span: { center: -2.62, radius: 3.52 } },
+            second: { course: 2.29, power: 2.8, heightScale: .68, span: { center: .05, radius: 1.47 } },
+            glassSpots: [{ shape: 'strip', center: -2.3, course: 1.86, power: .32, spreadX: 2.57, spreadY: .34 }],
+        },
+        illumination: {
+            ambient: .016,
+            key: { x: -.92, y: 4.42, spreadX: 10.66, spreadY: 1.99, color: [1.538, 1.525, 1.495] },
+            fill: { x: -2.05, y: -1.05, spreadX: 5.18, spreadY: 4.83, color: [.221, .151, .087] },
+            bounce: { x: -9.76, y: 12.32, spreadX: 34.41, spreadY: 5.7, color: [1.468, 1.454, 1.327] },
+        },
+    },
+    highGeorge: {
+        ...lower, surface: { surface: 'satin', grout: [93, 73, 47] },
+        base: { ...west, stone: { ...west.stone, sockets: { offset: .29, spacing: 16.2 } } },
+        title: 'High St · Hotel St. George', above: 5.84, below: 2.1, sides: 1.1,
+        photo: 'https://commons.wikimedia.org/wiki/File:High_St_IND_td_(2023-04-17)_05_-_Lower_Mezzanine.jpg',
+        reflection: { target: 'platform', main: { course: 1.25, power: .23, span: { center: 7.7, radius: 8 } } },
+        illumination: {
+            ambient: .016,
+            key: { x: -.6, y: 5.29, spreadX: 5.14, spreadY: 3, color: [.677, .563, .303] },
+            fill: { x: 9.81, y: .2, spreadX: 9.29, spreadY: 6.18, color: [.706, .568, .321] },
+            bounce: { x: 6.42, y: 15.12, spreadX: 25.63, spreadY: 6.57, color: [1.66, 1.694, 1.738] },
         },
     },
 } as const;

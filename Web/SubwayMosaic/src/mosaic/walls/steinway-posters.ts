@@ -1,5 +1,5 @@
 import { curve, random, rectangle, type Point, type Polygon } from '../../rendering/geometry.ts';
-import { markerLine } from '../ind-marker.ts';
+import { fittedMarker } from '../ind-marker.ts';
 import { ribbonLine } from '../ribbon-letters.ts';
 import { disc, indSquare as pitch, type WallContext } from './geometry.ts';
 
@@ -56,12 +56,6 @@ function ink(color: string, ...shapes: Polygon[]) {
     return { color, marks: shapes.map(shape => shape.map(([x, y]): Point => [x / 100, y / 145])) };
 }
 
-function headline(text: string, left: number, top: number, width: number, height: number) {
-    const line = markerLine(text);
-    return line.letters.flatMap(({ face }) => face.map(mark =>
-        mark.map(([u, v]): Point => [left + u * width / line.width, top + v * height])));
-}
-
 function vote() {
     const roll = random(107681);
     const lines: Polygon[] = [];
@@ -74,7 +68,7 @@ function vote() {
     }
     return [
         ink('#827875', rectangle(7, 11, 55, 2), rectangle(12, 15, 53, 1), ...lines),
-        ink('#e1d63e', ...headline('VOTE', 1, 102, 98, 38).map(shape =>
+        ink('#e1d63e', ...fittedMarker('VOTE', 1, 102, 98, 38).map(shape =>
             shape.map(([x, y]): Point => [x, y - .084 * x - (x > 26 && x < 53 ? 6 : 0)]))),
         ink('#17161d', [
             ...curve(22, 42, 29, 56, 34, 81, 39, 76),
@@ -118,7 +112,7 @@ function dance() {
             [61, 48], [54, 57], [45, 59], [44, 65], [46, 71], [34, 72], [35, 64], [31, 58], [19, 62], [10, 67]]),
         ink('#786e67', [[31, 57], [38, 55], [45, 62], [40, 60], [42, 66]], [[34, 69], [45, 67], [44, 70], [34, 72]]),
         ink('#254e8d', rectangle(0, 129, 100, 16)),
-        ink('#ddd6c3', ...letters, ...headline('OCT 29 - NOV 1', 52, 106, 44, 4.4),
+        ink('#ddd6c3', ...letters, ...fittedMarker('OCT 29 - NOV 1', 52, 106, 44, 4.4),
             rectangle(34, 7, 54, 1.5), rectangle(40, 31, 51, .75),
             rectangle(54, 100, 33, .77), rectangle(80, 115, 15, .65),
             disc(8, 136, 2), rectangle(13, 135, 15, 2), rectangle(31, 135, 42, 1), rectangle(31, 139, 35, .76)),

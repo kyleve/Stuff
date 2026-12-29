@@ -192,7 +192,7 @@ function measureRows(text: string, design: Lettering, layout: Design['layout']):
         case 'squares': return { upper: squareName(text, design.tablet) };
         case 'guide': return { upper: guideLine(text) };
         case 'museum': return { upper: museumLine(text) };
-        case 'transfer': return transferRows(frame.setting, { text, line2: text, layout });
+        case 'transfer': return transferRows(frame, { text, line2: text, layout });
         case 'downtown': return downtownRows({ text, line2: text, layout }, frame);
         case 'crosstown': return crosstownRows({ text, line2: text, layout }, frame);
         case 'stair': return { upper: stairLine(text) };

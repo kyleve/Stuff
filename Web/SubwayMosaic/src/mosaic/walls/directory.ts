@@ -1,5 +1,5 @@
 import { random, rectangle, type Point, type Polygon } from '../../rendering/geometry.ts';
-import { markerLine } from '../ind-marker.ts';
+import { fittedMarker } from '../ind-marker.ts';
 import { disc, indSquare as pitch, type WallContext, type WallSubject } from './geometry.ts';
 
 type Destinations = [street: string, first: string, second: string];
@@ -30,10 +30,7 @@ export function directory({ sign, bounds }: WallSubject, { face, offset }: Direc
             // narrower on the left to accommodate the longer names.
             const ink: Polygon[] = [];
             function line(text: string, u: number, v: number, length: number) {
-                const { letters, width } = markerLine(text);
-                for (const { face } of letters) {
-                    for (const mark of face) ink.push(mark.map(([a, b]) => [u + length * a / width, v + .86 * b]));
-                }
+                ink.push(...fittedMarker(text, u, v, length, .86));
             }
             line(face.left[0], -5.79, .77, 5.4);
             line(face.right[0], .34, .77, 6.04);

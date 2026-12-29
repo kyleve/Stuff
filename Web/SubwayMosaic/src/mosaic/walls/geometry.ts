@@ -214,7 +214,7 @@ export interface Wall {
     tubeMask?: TubeMask;
     pitch: number;
     grid: 'square' | 'halfRow' | 'halfColumn' | 'brick' | 'longBrick' | 'concourseBrick' | 'upright';
-    upperBrick?: { bond: UpperBond; bottom: number };
+    upperBrick?: { bond: UpperBond; bottom: number; course: number };
     // Replaced tiles occupy the original grid and share its joints.
     replacement?: (column: number, row: number) => { color: string; surface: WallSurface } | undefined;
     // Wall tiles and their fittings can follow a curved tunnel face.

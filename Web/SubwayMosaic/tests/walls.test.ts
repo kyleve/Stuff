@@ -448,22 +448,46 @@ void test('paired captions leave the wall exposed and keep right-hand paint when
 });
 
 void test('High St exits keep independent glass panels and an open gap in transparent exports', () => {
-    const { design } = stations.find(({ design }) => design.background === 'highExits')!;
+    // A link saved with the first paired layout paints a piece
+    // at the top of the first A in ADAMS. New cuts on the other
+    // FULTON panels must not move that stroke.
+    const design = readDesign('#v=1&name=FULTON+ST.&style=ind&palette=1&wear=0.16&background=highExits'
+        + '&tablet=indHighExitLeft&line=ADAMS+ST.&layout=equal&field=%231e2040&letter=%23bbafa7'
+        + '&grout=%23302629&gloss=0.51&light=0.29&paint=11ofa9100')!;
     const pair = compose(design, {}, false);
-    const single = compose({ ...design, line2: undefined, layout: undefined }, {}, false);
+    const single = compose({ ...design, line2: undefined, layout: undefined, paint: undefined }, {}, false);
     const pitch = pair.height / 2;
     assert.equal(pair.backing.length, 2);
     const [left, right] = pair.backing;
     assert.ok(right.x - left.x - left.width >= pitch);
     assert.deepEqual(pair.tiles.slice(0, single.tiles.length), single.tiles);
-    const tile = pair.tiles.findIndex(t => t.material === 'letter' && t.x > right.x);
-    assert.ok(tile >= 0);
-    const link = editableLink({ ...design, paint: [{ tile, color: '#14ab79' }] }, url);
-    const saved = readDesign(new URL(link).hash)!;
-    const painted = compose(saved, {}, false);
-    assert.deepEqual(painted.tiles[tile].rgb, [20, 171, 121]);
-    const full = compose({ ...saved, fullPlatform: true });
-    assert.equal(svg(painted, framing(painted, false), false), svg(full, framing(full, false), false));
+    const stroke = pair.tiles[1356];
+    assert.equal(stroke.material, 'letter');
+    assert.ok(stroke.x > right.x && stroke.x < right.x + pitch && stroke.y < pitch / 3);
+    assert.deepEqual(stroke.rgb, [250, 145, 0]);
+    const full = compose({ ...design, fullPlatform: true });
+    assert.equal(svg(pair, framing(pair, false), false), svg(full, framing(full, false), false));
+});
+
+void test('a one-row HIGH caption leaves both neighboring signs above the Fulton posters', () => {
+    const { design } = stations.find(s => s.design.background === 'highClose')!;
+    for (const background of ['highCranberry', 'highGeorge'] as const) {
+        const wall = compose({ ...design, background, fullPlatform: true }, { margin: 0 });
+        const pitch = wall.wallTile.height;
+        const ledges = wall.overhangs.filter(o => o.shadow.kind === 'ledge');
+        const posters = ledges.filter(o => o.shape[0][1] > wall.height);
+        const bottom = 2 * pitch - wall.inset;
+        assert.ok(posters.length && posters.every(o => o.shape[0][1] > bottom), background);
+        const curb = wall.tiles.find(t => t.wallSurface === 'curb')!;
+        assert.equal(Math.round((curb.shape[0][1] - bottom) / pitch), 15);
+        if (background === 'highGeorge') {
+            // The chips of paint sit on whole squares. Check the left
+            // edge of the first painted tile against the white grid.
+            const word = wall.tiles.findIndex(t => t.wallSurface === 'ink');
+            const left = wall.tiles[word - 1].shape[0][0] + wall.inset;
+            assert.ok(Math.abs(left / pitch - Math.round(left / pitch)) < .01);
+        }
+    }
 });
 
 void test('extending the wall leaves the shaded edges of arches and steelwork in place', () => {

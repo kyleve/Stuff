@@ -3,8 +3,9 @@ import { disc, passagePitch as pitch, type Wall, type WallContext, type WallSubj
 import { landingWalls, type LandingWall } from './landing-catalog.ts';
 import { courtPassage, courtRamp } from './court.ts';
 import { grilleBounds, jamaicaStairs, manhattanStairs } from './steinway-landing.ts';
-import { platformView } from './perspective.ts';
+import { platformView, type Projection } from './perspective.ts';
 import { curbHeight, stoneBase, stoneTop } from './stone.ts';
+import { cranberryLanding, hotelLanding } from './fulton-landing.ts';
 import { highPassage } from './high-passage.ts';
 import { tubeBays } from './tubes.ts';
 import { patchCenter, woodhaven } from './woodhaven.ts';
@@ -120,6 +121,12 @@ function vanAlst({ sign, crop, tile, white }: WallContext) {
 
 interface Fittings {
     flush?: boolean;
+    upperBrick?: Wall['upperBrick'];
+    // The last complete course occupied by the artwork and its neighbors.
+    foot?: number;
+    platform?: (floor: number, projection: Projection) => {
+        left: number; right: number; draw?: (context: WallContext) => void;
+    };
     draw?: (context: WallContext) => void;
     left?: number;
     right?: number;
@@ -138,7 +145,9 @@ function fittings(id: LandingWall, subject: WallSubject): Fittings {
         case 'greenpointLanding': return { draw: greenpoint };
         case 'nassauLanding': return { draw: nassau };
         case 'highExitsEarly': case 'highExits': case 'highFultonLeft': case 'highAdamsRight':
-            return { flush: true, draw: context => highPassage(context, id) };
+            return { flush: true, draw: context => highPassage(context, id === 'highAdamsRight' ? 'adams' : 'fulton') };
+        case 'highCranberry': return cranberryLanding(subject);
+        case 'highGeorge': return hotelLanding(subject);
         case 'sixtyFifthLanding': return {};
         case 'woodhavenLanding': {
             // On a short caption the patch can be wider than the entire sign.
@@ -155,10 +164,10 @@ function fittings(id: LandingWall, subject: WallSubject): Fittings {
     }
 }
 
-function paving(wall: typeof landingWalls[LandingWall], subject: WallSubject) {
+function paving(wall: typeof landingWalls[LandingWall], subject: WallSubject, foot?: number) {
     if (!('base' in wall)) return;
     const { courses, stone, view } = wall.base;
-    const curb = stoneTop(subject, pitch, courses);
+    const curb = foot === undefined ? stoneTop(subject, pitch, courses) : foot + courses * pitch;
     const floor = curb + curbHeight(stone) * pitch;
     return { curb, floor, stone, projection: platformView(subject, floor, pitch, view) };
 }
@@ -175,16 +184,23 @@ export function landingWall(id: LandingWall, subject: WallSubject): Wall {
     // Keep the patch and handrail in the wide shots even if an
     // added direction or motif moves them farther down the wall.
     const end = bounds.y + bounds.height;
-    const bottom = Math.max(end, room.bottom ?? end, ('followArtwork' in wall ? end : sign.y + sign.height) + below * pitch);
+    const foot = room.foot ?? ('followArtwork' in wall ? end : sign.y + sign.height);
+    const bottom = Math.max(end, room.bottom ?? end, foot + below * pitch);
     const area = { x: left, y, width: right - left, height: bottom - y };
-    const base = paving(wall, subject);
+    const base = paving(wall, subject, room.foot);
+    const platform = base && room.platform?.(base.floor, base.projection);
+    const farLeft = Math.min(left, platform?.left ?? left);
+    const farRight = Math.max(right, platform?.right ?? right);
     return {
         grid: 'grid' in wall ? wall.grid : 'square', pitch,
-        area, horizon: base?.projection.horizon,
-        platform: base && { ...area, height: Math.max(base.floor, bottom) + 2.4 * pitch - y },
+        area, upperBrick: room.upperBrick, horizon: base?.projection.horizon,
+        platform: base && {
+            x: farLeft, y, width: farRight - farLeft, height: Math.max(base.floor, bottom) + 2.4 * pitch - y,
+        },
         draw(context) {
             if (base) stoneBase(context, pitch, base.curb, base.stone, base.projection);
             room.draw?.(context);
+            platform?.draw?.(context);
             // A narrow seam of mortar closes the joint between the
             // outermost pieces of blue or green glass and the wall.
             if (context.solid && !room.flush) {

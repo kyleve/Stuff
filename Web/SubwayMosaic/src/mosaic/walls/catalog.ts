@@ -74,7 +74,7 @@ export interface WallInfo {
     title: string;
     photo: string;
     glaze?: string;
-    surface?: WallFinish<'track' | 'satin' | 'streaked'>;
+    surface?: WallFinish<'track' | 'satin' | 'streaked' | 'glazed'>;
     illumination?: WallLighting;
     // Blur the wall below this elevation. The radius in drawing
     // units determines how much of the scene a crop must retain.

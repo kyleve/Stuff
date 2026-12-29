@@ -1,6 +1,6 @@
 import { random, rectangle, type Point, type Polygon } from '../../rendering/geometry.ts';
 import { disc, paintedWall, passagePitch as pitch, type WallContext } from './geometry.ts';
-import type { highLandings } from './high-landing-catalog.ts';
+import { barrel } from './passage-pipes.ts';
 
 const conduit = ['#403732', '#62534a', '#907e6c', '#b5a394', '#cdc2b1', '#d9d1c8',
     '#e2dcd3', '#dad1c7', '#c8b9ab', '#aa9a85', '#826f57', '#594d3f'];
@@ -25,16 +25,9 @@ function conduits({ tile, sign, overhang, crop }: WallContext, origin: number) {
             tile(box(0, y - 8, period, 8), '#746350', -.18, paintedWall);
         }
         overhang(box(0, -5.26, period, 4.28), '#211d1f', .04, { kind: 'soffit', reach: .62 * pitch });
-        // Project equal angles around the barrel. The narrow bands
-        // near each lip turn away from the light and recede in depth.
         const tube = (x: number, y: number, w: number, radius: number, z: number, paint: string[]) => {
-            const angle = Math.PI / paint.length;
-            for (const [j, color] of paint.entries()) {
-                const top = -radius * Math.cos(j * angle);
-                const bottom = -radius * Math.cos((j + 1) * angle);
-                const depth = z + .27 * Math.sin((j + .5) * angle);
-                tile(box(x, y + top, w, bottom - top), color, depth, paintedWall);
-            }
+            barrel(radius, z, paint, (top, bottom, color, depth) =>
+                tile(box(x, y + top, w, bottom - top), color, depth, paintedWall));
         };
         for (const y of [-1.29, -1.89]) tube(0, y, period, .296, .09, conduit);
         for (const y of [-2.43, -2.68]) tube(0, y, period, .122, .29, cable);
@@ -116,8 +109,8 @@ function wear({ sign, stencil }: WallContext, left: number) {
     }
 }
 
-export function highPassage(context: WallContext, id: keyof typeof highLandings) {
-    const left = context.sign.x - (id === 'highAdamsRight' ? 11 * pitch : 0);
+export function highPassage(context: WallContext, first: 'fulton' | 'adams') {
+    const left = context.sign.x - (first === 'adams' ? 11 * pitch : 0);
     conduits(context, left + 4.37 * pitch);
     wear(context, left);
 }

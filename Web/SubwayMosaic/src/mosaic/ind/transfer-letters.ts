@@ -8,7 +8,8 @@ import { apex, exitSuffix, fourRowLetter } from './short-letters.ts';
 import { underpassCapital, underpassGap } from './underpass-letters.ts';
 import { steinwayCapital, steinwayGap } from './steinway-letters.ts';
 
-type Setting = Extract<Frame, { form: 'transfer' }>['setting'];
+type Transfer = Extract<Frame, { form: 'transfer' }>;
+type Setting = Transfer['setting'];
 
 // The conjunction sits one course below the six-course capitals.
 // https://commons.wikimedia.org/wiki/File:Manhattan_%26_Brooklyn_Mosaic_at_65th_Street_Queens_Blvd-2.jpg
@@ -195,12 +196,13 @@ function transferLine(text: string, setting: Exclude<Setting, 'inline' | 'highEx
 // Both the panel and the line balancer need the final row widths.
 // Woodhaven changes the cuts for the subtitle. On the panels with
 // a separate arrow, the letters themselves get smaller instead.
-export function transferRows(setting: Setting, { text, line2, layout }: Pick<Design, 'text' | 'line2' | 'layout'>) {
+export function transferRows(frame: Transfer, { text, line2, layout }: Pick<Design, 'text' | 'line2' | 'layout'>) {
+    const { setting } = frame;
     const short = layout === 'subtitle';
     if (setting === 'highExit') {
         return {
-            upper: highExitLine(text),
-            lower: line2 ? highExitLine(line2) : undefined,
+            upper: highExitLine(text, frame.variant),
+            lower: line2 ? highExitLine(line2, frame.variant) : undefined,
             reserve: 0, scale: 1,
         };
     }

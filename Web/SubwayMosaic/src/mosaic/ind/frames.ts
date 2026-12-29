@@ -5,6 +5,7 @@ import type { DowntownSetting } from './downtown.ts';
 export type NameFace = 'tablet' | 'queens' | 'steinway' | 'eighth' | 'harlem' | 'midtown' | 'fourteenth' | 'concourse' | 'brick' | 'tightBrick' | 'unruled';
 export type Spacing = NameFace | 'soldier' | 'lower';
 export type PassageSetting = 'garden' | 'street' | 'church';
+export type HighExit = 'paired' | 'cranberry' | 'hotel';
 export type StairArrow = 'left' | 'right' | 'both' | 'compact';
 
 export interface GlassField {
@@ -50,7 +51,8 @@ export type Frame = {
     | { form: 'passage'; setting: PassageSetting; arrow: 'left' | 'right' }
     | { form: 'guide'; arrow: 'left' | 'right' }
     | { form: 'stair'; arrow: StairArrow }
-    | { form: 'transfer'; setting: 'below' | 'street' | 'inline' | 'steinway' | 'underpass' | 'highExit'; arrow: 'left' | 'right' }
+    | { form: 'transfer'; setting: 'below' | 'street' | 'inline' | 'steinway' | 'underpass'; arrow: 'left' | 'right' }
+    | { form: 'transfer'; setting: 'highExit'; variant: HighExit; arrow: 'left' | 'right' }
     | { form: 'museum' | 'marker' | 'ribbon' }
 );
 
@@ -66,7 +68,7 @@ const replacement = {
 } as const;
 const penn = { form: 'penn', finish: 'convex', captionFace: 'eighth' } as const;
 const passage = { form: 'passage', finish: 'convex', captionFace: 'eighth' } as const;
-const highExit = { form: 'transfer', setting: 'highExit', finish: 'fine', fieldFinish: 'smooth' } as const;
+const highExit = { form: 'transfer', setting: 'highExit', variant: 'paired', finish: 'fine', fieldFinish: 'smooth' } as const;
 const brick = {
     form: 'name', finish: 'uniform', exit: 'smallC', captionFace: 'street',
     captionColors: { field: '#090b0c', ink: '#e3e8e4' },
@@ -170,6 +172,8 @@ const frames = {
     indStairShort: { title: 'Compact double arrow', form: 'stair', arrow: 'compact' },
     indHighExitLeft: { ...highExit, title: 'High St · Left exit first', arrow: 'left' },
     indHighExitRight: { ...highExit, title: 'High St · Right exit first', arrow: 'right' },
+    indCranberryExit: { ...highExit, title: 'Fulton St · Narrow left arrow', variant: 'cranberry', arrow: 'left' },
+    indHotelExit: { ...highExit, title: 'Fulton St · Notched right arrow', variant: 'hotel', arrow: 'right' },
     indUnderpassLeft: { title: 'Underpass arrow left', form: 'transfer', setting: 'underpass', arrow: 'left', finish: 'fine' },
     indUnderpassRight: { title: 'Underpass arrow right', form: 'transfer', setting: 'underpass', arrow: 'right', finish: 'fine' },
     indTransferLeft: { title: 'Mezzanine arrow left', form: 'transfer', setting: 'below', arrow: 'left' },

@@ -6,7 +6,7 @@ interface Span {
     y: number;
     point: number;
     tail?: number;
-    cut?: 'bevel' | 'notch' | 'square' | 'split';
+    cut?: 'bevel' | 'notch' | 'square' | 'split' | 'clipped';
 }
 
 // The shaft joins two fans of wedges or a fan and a notched tail.
@@ -17,7 +17,7 @@ export function glassArrow(
 ) {
     const start = left + (direction === 'right' ? tail : point);
     const stop = right - (direction === 'left' ? tail : point);
-    const split = cut === 'split';
+    const split = cut === 'split' || cut === 'clipped';
     for (let i = 0; i < Math.round(stop - start); i++) {
         place(rectangle(start + i, y - .5, 1, split ? .5 : 1));
         if (split) place(rectangle(start + i, y, 1, .5));
@@ -36,7 +36,11 @@ export function glassArrow(
         for (let i = 0; i < solid; i++) place([edge(i, -1), edge(i + 1, -1), edge(i + 1, 1), edge(i, 1)]);
         const shoulder = head && split ? end : end - 1;
         for (const side of [-1, 1]) {
-            if (split && !head) {
+            if (!head && cut === 'clipped') {
+                // At Cranberry Street each of the last two pieces
+                // has its own clipped corners facing the edge.
+                place([[x(.47), y], [x(1), y], edge(1, side), edge(.47, side), [x(0), y + .5 * side]]);
+            } else if (split && !head) {
                 place([[x(1), y], edge(1, side), edge(0, side)]);
             } else if (!head && cut !== 'bevel') {
                 // A full V on the Manhattan arrow, a straight end at Jamaica.

@@ -192,6 +192,11 @@ renderings('IND High St street exits', {
     adams: 'mosaic/High St · Adams St close-up',
 });
 
+renderings('IND High St Fulton exits', {
+    cranberry: 'mosaic/High St · Fulton by Cranberry St',
+    george: 'mosaic/High St · Hotel St. George',
+});
+
 renderings('IND High St track markers', {
     high819: 'mosaic/High St · 819+00 in 2012',
     high818: 'mosaic/High St · 818+50 in 2024',

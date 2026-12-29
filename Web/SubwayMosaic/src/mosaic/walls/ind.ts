@@ -1,6 +1,6 @@
 import { rectangle } from '../../rendering/geometry.ts';
 import { curbHeight, stoneBase, stoneTop } from './stone.ts';
-import { disc, type Wall, type WallContext, type WallSubject } from './geometry.ts';
+import { brickCourse, disc, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 import { hospital, hospitalEdge } from './hospital.ts';
 import { tunnelLip } from './bore.ts';
 import { trackBays, trackDetails, trackFoot, trackOpening } from './trackside.ts';
@@ -89,7 +89,7 @@ export function indWall(id: IndWall, subject: WallSubject): Wall {
         pitch, grid, area, horizon, tiledFace: tracks?.tiledFace, platform: base?.frame && full, tubeMask: tracks?.mask,
         replacement: bays?.replacement ?? exit?.replacement,
         upperBrick: wall.aboveBand && {
-            bond: wall.aboveBand.bond,
+            bond: wall.aboveBand.bond, course: brickCourse,
             bottom: stripe.top + (wall.step?.direction === 'down' ? pitch : 0) - (wall.aboveBand.gap ?? 0) * pitch,
         },
         draw(context, face) {

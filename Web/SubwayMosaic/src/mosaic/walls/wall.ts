@@ -6,7 +6,7 @@ import { isCanarsieWall, isTrackWall } from './canarsie-catalog.ts';
 import { canarsieWall, trackWall } from './canarsie.ts';
 import { pierWall } from './bushwick.ts';
 import { dualArea, dualWall } from './dual.ts';
-import { brickCourse, concourseBrick, indSquare, passagePitch, columnOrigin, wallTile, type Wall, type WallContext, type WallSubject } from './geometry.ts';
+import { concourseBrick, indSquare, passagePitch, columnOrigin, wallTile, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 import { isMidtownWall } from './midtown-catalog.ts';
 import { midtownWall } from './midtown.ts';
 import { lowerLevel } from './lower-level.ts';
@@ -141,8 +141,7 @@ function broadwayWall({ area, crop, tile, white }: WallContext) {
 // part of the stripe covers the short ends of the extra course.
 // https://www.nycsubway.org/perl/show?90168
 // https://commons.wikimedia.org/wiki/File:Reopening_of_167_St_on_the_B,_D_lines_(46701858951).jpg
-function upperBricks({ crop, sign, tile, white }: WallContext, { bottom, bond }: NonNullable<Wall['upperBrick']>) {
-    const side = brickCourse;
+function upperBricks({ crop, sign, tile, white }: WallContext, { bottom, bond, course: side }: NonNullable<Wall['upperBrick']>) {
     const span = Math.ceil((bottom - crop.y) / side);
     const first = Math.floor((crop.x - sign.x) / side);
     const last = Math.ceil((crop.x + crop.width - sign.x) / side);

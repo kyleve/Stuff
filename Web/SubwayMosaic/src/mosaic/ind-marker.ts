@@ -1,4 +1,4 @@
-import { rectangle, type PlaceTile, type Polygon } from '../rendering/geometry.ts';
+import { rectangle, type PlaceTile, type Point, type Polygon } from '../rendering/geometry.ts';
 import { ordinalKeys, type Design } from './design.ts';
 import { indGlyph } from './ind.ts';
 
@@ -38,6 +38,14 @@ export function markerLine(text: string) {
     });
     // The second line is much smaller, so it can hold more text.
     return { letters, width, target: width * smallCap / (mainCap + smallCap) };
+}
+
+// The same lettering fits printed posters, painted tiles and
+// enamel signs. Return the faces before choosing the surface.
+export function fittedMarker(text: string, left: number, top: number, width: number, height: number) {
+    const line = markerLine(text);
+    return line.letters.flatMap(({ face }) => face.map(mark =>
+        mark.map(([u, v]): Point => [left + u * width / line.width, top + v * height])));
 }
 
 export function marker(design: Design, pitch: number, place: PlaceTile) {

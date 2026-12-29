@@ -28,4 +28,12 @@ export const highLanding = [
         ...fulton, tablet: 'indHighExitRight', background: 'highAdamsRight', text: 'ADAMS ST.',
         colors: { field: '#1f1f3d', letter: '#c8c4c1' },
     }, 'This panel fills nine wall squares. The M occupies five pieces across and its middle strokes meet on the baseline.'),
+    study('A40', 'High St · Fulton by Cranberry St', ['83', 'High_St_IND_td_(2019-08-23)_12.jpg'], {
+        ...fulton, tablet: 'indCranberryExit', background: 'highCranberry', wear: .19, gloss: .43, light: .34, grout: '#302729',
+        colors: { field: '#2d2e4b', letter: '#e5e3d8' },
+    }, 'Above a peeling poster the left arrow fits into eight squares. Follow the first T down its stem. Here each white piece fills a whole column.'),
+    study('A40', 'High St · Hotel St. George', ['28', 'High_St_IND_td_(2023-04-17)_05_-_Lower_Mezzanine.jpg'], {
+        ...fulton, tablet: 'indHotelExit', background: 'highGeorge', wear: .24, gloss: .32, light: .34, grout: '#433c3e',
+        colors: { field: '#352f44', letter: '#d8cbb5' },
+    }, 'This FULTON ST. arrow points right under a bent red pipe. Look for the remains of the painted directions to the hotel on the white tile.'),
 ];
