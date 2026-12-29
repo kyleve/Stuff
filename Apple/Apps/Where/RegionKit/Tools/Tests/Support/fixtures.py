@@ -139,13 +139,15 @@ class Checkout(unittest.TestCase):
                 shutil.copy2(module, destination)
         self.launcher = self.root / "regions"
         shutil.copy2(TOOLS.parent / "regions", self.launcher)
-        europe(self.tools)
         self.release = self.tools / "source/release"
-        north_america(self.release)
         self.journal = self.root / fmt.JOURNAL
         self.env = dict(
             os.environ, PATH=str(Path(sys.executable).parent), HOME=str(self.work)
         )
+
+    def install_release(self):
+        europe(self.tools)
+        north_america(self.release)
 
     def invoke(self, *args, error=None):
         result = subprocess.run(

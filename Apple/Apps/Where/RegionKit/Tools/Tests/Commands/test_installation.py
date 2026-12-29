@@ -21,6 +21,7 @@ class InstallationTests(fixtures.Checkout):
         (self.resources / "Regions/old").touch()
 
     def candidate(self):
+        self.install_release()
         candidate = self.work / "candidate"
         fixtures.north_america(candidate)
         bundle.build(self.root, candidate, candidate / "resources")
@@ -89,6 +90,7 @@ class InstallationTests(fixtures.Checkout):
     def test_recovery_validates_even_the_last_saved_file_before_touching_live_data(
         self,
     ):
+        self.install_release()
         self.interrupt(
             lambda: installer.generate(self.root), self.resources / "Regions"
         )
@@ -160,6 +162,7 @@ class InstallationTests(fixtures.Checkout):
     def test_failed_write_restores_prior_install_and_cleanup_failure_cannot_undo_commit(
         self,
     ):
+        self.install_release()
         before = fmt.digest(self.resources)
         rename = Path.rename
 
@@ -187,6 +190,7 @@ class InstallationTests(fixtures.Checkout):
         self.invoke("check")
 
     def test_rollback_failure_keeps_the_backup_and_reports_both_failures(self):
+        self.install_release()
         rename = Path.rename
 
         def stop(source, destination):

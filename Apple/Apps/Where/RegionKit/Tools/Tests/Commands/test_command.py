@@ -78,6 +78,7 @@ class CommandTests(fixtures.Checkout):
         self.assertFalse((self.work / "unused").exists())
 
     def test_prepare_rereview_and_adopt(self):
+        self.install_release()
         self.install_converter("north_america.py", _NORTH)
         converted = self.work / "converted"
         fixtures.north_america(converted)
@@ -142,6 +143,7 @@ class CommandTests(fixtures.Checkout):
     def test_check_reports_drift_without_repair_and_generate_only_touches_owned_files(
         self,
     ):
+        self.install_release()
         self.invoke("generate")
         file = self.resources / "Regions/us-CA/display/small.twkb"
         expected = file.read_bytes()
