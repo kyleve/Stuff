@@ -20,7 +20,7 @@ const { abs, min, max } = Math;
 const ordinary = glassTile(1);
 const clamp = (value: number) => min(1, max(0, value));
 
-// The red channel drives displacement and bump shading. Green is the
+// The red channel drives bump shading and joint shadows. Green is the
 // roughness channel Three.js expects, so one texture can carry both.
 export function tileRelief(
     mosaic: Mosaic, view: PixelGrid, wall: WallInfo | null = wallInfo(mosaic.design),
@@ -432,7 +432,7 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
             }
             face -= patina * (tile.material === 'letter' || wall ? 34 : 13);
             // Keep the painted bevels, patina and frame shadow in the
-            // color map. Many of these details are smaller than a mesh cell.
+            // color map, including the detail on the smallest glass pieces.
             if (relief) {
                 // Anchor each piece to its position, independent of how many
                 // wall tiles were added when framing the wallpaper.

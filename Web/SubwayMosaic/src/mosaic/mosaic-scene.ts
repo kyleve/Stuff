@@ -125,7 +125,7 @@ export function photographTiles(image: Photograph) {
 }
 
 function photographPart(target: CanvasRenderingContext2D, image: Photograph['parts'][number]) {
-    const { width: columns, height: rows, relief: surface, left, top, step } = image;
+    const { width: columns, height: rows, relief: surface } = image;
     const { width, height } = image.target;
     // An orthographic lens keeps the projected cuts on exactly the pixels
     // the worker recorded for the paintbrush, regardless of tile thickness.
@@ -148,12 +148,13 @@ function photographPart(target: CanvasRenderingContext2D, image: Photograph['par
             map.magFilter = map.minFilter = THREE.LinearFilter;
             map.needsUpdate = true;
         }
-        // Displace a bounded mesh for the large courses. Use the same
-        // full-resolution relief for bevels narrower than the mesh spacing.
-        const shape = new THREE.PlaneGeometry(2 * columns / height, 2 * rows / height, columns / step, rows / step);
+        // With this straight-on orthographic camera, moving vertices in
+        // depth cannot move a joint on screen. Sample the full relief for
+        // normals, shadows and reflections without subdividing the plane.
+        const shape = new THREE.PlaneGeometry(2 * columns / height, 2 * rows / height);
         const depth = surface.pitch * .08;
         const finish = new THREE.MeshStandardMaterial({
-            map: face, emissiveMap: reflection, alphaTest: .5, displacementMap: relief, displacementScale: 2 * depth / height,
+            map: face, emissiveMap: reflection, alphaTest: .5,
             bumpMap: relief, bumpScale: depth, roughnessMap: relief,
         });
         // Station light is already painted into the tiles. Balance the
@@ -193,11 +194,7 @@ function photographPart(target: CanvasRenderingContext2D, image: Photograph['par
                 uniform float pitch, wallTop, stripHeight, stripPower, fixtureCenter, lampPower, halfSeparation;
             ` + shader.fragmentShader.replace('#include <opaque_fragment>', ceramic);
         };
-        // Align the plane with the cropped camera even when one
-        // margin needs an extra pixel to reach the next vertex.
-        const tiles = new THREE.Mesh(shape, finish);
-        tiles.position.set((columns - width - 2 * left) / height, (height + 2 * top - rows) / height, 0);
-        scene.add(tiles);
+        scene.add(new THREE.Mesh(shape, finish));
         scene.environmentIntensity = .22;
         scene.add(new THREE.HemisphereLight(0xfffaf5, 0xb8b4ac, .94));
         const lamp = new THREE.DirectionalLight(0xfff6e7, 1.94);
