@@ -1,0 +1,84 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { covered, stops, works } from '../src/archive/index.ts';
+import { network, type Network } from '../src/archive/network.ts';
+import { railway } from '../src/archive/history/railway.ts';
+import { today } from '../src/archive/history/sections.ts';
+import { openingStops } from '../src/mosaic/opening.ts';
+
+const present = network(stops, covered);
+const at = railway(present);
+
+// Follow the drawn line past bends and platforms that trains now skip.
+function neighbors(map: Network, a: string, b: string) {
+    const start = map.platforms.get(a), end = map.platforms.get(b);
+    if (!start || !end) return false;
+    const markers = new Set<object>(map.platforms.values());
+    return map.tracks.some(({ path }) => {
+        const stops = path.filter(p => markers.has(p));
+        return stops.includes(start) && stops.includes(end) && Math.abs(stops.indexOf(end) - stops.indexOf(start)) === 1;
+    });
+}
+
+void test('the first ride follows the original collection before Lenox and the Bronx join the subway', () => {
+    const day = at('opening');
+    const route = openingStops.map(name => works.find(w => w.entry.name === name)!.code);
+    assert.deepEqual(new Set(day.platforms.keys()), new Set(route));
+    for (let i = 1; i < route.length; i++) assert.ok(neighbors(day, route[i - 1], route[i]), route[i]);
+    assert.ok(at(1904).platforms.has('302'));
+    assert.ok(!at(1904).platforms.has('220'));
+    assert.ok(at(1905).platforms.has('220'));
+});
+
+void test('the two legs of the H replace the original curves, keeping the 42 St shuttle', () => {
+    for (const year of [1917, 1918, 1917]) {
+        const map = at(year);
+        assert.ok(neighbors(map, '127', '128'));
+        assert.ok(neighbors(map, '901', '902'));
+        assert.equal(neighbors(map, '632', '901'), year === 1917);
+        assert.equal(neighbors(map, '902', '126'), year === 1917);
+        assert.equal(neighbors(map, '632', '631'), year === 1918);
+        assert.equal(neighbors(map, '126', '127'), year === 1918);
+    }
+});
+
+void test('a station can close without the line closing, and two open lines can gain a connection', () => {
+    assert.ok(at(1944).platforms.has('Old City Hall'));
+    assert.ok(!at(1945).platforms.has('Old City Hall'));
+    assert.ok(neighbors(at(1947), '634', '18 St'));
+    assert.ok(neighbors(at(1948), '634', '635'));
+    assert.ok(neighbors(at(1953), 'F29', '13Av'));
+    assert.ok(at(1953).platforms.has('F27'));
+    assert.ok(!neighbors(at(1953), 'F27', 'F29'));
+    assert.ok(neighbors(at(1954), 'F27', 'F29'));
+    assert.ok(!at(1975).platforms.has('13Av'));
+    assert.ok(neighbors(at(1975), 'F27', 'F29'));
+    assert.ok(!neighbors(at(2000), 'B04', 'G20'));
+    assert.ok(neighbors(at(2001), 'B04', 'G20'));
+});
+
+void test('reopenings work in reverse, including South Ferry and Cortlandt', () => {
+    for (const year of [2018, 2017, 2016, 2013, 2012, 2011, 2008, 2002, 2001, 2000]) {
+        const map = at(year);
+        assert.equal(map.platforms.has('138'), year === 2000 || year === 2018);
+        assert.equal(map.platforms.has('139'), year !== 2001);
+        assert.equal(map.platforms.has('142'), year === 2011 || year >= 2017);
+        assert.equal(map.platforms.has('South Ferry (loop)'), [2000, 2002, 2008, 2013, 2016].includes(year));
+    }
+});
+
+void test('all current platforms are reached before the timeline returns to the service map', () => {
+    const seen = new Set<Network['tracks'][number]>();
+    for (let year = 1904; year < today; year++) {
+        for (const track of at(year).tracks) {
+            if (seen.has(track)) continue;
+            seen.add(track);
+            for (const { diagram, geographic } of track.path) {
+                assert.ok([diagram.x, diagram.y, geographic.x, geographic.y].every(Number.isFinite), String(year));
+            }
+        }
+    }
+    const active = new Set(stops.filter(s => !s.closed).map(s => s.gtfs));
+    assert.deepEqual(new Set(at(today - 1).platforms.keys()), active);
+    assert.strictEqual(at(today), present);
+});

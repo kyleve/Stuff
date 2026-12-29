@@ -22,13 +22,17 @@ function mean(points: Point[]) {
 
 const project = (p: Point) => onDiagram(p.x, p.y);
 
+// Local projection in thousandths of a degree of latitude. Longitude
+// degrees are narrower at New York's latitude.
+export function onGeography(station: SubwayStation) {
+    return { x: (station.lon + 74.28) * 760, y: (40.95 - station.lat) * 1000 };
+}
+
 function platform(station: SubwayStation, covered: boolean): Platform {
     const lanes = diagram.get(station.gtfs)!;
     const stopping = expressStops.has(station.gtfs) ? [station.routes[0] + 'X', ...station.routes] : station.routes;
     const routes = stopping.length ? stopping : ['closed'];
-    // Local projection in thousandths of a degree of latitude. Longitude
-    // degrees are narrower at New York's latitude.
-    const geographic = { x: (station.lon + 74.28) * 760, y: (40.95 - station.lat) * 1000 };
+    const geographic = onGeography(station);
     const tracks: Record<string, Position> = {};
     for (const [key, p] of Object.entries(lanes)) tracks[key] = { diagram: project(p), geographic };
     return { station, stopping, covered, tracks, geographic, diagram: mean(routes.map(key => tracks[key].diagram)) };
@@ -256,7 +260,7 @@ export function network(stations: SubwayStation[], covered: Set<string>) {
             geographic: { x: geographic.x + u * pitch.geographic, y: geographic.y + v * pitch.geographic },
         };
     });
-    return { tracks, platforms, groups, bullets };
+    return { tracks, platforms, groups, bullets, historical: false };
 }
 
 export type Network = ReturnType<typeof network>;
