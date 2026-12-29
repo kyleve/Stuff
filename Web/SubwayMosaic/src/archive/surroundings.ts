@@ -47,7 +47,7 @@ export const railways = [
     corridor([[-40, 479], [121, 479]], [[188.2, 233.2], [203.7, 237.3]]),
 ];
 
-type PlaceKind = 'water' | 'park' | 'beach' | 'rail';
+type PlaceKind = 'borough' | 'water' | 'park' | 'beach' | 'rail';
 
 function label(text: string, type: PlaceKind, a: Coordinates, b: Coordinates, angle = 0, bearing = 0) {
     const position: Position = { diagram: onDiagram(...a), geographic: { x: b[0], y: b[1] } };
@@ -55,12 +55,17 @@ function label(text: string, type: PlaceKind, a: Coordinates, b: Coordinates, an
 }
 
 export const places = [
+    label('Manhattan', 'borough', [139, 222], [237.2, 174], 0, -61),
+    label('The Bronx', 'borough', [121, 2], [342, 56]),
+    label('Queens', 'borough', [430, 276], [367, 210]),
+    label('Brooklyn', 'borough', [508, 548], [276, 309]),
+    label('Staten Island', 'borough', [96, 604], [99, 377]),
     label('Hudson River', 'water', [14, 333], [201, 185], 90, -61),
     label('East River', 'water', [246, 333], [230, 211], 90, -43),
     label('Harlem River', 'water', [106, 104], [264, 103], 45, -63),
     label('Jamaica Bay', 'water', [610, 516], [334, 335]),
     label('Atlantic Ocean', 'water', [596, 738], [327, 391]),
-    label('Central Park', 'park', [177, 218], [243, 163], -90, -61),
+    label('Central Park', 'park', [177, 218], [246, 155.5], -90, -61),
     label('Van Cortlandt Park', 'park', [127, 18], [299, 53]),
     label('Bronx Park', 'park', [232, 70], [307, 94], -90, -75),
     label('Pelham Bay Park', 'park', [402, 28], [360, 86], 45),

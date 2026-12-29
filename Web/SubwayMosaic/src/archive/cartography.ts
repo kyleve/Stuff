@@ -1,4 +1,4 @@
-import { beaches, between, coast, onDiagram, parks, positionAt, type Position } from './landscape.ts';
+import { beaches, coast, parks, positionAt, type Position } from './landscape.ts';
 import { pitch, type Network, type Platform } from './network.ts';
 import { railways } from './surroundings.ts';
 import { toScreen, type View } from './projection.ts';
@@ -64,16 +64,6 @@ function artwork(network: Network, t: number) {
     };
 }
 
-const districts: [string, number, number, number, number, number][] = [
-    ['Manhattan', 139, 222, 239, 167, 12], ['The Bronx', 121, 2, 335, 72, 14],
-    ['Queens', 430, 276, 356, 189, 15], ['Brooklyn', 498, 578, 277, 321, 15],
-    ['Staten Island', 96, 604, 99, 377, 12],
-];
-
-function clampSize(size: number, scale: number) {
-    return Math.max(11 / scale, Math.min(size, 54 / scale));
-}
-
 function landscape(ctx: CanvasRenderingContext2D, data: ReturnType<typeof artwork>, frame: Frame, lane: number) {
     ctx.save();
     ctx.fillStyle = '#fff';
@@ -95,20 +85,6 @@ function landscape(ctx: CanvasRenderingContext2D, data: ReturnType<typeof artwor
             ctx.lineWidth = lane * .15;
             ctx.stroke(data.railways);
         }
-    }
-    ctx.fillStyle = '#1c1b1a48';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    for (const [name, x, y, u, v, size] of districts) {
-        const point = between(onDiagram(x, y), { x: u, y: v }, frame.mix);
-        ctx.save();
-        ctx.translate(point.x, point.y);
-        if (name === 'Manhattan') ctx.rotate(-frame.mix * 1.065);
-        ctx.font = '700 20px ' + font;
-        const ratio = clampSize(size * .5 * (1 - frame.mix * .38), frame.scale) / 20;
-        ctx.scale(ratio, ratio);
-        ctx.fillText(name, 0, 0);
-        ctx.restore();
     }
     ctx.restore();
 }

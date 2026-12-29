@@ -71,21 +71,22 @@ function intersects(a: Box, b: Box) {
     return Math.abs(a.x - b.x) * 2 < a.w + b.w && Math.abs(a.y - b.y) * 2 < a.h + b.h;
 }
 
-const placeColor = { water: '#fff', park: '#a4ab76', beach: '#c99b57', rail: '#898989' };
+const placeColor = { borough: '#1c1b1a48', water: '#fff', park: '#a4ab76', beach: '#c99b57', rail: '#898989' };
 
-function landmarksInView(ctx: CanvasRenderingContext2D, frame: Frame, pitch: number, fits: (box: Box) => boolean) {
-    if (pitch < 7) return;
+function landmarksInView(ctx: CanvasRenderingContext2D, frame: Frame, pitch: number, reserve: (box: Box) => boolean) {
     for (const { text, type, position, angle, bearing } of places) {
+        if (type !== 'borough' && pitch < 7) continue;
         const p = toScreen(positionAt(position, frame.mix), frame);
         if (outside(p, frame)) continue;
-        const size = Math.min(type === 'water' ? 24 : 18, pitch * (type === 'water' ? 1.08 : .68));
+        const size = type === 'borough' ? Math.min(54, Math.max(11, pitch * 3))
+            : type === 'water' ? Math.min(24, pitch * 1.08) : Math.min(18, Math.max(9, pitch * .68));
         const radians = (angle * (1 - frame.mix) + bearing * frame.mix) * Math.PI / 180;
         const cos = Math.abs(Math.cos(radians)), sin = Math.abs(Math.sin(radians));
         ctx.font = (type === 'rail' ? '400' : '700') + ' 20px ' + font;
         const parts = text.split('|');
         const w = Math.max(...parts.map(part => ctx.measureText(part).width)) * size / 20;
         const h = parts.length * size;
-        if (!fits({ ...p, w: w * cos + h * sin, h: h * cos + w * sin })) continue;
+        if (!reserve({ ...p, w: w * cos + h * sin, h: h * cos + w * sin })) continue;
         ctx.save();
         ctx.translate(p.x, p.y);
         ctx.rotate(radians);
@@ -296,7 +297,11 @@ export function captions(ctx: CanvasRenderingContext2D, network: Network) {
                 break;
             }
         }
-        landmarksInView(ctx, frame, pitch, box => fits(box, false));
+        landmarksInView(ctx, frame, pitch, box => {
+            if (!fits(box, false)) return false;
+            occupied.push(box);
+            return true;
+        });
         // A callout must not move the label that the pointer just entered.
         if (hover && !named.has(identifier(hover))) callout(hover);
         ctx.restore();
