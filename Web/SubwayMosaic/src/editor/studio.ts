@@ -138,6 +138,9 @@ function updatePalette(look: MosaicLook) {
     byId('lettering').hidden = design.tablet === 'panel';
     byId('panel-note').hidden = design.tablet !== 'panel';
     const palettes = styles[design.style].palettes;
+    // Spring St's extension has a solid ceramic border. Only the
+    // optional exit strip has an extra rim of glass.
+    const simpleBorder = design.style === 'ind' || design.tablet === 'springTile';
     swatches.forEach((input, i) => {
         const p = palettes[i];
         input.checked = !design.colors && i === design.palette;
@@ -145,19 +148,19 @@ function updatePalette(look: MosaicLook) {
         const label = input.labels![0];
         label.title = p.name;
         label.style.setProperty('--base', borderless(design.tablet) ? p.outer : p.field);
-        label.style.setProperty('--stripe', design.style === 'ind' ? p.outer : p.trim);
-        label.style.setProperty('--end', design.style === 'ind' ? p.letter : p.accent);
+        label.style.setProperty('--stripe', simpleBorder ? p.outer : p.trim);
+        label.style.setProperty('--end', simpleBorder ? p.letter : p.accent);
     });
     byId('palette-name').textContent = design.colors ? 'Custom colors' : palettes[design.palette].name;
     const palette = colorsFor(design);
     const frame = indFrame(design.tablet);
     const mixed = frame?.form === 'name' && frame.grid.mixed;
-    const rim = hasRim(frame);
+    const rim = design.tablet === 'springTile' ? !!design.directions?.length : hasRim(frame);
     for (const input of colors) {
         const key = input.dataset.color as TileColor | 'grout';
         input.parentElement!.hidden = key === 'outer'
             ? borderless(design.tablet) || canarsieArrow(design.tablet)
-            : design.style === 'ind' && (key === 'trim' || key === 'rim' && !rim || key === 'accent' && !mixed);
+            : simpleBorder && (key === 'trim' || key === 'rim' && !rim || key === 'accent' && !mixed);
         input.value = key === 'grout' ? groutColor(design) : palette[key];
     }
     for (const key of finishKeys) {
