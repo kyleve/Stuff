@@ -153,16 +153,17 @@ export const stations: Station[] = [
             colors: { field: '#242922', outer: '#323d4b', rim: '#4b5149', trim: '#656d61', accent: '#bba77d', letter: '#dcc38d' },
         },
     },
-    {
-        name: 'Spring St',
-        note: 'The 6 stops under Lafayette Street. The blue tablets on the C and E are at a separate Spring Street station on Sixth Avenue.',
-        source: commons + 'Spring_Street_Station_Mosaic_Tile_007.jpg',
-        design: {
-            background: 'spring1904',
-            style: 'irt', palette: 1, wear: 0.5, text: 'SPRING ST',
-            colors: { field: '#181829', outer: '#90999c', rim: '#738985', trim: '#455d6c', accent: '#c58a4e' },
-        },
-    },
+    study('638', 'Spring St', ['d2', 'Spring_Street_Station_Mosaic_Tile_007.jpg'], {
+        background: 'spring1904', tablet: 'springVine', text: 'SPRING ST',
+        style: 'irt', palette: 1, wear: .26, grout: '#695c51',
+        colors: { field: '#13132d', outer: '#708093', rim: '#a2a29a', trim: '#384e61', accent: '#ce9251', letter: '#f8ebcf' },
+    }, 'Copper-colored knots flank the vine above the name. Full platform view shows the S shields and the bench.'),
+    study('638', 'Spring St · Exit arrow', ['bf', 'SpringmosaicDWN.JPG'], {
+        background: 'springExit', tablet: 'springTile', text: 'SPRING ST',
+        style: 'irt', palette: 1, wear: .25, grout: '#776959',
+        directions: [{ text: 'SPRING ST', arrow: 'right' }],
+        colors: { field: '#191c36', outer: '#8998aa', rim: '#64675c', letter: '#faf1dc' },
+    }, 'A narrow blue edge replaces the vine. A short white shaft starts the exit sign below the name.', laterTilework),
     {
         name: 'Astor Place',
         source: commons + 'NYCS_IRT_LexAve_AstorPl_WallTiles01.jpg',

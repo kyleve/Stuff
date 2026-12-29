@@ -33,7 +33,6 @@ const finishes: Record<OriginalWall, Finish> = {
     bridge1904: finish(green, '#697c75', blue, '#87a5a7'),
     worth1904: finish(green, buff, buff, '#425f50', '#74442d'),
     canal1904: finish(buff, '#73955f', green, '#ebe1bf'),
-    spring1904: finish('#dfd9c6', blueGrey, '#435d74', '#ced2cc'),
     union1904: finish('#b38f4c', blueGrey, '#253c5a', cream, '#84603b'),
     irt18: finish(plum, buff, green, '#9e8d9f'),
     irt23: finish('#8d8a7c', '#9a8496', '#923828', cream, '#ccaba2'),
@@ -60,7 +59,7 @@ const { PI, sin, cos } = Math;
 export function originalArea(id: OriginalWall, { sign, bounds }: WallSubject): View {
     const center = sign.x + sign.width / 2;
     const radius = Math.max(center - bounds.x, bounds.x + bounds.width - center);
-    const margin = id === 'spring1904' || id === 'irt50' ? 50 : 67;
+    const margin = id === 'irt50' ? 50 : 67;
     const top = sign.y - 27;
     const bottom = Math.max(top + 99, bounds.y + bounds.height + 22);
     return { x: center - radius - margin, y: top, width: (radius + margin) * 2, height: bottom - top };
@@ -190,7 +189,7 @@ function pier(tile: WallTile, id: OriginalWall, f: Finish, badge: string, h: num
         inscription(tile, badge, 0, 17, 20, 9);
         return;
     }
-    if (id === 'spring1904' || id === 'canal1904' || id === 'worth1904' || id === 'irt50') {
+    if (id === 'canal1904' || id === 'worth1904' || id === 'irt50') {
         const round = id !== 'irt50';
         for (const [r, color] of [[16, f.band], [14, f.plaque]] as const) {
             tile(rectangle(-r, 0, 2 * r, 14), color, 1);

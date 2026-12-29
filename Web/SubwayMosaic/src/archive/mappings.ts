@@ -28,7 +28,6 @@ export const exampleStops: Record<string, Record<string, string>> = {
         '23 St': 'A30',
         'Columbia University': '117',
         'Christopher St – Sheridan Sq': '133',
-        'Spring St': '638',
         'Astor Place': '636',
         'Bleecker St': '637',
         '14 St – Union Square': '635',

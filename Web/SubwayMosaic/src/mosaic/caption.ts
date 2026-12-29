@@ -116,6 +116,13 @@ function arrowEnd(head: boolean): Polygon[] {
     ];
 }
 
+// The Spring Street extension has a two-square head and only
+// the short end of a straight shaft beyond the lettering.
+// https://commons.wikimedia.org/wiki/File:SpringmosaicDWN.JPG
+function irtEnd(head: boolean): Polygon[] {
+    return head ? arrowEnd(true) : [rectangle(.36, .422, .63, .156)];
+}
+
 // At India St and South Portland Av the tip ends just inside the
 // joint and a shallow scallop cuts into the broad end of the shaft.
 function crosstownEnd(head: boolean): Polygon[] {
@@ -157,14 +164,17 @@ export interface CaptionGrid extends Size {
 export function captionStrip(design: Design, grid: CaptionGrid) {
     const frame = indFrame(design.tablet);
     const squares = frame?.form === 'lower' ? lowerExits(design, frame.stacked) : captionSquares(design);
-    if (squares?.length) return row(squares, grid, exitTilesFor(design, design.exitTiles));
+    if (!squares?.length) return;
+    if (design.tablet === 'springTile') return irtRow(squares, grid);
+    return row(squares, grid, exitTilesFor(design, design.exitTiles));
 }
 
 export function captionSquares(design: Pick<Design, 'style' | 'tablet' | 'directions'>) {
     const frame = indFrame(design.tablet);
     const exit = frame?.exit;
     const curved = frame?.captionFace === 'street' || frame?.captionFace === 'crosstown';
-    const cut = exit === 'long' ? longEnd : curved ? crosstownEnd : arrowEnd;
+    const cut = design.tablet === 'springTile' ? irtEnd
+        : exit === 'long' ? longEnd : curved ? crosstownEnd : arrowEnd;
     const squares: Square[] = [];
     for (const { text, arrow } of design.directions ?? []) {
         if (squares.length) squares.push([]);
@@ -269,6 +279,30 @@ function drawSquares(squares: Square[], x: number, y: number, pitch: number, hei
         if (Array.isArray(square)) tile(rectangle(left, y, pitch, height), 'caption', 0, { print: square });
         else glassSquare(square.glass, left, y, pitch, tile);
     });
+}
+
+// The earlier IRT stations have a one-piece-wide glass rim around
+// the caption. Fit its top and bottom to two courses of white brick.
+function irtRow(squares: Square[], grid: CaptionGrid) {
+    const pitch = grid.width, face = grid.height;
+    const edge = face / 6, glass = { glass: glassTile(edge, .061) };
+    const width = pitch * squares.length + 2 * edge;
+    const height = face + 2 * edge;
+    const across = Math.round(width / edge);
+    function draw(cx: number, cy: number, tile: PlaceTile) {
+        const x = cx - width / 2, y = cy - height / 2;
+        for (let i = 0; i < across; i++) {
+            for (const v of [y, y + face + edge]) {
+                tile(rectangle(x + width * i / across, v, width / across, edge), 'rim', 0, glass);
+            }
+        }
+        for (let i = 1; i <= 6; i++) {
+            for (const u of [x, x + width - edge]) tile(rectangle(u, y + i * edge, edge, edge), 'rim', 0, glass);
+        }
+        drawSquares(squares, x + edge, y + edge, pitch, face, tile);
+        return { x, y, width, height };
+    }
+    return { width, height, draw, offset: 0 };
 }
 
 function row(squares: Square[], { width: pitch, height: face, brickCourse }: CaptionGrid, setting?: ExitTiles) {

@@ -49,6 +49,7 @@ export interface VinePattern {
     vine: Material;
     tip: Material;
     check: Material;
+    sash?: Material;
     diamond: Material;
     setting: Material;
     inlay?: Material;
@@ -98,7 +99,7 @@ export function vineBorder(width: number, height: number, tile: PlaceTile, patte
     for (const x of [-1.5, width]) rail(height, down(x, 0));
     for (const x of [-5.5, width + 1.5]) {
         squares(x, -5.5, 4, height + 9, pattern.ground, tile);
-        bells(height + 9, ornament(x + 2, -5.5), pattern.tip);
+        bells(height + 9, ornament(x + 2, -5.5), pattern.tip, pattern.sash);
     }
     squares(-5.5, height + 3.5, width + 11, 1, 'rim', tile);
     lozenges(-5.5, height + 4.5, width + 11, tile, pattern);

@@ -18,8 +18,8 @@ import { stairLine } from './ind-stairs.ts';
 import { passageLine } from './ind/passage-letters.ts';
 import { guideLine } from './ind-guide.ts';
 import {
-    canarsieArrow, isCanal, isCanarsie, isVineTablet, lettering, maxLength, ordinalKeys, trackPanelFrame,
-    type CanarsieTablet, type Design, type Style, type VineTablet,
+    canarsieArrow, isCanal, isCanarsie, isIrtGlass, lettering, maxLength, ordinalKeys, trackPanelFrame,
+    type CanarsieTablet, type Design, type Style, type IrtGlass,
 } from './design.ts';
 import { rectangle, type Glyph, type PlaceTile, type Point, type Polygon } from '../rendering/geometry.ts';
 import { indGlyph, indPitch } from './ind.ts';
@@ -115,24 +115,27 @@ function stationGap(keys: string[], i: number, spacing: Spacing) {
     return 1;
 }
 
-function vineGap(previous: string, key: string, style: VineTablet) {
+function irtGap(previous: string, key: string, style: IrtGlass) {
     if (key === ' ' || previous === ' ') return 0;
     if (style === 'wallVine') {
         if (previous === 'W' && key === 'A') return -.71;
         if (previous === 'S' && key === 'T') return 3.18;
         return 2.1;
     }
-    return 1.62;
+    if (style === 'columbusVine') return 1.62;
+    if (previous === 'P' && key === 'R') return 3.34;
+    if (previous === 'S' || (previous === 'R' && key === 'I')) return 2.91;
+    return previous === 'I' ? 2.55 : 2.08;
 }
 
-export function typeset(text: string, style: Style | IndTablet | VineTablet, cast = false, ordinals: boolean | 'enamel' = false) {
-    const vine = isVineTablet(style);
-    const ind = !vine && style !== 'irt' && style !== 'dual';
+export function typeset(text: string, style: Style | IndTablet | IrtGlass, cast = false, ordinals: boolean | 'enamel' = false) {
+    const irtGlass = isIrtGlass(style);
+    const ind = !irtGlass && style !== 'irt' && style !== 'dual';
     const frame = indFrame(style);
     const name = frame?.form === 'name' || frame?.form === 'lower' ? frame : undefined;
     const cut = frame ? name?.face ?? 'tablet' : 'standard';
     const spacing = name?.spacing ?? name?.face ?? 'tablet';
-    const early = style === 'irt' || vine;
+    const early = style === 'irt' || irtGlass;
     const gap = ind ? 2 * indPitch : early ? 2.15 : 2.86;
     const keys = ind || ordinals ? ordinalKeys(text) : Array.from(text);
     let width = 0;
@@ -140,15 +143,15 @@ export function typeset(text: string, style: Style | IndTablet | VineTablet, cas
         const seed = 7319 + 1337 * i + key.charCodeAt(0);
         let glyph = ind ? indGlyph(key, seed, cut)
             : key.length === 2 ? suffix(key, seed, cast, ordinals === 'enamel')
-            : style === 'wallVine' ? lexingtonGlyph(key, seed)
-            : vine ? circleGlyph(key, seed) : classicGlyph(key, early, seed, cast);
+            : style === 'columbusVine' ? circleGlyph(key, seed)
+            : irtGlass ? lexingtonGlyph(key, seed, style) : classicGlyph(key, early, seed, cast);
         // The West End plate sets the period beside the raised suffix.
         if (ordinals === 'enamel' && key === '.' && keys[i - 1]?.length === 2) {
             const lift = (shapes: Polygon[]): Polygon[] => shapes.map(shape => shape.map(([x, y]) => [x, y - 8]));
             glyph = { width: glyph.width, face: lift(glyph.face), outline: lift(glyph.outline) };
         }
         if (i > 0) {
-            if (vine) width += vineGap(keys[i - 1], key, style);
+            if (irtGlass) width += irtGap(keys[i - 1], key, style);
             else if (frame) width += stationGap(keys, i, spacing) * indPitch;
             else width += !ind && '.,'.includes(key) ? .85 : gap;
         }
@@ -188,7 +191,7 @@ export function nameLine(text: string, { style, tablet, ordinals }: Lettering) {
     if (tablet === 'sheridan') return sheridanLine(text);
     if (isCanal(tablet)) return canalLine(text);
     if (isCanarsie(tablet) && !trackPanelFrame(tablet) && tablet !== 'mosaicPier') return canarsieLine(text, tablet);
-    const form = isVineTablet(tablet) || isIndTablet(tablet) ? tablet : style;
+    const form = isIrtGlass(tablet) || isIndTablet(tablet) ? tablet : style;
     return typeset(text, form, false, ordinals);
 }
 

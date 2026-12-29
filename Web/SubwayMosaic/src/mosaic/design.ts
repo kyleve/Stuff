@@ -28,14 +28,16 @@ export const historicTablets = {
     viaduct: '125 St · Enamel board',
 };
 export type HistoricTablet = keyof typeof historicTablets;
-const vineTablets = {
+const irtGlassTablets = {
     columbusVine: 'Columbus Circle · Rosettes',
     wallVine: 'Wall St · Gold diamonds',
+    springVine: 'Spring St · Rosettes',
+    springTile: 'Spring St · Blue tile',
 };
-export type VineTablet = keyof typeof vineTablets;
+export type IrtGlass = keyof typeof irtGlassTablets;
 
-export function isVineTablet(id?: string): id is VineTablet {
-    return !!id && Object.hasOwn(vineTablets, id);
+export function isIrtGlass(id?: string): id is IrtGlass {
+    return !!id && Object.hasOwn(irtGlassTablets, id);
 }
 
 const canarsieTablets = {
@@ -56,7 +58,7 @@ const canalTablets = {
 };
 export type CanalTablet = keyof typeof canalTablets;
 export const tablets = {
-    ...historicTablets, ...vineTablets,
+    ...historicTablets, ...irtGlassTablets,
     ...canalTablets, sheridan: 'Christopher St · Two-tone glass', ...canarsieTablets, ...indTablets,
 };
 export type Tablet = keyof typeof tablets;
@@ -93,7 +95,7 @@ export function borderless(id?: Tablet) {
 }
 
 export function tabletStyle(id: Tablet): Style {
-    if (isHistoricTablet(id) || isVineTablet(id)) return 'irt';
+    if (isHistoricTablet(id) || isIrtGlass(id)) return 'irt';
     if (isCanal(id) || id === 'sheridan' || isCanarsie(id)) return 'dual';
     if (isIndTablet(id)) return 'ind';
     return id satisfies never;

@@ -8,8 +8,8 @@ function bead(x: number, y: number, radius: number) {
 
 // The bells hang from an oval and a pair of beads. Fit whole
 // flowers after a second line or a smaller caption changes the height.
-export function bells(h: number, tile: PlaceTile, tipColor: Material) {
-    const count = Math.max(1, Math.round((h - 4) / 5.6));
+export function bells(h: number, tile: PlaceTile, tipColor: Material, sash?: Material) {
+    const count = Math.max(1, Math.round((h - 4) / (sash ? 7.9 : 5.6)));
     const step = (h - 4) / count;
     for (const sign of [-1, 1]) {
         const tip: PlaceTile = (shape, color) => tile(shape.map(([x, y]) => [x * sign, y]), color);
@@ -25,6 +25,7 @@ export function bells(h: number, tile: PlaceTile, tipColor: Material) {
             half([[0, 0], [.57, .27], [.85, .63], [.9, 1.19], [0, 1.19]], 'trim');
             half(rectangle(0, 1.19, .9, 1.23), 'trim');
             half([[0, 2.42], [.9, 2.42], [1.02, 3.28], [.71, 3.54], [0, 3.54]], tipColor);
+            if (sash) half([[0, 2.42], [.9, 2.42], [.94, 3.07], [0, 3.07]], sash);
             half([[.71, 3.54], [1.02, 3.28], [1.61, 3.93], [.93, 4.13], [.49, 4.04]], tipColor);
             half([[0, 3.54], [.71, 3.54], [.47, 4.16], [0, 4.68]], tipColor);
         }
@@ -104,4 +105,36 @@ export function rosette(tile: PlaceTile) {
         tile(bead(0, 3.68 * sx, .28), 'trim');
     }
     tile(bead(0, 0, .37), 'rim');
+}
+
+// Four diagonal knots meet in a small ochre disc. Leave a square
+// of dark glass between the two tips on each side of the knot.
+// https://commons.wikimedia.org/wiki/File:Spring_Street_Station_Mosaic_Tile_007.jpg
+export function springRosette(tile: PlaceTile) {
+    for (let i = -4; i < 4; i++) {
+        for (let j = -4; j < 4; j++) tile(rectangle(i * 1.125, j * 1.125, 1.125, 1.125), 'trim');
+    }
+    for (const sx of [-1, 1]) {
+        for (const sy of [-1, 1]) {
+            const cut: PlaceTile = (shape, color) => tile(shape.map(([x, y]) => [x * sx, y * sy]), color);
+            for (const swap of [true, false]) {
+                const part = (shape: Point[]) => cut(shape.map(([x, y]) => swap ? [y, x] : [x, y]), 'accent');
+                part([[0, 0], [1.21, .3], [1.66, .62], [1.27, 1.27]]);
+                part([[0, 0], [1.58, 0], [2.16, .38], [1.21, .68]]);
+                part([[2.14, .92], [2.97, .23], [2.82, 1.21], [3.67, 1.51], [3.03, 2.3], [2.32, 1.81]]);
+                part([[2.76, 2.22], [3.73, 1.54], [4.45, 2.09], [3.9, 2.72], [4.33, 3.79], [3.48, 3.48]]);
+                part([[2.27, 2.27], [2.89, 1.89], [3.91, 2.71], [3.52, 3.52]]);
+            }
+            const point = (u: number, v: number): Point => [1.8 + .6 * (u - v), 1.8 + .6 * (u + v)];
+            for (let i = -1; i < 2; i++) {
+                for (let j = -1; j < 2; j++) {
+                    cut([point(i, j), point(i + 1, j), point(i + 1, j + 1), point(i, j + 1)], 'umber');
+                }
+            }
+            cut(bead(4.23, 4.23, .22), 'accent');
+        }
+        tile(bead(4.23 * sx, 0, .22), 'accent');
+        tile(bead(0, 4.23 * sx, .22), 'accent');
+    }
+    tile(bead(0, 0, .63), 'accent');
 }

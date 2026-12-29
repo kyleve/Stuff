@@ -143,6 +143,41 @@ export const backgrounds = {
             bounce: { x: 10.13, y: 1.61, spreadX: 3.37, spreadY: 4.87, color: [.74, .62, .51] },
         },
     },
+    spring1904: {
+        title: 'Spring St · Lafayette St', badge: 'S', photo: commons + 'Spring_Street_IRT_001.JPG',
+        glaze: '#f3eee4', surface: 'satin',
+        base: {
+            kind: 'platform', frame: 'caption',
+            view: { distance: 65, paving: '#6a5a56', eyeHeight: 14.1, light: 'diffuse' },
+            bench: { offset: -1.1, finish: 'mahogany', timber: 'divided' },
+        },
+        fixture: { height: 30.5, period: 127, gap: 8, radius: 1.87 },
+        reflection: {
+            target: 'platform', tint: [1, .99, 1.046], nearTubeSeparation: .22,
+            main: { course: 3.39, power: 1.63, slope: -.016, heightScale: 1.24, span: { center: 0, separation: 22.6, radius: 4.2 } },
+            second: { course: 4.03, power: 1.2, slope: .004, span: { center: -.51, separation: 8.4, radius: 4.37 } },
+        },
+        illumination: {
+            ambient: .31,
+            key: { x: -5.88, y: -2.6, spreadX: 6.35, spreadY: 6.45, color: [.64, .69, .84] },
+            fill: { x: 6.4, y: 1.65, spreadX: 5.84, spreadY: 6.13, color: [.79, .77, .81] },
+            bounce: { x: 1.62, y: -4.55, spreadX: 5.12, spreadY: 3.46, color: [.58, .48, .41] },
+        },
+    },
+    springExit: {
+        title: 'Spring St · Exit arrow', photo: commons + 'SpringmosaicDWN.JPG', glaze: '#f2e1ce', surface: 'satin',
+        reflection: {
+            target: 'platform', tint: [1.07, 1, .92], nearTubeSeparation: .24, polishedLetters: true,
+            main: { course: -1.14, power: 2.67, heightScale: 1.43, slope: .017, span: { center: 2.86, radius: 7.66 } },
+            second: { course: .91, power: 1.52, heightScale: 1.23, slope: .013, span: { center: 1.84, radius: 4.84 } },
+        },
+        illumination: {
+            ambient: .28,
+            key: { x: 4.66, y: -3.3, spreadX: 5.63, spreadY: 6.19, color: [.88, .77, .89] },
+            fill: { x: -3.91, y: -2.07, spreadX: 6.92, spreadY: 4.99, color: [.72, .75, .78] },
+            bounce: { x: .81, y: 7.29, spreadX: 7.63, spreadY: 4.71, color: [.4, .35, .29] },
+        },
+    },
     ...originalWalls,
     sheridan: {
         title: 'Christopher St', photo: commons + 'Christopher_Street_Sheridan_Square_Mosaic_Tile.jpg', glaze: '#f2eae2',

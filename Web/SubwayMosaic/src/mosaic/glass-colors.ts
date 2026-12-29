@@ -77,9 +77,22 @@ function sheridanColors({ field, trim, outer, rim, letter, accent }: Glazes) {
     };
 }
 
-export function mixedGlass(colors: Glazes, frame: CanarsieTablet | 'dual' | 'canal' | 'sheridan', seed = 3830) {
+// The slate surround breaks into olive and turquoise patches
+// between the muted copper diamonds.
+// https://commons.wikimedia.org/wiki/File:Spring_Street_IRT_005.jpg
+function springColors({ outer, rim, trim, accent, letter }: Glazes) {
+    return {
+        outer: [outer, outer, blend(outer, '#787556', .52), blend(outer, '#456c71', .6), blend(outer, trim, .29)],
+        trim: [trim, trim, blend(trim, '#34372b', .45)],
+        rim: [rim, blend(rim, '#988075', .39), blend(rim, letter, .42)],
+        accent: [accent, accent, blend(accent, '#8a492f', .48), blend(accent, letter, .47)],
+    };
+}
+
+export function mixedGlass(colors: Glazes, frame: CanarsieTablet | 'dual' | 'canal' | 'sheridan' | 'springVine', seed = 3830) {
     const draw = random(seed);
     const pools: Partial<Record<Material, string[]>> = frame === 'dual' ? dualColors(colors)
+        : frame === 'springVine' ? springColors(colors)
         : frame === 'canal' ? canalColors(colors) : frame === 'sheridan' ? sheridanColors(colors) : canarsieColors(colors, frame);
     return (material: Material) => {
         const pool = pools[material];

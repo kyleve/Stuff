@@ -5,6 +5,7 @@ import { backgroundFor, isExpressWall, wallInfo } from './catalog.ts';
 import { isCanarsieWall, isTrackWall } from './canarsie-catalog.ts';
 import { canarsieWall, trackWall } from './canarsie.ts';
 import { sheridanWall } from './sheridan.ts';
+import { springExit, springStreet } from './lafayette.ts';
 import { wallStreet } from './wall-street.ts';
 import { columbusWall } from './columbus.ts';
 import { canalWall } from './canal.ts';
@@ -110,6 +111,8 @@ export function stationWall(design: Design, subject: WallSubject): Wall {
         case 'stockade': case 'wallGreen': return wallStreet(id, subject);
         case 'astor': case 'bleecker': case 'city':
             return { area: irtArea(id, subject), grid: 'brick', pitch: 4.5, draw: context => irtWall(id, context) };
+        case 'spring1904': return springStreet(subject);
+        case 'springExit': return springExit(subject);
         case 'columbus': return columbusWall(subject);
         case 'sheridan': return sheridanWall(subject);
         case 'canal': case 'canalBridge': return canalWall(id, subject);

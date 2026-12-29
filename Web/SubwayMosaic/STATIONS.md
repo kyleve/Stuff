@@ -15,7 +15,7 @@ Use this index to see which signs you can edit at each station. In [Station Type
 
 - At **Canal St**, the [R and W tablet](https://commons.wikimedia.org/wiki/File:Canal_Street_Mosaic_Tile.jpg) sits inside the frieze. The [N and Q tablet](https://www.nycsubway.org/perl/show?1662) sits two courses below it, with braids around the characters for Chinatown.
 - At **Christopher St**, follow the [curl of the Q](https://commons.wikimedia.org/wiki/File:Christopher_Street_Sheridan_Square_Mosaic_Tile.jpg) down to the four pieces of the period. **Full platform view** reveals the [wooden bench and pink tile base](https://commons.wikimedia.org/wiki/File:IRT_Broadway-Seventh_Christopher_Street_Northbound_Platform.jpg).
-- Two stations share the name **Spring St**. At [A33 on the C and E](README.md#compare-the-spring-street-tablets), compare the original south-end lettering, its north-end replacement and the arrows in the underpass. The Lexington Avenue mosaic belongs to `638` on the 6.
+- Two stations share the name **Spring St**. At [A33 on the C and E](README.md#compare-the-spring-street-tablets), compare the original south-end lettering, its north-end replacement and the arrows in the underpass. At `638` on the 6, compare the [vine and rosettes](https://commons.wikimedia.org/wiki/File:Spring_Street_IRT_005.jpg) with the [single blue border and exit arrow](https://commons.wikimedia.org/wiki/File:SpringmosaicDWN.JPG).
 - At [72 St on Broadway](README.md#explore-early-new-york-tilework), the historic ornament has no lettering. The lettered version is an adaptation. The Central Park West tablets and the Second Avenue station each have their own row.
 - At [81 St](README.md#visit-both-levels-of-81-st), the composite museum design, the two exits and the four animal panels are separate examples. The modern signs share the same stop.
 - At [High St](README.md#read-the-wall-at-high-street), compare the track wall with the exit signs in the passages. At [Jay St](README.md#see-jay-street-before-and-after-the-renovation), both the older and rebuilt walls belong to the A, C and F platforms. The R platform has its own row.
@@ -30,8 +30,8 @@ Use this index to see which signs you can edit at each station. In [Station Type
 | [Queens](#queens) | 82 | 26 | 1 | 55 |
 | **Citywide** | 472 | 138 | 15 | 319 |
 
-Across 475 active platform groups and 5 closed platforms, the archive contains **422 editable designs**.
-The mosaic editor has 387 examples. The modern sign editors have 20 station signs and 15 wayfinding boards.
+Across 475 active platform groups and 5 closed platforms, the archive contains **423 editable designs**.
+The mosaic editor has 388 examples. The modern sign editors have 20 station signs and 15 wayfinding boards.
 
 ## Manhattan
 
@@ -178,7 +178,7 @@ The mosaic editor has 387 examples. The modern sign editors have 20 station sign
 | **Roosevelt Island** · M<br>`B06` · IND 63rd St | No design yet |
 | **South Ferry** · 1<br>`142` · IRT Broadway - 7Av | No design yet |
 | **Spring St** · C E<br>`A33` · IND 8th Av - Fulton St | [Spring St · South end · Original](<https://commons.wikimedia.org/wiki/File:Spring_Street_Station_Mosaic_Tile_002.jpg>) · Lower Manhattan tablet<br>[Spring St · North end · Replacement](<https://commons.wikimedia.org/wiki/File:Spring_Street_Station_Mosaic_Tile_006.jpg>) · Lower Manhattan tablet<br>[Spring St · Downtown in 2018](<https://commons.wikimedia.org/wiki/File:Spring_St_IND_td_(2018-11-07)_09.jpg>) · Lower Manhattan tablet<br>[Spring St · Vandam in 2007](<https://www.nycsubway.org/perl/show?73011>) · Lower Manhattan tablet · **Wide**<br>[Spring St · Right arrow in 1999](<https://www.nycsubway.org/perl/show?755>) · Lower Manhattan tablet · **Wide**<br>[Spring St · Gate in 2009](<https://www.nycsubway.org/perl/show?99850>) · Lower Manhattan tablet · **Wide**<br>[Spring St · Uptown trains](<https://commons.wikimedia.org/wiki/File:Spring_St_IND_td_(2018-11-15)_19_-_Uptown_Trains.jpg>) · Underpass arrow · **Wide**<br>[Spring St · Downtown trains](<https://commons.wikimedia.org/wiki/File:Spring_St_IND_td_(2018-11-15)_28_-_Downtown_Trains.jpg>) · Underpass arrow · **Wide**<br>[Spring St · Twin lights](<https://commons.wikimedia.org/wiki/File:Spring_St_IND_td_(2018-11-05)_03.jpg>) · Lower Manhattan tablet<br>[Spring St · Platform underpass](<https://commons.wikimedia.org/wiki/File:Spring_St_IND_td_(2018-11-15)_17_-_Underpass.jpg>) · Underpass arrow · **Wide** |
-| **Spring St** · 6<br>`638` · IRT Lexington Av | [Spring St](<https://commons.wikimedia.org/wiki/File:Spring_Street_Station_Mosaic_Tile_007.jpg>) · Early IRT |
+| **Spring St** · 6<br>`638` · IRT Lexington Av | [Spring St](<https://commons.wikimedia.org/wiki/File:Spring_Street_Station_Mosaic_Tile_007.jpg>) · Copper rosettes · **Wide**<br>[Spring St · Exit arrow](<https://commons.wikimedia.org/wiki/File:SpringmosaicDWN.JPG>) · Blue tile frame |
 | **Times Sq-42 St** · N Q R W<br>`R16` · BMT Broadway - Brighton | [Times Square](<https://commons.wikimedia.org/wiki/File:42nd_Street_Times_Square_Station_Sign.jpg>) · **Station** · Column<br>[Times Sq · 42 St](<https://commons.wikimedia.org/wiki/File:42nd_Street_Times_Square_Station_Sign_001.jpg>) · **Station** · Platform |
 | **Times Sq-42 St** · 7<br>`725` · IRT Flushing | [Times Sq · Queens](<https://commons.wikimedia.org/wiki/File:Sign_at_Times_Square_IRT_Flushing_Line_platforms.jpg>) · **Wayfinding** · Transfer |
 | **Times Sq-42 St** · S<br>`902` · IRT Lexington - Shuttle | [Times Sq – 42 St](<https://commons.wikimedia.org/wiki/File:Times_Square_Mosaic_Tile.jpg>) · Early IRT |

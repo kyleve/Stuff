@@ -7,7 +7,6 @@ export const originalWalls = {
     bridge1904: { title: 'Brooklyn Bridge', badge: 'BB', photo: museum + 'Browse-File-St001-1536x1300-1-1200x1016.webp' },
     worth1904: { title: 'Worth St', badge: 'W', photo: museum + 'Browse-File-St002-1536x1234-1-1200x964.webp' },
     canal1904: { title: 'Canal St · IRT', badge: 'C', photo: museum + 'Browse-File-St003-1536x1154-1-1200x902.webp' },
-    spring1904: { title: 'Spring St · Lafayette St', badge: 'S', photo: museum + 'Browse-File-St006-1536x1223-1-1200x955.webp' },
     union1904: { title: 'Union Square', badge: '14', photo: museum + 'Browse-File-St007-1536x1191-1-1200x930.webp' },
     irt18: { title: '18 St', badge: '18', photo: museum + 'Browse-File-St008-1536x1205-1-1200x941.webp' },
     irt23: { title: '23 St · IRT', badge: '23', photo: museum + 'Browse-File-St009-1536x1205-1-1200x941.webp' },
