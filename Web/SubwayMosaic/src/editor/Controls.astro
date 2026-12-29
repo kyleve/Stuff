@@ -1,21 +1,6 @@
 ---
 import { finishKeys, overheadLevel, initial, styles, maxLength, motifs, tileColors, arrows } from '../mosaic/design.ts';
-import { stops, works } from '../archive/index.ts';
-import { stationAlias, stationWords } from '../archive/search.ts';
-
-// Resolve both the older mapped examples and the newer studies at
-// build time. The browser still loads the full archive on demand.
-const stopNames = new Map(stops.map(stop => [stop.gtfs, stop.name]));
-const wallNames = new Map<string, Set<string>>();
-for (const { entry, code } of works) {
-    const { design } = entry;
-    if ('kind' in design || !design.background) continue;
-    const terms = wallNames.get(design.background) ?? new Set<string>();
-    for (const word of stationWords([stopNames.get(code), stationAlias(entry)].join(' '))) terms.add(word);
-    wallNames.set(design.background, terms);
-}
-
-const aliases = Object.fromEntries(Array.from(wallNames, ([id, words]) => [id, Array.from(words).join(' ')]));
+import { wallIndex } from '../archive/walls.ts';
 
 const finishLabels = { gloss: 'Gloss', light: 'Brightness', overhead: 'Overhead light' };
 const tabs = [
@@ -123,27 +108,22 @@ const tabs = [
 <section id="walls" role="tabpanel" aria-labelledby="walls-tab" hidden>
     <fieldset>
         <legend>Station wall</legend>
-        <div class="wall-note">
-            <p>Switching walls keeps your lettering and artwork.</p>
-            <a id="wall-photo" target="_blank" rel="noreferrer" hidden></a>
-        </div>
-        <label id="platform-picker" hidden>
-            <input id="full-platform" type="checkbox" /> Full platform view
-        </label>
+        <a id="wall-photo" target="_blank" rel="noreferrer" hidden>View photo ↗</a>
+        <p class="wall-note">Changing walls keeps your lettering and artwork.</p>
         <div id="plaque-tools" hidden>
             <label for="plaque">Plaque lettering</label>
             <input id="plaque" autocomplete="off" autocapitalize="characters" spellcheck="false"
                 aria-describedby="plaque-help" />
             <span id="plaque-help">
-                <span id="plaque-platform" hidden>If the plaque is out of frame, choose Full platform view. </span>
-                Up to <span id="plaque-limit"></span> letters or numbers. Clear to restore the station plaque.
+                <span id="plaque-platform" hidden>Try Full platform view to see the plaque. </span>
+                Up to <span id="plaque-limit"></span> letters or numbers. Clear to reset.
             </span>
         </div>
         <div class="wall-search">
             <input id="wall-search" type="search" aria-label="Find a wall" placeholder="Find a station wall" autocomplete="off" />
             <span id="wall-count" role="status"></span>
         </div>
-        <div class="choices" data-stations={JSON.stringify(aliases)}></div>
+        <div class="choices" data-stations={JSON.stringify(wallIndex())}></div>
         <template id="wall-choice">
             <label>
                 <input type="radio" name="background" />

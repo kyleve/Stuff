@@ -2,6 +2,7 @@
     --surface: #171717;
     --highlight: #383838;
 
+    container: bar / inline-size;
     display: flex;
     align-items: center;
     padding: 5px 12px;
@@ -197,5 +198,18 @@
     #mosaic-look label {
         padding-inline: 4px;
         font-size: 13px;
+    }
+}
+
+@container bar (width < 610px) {
+    .view-actions button { padding-inline: 0; }
+    .view-actions span { display: none; }
+}
+
+@container bar (width < 400px) {
+    .view-bar fieldset label {
+        padding-inline: 6px;
+        min-width: 38px;
+        font-size: 14px;
     }
 }

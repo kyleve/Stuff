@@ -39,9 +39,9 @@ export function setupLibrary(editor: Library) {
         render: design => renderExample(design, mode.value as Rendering, editor.rendering().look),
     };
 
-    async function show(view: 'designs' | 'map') {
+    async function show(view: 'designs' | 'map', stop?: string) {
         const button = view === 'designs' ? designs : map;
-        if (dispose && button.getAttribute('aria-pressed') === 'true') return;
+        if (dialog.open && dispose && button.getAttribute('aria-pressed') === 'true') return;
         const request = ++visit;
         dispose?.();
         dispose = undefined;
@@ -66,7 +66,7 @@ export function setupLibrary(editor: Library) {
                 if (!dialog.open || request !== visit) return;
                 byId('library-title').textContent = 'Station library';
                 archive ??= setupArchive(actions);
-                archive.show();
+                archive.show(stop);
                 dispose = archive.hide;
             }
             note.textContent = '';
@@ -88,4 +88,6 @@ export function setupLibrary(editor: Library) {
     };
     designs.onclick = byId('library-button').onclick = () => show('designs');
     map.onclick = () => show('map');
+    const wallMap = byId('wall-map');
+    wallMap.onclick = () => show('map', wallMap.dataset.stop);
 }

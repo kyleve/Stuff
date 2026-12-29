@@ -477,5 +477,12 @@ test('find and apply a second wall at the same station without replacing the nam
     await expect(page.locator('#name')).toHaveValue(name);
     await panel(page, 'Wall');
     await expect(search).toHaveValue('');
-    await expect(page.getByRole('radio', { name: '137 St · City College' })).toBeChecked();
+    const current = page.getByRole('radio', { name: '137 St · City College' });
+    await expect(current).toBeChecked();
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(current).toBeInViewport();
+    await expect(search).toBeInViewport();
+    await expect(page.getByRole('tab', { name: 'Design' })).toBeInViewport();
+    await panel(page, 'Design');
+    await expect(page.locator('#name')).toBeInViewport({ ratio: 1 });
 });

@@ -1,8 +1,6 @@
 import { routeColor, routeGroups } from '../signs/signs.ts';
-import { stops } from './index.ts';
 
-const service = new Set(stops.flatMap(stop => stop.routes));
-const routes = routeGroups.flatMap(([group]) => [...group].filter(key => service.has(key)));
+const routes = routeGroups.flatMap(([group]) => [...group]);
 
 // Use slightly darker green and orange behind small white type. The
 // tracks themselves keep the MTA colors used in the artwork.

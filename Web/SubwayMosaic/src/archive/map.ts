@@ -6,7 +6,7 @@ import { cartography, type Hit } from './cartography.ts';
 import { blend, clamp, coveredByControl, fitViews, follow, maxScale, toScreen, type Camera, type Views } from './projection.ts';
 import { captions } from './labels.ts';
 
-export type MapAction = 'fit' | 'reveal' | 'keep';
+export type MapAction = 'fit' | 'reveal' | 'center' | 'keep';
 
 export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (station: SubwayStation) => void,
     data: Network, camera?: Camera) {
@@ -34,12 +34,7 @@ export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (st
     const zoomIn = button('+', 'Zoom in', () => zoom(1.7));
     const zoomOut = button('−', 'Zoom out', () => zoom(1 / 1.7));
     button('Fit', 'Fit stations', () => fit());
-    const locate = button('◎', 'Center on selected station', () => {
-        if (!selected) return;
-        view = { center: positionAt(selected, mix), scale: Math.max(view.scale, 9 + mix * 19) };
-        pan();
-        refresh();
-    });
+    const locate = button('◎', 'Center on selected station', () => reveal('center'));
     const diagram = button('Diagram', 'Diagram', () => choose('diagram'), switcher);
     const geographic = button('Geographic', 'Geographic', () => choose('geographic'), switcher);
 
@@ -52,7 +47,7 @@ export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (st
     let view = views ? blend(views, mix) : { center: { x: 0, y: 0 }, scale: 1 };
     let autoFit = !views;
     let initial = !camera;
-    let revealOnResize = false;
+    let pending: 'reveal' | 'center' | undefined;
     let city: Views;
     let route = '';
     let visible = dots;
@@ -99,15 +94,18 @@ export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (st
         return p.x >= 12 && p.y >= 12 && p.x <= width - 12 && p.y <= height - 12 && !coveredByControl(p, width);
     }
 
-    function reveal() {
+    function reveal(action: 'reveal' | 'center') {
         if (!selected) return;
         if (!width || !height) {
-            revealOnResize = true;
+            pending = action;
             return;
         }
-        if (!selectedInView()) view.center = positionAt(selected, mix);
+        if (action === 'center') {
+            view = { center: positionAt(selected, mix), scale: Math.max(view.scale, 9 + mix * 19) };
+        } else if (!selectedInView()) view.center = positionAt(selected, mix);
         else if (autoFit && visible.length > 8) return;
         pan();
+        refresh();
     }
 
     function zoom(factor: number, at?: Point) {
@@ -248,14 +246,14 @@ export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (st
         // The phone list temporarily covers the map. Do not let its zero
         // size erase a user's viewport when switching back.
         if (!canvas.clientWidth || !canvas.clientHeight) return;
-        const keepVisible = revealOnResize || selectedInView();
+        const keepVisible = selectedInView();
         width = canvas.clientWidth;
         height = canvas.clientHeight;
         const ratio = Math.min(window.devicePixelRatio, 3);
         canvas.width = width * ratio;
         canvas.height = height * ratio;
         city = fitViews(dots, width, height);
-        if (initial && selected && visible.length === dots.length) {
+        if (initial && !pending && selected && visible.length === dots.length) {
             // A legible neighborhood is a more useful starting point than
             // 480 symbols in a phone-sized map. Fit still shows the city.
             const scale = clamp(Math.min(width / 105, height / 86), 4.4, 6.5);
@@ -273,8 +271,9 @@ export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (st
             }
             refresh();
         }
-        if (keepVisible && (!selectedInView() || revealOnResize)) reveal();
-        revealOnResize = false;
+        if (pending) reveal(pending);
+        else if (keepVisible && !selectedInView()) reveal('reveal');
+        pending = undefined;
     });
     observer.observe(canvas);
     return {
@@ -286,9 +285,9 @@ export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (st
             selected = station ? data.platforms.get(station.gtfs) : undefined;
             hover = undefined;
             if (action === 'fit') {
-                revealOnResize = false;
+                pending = undefined;
                 fit();
-            } else if (action === 'reveal') reveal();
+            } else if (action !== 'keep') reveal(action);
             refresh();
         },
         destroy(): Camera {

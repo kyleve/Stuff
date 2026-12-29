@@ -75,6 +75,7 @@ export function setupArchive({ load, render }: LibraryActions) {
         filters.route = route;
         update();
     });
+    trains.showRoutes(new Set(stops.flatMap(stop => stop.routes)));
     const initial = stopByCode.get('123')!;
     let selected: Stop | undefined = initial;
     let visible: Stop[] = [];
@@ -324,12 +325,20 @@ export function setupArchive({ load, render }: LibraryActions) {
         if (detail.clientHeight) detailPosition = detail.scrollTop;
     };
     return {
-        show() {
+        show(code?: string) {
             root.hidden = false;
             map = stationMap(byId('archive-map'), byId('archive-projection'), select, data, camera);
-            update(camera ? 'keep' : 'fit');
-            if (listPosition) list.scrollTop = listPosition;
-            detail.scrollTop = detailPosition;
+            const target = code && stopByCode.get(code);
+            if (target) {
+                fields.hidden = true;
+                filterToggle.setAttribute('aria-expanded', 'false');
+                listPosition = detailPosition = 0;
+                reset(target, 'center');
+            } else {
+                update(camera ? 'keep' : 'fit');
+                if (listPosition) list.scrollTop = listPosition;
+                detail.scrollTop = detailPosition;
+            }
             if (matchMedia('(pointer: fine)').matches) query.focus({ preventScroll: true });
         },
         hide: () => {

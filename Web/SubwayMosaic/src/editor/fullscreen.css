@@ -162,6 +162,11 @@
 
 .immersive .controls { padding-top: 14px; }
 
+.immersive #wall-context {
+    margin-bottom: 12px;
+    border-top: 0;
+}
+
 @media (width <= 980px) {
     .immersive h1 { display: none; }
 }

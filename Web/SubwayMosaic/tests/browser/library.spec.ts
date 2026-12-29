@@ -237,6 +237,34 @@ test('change platforms in a complex, explore nearby and return to the same map a
     await expect(edit).toBeVisible();
 });
 
+test('a renamed mosaic opens the right platform even after sharing a wall used by several stations', async ({ page }) => {
+    await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
+    await page.goto('./');
+    await page.click('#library-button');
+    await page.fill('#library-query', '72 Street');
+    await page.getByRole('button', { name: /Use 72 St · Central Park West/ }).click();
+    await page.fill('#name', 'Prince St');
+    await page.click('#copy-link');
+    const link = await page.locator('#manual-link').inputValue();
+    await page.goto('about:blank');
+    await page.goto(link);
+    await page.getByRole('button', { name: 'Show 72 St on the NYC map' }).click();
+    await expect(page.locator('#archive-name')).toHaveText('72 St');
+    await expect(page.locator('#archive-line-info')).toContainText('IND');
+    await expect(page.getByRole('button', { name: /Edit 72 St · Central Park West/ })).toBeVisible();
+    await page.fill('#station-query', 'Queens');
+    await page.getByRole('button', { name: 'Close library' }).click();
+    await page.click('#walls-tab');
+    await page.fill('#wall-search', 'Canal St');
+    await page.getByRole('radio', { name: 'Canal St · Manhattan Bridge' }).check();
+    await page.getByRole('button', { name: 'Show Canal St on the NYC map' }).click();
+    await expect(page.locator('#station-query')).toHaveValue('');
+    await expect(page.getByRole('button', { name: /Platform N Q · Canal St/ })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'Close library' }).click();
+    await page.click('#design-tab');
+    await expect(page.locator('#name')).toHaveValue('PRINCE ST');
+});
+
 test('changing map layout and opening a modern station sign preserves the mosaic search', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('./');

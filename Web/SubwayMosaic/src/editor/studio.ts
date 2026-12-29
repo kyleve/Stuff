@@ -64,6 +64,7 @@ let frameStyle: Style | undefined;
 const swatches = document.querySelectorAll<HTMLInputElement>('input[name="palette"]');
 const eras = document.querySelectorAll<HTMLInputElement>('input[name="style"]');
 let design = { ...princeStreet };
+let mosaicStop: string | undefined;
 
 let active: Artwork = design;
 const previewProgress = progressIndicator(byId('progress'), () => 'kind' in active ? 'Updating sign…' : 'Updating mosaic…');
@@ -122,7 +123,7 @@ function describe(current: Artwork) {
 
 function updatePalette(look: MosaicLook) {
     for (const input of looks) input.checked = input.value === look;
-    updateWall();
+    updateWall(mosaicStop);
     if (frameStyle !== design.style) {
         const options = (Object.keys(tablets) as Tablet[])
             .filter(key => tabletStyle(key) === design.style)
@@ -205,7 +206,12 @@ undo.onclick = () => edit({ paint: design.paint?.slice(0, -1) });
 clear.onclick = () => edit({ paint: undefined });
 
 const compact = matchMedia('(max-width: 700px)');
-const sideBySide = matchMedia('(min-width: 1100px)');
+const sideBySide = matchMedia('(min-width: 960px), (min-width: 800px) and (orientation: landscape)');
+// Sticky controls and keyboard focus scrolling need the same offset.
+// Measure the actual stage so it follows wrapping, zoom and type size.
+new ResizeObserver(([entry]) => {
+    document.documentElement.style.setProperty('--stage-height', entry.contentRect.height + 'px');
+}).observe(stage.parentElement!);
 // A flat sign can finish while a mosaic is still downloading the 3D
 // camera. Let each path run once and keep only the latest pending edit.
 const inFlight = new Set<'flat' | 'model'>();
@@ -307,6 +313,7 @@ function edit(changes: Partial<Design> = {}) {
     if (backgroundFor(next) !== backgroundFor(design)) {
         next.badge = undefined;
         next.fullPlatform = undefined;
+        mosaicStop = undefined;
     }
     // Keep unpublished lettering in the controls so Add lettering can restore
     // it. The plain panel's links, initials and exports only use its own name.
@@ -498,6 +505,7 @@ function show(next: Artwork) {
         button.setAttribute('aria-pressed', String(button.dataset.family === family));
     }
     byId('mosaic-tabs').hidden = byId('mosaic-controls').hidden = family !== 'mosaic';
+    byId('wall-context').hidden = family !== 'mosaic';
     lookPicker.hidden = lookPicker.disabled = family !== 'mosaic';
     byId('sign-environment').hidden = byId('sign-heading').hidden = family === 'mosaic';
     byId('sign-controls').hidden = !mtaSign;
@@ -529,11 +537,13 @@ byId('streets').onclick = () => selectFamily('street');
 for (const button of familyButtons) button.onclick = () => selectFamily(button.dataset.family as DesignFamily);
 for (const id of ['mosaic-controls', 'sign-controls', 'bay-controls', 'street-controls']) {
     const controls = byId(id);
-    controls.addEventListener('input', () => changed.add(currentFamily()));
+    controls.addEventListener('input', event => {
+        if (event.target !== byId('wall-search')) changed.add(currentFamily());
+    });
     // Shuffle, route rows and vehicle choices can change a design without
     // firing input. Keep those drafts when carrying text between agencies.
     controls.addEventListener('click', event => {
-        if (event.target instanceof Element && event.target.closest('button:not(#guide-button)')) changed.add(currentFamily());
+        if (event.target instanceof Element && event.target.closest('button:not(#guide-button, #wall-map)')) changed.add(currentFamily());
     });
 }
 
@@ -595,7 +605,7 @@ function switchAgency(agency: Agency, choice?: DesignFamily) {
 
 for (const button of agencyButtons) button.onclick = () => switchAgency(button.dataset.agency as Agency);
 
-function load(next: Artwork) {
+function load(next: Artwork, stop?: string) {
     show(next);
     if ('kind' in next) {
         signLight.value = next.lighting ?? 'station';
@@ -612,6 +622,7 @@ function load(next: Artwork) {
         return;
     }
     paint.checked = false;
+    mosaicStop = sharedWallStop(next, stop);
     design = { ...next };
     // Keep a legacy panel’s implicit Broadway courses when adding lettering.
     if (next.tablet === 'panel') design.background = backgroundFor(next);
@@ -651,7 +662,9 @@ function reframe() {
     setPreviewBusy(true);
     void refresh();
 }
-compact.onchange = reframe;
+compact.onchange = () => {
+    if (!document.documentElement.classList.contains('immersive')) reframe();
+};
 sideBySide.onchange = () => {
     if (!('kind' in active) && !document.documentElement.classList.contains('immersive')) reframe();
 };
@@ -664,6 +677,7 @@ for (const input of eras) input.onchange = () => recut({
 ordinals.onchange = () => recut({ ordinals: ordinals.checked || undefined });
 const fullPlatform = byId<HTMLInputElement>('full-platform');
 fullPlatform.onchange = () => {
+    changed.add('mosaic');
     display.invalidate('layout');
     edit({ fullPlatform: fullPlatform.checked || undefined });
 };
@@ -745,6 +759,7 @@ function offerUndo(restore: (() => void) | undefined) {
 function beforeReset() {
     const family = currentFamily();
     const wasEdited = changed.has(family);
+    const stop = mosaicStop;
     const address = location.href;
     const draft = drafts.get(family) ?? {
         ...design, text: name.value, line2: secondWrap.hidden ? undefined : second.value,
@@ -755,7 +770,7 @@ function beforeReset() {
     const vehicle = populateBay.rememberVehicle();
     return () => {
         history.replaceState(null, '', address);
-        load(draft);
+        load(draft, stop);
         if (wasEdited) changed.add(family);
         if ('kind' in draft) {
             if (draft.kind === 'bay') vehicle();
@@ -784,7 +799,7 @@ reset.onclick = () => {
 let copyFeedback: number | undefined;
 async function shareLink() {
     const current = active;
-    const url = !('kind' in current) ? editableLink(current, location.href)
+    const url = !('kind' in current) ? editableLink(current, location.href, mosaicStop)
         : current.kind === 'street' ? streetLink(current, location.href)
         : current.kind === 'bay' ? bayLink(current, location.href) : signLink(current, location.href);
     try {
@@ -820,19 +835,19 @@ function openLink() {
     const other = readStreet(location.hash) ?? readBay(location.hash) ?? readSign(location.hash);
     const mosaic = other ? undefined : readMosaicLink(location.hash);
     const shared = other ?? mosaic?.design;
-    load(shared ?? princeStreet);
+    load(shared ?? princeStreet, mosaic?.stop);
     if (shared) changed.add(currentFamily());
     if (mosaic?.paintReset) notice.textContent = 'The tile shapes have changed. This design opened without its old brush strokes.';
     if (location.hash && !shared) notice.textContent = 'This link could not be read. Showing the original design.';
 }
 window.addEventListener('hashchange', openLink);
-const { selectPanel, updateWall } = setupPickers(() => design, background => {
+const { selectPanel, updateWall, sharedWallStop } = setupPickers(() => design, background => {
     display.invalidate('layout');
     edit({ background });
 });
 setupLibrary({
-    load(example) {
-        load(example);
+    load(example, entry) {
+        load(example, entry.stop);
         changed.add(currentFamily());
     },
     currentFamily,

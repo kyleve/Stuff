@@ -1003,11 +1003,55 @@ select {
     max-width: 38ch;
 }
 
+#wall-context {
+    --disc: 18px;
+
+    container: location / inline-size;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    min-height: 50px;
+    border-top: 4px solid;
+}
+
+#wall-map {
+    flex: 1;
+    min-width: 0;
+    padding-inline: 0;
+    font-weight: bold;
+    justify-content: start;
+}
+
+#wall-map .route-bullets { flex: none; }
+
+#wall-station {
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+    font-size: 20px;
+    letter-spacing: -0.03em;
+}
+
+.map-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #174b80;
+    white-space: nowrap;
+    margin-left: auto;
+}
+
 #platform-picker {
-    margin: -4px 0 16px;
-    width: fit-content;
-    min-height: 36px;
+    margin: 0;
+    min-height: 44px;
     font-weight: 600;
+}
+
+#full-platform {
+    margin: 0;
+    width: 17px;
+    height: 17px;
 }
 
 #plaque-tools {
@@ -1015,9 +1059,7 @@ select {
     align-items: center;
     flex-wrap: wrap;
     gap: 8px 15px;
-    border-top: 1px solid var(--line);
-    padding-top: 12px;
-    margin-bottom: 22px;
+    margin-bottom: 16px;
 }
 
 label[for="plaque"] {
@@ -1038,6 +1080,11 @@ label[for="plaque"] {
 #plaque-help {
     color: var(--quiet);
     font-size: 14px;
+}
+
+#plaque-platform {
+    position: absolute;
+    clip-path: inset(50%);
 }
 
 .wall-search {
@@ -1065,7 +1112,7 @@ label[for="plaque"] {
     grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 18px 16px;
     position: relative;
-    max-height: clamp(235px, 100svh - 425px, 540px);
+    max-height: clamp(164px, 100svh - 425px, 540px);
     overflow: auto;
     padding: 8px;
     margin-inline: -8px;
@@ -1076,20 +1123,20 @@ label[for="plaque"] {
     aspect-ratio: 2.5;
 }
 
+#walls fieldset { position: relative; }
+
 .wall-note {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 6px 16px;
     color: var(--quiet);
-    font-size: 15px;
-    margin: -6px 0 22px;
+    font-size: 14px;
+    margin: -4px 0 14px;
 }
 
-.wall-note a {
-    color: var(--ink);
+#wall-photo {
     font-weight: 600;
-    text-underline-offset: 3px;
+    position: absolute;
+    top: -38px;
+    right: 0;
+    font-size: 14px;
 }
 
 #art .choices {
@@ -1183,7 +1230,46 @@ label[for="plaque"] {
     }
 }
 
-@media (width <= 700px) and (orientation: portrait) {
+@media (width <= 700px) {
+    #wall-context {
+        min-height: 44px;
+        border-top: none;
+        gap: 14px;
+    }
+
+    :root:not(.immersive) main:has(#wall-context:not([hidden])) { padding-top: 3px; }
+}
+
+@container location (width < 470px) {
+    #wall-map {
+        --disc: 14px;
+
+        gap: 6px;
+        font-size: 14px;
+    }
+
+    #wall-station { font-size: 16px; }
+    #platform-picker { font-size: 14px; }
+    .map-label svg { display: none; }
+    #wall-map:has(+ #platform-picker:not([hidden])) .route-bullets:has(:nth-child(4)) { display: none; }
+}
+
+@container location (width < 322px) {
+    #wall-map:has(+ #platform-picker:not([hidden])) .route-bullets { display: none; }
+}
+
+:root:not(.immersive):has(#wall-context:not([hidden])) {
+    scroll-padding-top: calc(var(--pinned-preview, 0px) + 62px);
+
+    .toolbar {
+        position: sticky;
+        top: var(--pinned-preview, 0);
+        z-index: 1;
+        background: var(--paper);
+    }
+}
+
+@media (width < 960px) and (orientation: portrait) {
     .stage {
         position: sticky;
         top: 0;
@@ -1192,8 +1278,14 @@ label[for="plaque"] {
         box-shadow: 0 -10px var(--paper), 0 6px var(--paper);
     }
 
-    :root {
-        scroll-padding-top: calc(52vw + 56px);
+    :root:not(.immersive) { --pinned-preview: var(--stage-height); }
+
+    :root:not(.immersive):has(#wall-context[hidden]) {
+        scroll-padding-top: calc(var(--pinned-preview) + 8px);
+    }
+
+    :root:not(.immersive) #walls .choices {
+        max-height: clamp(142px, 100svh - var(--stage-height) - 166px, 540px);
     }
 }
 
@@ -1228,6 +1320,7 @@ label[for="plaque"] {
     }
 
     #walls { padding-block: 14px; }
+    #wall-photo { top: -33px; }
 
     #walls .choices {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1241,6 +1334,12 @@ label[for="plaque"] {
 
     #wall-search { flex: 1; }
     #wall-count { font-size: 14px; }
+
+    @media (width < 960px) and (orientation: portrait) {
+        :root:not(.immersive) #walls .choices {
+            max-height: clamp(142px, 100svh - var(--stage-height) - 142px, 540px);
+        }
+    }
 
     .wall-note, #plaque-tools {
         margin-bottom: 12px;
@@ -1317,7 +1416,7 @@ main:has(#editor-panel:not([hidden]) #mosaic-controls:not([hidden]) #materials:n
     cursor: crosshair;
 }
 
-@media (width >= 1100px) {
+@media (width >= 960px), (width >= 800px) and (orientation: landscape) {
     .signboard,
     header nav,
     :root:not(.immersive) main:has(#mosaic-controls:not([hidden])) {
@@ -1327,7 +1426,7 @@ main:has(#editor-panel:not([hidden]) #mosaic-controls:not([hidden]) #materials:n
 
     :root:not(.immersive) main:has(#mosaic-controls:not([hidden])) {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) clamp(370px, 29vw, 432px);
+        grid-template-columns: minmax(0, 1fr) clamp(340px, 29vw, 432px);
         gap: min(3vw, 52px);
         align-items: start;
 
@@ -1343,7 +1442,7 @@ main:has(#editor-panel:not([hidden]) #mosaic-controls:not([hidden]) #materials:n
             margin-top: 0;
         }
 
-        [role='tab'] { min-height: 50px; }
+        [role='tab'], #wall-context { min-height: 54px; }
 
         .controls {
             gap: 20px;
