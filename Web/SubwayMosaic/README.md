@@ -74,6 +74,8 @@ Search for **High St**. The Brooklyn designs come first. Scroll down to see othe
 
 ## Browse the NYC archive
 
+The [station index](STATIONS.md) lists every NYC subway platform group in the archive by borough. Use it to compare editions of the same sign, find designs with a wider platform view or see which stations have no examples yet.
+
 Open **Station library → NYC archive**. Select a point or choose a row with the arrow keys. On a phone, switch between **Map** and **List**. **Fit** brings the filtered stops back into view. Select **Still to model** to find gaps, or **Closed** for the former platforms at Old City Hall, Worth St, 18 St, 91 St and South Ferry.
 
 ![Queens Boulevard in the NYC archive, with both 48th Street arrows at 46 St beside the map](docs/screenshots/archive.jpg)
