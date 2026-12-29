@@ -2,7 +2,7 @@ import { cement, exposedBed } from './ind/exposed-bed.ts';
 import { glassTile } from '../rendering/geometry.ts';
 import { groutColor, isHistoricTablet, overheadLevel } from './design.ts';
 import { hasRim, indFrame } from './ind/frames.ts';
-import type { Mosaic, View } from './layout.ts';
+import type { Mosaic, Tile, View } from './layout.ts';
 import { glassCoverage, glassMix } from './glass-coverage.ts';
 import { grout, packIDs, pixelGrid, rasterize, type PixelGrid } from './raster.ts';
 import { isTrackWall } from './walls/canarsie-catalog.ts';
@@ -130,18 +130,60 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
     const rowLight = rail ? energy / (.49 + energy) * Math.sqrt(rail.falloff / .33) : 0;
     const reflectionCenter = rowLight ? .16 : mosaic.design.line2 ? .47 : .26;
     const borderLight = energy * (ind ? .36 : .16);
-    for (let row = 0, i = 0; row < height; row++) {
+    for (let row = 0; row < height; row++) {
         const y = view.y + (row + 0.5) * scale;
         const overhead = 1.01 - 0.0033 * min(25, max(-25, y - mosaic.height / 2));
-        for (let col = 0, k = origin + row * stride; col < width; col++, i++, k++) {
+        const offset = origin + row * stride;
+        // Only group adjacent samples. A later piece can interrupt
+        // the same tile anywhere along its length.
+        for (let first = 0, end: number; first < width; first = end) {
+            const id = layer[offset + first];
+            end = first + 1;
+            while (end < width && layer[offset + end] === id) end++;
+            const tile = id === grout ? undefined : mosaic.tiles[id];
+            if (!tile || tile.material === 'mortar' || tile.wallSurface === 'cement') {
+                paintBed(tile, row, first, end, y);
+            } else {
+                paintRun(tile, row, first, end, y, overhead);
+            }
+        }
+    }
+    for (const [id, first, end] of stencil) {
+        const pigment = mosaic.tiles[id].rgb;
+        const start = origin + Math.floor(first / width) * stride + first % width;
+        for (let i = first, k = start; i < end; i++, k++) {
+            // Stencils leave the original surface ID in place. A
+            // higher ID belongs to a later piece, like the bench
+            // in front of a stain running down the wall at 46 St.
+            if (layer[k] > id || mosaic.tiles[layer[k]]?.material !== 'wall') continue;
+            const x = view.x + (i % width + .5) * scale;
+            const y = view.y + (Math.floor(i / width) + .5) * scale;
+            const fleck = noise(x, y) + .62 * noise(x * 8, y * 8);
+            const fade = clamp(wear * (stencilWear + fleck + 8 * max(0, fleck - .35)));
+            const opacity = (1 - fade) * clamp((d[k] * scale - .05) * 9);
+            for (let c = 0; c < 3; c++) pixels[4*i+c] *= 1 - opacity * (1 - pigment[c] / clearPigment);
+        }
+    }
+    const ids = packIDs(field, width, height);
+    if (realistic && finish && wallVisible) softenDistance(mosaic, ids, pixels, width, height, pitch);
+    return { pixels, width, height, ids };
+
+    // Keep the fine grain on the wall when a crop adds rows above
+    // it. Rotate the noise about 22° off the courses and restore
+    // contrast lost to bilinear interpolation.
+    function dustAt(x: number, y: number) {
+        return noise(41 * x + 17 * y, 41 * y - 17 * x) * 1.5;
+    }
+
+    function paintBed(tile: Tile | undefined, row: number, first: number, end: number, y: number) {
+        let k = origin + row * stride + first;
+        let i = row * width + first;
+        for (let col = first; col < end; col++, i++, k++) {
             const x = view.x + (col + 0.5) * scale;
-            // Keep the fine grain on the wall when a crop adds rows above
-            // it. Turn the noise grid about 22° off the tile courses and
-            // restore contrast lost to bilinear interpolation.
-            const dust = noise(41 * x + 17 * y, 41 * y - 17 * x) * 1.5;
+            const dust = dustAt(x, y);
             // Uneven cuts can leave a gap between courses. No tile, including
             // the first wall tile, should contribute its glaze to that gap.
-            if (layer[k] === grout) {
+            if (!tile) {
                 if (!wallVisible && !mosaic.backing.some(bed =>
                     x >= bed.x && x <= bed.x + bed.width && y >= bed.y && y <= bed.y + bed.height
                 )) continue;
@@ -152,69 +194,92 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
                 if (relief) relief.data[2*i+1] = 255;
                 continue;
             }
-            const tile = mosaic.tiles[layer[k]];
-            if (tile.material === 'mortar' || tile.wallSurface === 'cement') {
-                // Missing foreground squares have no brush ID. An
-                // exposed wall still belongs to the removable backdrop.
-                if (tile.material === 'mortar') layer[k] = grout;
-                const sand = noise(x * 7.1, y * 7.1);
-                const grain = noise(x * .92, y * .92);
-                const bed = tile.wallSurface === 'cement'
-                    ? cement(x, y, tile.elevation, pitch, d[k], grain, sand)
-                    : tile.troweled && exposedBed(x - tile.x, y - tile.y, pitch, d[k], grain, sand);
-                const value = bed ? bed.tint + dust * 10 : 24 * grain + 21 * sand + dust * 28;
-                for (let c = 0; c < 3; c++) pixels[4*i+c] = tile.rgb[c] * exposure + value;
-                pixels[4*i+3] = 255;
-                if (relief) {
-                    relief.data[2*i] = bed ? bed.height : 94 + 21 * sand + 37 * grain;
-                    relief.data[2*i+1] = 255;
-                }
-                continue;
+            // Missing foreground squares have no brush ID. An
+            // exposed wall still belongs to the removable backdrop.
+            if (tile.material === 'mortar') layer[k] = grout;
+            const sand = noise(x * 7.1, y * 7.1);
+            const grain = noise(x * .92, y * .92);
+            const bed = tile.wallSurface === 'cement'
+                ? cement(x, y, tile.elevation, pitch, d[k], grain, sand)
+                : tile.troweled && exposedBed(x - tile.x, y - tile.y, pitch, d[k], grain, sand);
+            const value = bed ? bed.tint + dust * 10 : 24 * grain + 21 * sand + dust * 28;
+            for (let c = 0; c < 3; c++) pixels[4*i+c] = tile.rgb[c] * exposure + value;
+            pixels[4*i+3] = 255;
+            if (relief) {
+                relief.data[2*i] = bed ? bed.height : 94 + 21 * sand + 37 * grain;
+                relief.data[2*i+1] = 255;
             }
-            const wall = tile.material === 'wall' || tile.material === 'porcelain';
-            const caption = tile.material === 'caption' || tile.material === 'print';
-            // Smalti are small pieces of colored glass inset in the wall.
-            // Give them a glass joint while keeping them on the wall layer.
-            const smalti = tile.wallSurface === 'smalti';
-            const flush = inlaid && (tile.material === 'wall' ? express :
-                tile.material === 'field' || tile.material === 'outer' || tile.material === 'letter');
-            const large = caption || flush || (wall && !smalti) || (tile.material === 'outer' && style !== 'irt')
-                || (tile.material === 'rim' && ceramicRim);
-            // A whole plaque can span dozens of ordinary tiles. Limit the
-            // glaze gradient across a casting to keep both ends illuminated.
-            const cast = tile.elevation > 0 || tile.cast || (!wall && ceramic);
+        }
+    }
+
+    function paintRun(tile: Tile, row: number, first: number, end: number, y: number, overhead: number) {
+        const wall = tile.material === 'wall' || tile.material === 'porcelain';
+        const caption = tile.material === 'caption' || tile.material === 'print';
+        // Smalti are small pieces of colored glass inset in the wall.
+        // Give them a glass joint while keeping them on the wall layer.
+        const smalti = tile.wallSurface === 'smalti';
+        const flush = inlaid && (tile.material === 'wall' ? express :
+            tile.material === 'field' || tile.material === 'outer' || tile.material === 'letter');
+        const large = caption || flush || (wall && !smalti) || (tile.material === 'outer' && style !== 'irt')
+            || (tile.material === 'rim' && ceramicRim);
+        // A whole plaque can span dozens of ordinary tiles. Limit the
+        // glaze gradient across a casting to keep both ends illuminated.
+        const cast = tile.elevation > 0 || tile.cast || (!wall && ceramic);
+        const unit = tile.glass?.pitch ?? (smalti ? smaltiPitch : 1);
+        const mix = sampleGlass && tile.glass ? glassMix(pitch * unit) : 0;
+        const pores = 1 - mix * poreLoss;
+        const grainScale = 1 - mix * grainLoss;
+        const glass = !large && !cast;
+        // The rolled edges belong to the large porcelain squares.
+        // If a glass tablet replaces CHAMBERS, its smaller pieces
+        // still catch the overhead tube independently.
+        const reflected = rolled && glass ? undefined : platform;
+        const streaked = tile.wallSurface === 'streaked';
+        const satin = streaked || tile.wallSurface === 'satin';
+        // At the former Prince Street exit the lamp runs across
+        // the white letters and rim. The blue field scatters it.
+        // https://commons.wikimedia.org/wiki/File:Spring_Street_Station_Mosaic_Tile_006.jpg
+        const unglazed = matteField && tile.material === 'field';
+        const fine = unglazed || fineGlass && !!tile.glass;
+        const jointWidth = streaked ? .071 : satin ? .028 : flush ? .034 : glass ? (tile.glass ?? ordinary).joint / 2
+            : large ? (tile.ceramicJoint ?? .12) / 2 : .03;
+        const steel = tile.wallSurface === 'steel';
+        const bronze = tile.wallSurface === 'bronze';
+        const plaster = plastered(tile.wallSurface);
+        const wood = wooden(tile.wallSurface);
+        const polishedWood = tile.wallSurface === 'varnishedWood';
+        const continuous = seamless(tile.wallSurface);
+        const bevelWidth = cast ? 0.25 : large ? 0.125 : fine ? .045 : 0.065;
+        const span = cast ? 24 : large ? 6 : unit;
+        const dy = (y - tile.y) / (cast ? 16 : large ? 4 : unit);
+        const v = cast || smalti ? clamp(dy + .5) - .5 : dy;
+        // Anchor the bed to the piece, even when a different
+        // wallpaper crop adds tiles before it.
+        const bed = noise(tile.x * 3.1, tile.y * 3.1);
+        const lipWidth = (large ? .16 : fine ? .043 : glass ? .058 : .095) * (1 + .65 * bed);
+        // The white squares at the back of a track recess keep their
+        // ceramic bevel even below the wall plane.
+        const level = (cast ? 158 : wall || flush ? 159 : 206) + 44 * tile.elevation + (cast ? 12 : 44) * bed;
+        const paving = tile.wallSurface === 'paving';
+        // Only uncovered glass and porcelain reflect the overhead tube.
+        const matte = unglazed || plaster || wood || (track && wall && cast) ||
+            paving || tile.wallSurface === 'granite' || tile.wallSurface === 'curb';
+        const reflectionScale = clamp((tile.gloss - 0.77) / 0.23) ** 4;
+        const feather = min(49, pitch * unit * 1.03);
+
+        let k = origin + row * stride + first;
+        let i = row * width + first;
+        for (let col = first; col < end; col++, i++, k++) {
+            const x = view.x + (col + 0.5) * scale;
+            const dust = dustAt(x, y);
             const cloud = noise(x * 0.83, y * 0.83);
-            const unit = tile.glass?.pitch ?? (smalti ? smaltiPitch : 1);
-            const mix = sampleGlass && tile.glass ? glassMix(pitch * unit) : 0;
-            const pores = 1 - mix * poreLoss;
-            const rough = noise(x * grainRate, y * grainRate) * (1 - mix * grainLoss);
+            const rough = noise(x * grainRate, y * grainRate) * grainScale;
             const fleck = noise(x * poreRate + 19, y * poreRate + 73) * pores;
             const offCenter = min(1.8, abs((x - lightCenter) * falloff));
             const chip = wear * max(0, rough + fleck - 0.39) * 0.29;
-            const glass = !large && !cast;
-            // The rolled edges belong to the large porcelain squares.
-            // If a glass tablet replaces CHAMBERS, its smaller pieces
-            // still catch the overhead tube independently.
-            const reflected = rolled && glass ? undefined : platform;
-            const streaked = tile.wallSurface === 'streaked';
-            const satin = streaked || tile.wallSurface === 'satin';
-            // At the former Prince Street exit the lamp runs across
-            // the white letters and rim. The blue field scatters it.
-            // https://commons.wikimedia.org/wiki/File:Spring_Street_Station_Mosaic_Tile_006.jpg
-            const unglazed = matteField && tile.material === 'field';
-            const fine = unglazed || fineGlass && !!tile.glass;
             const variation = rough * .028 + fleck * .016 + cloud * .012 + chip;
-            const joint = variation + (streaked ? .071 : satin ? .028 : flush ? .034 : glass ? (tile.glass ?? ordinary).joint / 2
-                : large ? (tile.ceramicJoint ?? .12) / 2 : .03);
-            const steel = tile.wallSurface === 'steel';
-            const bronze = tile.wallSurface === 'bronze';
-            const plaster = plastered(tile.wallSurface);
-            const wood = wooden(tile.wallSurface);
-            const polishedWood = tile.wallSurface === 'varnishedWood';
-            const continuous = seamless(tile.wallSurface);
-            const rim = d[k] * scale / unit - (continuous ? 0 : joint);
-            const center = continuous ? 1 : clamp(0.5 + rim * min(49, pitch * unit * 1.03));
-            const bevelWidth = cast ? 0.25 : large ? 0.125 : fine ? .045 : 0.065;
+            const rim = d[k] * scale / unit - (continuous ? 0 : variation + jointWidth);
+            const center = continuous ? 1 : clamp(0.5 + rim * feather);
             const shoulder = 1 - clamp(rim / bevelWidth);
             const sample = sampleGlass && mix ? sampleGlass(col, row, tile, d[k], {
                 variation, amount: center, edge: shoulder, bevel: bevelWidth, mix,
@@ -227,16 +292,14 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
                 bevel = edge * (normal * (normal > 0 ? 67 : 30) - 16);
             }
             if (finish?.(tile, i, x, y, edge, bevel, cloud, rough, fleck, dust, offCenter)) continue;
-            const dx = (x - tile.x) / (cast ? 24 : large ? 6 : unit);
-            const dy = (y - tile.y) / (cast ? 16 : large ? 4 : unit);
+            const dx = (x - tile.x) / span;
             const u = cast || smalti ? clamp(dx + .5) - .5 : dx;
-            const v = cast || smalti ? clamp(dy + .5) - .5 : dy;
             const light = (overhead - .06 * offCenter ** 2 + (satin ? .036 : .071) * noise(x * 0.078, y * 0.089))
                 * (shade && !plaster && !wood ? shade(col, y) : 1);
             const edgeDistance = max(-x, x - mosaic.width, -y, y - mosaic.height);
             const patina = clamp((noise(x * 0.22 - 21, y * 0.21) + 0.03) * 2) * wear;
             let face = (u * tile.tiltX + v * tile.tiltY) * 12 + cloud * 6 + rough * 3;
-            let glaze = (1 - 0.65 * v + 0.2 * u) * (glass ? .08 : .2) * clamp((tile.gloss - 0.77) / 0.23) ** 4;
+            let glaze = (1 - 0.65 * v + 0.2 * u) * (glass ? .08 : .2) * reflectionScale;
             if (flush) {
                 // A narrow reflection crosses the cream squares above the
                 // stripe. Its height shifts a little with each tile's tilt.
@@ -415,7 +478,6 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
                     face += 9 * edge;
                 }
             }
-            const paving = tile.wallSurface === 'paving';
             if (tile.wallSurface === 'granite' || paving) {
                 // Coarse mineral grains stay fixed to the stone as the crop grows.
                 const grain = 81 * fleck + 59 * rough + 18 * dust + 44 * max(0, cloud - .2);
@@ -434,24 +496,14 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
             // Keep the painted bevels, patina and frame shadow in the
             // color map, including the detail on the smallest glass pieces.
             if (relief) {
-                // Anchor each piece to its position, independent of how many
-                // wall tiles were added when framing the wallpaper.
-                const bed = noise(tile.x * 3.1, tile.y * 3.1);
                 const slope = (u * tile.tiltX + v * tile.tiltY) * (satin || fine ? 18 : large ? 76 : 42);
-                const lip = 1 - clamp(rim / ((large ? .16 : fine ? .043 : glass ? .058 : .095) * (1 + .65 * bed)));
+                const lip = 1 - clamp(rim / lipWidth);
                 const crown = 8 * (1 - min(1, u * u + v * v));
-                // The white squares at the back of a track recess
-                // keep their ceramic bevel even below the wall plane.
-                const level = (cast ? 158 : wall || flush ? 159 : 206) + 44 * tile.elevation;
                 const surface = continuous
                     ? 156 + 43 * tile.elevation + 24 * cloud + 8 * rough + 6 * fleck - (bronze ? 14 * edge : 0)
-                    : level + (cast ? 12 : 44) * bed + slope + crown - 147 * lip * lip + cloud * 5 + rough;
+                    : level + slope + crown - 147 * lip * lip + cloud * 5 + rough;
                 const pore = max(0, rough + fleck - .28);
                 const mortar = (satin || fine ? 104 : 16) + 8 * cloud - 20 * pore;
-                // The ceiling girders are painted iron. Only the glass and
-                // porcelain below them can reflect the overhead tube.
-                const matte = unglazed || plaster || wood || (track && wall && cast) ||
-                    paving || tile.wallSurface === 'granite' || tile.wallSurface === 'curb';
                 const roughness = polishedWood ? .46 - .15 * gloss + .13 * wear + .04 * cloud
                     : steel ? .396 + .059 * cloud : matte ? .78 : bronze ? .69 - .15 * edge + .09 * cloud
                         : .57 - .15 * gloss - .17 * tile.gloss + .09 * patina + .04 * rough;
@@ -477,23 +529,4 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
             pixels[4 * i + 3] = 255;
         }
     }
-    for (const [id, first, end] of stencil) {
-        const pigment = mosaic.tiles[id].rgb;
-        const start = origin + Math.floor(first / width) * stride + first % width;
-        for (let i = first, k = start; i < end; i++, k++) {
-            // Stencils leave the original surface ID in place. A
-            // higher ID belongs to a later piece, like the bench
-            // in front of a stain running down the wall at 46 St.
-            if (layer[k] > id || mosaic.tiles[layer[k]]?.material !== 'wall') continue;
-            const x = view.x + (i % width + .5) * scale;
-            const y = view.y + (Math.floor(i / width) + .5) * scale;
-            const fleck = noise(x, y) + .62 * noise(x * 8, y * 8);
-            const fade = clamp(wear * (stencilWear + fleck + 8 * max(0, fleck - .35)));
-            const opacity = (1 - fade) * clamp((d[k] * scale - .05) * 9);
-            for (let c = 0; c < 3; c++) pixels[4*i+c] *= 1 - opacity * (1 - pigment[c] / clearPigment);
-        }
-    }
-    const ids = packIDs(field, width, height);
-    if (realistic && finish && wallVisible) softenDistance(mosaic, ids, pixels, width, height, pitch);
-    return { pixels, width, height, ids };
 }
