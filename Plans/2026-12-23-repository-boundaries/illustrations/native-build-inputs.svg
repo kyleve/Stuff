@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="504" height="318" viewBox="0 0 504 318" role="img" aria-labelledby="title detail">
+  <title id="title">Which edit reaches Where?</title>
+  <desc id="detail">Two examples with the same libraries and apps. The arrows point from an input to its reader. A private MrReviewCore edit reaches MrReviewUI and Mr Review. BroadwayUI still compiles, but Where is unaffected. A BroadwayUI edit reaches both UI modules and both apps.</desc>
+  <defs>
+    <marker id="tip" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0L8 4 0 8Z" fill="#486177"/>
+    </marker>
+    <g id="paths" fill="none" stroke="#486177" stroke-width="2" marker-end="url(#tip)">
+      <path d="M157 23H187"/>
+      <path d="M157 76C176 76 168 36 187 36"/>
+      <path d="M343 23H372"/>
+    </g>
+    <g id="others" fill="none" stroke="#486177" stroke-width="2" marker-end="url(#tip)">
+      <path d="M157 82H187"/>
+      <path d="M343 82H372"/>
+    </g>
+    <rect id="module" width="148" height="46" rx="7"/>
+    <rect id="app" width="116" height="46" rx="7"/>
+  </defs>
+  <rect width="504" height="318" rx="10" fill="#ffffff"/>
+  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" fill="#152f47" font-size="16">
+    <g font-weight="bold">
+      <text x="8" y="22">Private edit</text>
+      <text x="8" y="183">Shared edit</text>
+    </g>
+    <text x="125" y="22">Only Mr Review needs a build</text>
+    <text x="125" y="183">Both apps need a build</text>
+    <path d="M8 153H496" stroke="#cbd6df"/>
+    <g text-anchor="middle" transform="translate(0 35)">
+      <use href="#paths"/>
+      <use href="#others" stroke-dasharray="4 3"/>
+      <use href="#module" x="8" fill="#183752"/>
+      <use href="#module" x="8" y="59" fill="#fff1d5"/>
+      <use href="#module" x="192" fill="#d9f3eb"/>
+      <use href="#module" x="192" y="59" fill="#eff2f5"/>
+      <use href="#app" x="379" fill="#d9f3eb"/>
+      <use href="#app" x="379" y="59" fill="#eff2f5"/>
+      <g fill="white"><text x="82" y="19">MrReviewCore</text><text x="82" y="37">Changed</text></g>
+      <text x="82" y="78">BroadwayUI</text><text x="82" y="96">Required input</text>
+      <text x="266" y="29">MrReviewUI</text><text x="266" y="88">WhereUI</text>
+      <text x="437" y="29">Mr Review</text><text x="437" y="78">Where</text><text x="437" y="96">Skip</text>
+    </g>
+    <g text-anchor="middle" transform="translate(0 196)">
+      <use href="#paths"/>
+      <use href="#others"/>
+      <use href="#module" x="8" fill="#fff1d5"/>
+      <use href="#module" x="8" y="59" fill="#183752"/>
+      <use href="#module" x="192" fill="#d9f3eb"/>
+      <use href="#module" x="192" y="59" fill="#d9f3eb"/>
+      <use href="#app" x="379" fill="#d9f3eb"/>
+      <use href="#app" x="379" y="59" fill="#d9f3eb"/>
+      <text x="82" y="19">MrReviewCore</text><text x="82" y="37">Required input</text>
+      <g fill="white"><text x="82" y="78">BroadwayUI</text><text x="82" y="96">Changed</text></g>
+      <text x="266" y="29">MrReviewUI</text><text x="266" y="88">WhereUI</text>
+      <text x="437" y="29">Mr Review</text><text x="437" y="88">Where</text>
+    </g>
+  </g>
+</svg>
