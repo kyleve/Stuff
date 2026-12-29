@@ -39,10 +39,12 @@ class FlyoverCLITests(unittest.TestCase):
             destination = export.call_args.args[0].destination
             self.assertEqual(destination, Path.cwd() / ".build/flyover/example")
             for command in ("preview", "dev"):
+                preview.reset_mock()
                 self.assertEqual(flyover_cli.main([command]), 0)
-                self.assertEqual(
-                    Path(preview.call_args.args[0].output).resolve(), destination
-                )
+                preview.assert_called_once()
+                options = preview.call_args.args[0]
+                self.assertEqual(options.command, command)
+                self.assertEqual(Path(options.output).resolve(), destination)
 
     def test_defaults_and_additive_profiles(self):
         self.use_temporary_caller()
