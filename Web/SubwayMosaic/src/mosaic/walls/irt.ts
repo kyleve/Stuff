@@ -5,7 +5,9 @@ import { styles } from '../design.ts';
 import type { View } from '../layout.ts';
 import { placeLine, typeset } from '../lines.ts';
 import { placeMotif } from '../motifs.ts';
-import { disc, paintedWall, type WallContext, type WallSubject, type WallTile } from './geometry.ts';
+import { ceilingPanels } from './ceiling.ts';
+import { brickwork } from './brickwork.ts';
+import { disc, jointOverlap, type WallContext, type WallSubject, type WallTile } from './geometry.ts';
 
 type IrtWall = 'astor' | 'bleecker' | 'stockade' | 'city';
 
@@ -45,15 +47,15 @@ export function irtWall(id: IrtWall, context: WallContext) {
     const base = area.y + area.height - 2 * course;
     const start = area.x + pier / 2;
     if (stockade) {
-        if (crop.y < area.y) {
-            tile(rectangle(crop.x - 1, crop.y - 1, crop.width + 2, area.y - crop.y + 1), '#74685b', .6, paintedWall);
-        }
+        ceilingPanels(context, area.y + jointOverlap, '#74685b', .6);
         for (let i = Math.floor((crop.x - start) / 54); start + i * 54 < crop.x + crop.width; i++) {
             for (let j = 0; base + j * 54 < crop.y + crop.height; j++) {
                 marble(context, start + i * 54, base + j * 54, 54, 54);
             }
         }
-    } else masonry(context, base, 3.6, 15, '#b47f4e');
+    } else {
+        brickwork(context, { x: area.x, y: base, width: 15, height: 3.6 }, { color: '#b47f4e', elevation: 1 });
+    }
     const end = crop.x + crop.width;
     const bay: WallContext = {
         ...context,
@@ -86,7 +88,7 @@ export function irtWall(id: IrtWall, context: WallContext) {
             (shape, color, level) => tile(shape, palette[color], level));
         const top = y + height;
         if (stockade) {
-            tile(rectangle(x - 20, top, 40, base - top), '#929b7e', 1);
+            tile(rectangle(x - 20, top, 40, base + jointOverlap - top), '#929b7e', 1);
             marble(context, x - 16, top, 32, base - top);
             cartouche(context, x, top, false);
         } else {
@@ -102,17 +104,6 @@ function bricks(tile: WallTile, cx: number, y: number, h: number, half: number, 
         const x = col * w + shift;
         const start = Math.max(-half, x);
         tile(rectangle(cx + start, y, Math.min(half, x + w) - start, h), color, 1);
-    }
-}
-
-// Anchor each course to the wall. Expanding a wallpaper crop must not
-// change a brick's center, which also determines its glaze and weathering.
-function masonry({ crop, area, tile }: WallContext, top: number, h: number, w: number, color: string) {
-    for (let row = 0; top + row * h < crop.y + crop.height; row++) {
-        const origin = area.x - (row % 2) * w / 2;
-        for (let i = Math.floor((crop.x - origin) / w); origin + i * w < crop.x + crop.width; i++) {
-            tile(rectangle(origin + i * w, top + row * h, w, h), color, 1);
-        }
     }
 }
 
@@ -137,7 +128,7 @@ function frieze(tile: WallTile, x: number, y: number, w: number, h: number, id: 
     const relief = glaze(tile, leaf, id === 'stockade' ? '#c4a672' : leaf);
     cuts(w, h * 2, (u, size) => {
         const cx = x + u + size / 2, cy = y + h / 2;
-        tile(rectangle(x + u, y, size, h), base, 1);
+        tile(rectangle(x + u, y, size, id === 'stockade' ? h + jointOverlap : h), base, 1);
         for (const v of [0.04, 0.89]) tile(rectangle(x + u, y + h * v, size, h * .07), leaf, 2);
         if (green && Math.abs(u + size / 2 - w / 2) > Math.min(52, w / 2 - 23)) return;
         for (const side of [-1, 1]) {
@@ -348,7 +339,7 @@ function cityHall(context: WallContext) {
             tile(rectangle(pier + (j % 2 ? 4 : 7.5), y, j % 2 ? 14.5 : 7.5, 7.5), '#f2e1bf', 1);
         }
     }
-    masonry(context, spring, course, 18, brick);
+    brickwork(context, { x: area.x, y: spring, width: 18, height: course }, { color: brick, elevation: 1 });
     for (let i = Math.floor((crop.x - area.x) / 54); area.x + i * 54 < end; i++) {
         const x = area.x + i * 54;
         tile(rectangle(x, spring, 54, 9), '#d6c5a9', 1);

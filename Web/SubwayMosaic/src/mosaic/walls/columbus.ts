@@ -1,5 +1,6 @@
 import { random, rectangle } from '../../rendering/geometry.ts';
 import type { Wall, WallContext, WallSubject } from './geometry.ts';
+import { brickwork } from './brickwork.ts';
 import { ceilingPanels } from './ceiling.ts';
 import { stoneTop } from './stone.ts';
 
@@ -23,7 +24,8 @@ export function columbusWall(subject: WallSubject): Wall {
     };
 }
 
-function cap({ crop, sign, tile, stencil }: WallContext, y: number) {
+function cap(context: WallContext, y: number) {
+    const { crop, sign, tile, stencil } = context;
     const bottom = crop.y + crop.height;
     if (bottom < y) return;
     const start = sign.x + sign.width / 2 - 20;
@@ -42,12 +44,7 @@ function cap({ crop, sign, tile, stencil }: WallContext, y: number) {
         tile(rectangle(left, y + 1.54, span, .38), '#d6cebb', 1.1, 'plaster');
         tile(rectangle(left, y + 6, span, .54), '#644a33', .93, 'plaster');
     }
-    for (let row = 0; y + 6.54 + row * course < bottom; row++) {
-        const offset = start + (row % 2) * 8;
-        for (let i = Math.floor((crop.x - offset) / 16); offset + i * 16 < crop.x + crop.width; i++) {
-            tile(rectangle(offset + i * 16, y + 6.54 + row * course, 16, course), '#6b3c23', .48);
-        }
-    }
+    brickwork(context, { x: start, y: y + 6.54, width: 16, height: course }, { color: '#6b3c23', elevation: .48 });
 }
 
 // The projecting beam shades the middle of the name. At its right

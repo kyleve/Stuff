@@ -2,6 +2,7 @@ import { rectangle, type PlaceTile } from '../../rendering/geometry.ts';
 import { rosette, scroll } from '../bleecker.ts';
 import { universityPlaque } from './university-seal.ts';
 import type { Wall, WallContext, WallSubject, WallTile } from './geometry.ts';
+import { brickwork } from './brickwork.ts';
 import { ceilingPanels } from './ceiling.ts';
 import { stoneTop } from './stone.ts';
 import { tubeRail } from './tubes.ts';
@@ -50,7 +51,10 @@ export function columbiaWall(id: 'columbia' | 'columbiaExit', subject: WallSubje
                 }
                 tubeRail(context, pitch, false);
             }
-            wainscot(context, exit ? sill : sill + 2 * pitch);
+            const y = exit ? sill : sill + 2 * pitch;
+            const base = { color: '#b9874e', elevation: .57 };
+            brickwork(context, { x: sign.x, y, width: 45, height: pitch }, { ...base, rows: 2 });
+            brickwork(context, { x: sign.x, y: y + 2 * pitch, width: 17.6, height: pitch }, base);
         },
     };
 }
@@ -83,16 +87,6 @@ function bay({ crop, sign, tile }: WallContext, x: number, width: number, top: n
         const span = Math.min(2, count - i) * pitch;
         tile(rectangle(left, top, span, 5 * pitch), '#5b6b66', .8);
         key((shape, color, d) => tile(shape.map(([a, b]) => [left + a * pitch, top + b * pitch]), color, d), span / pitch);
-    }
-}
-
-function wainscot({ sign, tile, crop }: WallContext, top: number) {
-    for (let row = 0; top + row * pitch < crop.y + crop.height; row++) {
-        const w = row < 2 ? 45 : 17.6;
-        const start = sign.x + (row % 2) * w / 2;
-        for (let i = Math.floor((crop.x - start) / w); start + i * w < crop.x + crop.width; i++) {
-            tile(rectangle(start + i * w, top + row * pitch, w, pitch), '#b9874e', .57);
-        }
     }
 }
 

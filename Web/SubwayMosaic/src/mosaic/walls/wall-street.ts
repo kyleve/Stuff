@@ -1,5 +1,6 @@
 import { glassTile, random, rectangle } from '../../rendering/geometry.ts';
 import { paintedWall, type Wall, type WallContext, type WallSubject } from './geometry.ts';
+import { brickwork } from './brickwork.ts';
 import { ceilingPanels } from './ceiling.ts';
 import { irtArea, irtWall } from './irt.ts';
 import { stoneTop } from './stone.ts';
@@ -33,7 +34,9 @@ export function wallStreet(id: 'stockade' | 'wallGreen', subject: WallSubject): 
             ceiling(context, sign.y - 3 * pitch);
             if (sill >= context.crop.y + context.crop.height) return;
             course(context, sill, 6);
-            base(context, sill + 5.4);
+            brickwork(context, { x: sign.x, y: sill + 5.4, width: 16, height: 3.7 }, {
+                color: '#ad733d', elevation: .4, surface: 'granite',
+            });
         },
     };
 }
@@ -66,14 +69,5 @@ function ceiling(context: WallContext, bottom: number) {
             [joint + 4, bottom], [joint - 4, bottom]], '#a59885', .73, { kind: 'soffit', reach: 12 });
         tile([[joint + shift, bottom - 27], [joint + 4 + shift, bottom - 27],
             [joint + 4, bottom], [joint + 1.1, bottom]], '#857b6a', .86, paintedWall);
-    }
-}
-
-function base({ sign, crop, tile }: WallContext, top: number) {
-    for (let row = 0; top + row * 3.7 < crop.y + crop.height; row++) {
-        const origin = sign.x + (row % 2) * 8;
-        for (let i = Math.floor((crop.x - origin) / 16); origin + i * 16 < crop.x + crop.width; i++) {
-            tile(rectangle(origin + i * 16, top + row * 3.7, 16, 3.7), '#ad733d', .4, 'granite');
-        }
     }
 }

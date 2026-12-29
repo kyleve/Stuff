@@ -10,6 +10,11 @@ export type WallSurface = 'faience' | 'smalti' | 'granite' | 'paving' | 'curb' |
 // samples the relief map on either side of the current pixel.
 export const reliefReach = .4;
 
+// Two courses of different widths have independent corners. Carry
+// the lower edge of the backing under the next material by the full
+// vertical variation of a hand-cut joint in layout.ts.
+export const jointOverlap = .18;
+
 export function faience(tile: Tile) {
     return tile.cast === 'faience' || tile.wallSurface === 'faience';
 }

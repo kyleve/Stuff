@@ -1,6 +1,7 @@
 import { glassTile, rectangle, type PlaceTile, type Polygon } from '../../rendering/geometry.ts';
 import { rosette, scroll } from '../bleecker.ts';
-import type { Wall, WallContext, WallSubject, WallTile } from './geometry.ts';
+import { jointOverlap, type Wall, type WallContext, type WallSubject, type WallTile } from './geometry.ts';
+import { brickwork } from './brickwork.ts';
 import { ceilingPanels } from './ceiling.ts';
 import { shipPlaque } from './santa-maria.ts';
 import { stoneTop } from './stone.ts';
@@ -152,7 +153,7 @@ function cornice(tile: WallTile, w: number) {
 function ceiling(context: WallContext, top: number, p: number) {
     const { tile, crop, sign } = context;
     ceilingPanels(context, top, '#c2b08d', .38, (x, width) => {
-        tile(rectangle(x, top - .53 * p, width, .53 * p), '#534532', .6, 'plaster');
+        tile(rectangle(x, top - .53 * p, width, .53 * p + jointOverlap), '#534532', .6, 'plaster');
         tile(rectangle(x, top - .77 * p, width, .43 * p), '#e5d5ac', .93, 'plaster');
     });
     const start = sign.x + sign.width / 2;
@@ -162,15 +163,13 @@ function ceiling(context: WallContext, top: number, p: number) {
     }
 }
 
-function brickBase({ sign, tile, crop }: WallContext, top: number, p: number) {
+function brickBase(context: WallContext, top: number, p: number) {
+    const { sign, tile, crop } = context;
     const center = sign.x + sign.width / 2;
-    for (let i = 0; top + i * p < crop.y + crop.height; i++) {
-        const w = (i < 2 ? 10 : 4.18) * p;
-        const start = center + (i % 2) * w / 2;
-        for (let j = Math.floor((crop.x - start) / w); start + j * w < crop.x + crop.width; j++) {
-            const x = start + j * w;
-            tile(rectangle(x, top + i * p, w, p), i < 2 ? '#b9a790' : '#855130', .54);
-            if (i === 0) tile(rectangle(x, top, w, .32 * p), '#d3c6ae', .83);
-        }
+    const width = 10 * p;
+    brickwork(context, { x: center, y: top, width, height: p }, { color: '#b9a790', elevation: .54, rows: 2 });
+    for (let i = Math.floor((crop.x - center) / width); center + i * width < crop.x + crop.width; i++) {
+        tile(rectangle(center + i * width, top, width, .32 * p), '#d3c6ae', .83);
     }
+    brickwork(context, { x: center, y: top + 2 * p, width: 4.18 * p, height: p }, { color: '#855130', elevation: .54 });
 }

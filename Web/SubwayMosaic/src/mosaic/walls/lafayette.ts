@@ -4,7 +4,8 @@ import { scroll } from '../bleecker.ts';
 import { placeLine, typeset } from '../lines.ts';
 import { backgrounds } from './catalog.ts';
 import { closeBench } from './close-bench.ts';
-import type { Wall, WallContext, WallSubject, WallTile } from './geometry.ts';
+import { jointOverlap, type Wall, type WallContext, type WallSubject, type WallTile } from './geometry.ts';
+import { brickwork } from './brickwork.ts';
 import { ceilingPanels } from './ceiling.ts';
 import { platformView } from './perspective.ts';
 import { stoneBase, stoneTop } from './stone.ts';
@@ -82,21 +83,18 @@ function band({ crop, sign, tile }: WallContext, top: number, bay?: number) {
     }
 }
 
-function wainscot({ crop, sign, tile }: WallContext, top: number, bottom: number) {
+function wainscot(context: WallContext, top: number, bottom: number) {
     const height = (bottom - top) / 12;
-    for (let row = 0; row < 12; row++) {
-        const w = row < 2 ? 38 : 15.5;
-        const start = sign.x + (row % 2) * w / 2;
-        for (let i = Math.floor((crop.x - start) / w); start + i * w < crop.x + crop.width; i++) {
-            tile(rectangle(start + i * w, top + row * height, w, height), '#975f33', .58);
-        }
-    }
+    const x = context.sign.x;
+    const base = { color: '#975f33', elevation: .58 };
+    brickwork(context, { x, y: top, width: 38, height }, { ...base, rows: 2 });
+    brickwork(context, { x, y: top + 2 * height, width: 15.5, height }, { ...base, rows: 10 });
 }
 
 function cornice(context: WallContext, middle: number, bay: number) {
     const { crop, sign, tile, overhang, badge } = context;
     const top = sign.y - 19.5, end = crop.x + crop.width;
-    ceilingPanels(context, top, '#6e6557', .24);
+    ceilingPanels(context, top + jointOverlap, '#6e6557', .24);
     const width = 2 * bay / Math.round(2 * bay / 20);
     for (let i = Math.floor((crop.x - middle) / width); middle + i * width < end; i++) {
         const x = middle + i * width;

@@ -1,6 +1,7 @@
 import { brick, random, rectangle, type Point } from '../../rendering/geometry.ts';
 import { bandLine } from '../ind-band.ts';
 import { backgrounds } from './catalog.ts';
+import { brickwork } from './brickwork.ts';
 import { ceilingPanels } from './ceiling.ts';
 import type { Wall, WallContext, WallSubject } from './geometry.ts';
 import { stoneTop } from './stone.ts';
@@ -62,7 +63,8 @@ function molding(context: WallContext, top: number) {
     }
 }
 
-function marble({ crop, sign, tile, stencil }: WallContext, y: number) {
+function marble(context: WallContext, y: number) {
+    const { crop, sign, tile, stencil } = context;
     const bottom = crop.y + crop.height;
     if (bottom <= y) return;
     const origin = sign.x + sign.width / 2 - 2.63 * course;
@@ -80,13 +82,9 @@ function marble({ crop, sign, tile, stencil }: WallContext, y: number) {
         tile(rectangle(x, y, slab, .5), '#d5d1c7', 1, 'granite');
         tile(rectangle(x, y + 9.44, slab, .63), '#54341c', .71, 'plaster');
     }
-    const width = 3.8 * course;
-    for (let row = 0; y + 10 + row * 3.4 < bottom; row++) {
-        const start = origin + (row % 2) * width / 2;
-        for (let i = Math.floor((crop.x - start) / width); start + i * width < crop.x + crop.width; i++) {
-            tile(brick(start + i * width, y + 10 + row * 3.4, width, 3.4), ochre, .4, 'satin');
-        }
-    }
+    brickwork(context, { x: origin, y: y + 10, width: 3.8 * course, height: 3.4 }, {
+        color: ochre, elevation: .4, surface: 'satin',
+    });
 }
 
 function number({ crop, tile, badge }: WallContext, x: number, top: number, sill: number) {
