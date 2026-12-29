@@ -1,7 +1,7 @@
 import { paintSign } from '../signs/sign-render.ts';
 import { modelSurface } from './context.ts';
 import { isFlat, type Artwork } from '../signs/signs.ts';
-import type { Painting, PaintRequest, WorkerRequest, WorkerResult } from './paint.worker.ts';
+import type { Painting, PaintRequest, Photograph, WorkerRequest, WorkerResult } from './paint.worker.ts';
 
 export function byId<T extends HTMLElement = HTMLElement>(id: string) {
     const node = document.getElementById(id);
@@ -28,25 +28,30 @@ export function progressIndicator(status: HTMLElement, label: string | (() => st
 
 // Replies arrive in posting order. A lost reply invalidates that worker's
 // queue. Resolve its callers together and start fresh on the next request.
-function startArtist() {
+function startArtist(index: number) {
     const worker = new Worker(new URL('./paint.worker.ts', import.meta.url), { type: 'module' });
     const replies: ((result: WorkerResult) => void)[] = [];
     worker.onmessage = ({ data }: MessageEvent<WorkerResult>) => replies.shift()?.(data);
-    worker.onerror = worker.onmessageerror = () => {
+    function fail() {
         worker.terminate();
-        if (artist?.worker === worker) artist = undefined;
+        if (artists[index]?.worker === worker) artists[index] = undefined;
         for (const reply of replies.splice(0)) reply(null);
-    };
+    }
+    // Some Chromium builds dispatch messageerror without exposing an
+    // onmessageerror property. A missed event would leave the frame pending.
+    worker.addEventListener('error', fail);
+    worker.addEventListener('messageerror', fail);
     return { worker, replies };
 }
 
-let artist: ReturnType<typeof startArtist> | undefined;
+const artists: (ReturnType<typeof startArtist> | undefined)[] = [];
 export type StudioRequest = Omit<PaintRequest, 'design'> & { design: Artwork };
 
 function submit(job: WorkerRequest) {
+    const index = job.format === 'raster' ? job.column.index : 0;
     return new Promise<WorkerResult>(resolve => {
         try {
-            const { worker, replies } = artist ??= startArtist();
+            const { worker, replies } = artists[index] ??= startArtist(index);
             worker.postMessage(job);
             replies.push(resolve);
         } catch (error) {
@@ -54,6 +59,20 @@ function submit(job: WorkerRequest) {
             resolve(null);
         }
     });
+}
+
+function isPhotograph(result: WorkerResult): result is Photograph {
+    return !!result && typeof result !== 'string' && 'parts' in result;
+}
+
+function previewColumns(job: StudioRequest) {
+    // Repeating the layout costs more than it saves on thumbnails. Keep
+    // memory available for the much larger pixel buffers of a download.
+    if (!job.pickTiles || job.width < 1600) return 1;
+    // Use at most half the available processors for large previews. More
+    // than three columns adds camera work with little change in paint time.
+    const cores = navigator.hardwareConcurrency;
+    return cores >= 6 ? 3 : cores >= 4 ? 2 : 1;
 }
 
 export async function request(job: StudioRequest, obsolete?: () => boolean) {
@@ -76,20 +95,24 @@ export async function request(job: StudioRequest, obsolete?: () => boolean) {
         }
     }
     const fields = { ...settings, design: job.design };
-    const painting = submit(surface
-        ? { ...fields, format: 'raster', textureLimit: surface.textureLimit }
-        : { ...fields, format: job.format === 'svg' ? 'svg' : 'proof' });
-    // Start both requests together. Always drain the worker, even if the
-    // camera download fails, so edits cannot pile up in its queue.
-    const camera = surface && import('../mosaic/mosaic-scene.ts').catch((error: unknown) => {
+    if (!surface) {
+        const image = await submit({ ...fields, format: job.format === 'svg' ? 'svg' : 'proof' });
+        return obsolete?.() || isPhotograph(image) ? null : image;
+    }
+    const count = previewColumns(job);
+    const painting = Promise.all(Array.from({ length: count }, (_, index) => submit({
+        ...fields, format: 'raster', textureLimit: surface.textureLimit, column: { index, count },
+    })));
+    // Start both requests together. Always drain every worker, even if
+    // another column or the camera fails, so edits cannot pile up.
+    const camera = import('../mosaic/mosaic-scene.ts').catch((error: unknown) => {
         console.error(error);
         return null;
     });
     const result = await painting;
     // A switch to Flat can supersede this job while the camera is
     // still loading. Only a current photograph needs to wait for it.
-    if (obsolete?.()) return null;
-    if (!result || typeof result === 'string' || !('parts' in result)) return result;
+    if (obsolete?.() || !result.every(isPhotograph)) return null;
     const scene = await camera;
     if (!scene || obsolete?.()) return null;
     try {

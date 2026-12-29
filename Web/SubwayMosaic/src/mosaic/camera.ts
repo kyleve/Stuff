@@ -48,6 +48,15 @@ function rasterCrop(grid: PixelGrid, wall: WallInfo, mode: 'proof' | 'raster'): 
     };
 }
 
+export interface CameraColumn { index: number; count: number }
+
+// Lay out the full scene before dividing its pixels. The columns must
+// agree on the scale, wall lighting and tile numbers under the brush.
+export function cameraColumn(view: PixelGrid, { index, count }: CameraColumn): PixelGrid {
+    const { offset, length } = section(view.columns, index, count);
+    return { ...view, x: view.x + offset / view.pitch, columns: length };
+}
+
 export function renderForCamera(mosaic: Mosaic, view: PixelGrid, wallVisible: boolean, textureLimit: number, picking = false) {
     const { columns: width, rows: height, pitch } = view;
     const wall = wallVisible ? wallInfo(mosaic.design) : null;
@@ -82,8 +91,10 @@ export function renderForCamera(mosaic: Mosaic, view: PixelGrid, wallVisible: bo
 // rectangles meet at a whole pixel, including on odd-sized canvases.
 function sections(size: number, available: number) {
     const count = Math.ceil(size / available);
-    return Array.from({ length: count }, (_, i) => {
-        const offset = Math.floor(i * size / count);
-        return { offset, length: Math.floor((i + 1) * size / count) - offset };
-    });
+    return Array.from({ length: count }, (_, i) => section(size, i, count));
+}
+
+function section(size: number, index: number, count: number) {
+    const offset = Math.floor(index * size / count);
+    return { offset, length: Math.floor((index + 1) * size / count) - offset };
 }

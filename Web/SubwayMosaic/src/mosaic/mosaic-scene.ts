@@ -114,21 +114,38 @@ const ceramic = `
     #include <opaque_fragment>
 `;
 
-export function photographTiles(image: Photograph) {
-    const { width, height, aspect, tileMap } = image;
+export function photographTiles(columns: Photograph[]) {
+    const { height, aspect } = columns[0];
+    const width = columns.reduce((total, column) => total + column.width, 0);
+    const first = columns[0].tileMap;
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
     const target = canvas.getContext('2d')!;
-    for (const part of image.parts) {
-        if (!photographPart(target, part)) return null;
+    // The camera and the paintbrush use the same left edge, including
+    // the extra pixel of a column when the width divides unevenly.
+    const ids = first && columns.length > 1 ? new Uint32Array(width * height) : undefined;
+    let left = 0;
+    for (const column of columns) {
+        for (const part of column.parts) {
+            if (!photographPart(target, part, left)) return null;
+        }
+        if (ids) {
+            if (!column.tileMap) return null;
+            for (let row = 0; row < height; row++) {
+                const start = row * column.width;
+                ids.set(column.tileMap.ids.subarray(start, start + column.width), row * width + left);
+            }
+        }
+        left += column.width;
     }
+    const tileMap = first && ids ? { ...first, ids } : first;
     const pixels = target.getImageData(0, 0, width, height).data;
     canvas.width = 0;
     return { pixels, width, height, aspect, tileMap };
 }
 
-function photographPart(target: CanvasRenderingContext2D, image: Photograph['parts'][number]) {
+function photographPart(target: CanvasRenderingContext2D, image: Photograph['parts'][number], left: number) {
     const { width: columns, height: rows, relief: surface } = image;
     const { width, height } = image.target;
     // An orthographic lens keeps the projected cuts on exactly the pixels
@@ -213,5 +230,5 @@ function photographPart(target: CanvasRenderingContext2D, image: Photograph['par
         // would slide a bright spot along the tiles. Keep this warm fill
         // diffuse and let the wall fixtures supply their own reflections.
         scene.add(new THREE.AmbientLight(0xfff2d5, .15));
-    }, image.target);
+    }, { ...image.target, x: image.target.x + left });
 }

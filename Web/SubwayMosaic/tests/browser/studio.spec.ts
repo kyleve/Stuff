@@ -209,6 +209,24 @@ test('a failed first worker leaves the editor and style samples recoverable on t
     await expect(page.locator('canvas[data-style][width="390"]')).toHaveCount(3);
 });
 
+test('an unreadable reply clears the busy state and the next edit can paint', async ({ page }) => {
+    await expect(page.locator('canvas[data-style][width="390"]')).toHaveCount(3);
+    await page.evaluate(() => {
+        // A reply that cannot be decoded fires messageerror instead of message.
+        const send = Object.getOwnPropertyDescriptor(Worker.prototype, 'postMessage')!.value as typeof Worker.prototype.postMessage;
+        Worker.prototype.postMessage = function () {
+            Worker.prototype.postMessage = send;
+            queueMicrotask(() => this.dispatchEvent(new MessageEvent('messageerror')));
+        };
+    });
+    await page.locator('#name').fill('Grand St');
+    await expect(page.locator('#message')).toContainText('Could not render');
+    await expect(page.locator('#preview')).toHaveAttribute('aria-busy', 'false');
+    await page.locator('#name').fill('Bowery');
+    await ready(page);
+    await expect(page.locator('#sign')).toHaveAttribute('aria-label', /^3D scene, BOWERY /);
+});
+
 test('closing Export before the worker responds skips PNG encoding', { tag: '@png' }, async ({ page }) => {
     await page.locator('#export-button').click();
     await expect(page.locator('#download')).toBeEnabled({ timeout: webGLTimeout() });
