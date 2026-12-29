@@ -87,9 +87,13 @@
     min-height: 40px;
     border: 1px solid #a7a7a3;
     border-radius: 4px;
-    padding: 7px 9px;
+    padding-block: 7px;
     background-color: white;
     resize: vertical;
+}
+
+:is(#sign-controls, #bay-controls, #street-controls) :is(input[type='text'], textarea) {
+    padding-inline: 9px;
 }
 
 #sign-controls textarea {
@@ -272,7 +276,7 @@
     }
 }
 
-@container tools (width < 325px) {
+@container tools (width < 330px) {
     .way-row { grid-template-columns: 1.2fr 1fr; }
     .way-row .sign-routes { grid-column: 1 / -1; }
     .rail-stripes button { width: 35px; }

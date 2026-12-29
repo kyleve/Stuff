@@ -111,11 +111,11 @@ const tabs = [
     </fieldset>
 </section>
 <section id="walls" role="tabpanel" aria-labelledby="walls-tab" hidden>
-    <fieldset aria-labelledby="wall-label">
-        <legend class="caption">
+    <div id="wall-details">
+        <div class="caption">
             <span id="wall-label">Station wall</span>
             <a id="wall-photo" target="_blank" rel="noreferrer" hidden>View photo ↗</a>
-        </legend>
+        </div>
         <p class="wall-note">Changing walls keeps your lettering and artwork.</p>
         <div id="plaque-tools" hidden>
             <label for="plaque">Plaque lettering</label>
@@ -126,6 +126,8 @@ const tabs = [
                 Up to <span id="plaque-limit"></span> letters or numbers. Clear to reset.
             </span>
         </div>
+    </div>
+    <fieldset aria-labelledby="wall-label">
         <div class="wall-search">
             <input id="wall-search" type="search" aria-label="Find a wall" placeholder="Find a station wall" autocomplete="off" />
             <span id="wall-count" role="status"></span>

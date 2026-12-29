@@ -133,8 +133,8 @@ function updatePalette(look: MosaicLook) {
     if (frameStyle !== design.style) {
         const options = (Object.keys(tablets) as Tablet[])
             .filter(key => tabletStyle(key) === design.style)
-            .map(key => new Option(tablets[key], key));
-        if (design.style === 'ind') tablet.replaceChildren(...options, new Option('IND · Wide spacing', ''));
+            .map(key => new Option(indFrame(key)?.title ?? tablets[key], key));
+        if (design.style === 'ind') tablet.replaceChildren(...options, new Option('Wide spacing', ''));
         else tablet.replaceChildren(new Option(design.style === 'irt' ? 'Woven border' : 'Standard border', ''), ...options);
         frameStyle = design.style;
         byId('tablet-picker').hidden = !options.length;

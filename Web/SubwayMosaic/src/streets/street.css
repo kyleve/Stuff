@@ -21,6 +21,8 @@
 
 .street-note {
     font-size: 14px;
+    font-weight: 400;
+    letter-spacing: normal;
     color: var(--quiet);
     margin: 6px 0;
 }

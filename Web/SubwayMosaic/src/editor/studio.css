@@ -283,7 +283,7 @@ button.primary:enabled:hover {
 
 .controls {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(220px, 1.2fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(328px, 1.2fr) minmax(0, 1fr);
     gap: clamp(16px, 2.2cqw, 28px);
 }
 
@@ -592,6 +592,17 @@ a {
     min-width: 0;
 }
 
+/* On a portrait tablet the frame choices need more than a third of
+   the row. Keep the palette below the lettering in the other column. */
+@container tools (660px < width < 920px) {
+    .controls { grid-template-columns: minmax(0, 1fr) minmax(328px, 1fr); }
+
+    #era {
+        grid-column: 2;
+        grid-row: 1 / 3;
+    }
+}
+
 /* The desktop inspector and the phone have the same space for controls.
    Full screen can give them the width of the floating panel instead. */
 @container tools (width <= 660px) {
@@ -696,6 +707,14 @@ select {
     flex: 1;
     min-width: 0;
     font-weight: normal;
+}
+
+@container tools (width < 328px) {
+    #tablet-picker {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 4px;
+    }
 }
 
 #panel-note button {
@@ -864,13 +883,16 @@ label[for="plaque"] {
 
 /* Give the wall picker the space left by the preview and the actual
    plaque controls. Only the gallery scrolls on a full-height screen. */
-:root:not(.immersive) :is(#editor-panel, #fields, #mosaic-controls, #walls, #walls fieldset) {
+:is(#editor-panel, #fields, #mosaic-controls, #walls, #walls fieldset) {
     display: flex;
     flex-direction: column;
-    flex: auto;
 }
 
+#fields, #mosaic-controls, #walls, #walls fieldset { flex: auto; }
+
 #walls .choices {
+    flex: auto;
+    height: 172px;
     display: grid;
     align-content: start;
     grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -880,13 +902,6 @@ label[for="plaque"] {
     padding: 8px;
     margin-inline: -8px;
     scroll-padding: 8px;
-}
-
-:where(.immersive) #walls .choices { max-height: 50svh; }
-
-:where(:root:not(.immersive)) #walls .choices {
-    height: 172px;
-    flex: auto;
 }
 
 #walls .sample {

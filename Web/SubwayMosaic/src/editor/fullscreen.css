@@ -93,10 +93,8 @@
 
 .immersive #editor-panel {
     z-index: 1;
-    display: flex;
     flex: none;
-    flex-direction: column;
-    height: min(282px, 34%);
+    max-height: min(282px, 34%);
     width: var(--panel);
     background: var(--paper);
     border-radius: 0 0 14px 14px;
@@ -104,12 +102,22 @@
     overflow: hidden;
 }
 
+/* Keep the mosaic framing steady while changing tabs. A sign has
+   just one form and can return unused room to the preview. */
+.immersive #editor-panel:has(#mosaic-tabs:not([hidden])) { height: 100%; }
+
+/* Growing a text area as the user types would move the panel and
+   force another render for the changing aspect ratio. */
+.immersive #sign-controls textarea { field-sizing: fixed; }
+
 .immersive .toolbar {
     margin: 0;
     padding-inline: clamp(10px, 1.6vw, 22px);
 }
 
 .immersive #fields {
+    /* Use the space inside the floating panel's padding for form layout. */
+    container: tools / inline-size;
     overflow: auto;
     overscroll-behavior: contain;
     padding: 0 clamp(10px, 1.6vw, 22px) 16px;
@@ -120,20 +128,35 @@
     margin-bottom: 4px;
 }
 
+@container tools (width > 660px) {
+    .immersive #walls {
+        display: grid;
+        grid-template-columns: minmax(295px, 36%) minmax(0, 1fr);
+        gap: 20px;
+    }
+
+    .immersive #walls .choices {
+        grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+        height: 112px;
+    }
+
+    .immersive #wall-search { flex: 1; }
+}
+
 @media (width <= 700px) {
-    .immersive #editor-panel { height: 41%; }
+    .immersive #editor-panel { max-height: 41%; }
     .immersive .toolbar { padding-inline: 8px; }
 }
 
 @media (height <= 520px) {
-    .immersive #editor-panel { height: 47%; }
+    .immersive #editor-panel { max-height: 47%; }
 }
 
 /* A landscape keyboard can leave less height than the two rows of
    tools. Keep the active input and the exit button within reach. */
 @container workspace (height < 310px) {
     .immersive #editor-panel {
-        height: 56%;
+        max-height: 56%;
     }
 
     .immersive #editor-panel:focus-within {
@@ -148,7 +171,7 @@
     }
 
     .immersive #editor-panel {
-        height: 72%;
+        max-height: 72%;
         border-radius: 12px;
     }
 }
