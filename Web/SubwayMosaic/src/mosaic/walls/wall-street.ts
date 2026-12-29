@@ -52,8 +52,9 @@ function course({ crop, sign, tile }: WallContext, top: number, rows: number) {
 }
 
 function ceiling(context: WallContext, bottom: number) {
-    const { sign, crop, tile, overhang, stencil } = context;
-    if (bottom <= crop.y) return;
+    // A tight crop can stop below both beams. Their shadows and
+    // water stains still reach the glass inside the frame.
+    const { sign, tile, overhang, stencil } = context;
     const center = sign.x + sign.width / 2;
     ceilingPanels(context, bottom, '#c2b8a1', .39);
     const roll = random(187);

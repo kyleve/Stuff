@@ -246,6 +246,16 @@ void test('a beam whose center is outside a 50 Street export still covers the ed
     assert.deepEqual(renderSurface(mosaic, edge, wall).pixels, renderSurface(wide, edge, wall).pixels);
 });
 
+void test('the beams above a tight Wall St download still shade and stain the top course', () => {
+    const { design } = stations.find(s => s.name === 'Wall St')!;
+    const { mosaic } = frameRaster({ design, wall: true, width: 4096, frame: { margin: 0 } }, 'raster');
+    const wider = compose(design, { margin: 2 });
+    const strip = { ...framing(mosaic, true), height: 10 };
+    const tight = render(mosaic, strip, 640);
+    const reference = render(wider, strip, 640);
+    assert.ok(tight.pixels.every((value, i) => value === reference.pixels[i]));
+});
+
 void test('the ceiling above the grilles meets the same course in PNG and SVG phone wallpapers', () => {
     const { design } = stations.find(s => s.design.background === 'heightsGrilles' && s.design.text.startsWith('155'))!;
     const frame = { wallpaper: devices.phone, margin: 0 };
