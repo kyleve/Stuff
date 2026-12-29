@@ -385,7 +385,7 @@ test('layout and accessible controls at narrow and wide sizes', async ({ page })
         for (const id of ['', 'guide-button', 'export-button']) {
             if (id) await page.locator('#' + id).click();
             if (id === 'export-button') await expect(page.locator('#proof')).toBeVisible();
-            const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+            const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
             expect(result.violations.map((v) => [v.id, v.nodes.map((n) => n.target)])).toEqual([]);
             if (id) await page.keyboard.press('Escape');
         }

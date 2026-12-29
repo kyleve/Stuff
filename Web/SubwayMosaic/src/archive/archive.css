@@ -130,6 +130,14 @@
     color: var(--quiet);
 }
 
+.archive-unit {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
 .archive-total {
     grid-area: 1 / 2 / 3;
     min-width: 24px;

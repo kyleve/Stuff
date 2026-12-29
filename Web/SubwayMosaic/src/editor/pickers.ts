@@ -159,7 +159,6 @@ export function setupPickers(getDesign: () => Design, change: (wall: Background)
             if (stop) map.dataset.stop = stop.gtfs;
             else delete map.dataset.stop;
             map.title = stop ? 'Show ' + name + ' on the NYC map' : 'Open NYC map';
-            map.setAttribute('aria-label', map.title);
         }
         const platform = hasFullPlatform(key);
         byId('platform-picker').hidden = !platform;

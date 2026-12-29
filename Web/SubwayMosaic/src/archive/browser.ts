@@ -53,7 +53,14 @@ function reference(source: string, name: string, url?: string) {
     return actions;
 }
 
-const designs = (total: number) => total + (total === 1 ? ' design' : ' designs');
+const unit = (total: number) => total === 1 ? ' design' : ' designs';
+const designs = (total: number) => total + unit(total);
+
+function designCount(total: number, style = '') {
+    const count = element('span', String(total), style);
+    count.append(element('span', unit(total), 'archive-unit'));
+    return count;
+}
 
 export function setupArchive({ load, render }: LibraryActions) {
     const root = byId('archive');
@@ -90,7 +97,7 @@ export function setupArchive({ load, render }: LibraryActions) {
         // A mosaic has no Flat option. Preview it as it will open in the editor.
         const design = render(entry.design);
         const button = element('button', '', 'archive-edit');
-        button.setAttribute('aria-label', 'Edit ' + entry.name + ' · ' + entry.detail);
+        button.setAttribute('aria-description', entry.detail);
         button.onclick = () => load(design, entry);
         const canvas = element('canvas');
         canvas.setAttribute('aria-hidden', 'true');
@@ -149,10 +156,9 @@ export function setupArchive({ load, render }: LibraryActions) {
             for (const platform of options) {
                 const button = element('button');
                 const amount = atStop(platform, filters).length;
-                button.title = platform.name + ' · ' + platform.line + ' · ' + designs(amount);
-                button.setAttribute('aria-label', 'Platform ' + platform.routes.join(' ') + ' · ' + button.title);
+                button.title = platform.name + ' · ' + platform.line;
                 button.setAttribute('aria-pressed', String(platform === stop));
-                button.append(bullets(platform.routes), element('span', String(amount)));
+                button.append(bullets(platform.routes), designCount(amount));
                 button.onclick = () => {
                     if (platform !== selected) select(platform);
                     connections.querySelector<HTMLButtonElement>('[aria-pressed=true]')!.focus({ preventScroll: true });
@@ -210,11 +216,7 @@ export function setupArchive({ load, render }: LibraryActions) {
         if (stop.routes.length) service.append(bullets(stop.routes));
         service.append(stop.closed ? 'Closed · ' + stop.closed : stop.division + ' · ' + stop.year);
         row.append(title, service);
-        if (n) {
-            const mark = element('span', String(n), 'archive-total');
-            mark.setAttribute('aria-label', designs(n));
-            row.append(mark);
-        }
+        if (n) row.append(designCount(n, 'archive-total'));
         row.onclick = () => {
             select(stop);
             if (root.dataset.view === 'list') {

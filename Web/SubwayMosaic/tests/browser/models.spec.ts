@@ -52,7 +52,7 @@ test('a legacy MTA sign opens in 3D and keeps its lettering through Flat and cop
     await page.locator('#library-button').click();
     await expect(page.locator('#library-view option')).toHaveText(['3D', 'Flat']);
     await expect(page.locator('#library-view')).toHaveValue('3d');
-    await page.getByRole('button', { name: 'Close library' }).click();
+    await page.getByRole('button', { name: 'Back to editor' }).click();
     await page.locator('#flat-mode').check();
     await name.fill('Franklin Av');
     await page.locator('#mode-3d').check();

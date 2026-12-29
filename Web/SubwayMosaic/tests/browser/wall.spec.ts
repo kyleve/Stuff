@@ -223,7 +223,7 @@ test('library and keyboard-operated design panels fit and expose accessible cont
     await ready(page);
     await page.locator('#library-button').click();
     const check = async () => {
-        const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+        const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
         expect(result.violations.map(v => [v.id, v.nodes.map(n => n.target)])).toEqual([]);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     };

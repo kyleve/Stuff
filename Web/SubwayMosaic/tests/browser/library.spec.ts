@@ -99,7 +99,7 @@ test('search, preview and cancel leave the original name untouched', async ({ pa
     await expect(page.locator('#library-empty')).toBeVisible();
     await page.uncheck('#library-try');
     await expect(page.locator('.station-choice')).toHaveText(['Bleecker St']);
-    await page.getByRole('button', { name: 'Close library' }).click();
+    await page.getByRole('button', { name: 'Back to editor' }).click();
     await expect(name).toHaveValue('Park');
 });
 
@@ -203,13 +203,13 @@ test('browse the subway by line and date, inspect a source on demand and edit a 
     await expect(page.locator('#archive-detail article')).toHaveCount(4);
     await expect(page.locator('#archive')).toBeVisible();
     expect(await page.locator('#archive').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-    const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+    const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
     expect(result.violations.map(v => [v.id, v.nodes.map(n => n.target)])).toEqual([]);
     expect(photos).toBe(0);
     await page.getByRole('button', { name: 'Compare photo' }).last().click();
     await expect(page.locator('#archive-detail figcaption')).toContainText('Photo unavailable');
     expect(photos).toBe(1);
-    await page.getByRole('button', { name: /Edit Columbus Circle · Faience/ }).click();
+    await page.getByRole('button', { name: /Columbus Circle · Faience Edit/ }).click();
     await expect(page.locator('#name')).toHaveValue('COLUMBUS');
     await expect(page.locator('#second')).toHaveValue('CIRCLE');
 });
@@ -219,21 +219,21 @@ test('change platforms in a complex, explore nearby and return to the same map a
     await page.click('#library-button');
     await page.click('#archive-toggle');
     await page.fill('#station-query', 'Canal Street');
-    const platforms = page.locator('#archive-platforms button');
-    await expect(platforms).toHaveCount(4);
-    const bridge = page.getByRole('button', { name: /Platform N Q · Canal St/ });
+    const platforms = page.getByRole('group', { name: 'Platforms in this station' });
+    await expect(platforms.getByRole('button')).toHaveCount(4);
+    const bridge = platforms.getByRole('button', { name: /^N Q \d+ designs?/ });
     await bridge.click();
     // The search centered R/W. Picking a nearby platform leaves that
     // marker in place, so tapping the map center should return to it.
     await page.locator('canvas.station-map').click();
-    await expect(page.getByRole('button', { name: /Platform R W · Canal St/ })).toHaveAttribute('aria-pressed', 'true');
+    await expect(platforms.getByRole('button', { name: /^R W \d+ designs?/ })).toHaveAttribute('aria-pressed', 'true');
     await bridge.click();
     await page.getByRole('button', { name: 'Map key', exact: true }).click();
     await expect(page.locator('#map-key')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.locator('#map-key')).toBeHidden();
     await expect(bridge).toHaveAttribute('aria-pressed', 'true');
-    const edit = page.getByRole('button', { name: /Edit Canal St · Manhattan Bridge/ });
+    const edit = page.getByRole('button', { name: /Canal St · Manhattan Bridge Edit/ });
     const image = await edit.locator('canvas').elementHandle();
     const geographic = page.getByRole('button', { name: 'Geographic', exact: true });
     await geographic.click();
@@ -258,13 +258,13 @@ test('undoing a station switch restores unfinished lettering and the active mosa
     await page.click('#streets');
     await page.click('#library-button');
     await expect(page.locator('#library-title')).toHaveText('Street library');
-    await page.getByRole('button', { name: 'Close library' }).click();
+    await page.getByRole('button', { name: 'Back to editor' }).click();
     await page.click('#transit');
     await page.fill('#name', 'My stop');
     await page.click('#directions-tab');
     await page.fill('#direction-1', 'Exit 🗽');
     await page.click('#wall-map');
-    await page.getByRole('button', { name: /Edit Prince St · Bench/ }).click();
+    await page.getByRole('button', { name: /Prince St · Bench Edit/ }).click();
     const undo = page.getByRole('button', { name: 'Undo switch' });
     await expect(page.locator('#name')).toHaveValue('PRINCE ST.');
     await undo.click();
@@ -292,19 +292,20 @@ test('a renamed mosaic opens the right platform even after sharing a wall used b
     const link = await page.locator('#manual-link').inputValue();
     await page.goto('about:blank');
     await page.goto(link);
-    await page.getByRole('button', { name: 'Show 72 St on the NYC map' }).click();
+    await page.getByRole('button', { name: '72 St NYC map' }).click();
     await expect(page.locator('#archive-name')).toHaveText('72 St');
     await expect(page.locator('#archive-line-info')).toContainText('IND');
-    await expect(page.getByRole('button', { name: /Edit 72 St · Central Park West/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /72 St · Central Park West Edit/ })).toBeVisible();
     await page.fill('#station-query', 'Queens');
-    await page.getByRole('button', { name: 'Close library' }).click();
+    await page.getByRole('button', { name: 'Back to editor' }).click();
     await page.click('#walls-tab');
     await page.fill('#wall-search', 'Canal St');
     await page.getByRole('radio', { name: 'Canal St · Manhattan Bridge' }).check();
-    await page.getByRole('button', { name: 'Show Canal St on the NYC map' }).click();
+    await page.getByRole('button', { name: 'Canal St NYC map' }).click();
     await expect(page.locator('#station-query')).toHaveValue('');
-    await expect(page.getByRole('button', { name: /Platform N Q · Canal St/ })).toHaveAttribute('aria-pressed', 'true');
-    await page.getByRole('button', { name: 'Close library' }).click();
+    const platforms = page.getByRole('group', { name: 'Platforms in this station' });
+    await expect(platforms.getByRole('button', { name: /^N Q \d+ designs?/ })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'Back to editor' }).click();
     await page.click('#design-tab');
     await expect(page.locator('#name')).toHaveValue('PRINCE ST');
 });
@@ -326,7 +327,7 @@ test('changing map layout and opening a modern station sign preserves the mosaic
     await page.getByRole('button', { name: 'Diagram', exact: true }).click();
     await expect.poll(() => matchesDiagram.evaluate(check => check())).toBe(true);
     await matchesDiagram.dispose();
-    await page.getByRole('button', { name: /Edit 59 St · Columbus Circle/ }).click();
+    await page.getByRole('button', { name: /59 St · Columbus Circle Edit/ }).click();
     await page.check('#flat-mode');
     await page.click('#library-button');
     await expect(page.locator('#library-family')).toHaveValue('mosaic');
@@ -334,7 +335,7 @@ test('changing map layout and opening a modern station sign preserves the mosaic
     await page.click('#archive-toggle');
     await expect(page.getByRole('button', { name: 'Diagram', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#station-query')).toHaveValue('Columbus Circle');
-    await page.getByRole('button', { name: /Edit 59 St · Columbus Circle/ }).click();
+    await page.getByRole('button', { name: /59 St · Columbus Circle Edit/ }).click();
     await expect(page.locator('#flat-mode')).toBeChecked();
 });
 
@@ -391,7 +392,7 @@ test('a selected look follows period signs from the library and renamed stops in
     await page.fill('#station-query', 'Mott Avenue');
     await expect(page.locator('#archive-detail h3')).toHaveText('149 St-Hostos');
     await expect(page.locator('#archive-detail article')).toHaveCount(2);
-    await page.getByRole('button', { name: /Edit N.Y. Central Line/ }).click();
+    await page.getByRole('button', { name: /N.Y. Central Line Edit/ }).click();
     await expect(page.locator('#name')).toHaveValue('N.Y. CENTRAL LINE');
     await expect(page.locator('#tablet')).toHaveValue('inlaidArrow');
     await expect(realistic).toBeChecked();
