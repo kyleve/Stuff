@@ -1,14 +1,14 @@
 # 08 · Prove useful selection before skipping anything
 
 - Status: outline
-- Depends on: [01](01-run-every-test.md), [02](02-boundary-trials.md), [03](03-installer-handoff.md), [07a · Verified full layout](07a-ci-migration.md), [08.1 · Estimate savings](08.1-estimate-savings.md)
+- Depends on: [01](01-run-every-test.md), [02](02-boundary-trials.md), [03](03-installer-handoff.md), [07a · Verified full layout](07a-ci-migration.md), [08.1 · Estimate savings](08.1-estimate-savings.md), [08.3 · Review the repository layout](08.3-repository-structure.md)
 - Shared context: [Overview](README.md)
 
 ## Summary
 
 A shorter test run only helps if it catches the failures a full run would find.
 
-1. **Discuss [the savings estimate](08.1-estimate-savings.md) first.** The immediate choice is whether to time two fixed InstallerKit requests against the same build. A smaller run has to be worth the work of proving which tests it needs.
+1. **Check which dependencies remain** after [separating InstallerKit’s examples](08.2-installer-configuration.md) and [reviewing the layout](08.3-repository-structure.md). Decide whether to [time two bundles against four](08.1-estimate-savings.md#which-changes-are-we-comparing) for either a homepage heading edit or a catalog edit. The smaller set runs WebKit and feed tests. The larger one adds both native UI bundles.
 2. **Identify [what can invalidate each check](#what-can-invalidate-a-check).** Follow dependencies, match files the check reads or include the check in every validation run.
 3. **If requested, predict which InstallerKit checks a change needs.** Consider whole native bundles, site workspaces and tool package suites. If we cannot rule out a [shared color](#could-a-flyover-color-change-break-installerkit), predict both site suites. On PRs targeting `main` that run validation, predict a full run if [any root command changes](#what-if-a-root-command-changes).
 4. **Test predictions while every check still runs.** Compare the results with deliberately introduced failures. Enabling any reduction requires a separate decision.
@@ -81,7 +81,9 @@ When a proposed rule needs an exception, retrace the command first. A shared sna
 
 ## Which handoffs add test dependencies?
 
-Start with [03's two outputs](03-installer-handoff.md#one-catalog-two-outputs). Trace the installed producer into the Node example, site render and offline pages for `ToolsSnapshotTests`. Trace its public feed separately into the Swift compatibility checks and its installation files into the joined tree. A historical commit could break installed apps without changing the rendered pages. Keep the native per-app UI tests distinct from the WebKit bundle.
+**Follow each generated output to its own readers.** [03](03-installer-handoff.md#one-catalog-two-outputs) showed why. A stylesheet change can reach the offline HTML that `ToolsSnapshotTests` opens in WebKit without changing the public feed. An older release can invalidate that feed without changing a single page. Trace the installed producer into the Node examples, rendered site and offline pages. Trace the feed into Swift and the installation files into the assembled Pages tree. Keep the embedded updater’s UI tests distinct from WebKit.
+
+Today the offline pages also read Where’s real branding. After [08.2](08.2-installer-configuration.md#how-will-we-tell-the-split-worked), follow the example artwork to WebKit and the real artwork to registration validation and the published site. Confirm those reads against [08.3’s findings](08.3-repository-structure.md#what-would-justify-more-prework). A folder name alone cannot prove independence. Keep both paths whenever the evidence is incomplete.
 
 The same catalog source also runs before package installation. Follow its checkout imports through app registration, signing setup, archive preparation, planning, the feed writer and fixture factory. Keep the system Python command probes and retained tool suites in the comparison. Trace the reviewed public example into `InstallerKitTests` and the exact-byte check. The installed-package test alone misses those edges.
 
@@ -118,7 +120,9 @@ Use the [fifth InstallerKit test](#could-a-flyover-color-change-break-installerk
 | Mutation | Required observation |
 | --- | --- |
 | Add, redirect, rename or delete a root command, move it across the root boundary or toggle execute permission in either direction | Predict full validation each time. Repeat for a non-shell command such as [the web prototype rename](06a-command-ownership.md#which-command-runs-web-prototypes). Changing its private implementation alone should bypass only [this rule](#what-if-a-root-command-changes). |
-| Installer CSS or artwork | Check the website, WebKit and both tool suites. Check the combined tree through the Pages suite. |
+| Installer CSS or template | Check the website, WebKit and both tool suites. Check the combined tree through the Pages suite. |
+| Artwork supplied by a fictional installer app | Exercise the example producer and WebKit. Verify a missing declared image still fails. |
+| Where’s real icon or an app registration absent from the current feed | Cover real registration validation, product and website consumers, including Where’s own app for its shipped files. Show the example pages are independent before dropping that reason to predict WebKit. |
 | Catalog validation or an older retained release | Also exercise the public feed with Swift, the installed producer and exact manifests. Detect the [duplicate-commit case](experiments.md#what-can-a-green-website-miss) even with identical HTML. |
 | A shared helper uses syntax valid only on Python 3.12 | Catch the pre-install import failure on 3.9 even if the installed suite passes and no output changes. Run the affected tool suites without signing. |
 | Pages workflow or offline assembly | Exercise path ownership, missing units, full refreshes and stale retries. Keep full coverage for uncertain callers. |
@@ -131,10 +135,12 @@ Use the [fifth InstallerKit test](#could-a-flyover-color-change-break-installerk
 
 ## Refinement trigger and resume point
 
-Discuss [08.1’s results](08.1-estimate-savings.md#3-stop-for-discussion) under [Q-14](README.md#questions-and-resolutions). [Q-89](README.md#q-89) leaves the decision with the owner. If the owner requests a prediction trial, refine this outline before implementation. Recheck the estimate with paired runs and include [the cost of root command changes](#what-if-a-root-command-changes).
+Review the remaining product dependencies from [08.2](08.2-installer-configuration.md) and [08.3](08.3-repository-structure.md) first. Check whether the two bundle sets still cover [the original edits](08.1-estimate-savings.md#which-changes-are-we-comparing). Discuss [08.1’s results](08.1-estimate-savings.md#3-stop-for-discussion) under [Q-14](README.md#questions-and-resolutions).
 
-Compare the simplest full-family command with an existing runner over the **same** inputs in a separate replay. Keep the required run complete. Count installation, declaration upkeep, special cases, Mac allocations, transfer time and end-to-end cost. Reject a candidate on any missed required consumer. Cut scope if another parser or provider-specific discovery service appears.
+[Q-89](README.md#q-89) leaves two decisions with the owner. If the owner requests measurements, compare the two fixed sets on one build. If the owner requests a prediction trial, refine this outline before implementation and include [the cost of root command changes](#what-if-a-root-command-changes).
+
+During an approved prediction trial, replay the **same** inputs with the simplest command that runs the whole family and with an existing runner. Keep the required run complete. Count installation, declaration upkeep, special cases, Mac allocations, transfer time and end-to-end cost. Reject a candidate on any missed required consumer. Cut scope if another parser or provider-specific discovery service appears.
 
 Only after review of measured savings and correctness should a separate change enable one class of skips, with an immediate switch back to full execution. Keep full main validation and explicit manual full runs as controls. The product and provider changes can proceed independently of this experiment.
 
-[US-01–05 and R-01, R-05–07, R-09–12, R-15–16 and R-21](README.md#requirements) apply. [X-01–03](README.md#not-required-and-explicitly-avoided) apply to the reset. No forecasting, selection or adoption started in production.
+[US-01–05 and R-01, R-05–07, R-09–12, R-15–16 and R-21–23](README.md#requirements) apply. [X-01–03](README.md#not-required-and-explicitly-avoided) apply to the reset. No forecasting, selection or adoption started in production.
