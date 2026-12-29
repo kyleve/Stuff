@@ -26,9 +26,13 @@ export function setupLibrary(editor: Library) {
     let archive: ReturnType<typeof import('../archive/browser.ts').setupArchive> | undefined;
     let dispose: (() => void) | undefined;
     let visit = 0;
+    let galleryFamily: DesignFamily | undefined;
 
     const actions: LibraryActions = {
         load(design, entry) {
+            // A pick from either view can change the editor family. Keep
+            // the gallery's filters until the user changes it in the editor.
+            if (gallery) galleryFamily = entry.family;
             dialog.close();
             editor.load(design, entry);
         },
@@ -54,7 +58,9 @@ export function setupLibrary(editor: Library) {
                 if (!dialog.open || request !== visit) return;
                 gallery ??= setupGallery(actions, editor.currentName);
                 dispose = gallery.hide;
-                gallery.show(editor.currentFamily());
+                const family = editor.currentFamily();
+                gallery.show(galleryFamily === family ? undefined : family);
+                galleryFamily = family;
             } else {
                 const { setupArchive } = await import('../archive/browser.ts');
                 if (!dialog.open || request !== visit) return;

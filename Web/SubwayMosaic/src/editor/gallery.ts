@@ -54,10 +54,7 @@ export function setupGallery({ load, render }: LibraryActions, currentName: () =
         const button = node.querySelector('button')!;
         button.querySelector('span')!.textContent = entry.name;
         button.setAttribute('aria-label', 'Use ' + entry.name + ' · ' + entry.detail);
-        button.onclick = () => {
-            lastFamily = entry.family;
-            load(design, entry);
-        };
+        button.onclick = () => load(design, entry);
         const star = node.querySelector<HTMLButtonElement>('.station-star')!;
         star.setAttribute('aria-label', 'Favorite ' + entry.name + ' · ' + entry.detail);
         star.setAttribute('aria-pressed', String(stars.has(entry.id)));
@@ -244,15 +241,13 @@ export function setupGallery({ load, render }: LibraryActions, currentName: () =
         resetButton.click();
     };
 
-    let lastFamily: DesignFamily | undefined;
     return {
-        show(current: DesignFamily) {
+        show(resetTo?: DesignFamily) {
             gallery.hidden = saved.hidden = false;
-            if (current !== lastFamily) {
-                clearFilters(current);
+            if (resetTo) {
+                clearFilters(resetTo);
                 position = 0;
             }
-            lastFamily = current;
             renderResults(position);
             if (matchMedia('(pointer: fine)').matches) query.focus({ preventScroll: true });
         },

@@ -39,10 +39,11 @@ import './map.css';
                     <path d="M3 9h6V3m6 0v6h6m0 6h-6v6m-6 0v-6H3"/>
                 </svg>
             </button>
-            <button id="archive-nearby" hidden>Explore nearby</button>
             <div class="archive-key">
-                <span>● With designs</span><span>○ Still to model</span>
+                <div id="archive-projection" role="group" aria-label="Map layout"></div>
+                <button id="archive-nearby" hidden>Explore nearby</button>
             </div>
+            <button id="archive-summary" hidden></button>
         </div>
         <section id="archive-detail" aria-label="Selected station" tabindex="0">
             <div class="archive-about">
@@ -58,6 +59,5 @@ import './map.css';
                 <a href="https://data.ny.gov/Transportation/MTA-Subway-Stations/39hk-dx4f" target="_blank" rel="noreferrer">MTA station data ↗</a>
             </footer>
         </section>
-        <button id="archive-summary" hidden></button>
     </div>
 </div>

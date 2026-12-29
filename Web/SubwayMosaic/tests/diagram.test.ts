@@ -3,7 +3,9 @@ import { test } from 'node:test';
 import { corners, diagram, type Point } from '../src/archive/diagram.ts';
 import { covered, stops } from '../src/archive/index.ts';
 import { coast, positionAt } from '../src/archive/landscape.ts';
-import { network } from '../src/archive/network.ts';
+import { distance } from '../src/archive/geometry.ts';
+import { blend, fitViews, follow, toScreen } from '../src/archive/projection.ts';
+import { network, pitch } from '../src/archive/network.ts';
 import { lines } from '../src/archive/paths.ts';
 import { traces } from '../src/archive/traces.ts';
 
@@ -59,5 +61,38 @@ void test('the paired shorelines keep stations on land as the boroughs change sh
             const p = positionAt(stop, mix);
             assert.equal(islands.filter(r => inside(p, r)).length % 2, 1, stop.station.gtfs + ' at ' + mix);
         }
+    }
+});
+
+void test('stacked platforms have distinct service symbols, with the camera centered on stopping trains', () => {
+    const markers = [...platforms.values()].flatMap(p => p.station.routes.map(route => p.tracks[route]));
+    for (const layout of ['diagram', 'geographic'] as const) {
+        let closest = Infinity;
+        for (let i = 0; i < markers.length; i++) {
+            const a = markers[i][layout];
+            for (let j = i + 1; j < markers.length; j++) {
+                const b = markers[j][layout];
+                if (Math.abs(a.x - b.x) < closest) closest = Math.min(closest, distance(a, b));
+            }
+        }
+        assert.ok(closest >= pitch[layout] - .002, layout);
+    }
+    const canal = platforms.get('639')!;
+    for (const mix of [0, .5, 1]) {
+        assert.deepEqual(positionAt(canal, mix), positionAt(canal.tracks['6'], mix));
+    }
+});
+
+void test('switching layouts holds the station under the same pixel even after a gesture partway through', () => {
+    const size = { width: 390, height: 240 };
+    const city = fitViews([...platforms.values()], size.width, size.height);
+    const anchor = platforms.get('125')!;
+    const point = positionAt(anchor, .32);
+    const view = { center: { x: point.x - 5, y: point.y + 2 }, scale: 9 };
+    const target = toScreen(point, { ...size, ...view });
+    const views = follow(view, anchor, .32, city);
+    for (const mix of [.32, .8, 1, .4, 0]) {
+        const p = toScreen(positionAt(anchor, mix), { ...size, ...blend(views, mix) });
+        assert.ok(distance(p, target) < .001, String(mix));
     }
 });

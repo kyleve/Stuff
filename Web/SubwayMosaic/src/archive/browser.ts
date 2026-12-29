@@ -3,7 +3,9 @@ import type { LibraryActions } from '../editor/library.ts';
 import { byId } from '../rendering/painting.ts';
 import { bullets, routePicker } from './routes.ts';
 import { atStop, coverage, covered, featured, findStops, platforms, stopByCode, stops, works, type Filters, type Stop, type Work } from './index.ts';
-import { stationMap, type Camera } from './map.ts';
+import type { Camera } from './projection.ts';
+import { network } from './network.ts';
+import { stationMap, type MapAction } from './map.ts';
 import { comparisonPhoto } from './photos.ts';
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', style = '') {
@@ -76,6 +78,7 @@ export function setupArchive({ load, render }: LibraryActions) {
     let selected: Stop | undefined = initial;
     let visible: Stop[] = [];
     let displayed: { stop: Stop; examples: Work[] } | undefined;
+    const data = network(stops, covered);
     let map: ReturnType<typeof stationMap>;
     let camera: Camera | undefined;
     let listPosition = 0, detailPosition = 0;
@@ -174,14 +177,14 @@ export function setupArchive({ load, render }: LibraryActions) {
         expand.title = view === 'map' ? 'Show designs' : 'Expand map';
     }
 
-    function select(stop?: Stop, fit = false) {
+    function select(stop?: Stop, action: MapAction = 'reveal') {
         const previous = list.querySelector<HTMLButtonElement>('[aria-current]');
         if (previous) {
             previous.removeAttribute('aria-current');
             previous.tabIndex = -1;
         }
         selected = stop;
-        map.update(visible, selected, fit, filters.route);
+        map.update(visible, selected, action, filters.route);
         showDetail();
         if (!stop) return;
         const row = list.children[visible.indexOf(stop)] as HTMLButtonElement;
@@ -220,7 +223,7 @@ export function setupArchive({ load, render }: LibraryActions) {
         return row;
     }
 
-    function update(fit = true) {
+    function update(action: MapAction = 'fit') {
         filters.query = query.value.trim();
         const n = [...fields.querySelectorAll('select')].filter(input => input.value).length;
         filterToggle.querySelector('span')!.textContent = n ? 'Filters (' + n + ')' : 'Filters';
@@ -233,7 +236,7 @@ export function setupArchive({ load, render }: LibraryActions) {
                 designs(visible.reduce((total, s) => total + atStop(s, filters).length, 0));
         list.replaceChildren(...visible.map(rowFor));
         if (!selected || !visible.includes(selected)) selected = visible[0];
-        select(selected, fit);
+        select(selected, action);
     }
 
     function options(key: keyof Filters, values: string[]) {
@@ -256,21 +259,21 @@ export function setupArchive({ load, render }: LibraryActions) {
     options('era', works.map(work => work.era).sort());
     options('designer', works.map(work => work.designer).sort());
 
-    function reset(stop: Stop = initial, fit = true) {
+    function reset(stop: Stop = initial, action: MapAction = 'fit') {
         trains.value = query.value = '';
         for (const field of root.querySelectorAll('select')) field.value = '';
         for (const key of Object.keys(filters) as (keyof Filters)[]) delete filters[key];
         selected = stop;
         layout('split');
-        update(fit);
+        update(action);
     }
     transfers.onclick = () => {
-        reset(selected, false);
+        reset(selected, 'keep');
         detail.focus({ preventScroll: true });
     };
     nearby.onclick = () => {
         query.value = '';
-        update(false);
+        update('keep');
     };
     expand.onclick = () => layout(root.dataset.view === 'map' ? 'split' : 'map');
     summary.onclick = () => {
@@ -322,8 +325,8 @@ export function setupArchive({ load, render }: LibraryActions) {
     return {
         show() {
             root.hidden = false;
-            map = stationMap(byId('archive-map'), select, stops, covered, camera);
-            update(!camera);
+            map = stationMap(byId('archive-map'), byId('archive-projection'), select, data, camera);
+            update(camera ? 'keep' : 'fit');
             if (listPosition) list.scrollTop = listPosition;
             detail.scrollTop = detailPosition;
             if (matchMedia('(pointer: fine)').matches) query.focus({ preventScroll: true });

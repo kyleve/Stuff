@@ -215,6 +215,10 @@ test('change platforms in a complex, explore nearby and return to the same map a
     await expect(bridge).toHaveAttribute('aria-pressed', 'true');
     const edit = page.getByRole('button', { name: /Edit Canal St · Manhattan Bridge/ });
     const image = await edit.locator('canvas').elementHandle();
+    const geographic = page.getByRole('button', { name: 'Geographic', exact: true });
+    await geographic.click();
+    await expect(bridge).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#station-query')).toHaveValue('Canal Street');
     await page.click('#archive-nearby');
     await expect(page.locator('#station-query')).toHaveValue('');
     expect(await image.evaluate(el => el.isConnected)).toBe(true);
@@ -224,8 +228,27 @@ test('change platforms in a complex, explore nearby and return to the same map a
     await edit.click();
     await page.click('#library-button');
     await page.click('#archive-toggle');
+    await expect(geographic).toHaveAttribute('aria-pressed', 'true');
     await expect(bridge).toHaveAttribute('aria-pressed', 'true');
     await expect(edit).toBeVisible();
+});
+
+test('changing map layout and opening a modern station sign preserves the mosaic search', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('./');
+    await page.click('#library-button');
+    await page.fill('#library-query', 'Steinway');
+    await page.click('#archive-toggle');
+    await page.fill('#station-query', 'Columbus Circle');
+    await page.getByRole('button', { name: 'Geographic', exact: true }).click();
+    await page.getByRole('button', { name: 'Diagram', exact: true }).click();
+    await page.getByRole('button', { name: /Edit 59 St · Columbus Circle/ }).click();
+    await page.click('#library-button');
+    await expect(page.locator('#library-family')).toHaveValue('mosaic');
+    await expect(page.locator('#library-query')).toHaveValue('Steinway');
+    await page.click('#archive-toggle');
+    await expect(page.getByRole('button', { name: 'Diagram', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#station-query')).toHaveValue('Columbus Circle');
 });
 
 test('closed stops, list navigation and returning to the library keep separate search state', async ({ page }) => {

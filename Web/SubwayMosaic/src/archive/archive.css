@@ -178,10 +178,10 @@
 
 .archive-key {
     display: flex;
-    gap: 18px;
+    gap: 8px;
     align-items: center;
     justify-content: center;
-    padding-block: 7px;
+    padding: 6px;
     font-size: 13px;
     border-top: 1px solid var(--line);
 }
@@ -315,6 +315,8 @@
     padding: 10px 14px;
     letter-spacing: -0.02em;
     text-align: left;
+    border-radius: 0;
+    flex-shrink: 0;
 }
 
 #archive-summary > span:last-child {
@@ -330,13 +332,6 @@
 
 #archive[data-view='map'] .archive-chart {
     grid-column: 2 / -1;
-}
-
-#archive[data-view='map'] #archive-summary {
-    grid-area: 4 / 2 / 5 / -1;
-    place-self: end center;
-    margin-bottom: 48px;
-    z-index: 1;
 }
 
 @media (width <= 1080px) {
@@ -406,9 +401,6 @@
         grid-area: 1 / 1 / auto / -1;
     }
 
-    #archive[data-view='map'] #archive-summary {
-        grid-area: 1 / 1 / auto / -1;
-    }
 }
 
 @media (width <= 710px) {
@@ -463,14 +455,4 @@
         grid-area: 1 / 1 / -1;
     }
 
-    #archive[data-view='map'] #archive-summary {
-        grid-area: 2 / 1;
-        margin-bottom: 0;
-        width: 100%;
-        border-radius: 0;
-    }
-
-    #archive[data-view='map'] .archive-key {
-        display: none;
-    }
 }

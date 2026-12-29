@@ -4,7 +4,7 @@ canvas.station-map {
     width: 100%;
     height: 100%;
     cursor: grab;
-    background: #b7d9e9;
+    background: #c8d7ee;
     touch-action: none;
     user-select: none;
 }
@@ -51,15 +51,12 @@ canvas.station-map {
     background: var(--yellow);
 }
 
-#archive-expand, #archive-nearby {
+#archive-expand {
     position: absolute;
     background: white;
     border: 2px solid #171717;
     font-weight: bold;
     box-shadow: 0 1px 4px #0002;
-}
-
-#archive-expand {
     top: 10px;
     right: 10px;
     width: 42px;
@@ -71,15 +68,39 @@ canvas.station-map {
     display: none;
 }
 
-#archive-nearby {
-    bottom: 43px;
-    left: 50%;
-    translate: -50%;
-    white-space: nowrap;
-    font-size: 14px;
-    min-height: 36px;
+#archive-projection {
+    display: flex;
+    border-radius: 4px;
+    border: 1px solid #151515;
+    background: #fff;
 }
 
-#archive-expand:hover, #archive-nearby:hover {
+#archive-nearby, #archive-projection button {
+    padding: 0 12px;
+    white-space: nowrap;
+    font-size: 14px;
+    font-weight: 700;
+    min-height: 38px;
+    border-radius: 2px;
+}
+
+#archive-projection [aria-pressed='true'] {
+    background: #151515;
+    color: #fff;
+}
+
+#archive-nearby {
+    color: #174b80;
+    text-decoration: underline;
+}
+
+#archive-expand:hover, #archive-nearby:hover, #archive-projection [aria-pressed='false']:hover {
     background: var(--yellow);
+}
+
+@media (width <= 400px), (1081px <= width <= 1150px) {
+    #archive-nearby, #archive-projection button {
+        font-size: 13px;
+        padding: 0 7px;
+    }
 }

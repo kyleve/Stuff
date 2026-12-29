@@ -46,6 +46,43 @@ function spread(stops: Platform[], i: number) {
     }
 }
 
+// Some platforms share identical coordinates, for example both levels
+// of W 4 St. Separate their rows just enough to make each bullet legible
+// and tappable. Move a row as a unit to preserve the parallel tracks.
+function spacePlatforms(stops: Platform[]) {
+    const rows = stops.map(p => ({
+        center: p.geographic, tracks: Object.values(p.tracks), markers: p.station.routes.map(r => p.tracks[r]),
+    }));
+    const neighbors = rows.flatMap((a, i) => rows.slice(i + 1)
+        .filter(b => Math.abs(a.center.x - b.center.x) < 3 && Math.abs(a.center.y - b.center.y) < 3)
+        .map(b => ({ a, b })));
+    const gap = pitch.geographic;
+    for (let pass = 0; pass < 16; pass++) {
+        let spaced = true;
+        for (const { a, b } of neighbors) {
+            for (const left of a.markers) {
+                for (const right of b.markers) {
+                    const p = left.geographic, q = right.geographic;
+                    const length = distance(p, q);
+                    if (length >= gap - .001) continue;
+                    spaced = false;
+                    const push = (gap - length) / (2 * (length || 1));
+                    const dx = (length ? p.x - q.x : 1) * push, dy = (p.y - q.y) * push;
+                    for (const track of a.tracks) {
+                        track.geographic.x += dx;
+                        track.geographic.y += dy;
+                    }
+                    for (const track of b.tracks) {
+                        track.geographic.x -= dx;
+                        track.geographic.y -= dy;
+                    }
+                }
+            }
+        }
+        if (spaced) break;
+    }
+}
+
 // The outside of a turn has to be wider than its inside or adjacent
 // services will run together. Values are in lane widths, inside first.
 const curves: Record<string, string[]> = {
@@ -133,13 +170,16 @@ export function network(stations: SubwayStation[], covered: Set<string>) {
     // Let the widest through track set the angle at a junction.
     const priority = lines.toSorted((a, b) => b.routes.length - a.routes.length || b.stops.length - a.stops.length);
     const aligned = new Set<Platform>();
-    const tracks = priority.flatMap(line => {
-        const stops = line.stops.map(code => platforms.get(code)!);
+    const segments = priority.map(line => ({ routes: line.routes, stops: line.stops.map(code => platforms.get(code)!) }));
+    for (const { stops } of segments) {
         for (const [i, p] of stops.entries()) {
             if (!aligned.has(p)) spread(stops, i);
             aligned.add(p);
         }
-        return line.routes.map(route => {
+    }
+    spacePlatforms([...aligned]);
+    const tracks = segments.flatMap(({ routes, stops }) => {
+        return routes.map(route => {
             const path: Position[] = [];
             for (const [i, stop] of stops.entries()) {
                 if (i) path.push(...bends(stops[i - 1], stop, route));
@@ -148,6 +188,12 @@ export function network(stations: SubwayStation[], covered: Set<string>) {
             return { route, path };
         });
     });
+    // Anchor the camera to the services that actually stop. A local
+    // platform can be a full lane away from the geographic centerline.
+    for (const stop of aligned) {
+        stop.geographic = mean(stop.station.routes.map(key => stop.tracks[key].geographic));
+    }
+
     // Two complexes have a T or L shaped passage through an intermediate
     // point that is not a platform. Move that elbow with its station.
     const groups = [...complexes.values()].map(group => {
