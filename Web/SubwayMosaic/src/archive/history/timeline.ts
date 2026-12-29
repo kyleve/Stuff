@@ -1,10 +1,10 @@
 import { byId } from '../../rendering/painting.ts';
+import { coverage } from '../index.ts';
 import type { Network } from '../network.ts';
 import { carAt, carGraphic } from './fleet.ts';
 import { railway } from './railway.ts';
-import { today, type DateMark } from './sections.ts';
+import { firstYear, today, type DateMark } from './sections.ts';
 
-const firstYear = 1904;
 const lastTick = today - firstYear + 1;
 const tickFor = (year: number) => year - firstYear + 1;
 
@@ -19,7 +19,7 @@ function drawing(car: ReturnType<typeof carAt>) {
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(carGraphic(car));
 }
 
-export function timeline(present: Network, change: (fit: boolean) => void) {
+export function timeline(present: Network, change: (action: 'date' | 'fit') => void) {
     const root = byId('archive');
     const toggle = byId('history-toggle');
     const panel = byId('subway-history');
@@ -91,7 +91,7 @@ export function timeline(present: Network, change: (fit: boolean) => void) {
         pausePlayback();
     }
 
-    function seek(tick: number, fit = false) {
+    function seek(tick: number, action: 'date' | 'fit' = 'date') {
         if (tick < 0 || tick > lastTick) return;
         if (tick === lastTick) pausePlayback();
         range.valueAsNumber = tick;
@@ -102,14 +102,14 @@ export function timeline(present: Network, change: (fit: boolean) => void) {
         const name = carFor(date === 'opening' ? firstYear : date);
         dates.textContent = caption(date);
         const network = (at ??= railway(present))(date);
-        if (network !== scene || fit) {
+        if (network !== scene || action === 'fit') {
             scene = network;
             root.toggleAttribute('data-past', scene.historical);
-            count = new Set([...scene.platforms.values()].map(p => p.station.id).filter(id => scene.historical || id > 0)).size;
+            count = scene.historical ? new Set([...scene.platforms.values()].map(p => p.station.id)).size : coverage.total;
             byId('history-stations').textContent = count + ' stations';
-            change(fit);
         }
         range.ariaValueText = `${caption(date)}, ${count} stations, ${name}`;
+        change(action);
     }
 
     function close() {
@@ -120,15 +120,17 @@ export function timeline(present: Network, change: (fit: boolean) => void) {
         scene = present;
     }
 
-    toggle.onclick = () => {
-        if (!panel.hidden) {
-            close();
-            change(true);
-            return;
-        }
+    function open(tick: number) {
+        pause();
         panel.hidden = false;
         toggle.setAttribute('aria-expanded', 'true');
-        seek(0, true);
+        seek(tick, 'fit');
+    }
+
+    toggle.onclick = () => {
+        if (panel.hidden) return open(0);
+        close();
+        change('fit');
     };
     play.onclick = () => {
         if (timer !== undefined) return pause();
@@ -175,6 +177,11 @@ export function timeline(present: Network, change: (fit: boolean) => void) {
 
     return {
         get scene() { return scene; },
+        get year() { return panel.hidden ? today : firstYear + Math.max(0, range.valueAsNumber - 1); },
+        showYear(year: number) {
+            open(tickFor(year));
+            range.focus();
+        },
         pause, close,
     };
 }

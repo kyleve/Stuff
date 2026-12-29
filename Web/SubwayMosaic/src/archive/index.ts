@@ -112,8 +112,6 @@ export function stationIndex(rows: Stop[]) {
     };
 }
 
-export const findStops = stationIndex(stops);
-
 export function atStop(stop: Stop, filters: Filters) {
     return byStop.get(stop.gtfs)?.filter(work => fits(work, filters)) ?? [];
 }

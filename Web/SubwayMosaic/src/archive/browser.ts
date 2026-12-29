@@ -3,9 +3,9 @@ import type { LibraryActions } from '../editor/library.ts';
 import { byId } from '../rendering/painting.ts';
 import { bullets } from './bullets.ts';
 import { routePicker } from './routes.ts';
-import { atStop, coverage, covered, featured, findStops, platforms, stationIndex, stopByCode, stops, works, type Filters, type Stop, type Work } from './index.ts';
+import { atStop, coverage, covered, featured, platforms, stationIndex, stopByCode, stops, works, type Filters, type Stop, type Work } from './index.ts';
 import { retired } from './history/places.ts';
-import { rebuilt } from './history/railway.ts';
+import { nearestYear, rebuilt } from './history/railway.ts';
 import { timeline } from './history/timeline.ts';
 import type { Camera } from './projection.ts';
 import { network } from './network.ts';
@@ -87,6 +87,7 @@ export function setupArchive({ load, render }: LibraryActions) {
     const expand = byId('archive-expand');
     const summary = byId('archive-summary');
     const nearby = byId('archive-nearby');
+    const yearMatch = byId<HTMLButtonElement>('archive-history-match');
     const filters: Filters = {};
     const trains = routePicker(byId('archive-routes'), route => {
         filters.route = route;
@@ -100,12 +101,9 @@ export function setupArchive({ load, render }: LibraryActions) {
     let visible: Stop[] = [];
     let displayed: { stop: Stop; examples: Work[] } | undefined;
     const data = network(stops, covered);
-    const historicStops = stops.concat(retired);
-    const historicIndex = stationIndex(historicStops);
-    const history = timeline(data, fit => {
-        if (fit) update('fit');
-        else showResults('date');
-    });
+    const allStops = stops.concat(retired);
+    const findStops = stationIndex(allStops);
+    const history = timeline(data, showResults);
     let camera: Camera | undefined;
     let position: { list?: { top: number; width: number; height: number }; detail: number } = { detail: 0 };
     const desktop = matchMedia('(width > 1080px)');
@@ -161,13 +159,27 @@ export function setupArchive({ load, render }: LibraryActions) {
         const stop = selected;
         connections.replaceChildren();
         transfers.hidden = true;
+        yearMatch.hidden = true;
         byId('archive-credit').hidden = !stop;
         if (!stop) {
             clearWorks();
-            name.textContent = historical ? 'No matching stations this year' : 'No matching stations';
-            place.textContent = historical ? 'Choose another year or clear the filters.' : 'Try a broader search or clear the filters.';
             line.textContent = '';
-            summary.textContent = name.textContent;
+            const year = nearestYear(candidates, history.year);
+            if (year) {
+                name.textContent = historical ? 'No matches this year' : 'No matches today';
+                place.textContent = '';
+                yearMatch.hidden = false;
+                yearMatch.textContent = 'View ' + year + ' map →';
+                yearMatch.onclick = () => {
+                    if (view === 'list') layout('split');
+                    history.showYear(year);
+                };
+                summary.replaceChildren(element('strong', name.textContent), element('span', yearMatch.textContent));
+            } else {
+                name.textContent = 'No matching stations';
+                place.textContent = 'Try a broader search or clear the filters.';
+                summary.textContent = name.textContent;
+            }
             return;
         }
 
@@ -324,24 +336,33 @@ export function setupArchive({ load, render }: LibraryActions) {
             : 'Station list';
         stationPanel.ariaDescription = active.length ? 'Filtered by ' + active.map(input => input.value).join(', ') : null;
         activeFilters.title = stationPanel.ariaDescription ?? '';
-        updateCandidates();
+        candidates = findStops(filters);
+        clearRows();
         showResults(action);
     }
 
-    let historical = false;
-    function updateCandidates() {
-        historical = history.scene.historical;
-        trains.historical = historical;
-        candidates = historical ? historicIndex(filters) : findStops(filters);
+    function clearRows() {
         list.replaceChildren();
         rows.clear();
     }
 
+    let shown = data;
     function showResults(action: MapAction) {
-        if (historical !== history.scene.historical) updateCandidates();
+        // The nearest match can change halfway through a long closure,
+        // even across years where the tracks and station list stay put.
+        if (action === 'date' && shown === history.scene) {
+            if (!selected && candidates.length) showDetail();
+            return;
+        }
+        const { historical, platforms } = history.scene;
+        if (shown.historical !== historical) {
+            trains.historical = historical;
+            closed.text = historical ? 'Closed today' : 'Closed';
+            clearRows();
+        }
+        shown = history.scene;
         const visibleBefore = visible;
-        const platforms = history.scene.platforms;
-        visible = historical ? candidates.filter(stop => platforms.has(stop.gtfs)) : candidates;
+        visible = candidates.filter(stop => platforms.has(stop.gtfs));
         nearby.hidden = !filters.query || !visible.length;
         labelList();
         count.textContent = !historical && visible.length === stops.length
@@ -377,13 +398,14 @@ export function setupArchive({ load, render }: LibraryActions) {
         };
     }
     options('status', ['With designs', 'Mosaics', 'Modern signs', 'Still to model', 'Closed']);
+    const closed = root.querySelector<HTMLOptionElement>('#archive-status option[value="Closed"]')!;
     const collections = element('optgroup');
     collections.label = 'Collections';
     for (const name of featured) collections.append(new Option(name, name));
     byId('archive-status').append(collections);
     options('borough', stops.map(stop => stop.borough).sort());
-    options('line', historicStops.map(stop => stop.line).sort());
-    options('year', historicStops.map(stop => String(stop.year)).sort());
+    options('line', allStops.map(stop => stop.line).sort());
+    options('year', allStops.map(stop => String(stop.year)).sort());
     options('era', works.map(work => work.era).sort());
     options('designer', works.map(work => work.designer).sort());
 
@@ -408,7 +430,7 @@ export function setupArchive({ load, render }: LibraryActions) {
     detailPanel.onclick = () => togglePanel('details');
     desktop.addEventListener('change', () => layout(view === 'list' ? 'split' : view));
     expand.onclick = () => layout(view === 'map' ? 'split' : 'map');
-    summary.onclick = () => showPanel('details');
+    summary.onclick = () => yearMatch.hidden ? showPanel('details') : yearMatch.click();
     query.oninput = () => {
         // A previous selection can still match through a note or alias.
         // Follow the new first result only when entering a search.
@@ -470,8 +492,7 @@ export function setupArchive({ load, render }: LibraryActions) {
             camera = map?.destroy();
             map = undefined;
             clearWorks();
-            rows.clear();
-            list.replaceChildren();
+            clearRows();
             root.hidden = true;
         },
     };

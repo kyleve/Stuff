@@ -447,6 +447,12 @@ test('subway history follows a former branch in either layout and restores today
     await page.click('#history-toggle');
     await expect(year).toBeHidden();
     await expect(page.getByRole('button', { name: 'Geographic' })).toHaveAttribute('aria-pressed', 'true');
+    await page.fill('#station-query', 'Worlds Fair');
+    await page.getByRole('button', { name: 'View 1939 map' }).click();
+    await expect(year).toBeFocused();
+    await expect(year).toHaveAttribute('aria-valuetext', /^1939,/);
+    await expect(page.locator('#archive-name')).toHaveText('World’s Fair');
+    await expect(page.getByRole('button', { name: 'Geographic' })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('dragging by a door keeps the date under the car and leaving the map pauses playback', async ({ page }) => {

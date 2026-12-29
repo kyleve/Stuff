@@ -324,12 +324,18 @@
     box-shadow: 0 3px var(--yellow);
 }
 
-#archive-transfers {
+#archive-transfers, #archive-history-match {
     font-size: 14px;
     font-weight: bold;
     color: #124778;
     padding: 0;
     min-height: 34px;
+}
+
+#archive-history-match {
+    padding-inline: 12px;
+    background: var(--yellow);
+    color: var(--ink);
 }
 
 #archive-detail article, .archive-missing, #archive-detail footer {

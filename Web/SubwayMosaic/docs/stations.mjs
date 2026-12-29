@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import { atStop, findStops } from '../src/archive/index.ts';
+import { atStop, stationIndex, stops } from '../src/archive/index.ts';
 import { backgroundFor, hasFullPlatform } from '../src/mosaic/walls/catalog.ts';
 
 // Keep the reading guide above the tables editable.
@@ -13,6 +13,7 @@ const lines = [source.slice(0, start), '## Coverage', '',
     '| --- | ---: | ---: | ---: | ---: |',
 ];
 
+const findStops = stationIndex(stops);
 const platforms = findStops({}).map(stop => ({
     stop, entries: atStop(stop, {}).map(work => work.entry),
 }));

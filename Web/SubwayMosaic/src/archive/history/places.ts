@@ -11,7 +11,7 @@ type Site = [
 ];
 
 const sites: Site[] = [
-    ['BronxPark', '180 St-Bronx Park', 'IRT', 'White Plains Rd', 'Bronx', 'Elevated', 1904, 1952, 40.84264, -73.87806, 254, 85],
+    ['BronxPark', '180 St-Bronx Park', 'IRT', 'Lenox - White Plains Rd', 'Bronx', 'Elevated', 1904, 1952, 40.84264, -73.87806, 254, 85],
     ['DyreShuttle', 'East 180 St-Shuttle', 'IRT', 'Dyre Av', 'Bronx', 'Embankment', 1941, 1957, 40.841, -73.8738, 282, 85.7],
     ['Myrtle', 'Myrtle Av-Gold St', 'BMT', '4th Av', 'Brooklyn', 'Subway', 1915, 1956, 40.6937, -73.9833, 312, 483],
     ['Cypress', 'Cypress Hills', 'BMT', 'Jamaica', 'Brooklyn', 'Elevated', 1893, 1917, 40.6898, -73.8735, 521, 354],
@@ -20,9 +20,9 @@ const sites: Site[] = [
     ['Pier', 'Canarsie Pier', 'BMT', 'Canarsie', 'Brooklyn', 'At Grade', 1908, 1920, 40.6334, -73.8886, 550, 540],
     ['Dean', 'Dean St', 'BMT', 'Franklin Shuttle', 'Brooklyn', 'Elevated', 1896, 1995, 40.6778, -73.9565, 416, 507],
     ['Consumers', 'Consumers Park', 'BMT', 'Franklin Shuttle', 'Brooklyn', 'Open Cut', 1905, 1928, 40.6659, -73.9614, 416, 554],
-    ['Court', 'Court St', 'IND', 'Fulton St', 'Brooklyn', 'Subway', 1936, 1946, 40.6906, -73.9898, 265, 544],
-    ['Fort', 'Fort Hamilton Pkwy', 'BMT', 'Culver', 'Brooklyn', 'Elevated', 1919, 1975, 40.64412, -73.98905, 364, 630],
-    ['13Av', '13 Av', 'BMT', 'Culver', 'Brooklyn', 'Elevated', 1919, 1975, 40.64125, -73.98447, 383, 616],
+    ['Court', 'Court St', 'IND', '8th Av - Fulton St', 'Brooklyn', 'Subway', 1936, 1946, 40.6906, -73.9898, 265, 544],
+    ['Fort', 'Fort Hamilton Pkwy', 'BMT', '6th Av - Culver', 'Brooklyn', 'Elevated', 1919, 1975, 40.64412, -73.98905, 364, 630],
+    ['13Av', '13 Av', 'BMT', '6th Av - Culver', 'Brooklyn', 'Elevated', 1919, 1975, 40.64125, -73.98447, 383, 616],
     ['Metropolitan', 'Metropolitan Av', 'BMT', 'Jamaica', 'Queens', 'Elevated', 1918, 1985, 40.70239, -73.81722, 570, 286],
     ['QueensBlvd', 'Queens Blvd', 'BMT', 'Jamaica', 'Queens', 'Elevated', 1918, 1985, 40.7025, -73.81447, 583, 286],
     ['Sutphin', 'Sutphin Blvd', 'BMT', 'Jamaica', 'Queens', 'Elevated', 1918, 1977, 40.70167, -73.80778, 596, 286],

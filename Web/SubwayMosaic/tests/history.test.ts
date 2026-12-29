@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { covered, stops, works } from '../src/archive/index.ts';
 import { network, type Network } from '../src/archive/network.ts';
-import { railway } from '../src/archive/history/railway.ts';
+import { retired } from '../src/archive/history/places.ts';
+import { nearestYear, railway } from '../src/archive/history/railway.ts';
 import { today } from '../src/archive/history/sections.ts';
 import { transition } from '../src/archive/history/transition.ts';
 import { openingStops } from '../src/mosaic/opening.ts';
@@ -68,6 +69,16 @@ void test('reopenings work in reverse, including South Ferry and Cortlandt', () 
         assert.equal(map.platforms.has('142'), year === 2011 || year >= 2017);
         assert.equal(map.platforms.has('South Ferry (loop)'), [2000, 2002, 2008, 2013, 2016].includes(year));
     }
+});
+
+void test('a search can jump to a matching subway year on either side of an interruption', () => {
+    const all = stops.concat(retired);
+    const station = (code: string) => all.filter(s => s.gtfs === code);
+    assert.equal(nearestYear(station('Fair'), today), 1939);
+    assert.equal(nearestYear(station('BronxPark'), 1904), 1905);
+    assert.equal(nearestYear(station('138'), 2002), 2000);
+    assert.equal(nearestYear(station('138'), 2016), 2018);
+    assert.equal(nearestYear([], 1950), undefined);
 });
 
 void test('Myrtle reconstruction breaks the connection but keeps the outer shuttle', () => {

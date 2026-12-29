@@ -5,7 +5,7 @@ import { onGeography, type Network, type Platform } from '../network.ts';
 import { lines } from '../paths.ts';
 import { traces } from '../traces.ts';
 import { locations, retired } from './places.ts';
-import { running, sections, today, type DateMark } from './sections.ts';
+import { firstYear, running, sections, today, type DateMark } from './sections.ts';
 import type { Stop } from '../index.ts';
 
 // Most of the 1915–16 dates here are rebuilds along working subway
@@ -20,6 +20,23 @@ function served({ gtfs, closed, year }: Stop, date: DateMark) {
     if (gtfs === '138') return date < 2001 || date >= 2018;
     if (gtfs === 'R25') return date !== 2001 && (date < 2005 || date >= 2009);
     return true;
+}
+
+// The station inventory can predate the subway connection or miss an
+// interruption. Find a year on the actual lines without building 122 maps.
+export function nearestYear(stops: Stop[], year: number) {
+    if (!stops.length) return;
+    const candidates = new Map(stops.map(stop => [stop.gtfs, stop]));
+    const routes = sections.flatMap(section => section.codes.flatMap(code => {
+        const stop = candidates.get(code);
+        return stop ? [{ section, stop }] : [];
+    }));
+    const matches = (date: number) => routes.some(({ section, stop }) => running(section, date) && served(stop, date));
+    for (let gap = 0; gap <= today - firstYear; gap++) {
+        for (const date of [year - gap, year + gap]) {
+            if (date >= firstYear && date < today && matches(date)) return date;
+        }
+    }
 }
 
 // Center the single historical track across local and express lanes.

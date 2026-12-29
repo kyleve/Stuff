@@ -2,6 +2,7 @@
 // locate a line on the map even when that train did not yet exist. A section
 // starts when subway passengers could use it, including surface stretches
 // of a subway route. Earlier independent elevated service is outside the map.
+export const firstYear = 1904;
 export const today = 2026; // Match the station inventory and GTFS release.
 export type DateMark = 'opening' | number;
 
