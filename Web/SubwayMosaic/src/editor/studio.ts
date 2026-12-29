@@ -14,6 +14,7 @@ import { fullscreenFrame, setupFullscreen, shadePanel } from './fullscreen.ts';
 import { setupExport } from './export.ts';
 import { isLighting } from '../rendering/lighting.ts';
 import { balanceLines } from '../mosaic/lines.ts';
+import type { Preview } from '../mosaic/layout.ts';
 import { editableLink, readMosaicLink } from '../mosaic/links.ts';
 import { byId, progressIndicator, retrySamples } from '../rendering/painting.ts';
 import { setupSignControls } from './sign-controls.ts';
@@ -212,6 +213,13 @@ clear.onclick = () => edit({ paint: undefined });
 
 const compact = matchMedia('(max-width: 700px)');
 const sideBySide = matchMedia('(min-width: 960px), (min-width: 800px) and (orientation: landscape)');
+let requestedCrop: Preview | undefined;
+
+function previewCrop(current: Artwork): Preview {
+    if (compact.matches) return 'compact';
+    return sideBySide.matches && !('kind' in current) ? 'studio' : 'wide';
+}
+
 // Sticky controls and keyboard focus scrolling need the same offset.
 // Measure the actual stage so it follows wrapping, zoom and type size.
 new ResizeObserver(([entry]) => {
@@ -256,10 +264,11 @@ async function refresh() {
     const obsolete = () => current !== active || !!pending;
     try {
         const width = Math.min(previewLimit, Math.max(1600, Math.ceil(wall.clientWidth * 2.3)));
+        requestedCrop = previewCrop(current);
         const rendered = await display.show({
             design: current, width, frame: fullscreenFrame(width),
             wall: true, vectorProof: draftPreview,
-            preview: compact.matches ? 'compact' : sideBySide.matches && !('kind' in current) ? 'studio' : 'wide',
+            preview: requestedCrop,
             pickTiles: true,
         }, obsolete);
         if (obsolete()) return;
@@ -669,11 +678,10 @@ function reframe() {
     setPreviewBusy(true);
     void refresh();
 }
-compact.onchange = () => {
-    if (!document.documentElement.classList.contains('immersive')) reframe();
-};
-sideBySide.onchange = () => {
-    if (!('kind' in active) && !document.documentElement.classList.contains('immersive')) reframe();
+compact.onchange = sideBySide.onchange = () => {
+    // Rotating a phone can change both queries. The first callback
+    // already sees the new orientation and requests the right crop.
+    if (requestedCrop !== previewCrop(active) && !document.documentElement.classList.contains('immersive')) reframe();
 };
 setupFullscreen(reframe);
 
