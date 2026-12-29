@@ -2,6 +2,7 @@ import { indFrame, isIndTablet, type IndTablet, type Spacing } from './ind/frame
 import { pairedLetters } from './eighth-letters.ts';
 import { sheridanLine } from './dual/sheridan-letters.ts';
 import { canalLine } from './dual/canal-letters.ts';
+import { universityGlyph } from './irt/university-letters.ts';
 import { lexingtonGlyph } from './irt/lexington-letters.ts';
 import { circleGlyph } from './irt/circle-letters.ts';
 import { classicGlyph } from './classic.ts';
@@ -117,6 +118,16 @@ function stationGap(keys: string[], i: number, spacing: Spacing) {
 
 function irtGap(previous: string, key: string, style: IrtGlass) {
     if (key === ' ' || previous === ' ') return 0;
+    if (style === 'columbiaVine') {
+        // L just touches U and the tail of R tucks under S.
+        switch (previous + key) {
+            case 'LU': case 'RS': return .16;
+            case 'NI': case 'IT': return 2.21;
+            case 'SI': case 'UN': return 1.81;
+            case 'CO': case 'IA': case 'TY': return .87;
+            default: return 1.3;
+        }
+    }
     if (style === 'wallVine') {
         if (previous === 'W' && key === 'A') return -.71;
         if (previous === 'S' && key === 'T') return 3.18;
@@ -143,6 +154,7 @@ export function typeset(text: string, style: Style | IndTablet | IrtGlass, cast 
         const seed = 7319 + 1337 * i + key.charCodeAt(0);
         let glyph = ind ? indGlyph(key, seed, cut)
             : key.length === 2 ? suffix(key, seed, cast, ordinals === 'enamel')
+            : style === 'columbiaVine' ? universityGlyph(key, seed)
             : style === 'columbusVine' ? circleGlyph(key, seed)
             : irtGlass ? lexingtonGlyph(key, seed, style) : classicGlyph(key, early, seed, cast);
         // The West End plate sets the period beside the raised suffix.

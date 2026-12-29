@@ -1,5 +1,5 @@
 // The original IRT gallery at https://www.nytransitmuseum.org/subway-day/
-// is in route order. The shuttle and Columbia references show later views.
+// is in route order. The shuttle reference shows a later view.
 const museum = 'https://www.nytransitmuseum.org/wp-content/uploads/2025/11/';
 const subway = 'https://www.nycsubway.org/perl/show?';
 
@@ -23,7 +23,6 @@ export const originalWalls = {
     irt96: { title: '96 St · Broadway', badge: '96', photo: museum + 'Browse-File-St019-1536x1190-1-1200x930.webp' },
     irt103: { title: '103 St · Broadway', badge: '103', photo: museum + 'R1S6B_1218.webp' },
     cathedral: { title: '110 St · Cathedral', badge: '110', photo: museum + 'Browse-File-St020-1536x1230-1-1200x961.webp' },
-    columbia: { title: '116 St · Columbia', badge: '116', photo: subway + '7886' },
     irt137: { title: '137 St', badge: '137', photo: museum + 'R1S13_1237-1536x1199-1-1200x937.webp' },
     irt145: { title: '145 St · Broadway', badge: '145', photo: museum + 'R1S13_336C151-1536x1226-1-1200x958.webp' },
 };

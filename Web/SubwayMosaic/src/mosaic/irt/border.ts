@@ -1,5 +1,5 @@
 import { rectangle, type Material, type PlaceTile, type Point } from '../../rendering/geometry.ts';
-import { bells, vine } from './foliage.ts';
+import { bells, vine, type Foliage } from './foliage.ts';
 
 export function squares(
     x: number, y: number, width: number, height: number, material: Material, tile: PlaceTile,
@@ -44,12 +44,9 @@ function lozenge(tile: (points: Point[]) => void) {
     }
 }
 
-export interface VinePattern {
+export interface VinePattern extends Foliage {
     ground: Material;
-    vine: Material;
-    tip: Material;
     check: Material;
-    sash?: Material;
     diamond: Material;
     setting: Material;
     inlay?: Material;
@@ -85,10 +82,8 @@ export function vineBorder(width: number, height: number, tile: PlaceTile, patte
         rail(width, at(0, y));
         for (const x of [-1.5, width]) mitre(x, y, tile);
     }
-    const ornament = (x: number, y: number): PlaceTile => (shape, color) =>
-        tile(shape.map(([u, v]) => [x + u, y + v]), color === 'trim' ? pattern.vine : color);
     squares(-1.5, -5.5, width + 3, 4, pattern.ground, tile);
-    vine(width + 3, ornament(-1.5, -5.5), pattern.tip);
+    vine(width + 3, at(-1.5, -5.5), pattern);
     const checks = Math.round(width + 3);
     for (let i = 0; i < checks; i++) {
         const pitch = (width + 3) / checks;
@@ -99,7 +94,7 @@ export function vineBorder(width: number, height: number, tile: PlaceTile, patte
     for (const x of [-1.5, width]) rail(height, down(x, 0));
     for (const x of [-5.5, width + 1.5]) {
         squares(x, -5.5, 4, height + 9, pattern.ground, tile);
-        bells(height + 9, ornament(x + 2, -5.5), pattern.tip, pattern.sash);
+        bells(height + 9, at(x + 2, -5.5), pattern);
     }
     squares(-5.5, height + 3.5, width + 11, 1, 'rim', tile);
     lozenges(-5.5, height + 4.5, width + 11, tile, pattern);

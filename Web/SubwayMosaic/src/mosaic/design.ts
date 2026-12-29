@@ -29,6 +29,7 @@ export const historicTablets = {
 };
 export type HistoricTablet = keyof typeof historicTablets;
 const irtGlassTablets = {
+    columbiaVine: 'Columbia · Book and lamp',
     columbusVine: 'Columbus Circle · Rosettes',
     wallVine: 'Wall St · Gold diamonds',
     springVine: 'Spring St · Rosettes',
@@ -65,6 +66,10 @@ export type Tablet = keyof typeof tablets;
 
 export function isHistoricTablet(id?: Tablet): id is HistoricTablet {
     return !!id && Object.hasOwn(historicTablets, id);
+}
+
+export function irtExit(id?: Tablet) {
+    return id === 'springTile' || id === 'columbiaVine';
 }
 
 export function isCanal(id?: Tablet): id is CanalTablet {

@@ -1,11 +1,10 @@
 import type { Glyph } from '../../rendering/geometry.ts';
-import type { IrtGlass } from '../design.ts';
 import { classicGlyph, letterCourses } from '../classic.ts';
 
 // On the Wall Street tablet, two courses follow the diagonals of
 // the W. Its right stroke extends over the left foot of a narrow A.
 // https://commons.wikimedia.org/wiki/File:Wall_Street_Mosaic_Tile_002.jpg
-export function lexingtonGlyph(key: string, seed: number, style: Exclude<IrtGlass, 'columbusVine'>): Glyph {
+export function lexingtonGlyph(key: string, seed: number, style: 'springTile' | 'springVine' | 'wallVine'): Glyph {
     const spring = style !== 'wallVine';
     const { face, outline, course, curve } = letterCourses(key, 1, seed);
     let width;

@@ -128,6 +128,37 @@ export const backgrounds = {
     fifthUpper: { title: 'Fifth Avenue · Red tile', glaze: '#a6291f', photo: commons + '5_Av_53_St_camera_vc.jpg' },
     jamaicaPlatform: { title: '179 St · Platform', glaze: '#d1c2a7', tubeHeight: 3.4, photo: 'https://forgotten-ny.com/wp-content/gallery/179/P1310425.jpg' },
     jamaicaPassage: { title: '179 St · Concourse', glaze: '#d6c6b9', photo: 'https://forgotten-ny.com/wp-content/uploads/2025/07/monastery1.jpg' },
+    columbiaExit: {
+        title: '116 St · Columbia exit', photo: commons + '116th_Street_Columbia_University_Mosaic_Tile.jpg',
+        glaze: '#fff5e8', surface: 'satin',
+        reflection: {
+            target: 'platform', tint: [1.05, 1, .95], nearTubeSeparation: .128, polishedLetters: true,
+            main: { course: 6.19, power: 3.29, heightScale: .76, slope: -.016 },
+            second: { course: 5.95, power: .86, slope: -.008, span: { center: 1.3, radius: 6.3 } },
+        },
+        illumination: {
+            ambient: .246,
+            key: { x: 5.53, y: 3.12, spreadX: 4.5, spreadY: 4.42, color: [1, .92, .83] },
+            fill: { x: -7.78, y: 2.11, spreadX: 5.85, spreadY: 4.8, color: [.81, .73, .68] },
+            bounce: { x: 1.32, y: .31, spreadX: 8.83, spreadY: 1.92, color: [.37, .36, .34] },
+        },
+    },
+    columbia: {
+        title: '116 St · University seal', badge: '116', photo: commons + '116th_Street_Columbia_University_IRT_002.JPG',
+        glaze: '#f5f0e8', surface: 'satin', base: { kind: 'platform', frame: 'caption' },
+        fixture: { height: 39.5, period: 190, gap: 8.4, radius: 1.92, offset: -47 },
+        reflection: {
+            target: 'platform', tint: [.95, .97, 1.09], nearTubeSeparation: .147,
+            main: { course: 3.75, power: 3.22, heightScale: 1.12, slope: -.022, span: { center: 0, radius: 2.73 } },
+            second: { course: 4.14, power: .89, slope: -.022, span: { center: .42, radius: 2.02 } },
+        },
+        illumination: {
+            ambient: .365,
+            key: { x: 2.85, y: -2.32, spreadX: 6.4, spreadY: 4.76, color: [.64, .7, .83] },
+            fill: { x: -8.15, y: .92, spreadX: 4.89, spreadY: 6.21, color: [.64, .69, .79] },
+            bounce: { x: 2.37, y: 6.93, spreadX: 12.87, spreadY: 2.92, color: [.52, .49, .52] },
+        },
+    },
     columbus: {
         title: 'Columbus Circle', glaze: '#fff5eb', surface: 'satin', base: { kind: 'platform', frame: 'caption' },
         photo: commons + '2026-11-18_10_57_06_The_tile_sign_next_to_the_platform_of_the_59th_Street_-_Columbus_Circle_stop_on_the_IRT_Broadway_-_Seventh_Avenue_Line_in_Manhattan,_New_York_City,_New_York.jpg',

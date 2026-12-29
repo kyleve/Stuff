@@ -40,7 +40,6 @@ const commons: CommonsPhoto[] = [
     ['3d', '72nd_Street_IRT_9263.JPG'],
     ['13', 'Columbus_Circle_Mosaic_Tile.jpg'],
     ['5c', 'IND_Eighth_23rd_Street_Mosaic_Name_Tablet.jpg'],
-    ['eb', '116th_Street_Columbia_University_Mosaic_Tile.jpg'],
     ['ec', 'Christopher_Street_Sheridan_Square_Mosaic_Tile.jpg'],
     ['e0', 'NYCS_IRT_LexAve_AstorPl_WallTiles01.jpg'],
     ['c6', 'Bleecker_Street_IRT_001.JPG'],

@@ -21,6 +21,7 @@ function platformSign(tablet: string | undefined) {
 function description(design: Artwork) {
     if (!('kind' in design)) {
         if (design.tablet === 'pillar') return 'Stacked enamel plate';
+        if (design.tablet === 'columbiaVine') return 'Book and lamp';
         if (design.tablet === 'columbusVine') return '59 St rosettes';
         if (design.tablet === 'springVine') return 'Copper rosettes';
         if (design.tablet === 'springTile') return 'Blue tile frame';

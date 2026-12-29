@@ -3,7 +3,7 @@ import type { Size } from '../rendering/size.ts';
 import { classicGlyph } from './classic.ts';
 import { exitTilesFor, type ExitTiles } from './ind/exit-tiles.ts';
 import { indFrame, type CaptionArrangement, type ExitPlacement, type Frame } from './ind/frames.ts';
-import { ordinalKeys, type Design } from './design.ts';
+import { irtExit, ordinalKeys, type Design } from './design.ts';
 import { lowerExits } from './lower-level.ts';
 import { stairLine } from './ind-stairs.ts';
 import { indGlyph } from './ind.ts';
@@ -64,7 +64,7 @@ const alphabets: Record<NonNullable<Frame['captionFace']>, Alphabet> = {
 export function captionInk(key: string, design: Pick<Design, 'tablet' | 'style'>) {
     // A wall can reletter this tile in an older alphabet. Carry over
     // the entire three-letter mark when that alphabet has no AND.
-    const face = key === 'AND' ? 'hudson' : indFrame(design.tablet)?.captionFace;
+    const face = key === 'AND' ? 'hudson' : irtExit(design.tablet) ? 'eighth' : indFrame(design.tablet)?.captionFace;
     const fired = face && alphabets[face](key);
     if (fired) return fired;
     const ind = design.style === 'ind';
@@ -165,7 +165,7 @@ export function captionStrip(design: Design, grid: CaptionGrid) {
     const frame = indFrame(design.tablet);
     const squares = frame?.form === 'lower' ? lowerExits(design, frame.stacked) : captionSquares(design);
     if (!squares?.length) return;
-    if (design.tablet === 'springTile') return irtRow(squares, grid);
+    if (irtExit(design.tablet)) return irtRow(squares, grid);
     return row(squares, grid, exitTilesFor(design, design.exitTiles));
 }
 
@@ -173,7 +173,7 @@ export function captionSquares(design: Pick<Design, 'style' | 'tablet' | 'direct
     const frame = indFrame(design.tablet);
     const exit = frame?.exit;
     const curved = frame?.captionFace === 'street' || frame?.captionFace === 'crosstown';
-    const cut = design.tablet === 'springTile' ? irtEnd
+    const cut = irtExit(design.tablet) ? irtEnd
         : exit === 'long' ? longEnd : curved ? crosstownEnd : arrowEnd;
     const squares: Square[] = [];
     for (const { text, arrow } of design.directions ?? []) {

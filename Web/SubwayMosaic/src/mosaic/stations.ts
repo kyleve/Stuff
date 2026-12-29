@@ -52,6 +52,14 @@ const canal: Design = {
     },
 };
 
+const columbia: Design = {
+    background: 'columbiaExit', tablet: 'columbiaVine', text: 'COLUMBIA', line2: 'UNIVERSITY', layout: 'equal',
+    style: 'irt', palette: 1, wear: .21, grout: '#63554b',
+    colors: {
+        field: '#0f1024', letter: '#ffefd3', outer: '#315b89', rim: '#67664b', trim: '#3e536a', accent: '#e0ad69',
+    },
+};
+
 const wallStreet: Design = {
     background: 'wallGreen', tablet: 'wallVine', text: 'WALL ST',
     style: 'irt', palette: 0, wear: .26, grout: '#655b4d',
@@ -121,17 +129,12 @@ export const stations: Station[] = [
             directions: [{ text: '25', arrow: 'right' }],
         },
     },
-    {
-        name: 'Columbia University',
-        source: commons + '116th_Street_Columbia_University_Mosaic_Tile.jpg',
-        design: {
-            background: 'columbia',
-            style: 'irt', palette: 1, wear: 0.45,
-            text: 'COLUMBIA', line2: 'UNIVERSITY', layout: 'equal',
-            directions: [{ text: '116TH ST', arrow: 'left' }],
-            colors: { field: '#141329', outer: '#315782', rim: '#5e624b', trim: '#374c4b', accent: '#b18b5a' },
-        },
-    },
+    study('117', 'Columbia University', ['eb', '116th_Street_Columbia_University_Mosaic_Tile.jpg'], {
+        ...columbia, directions: [{ text: '116TH ST', arrow: 'left' }],
+    }, 'A lamp and an open book flank the two-line name. The exit below it has a raised, underlined TH.'),
+    study('117', 'Columbia University · Seal', ['0b', '116th_Street_Columbia_University_IRT_002.JPG'], {
+        ...columbia, background: 'columbia',
+    }, 'The blue border continues into the wall. Full platform view shows the 116 shield and the university seal.'),
     study('R23', 'Canal St', ['1a', 'Canal_Street_Mosaic_Tile.jpg'], canal,
         'The name interrupts the blue and green band. The characters 華埠 for Chinatown flank the lettering.', laterTilework),
     study('Q01', 'Canal St · Manhattan Bridge', subwayPhoto(1662), { ...canal, background: 'canalBridge', tablet: 'canalBraid' },

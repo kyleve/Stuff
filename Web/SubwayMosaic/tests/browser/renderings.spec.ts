@@ -285,6 +285,8 @@ renderings('81 St Museum of Natural History', {
 });
 
 renderings('Early IRT glass', {
+    columbiaExit: 'mosaic/Columbia University',
+    columbiaSeal: { id: 'mosaic/Columbia University · Seal', fullPlatform: true },
     lafayette: 'mosaic/Spring St',
     springShield: { id: 'mosaic/Spring St', fullPlatform: true },
     springIrtArrow: 'mosaic/Spring St · Exit arrow',

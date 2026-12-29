@@ -30,8 +30,8 @@ Use this index to see which signs you can edit at each station. In [Station Type
 | [Queens](#queens) | 82 | 26 | 1 | 55 |
 | **Citywide** | 472 | 138 | 15 | 319 |
 
-Across 475 active platform groups and 5 closed platforms, the archive contains **423 editable designs**.
-The mosaic editor has 388 examples. The modern sign editors have 20 station signs and 15 wayfinding boards.
+Across 475 active platform groups and 5 closed platforms, the archive contains **424 editable designs**.
+The mosaic editor has 389 examples. The modern sign editors have 20 station signs and 15 wayfinding boards.
 
 ## Manhattan
 
@@ -104,7 +104,7 @@ The mosaic editor has 388 examples. The modern sign editors have 20 station sign
 | **116 St** · C B<br>`A16` · IND 8th Av - Fulton St | [116 St · Name tablet](<https://commons.wikimedia.org/wiki/File:IND_116th_Street_Mosaic_Name_Tablet.jpg>) · IND<br>[116 St · 116 Street exit](<https://commons.wikimedia.org/wiki/File:116th_Street_Station_Mosaic_Tile.jpg>) · IND |
 | **116 St** · 6<br>`622` · IRT Lexington Av | No design yet |
 | **116 St** · 2 3<br>`226` · IRT Lenox - White Plains Rd | No design yet |
-| **116 St-Columbia University** · 1<br>`117` · IRT Broadway - 7Av | [Columbia University](<https://commons.wikimedia.org/wiki/File:116th_Street_Columbia_University_Mosaic_Tile.jpg>) · Early IRT |
+| **116 St-Columbia University** · 1<br>`117` · IRT Broadway - 7Av | [Columbia University](<https://commons.wikimedia.org/wiki/File:116th_Street_Columbia_University_Mosaic_Tile.jpg>) · Book and lamp<br>[Columbia University · Seal](<https://commons.wikimedia.org/wiki/File:116th_Street_Columbia_University_IRT_002.JPG>) · Book and lamp · **Wide** |
 | **125 St** · A C B D<br>`A15` · IND 8th Av - Fulton St | [125 St · St Nicholas Av](<https://commons.wikimedia.org/wiki/File:125th_Street_Station_001.jpg>) · IND tile caption |
 | **125 St** · 1<br>`116` · IRT Broadway - 7Av | [125 St · Viaduct](<https://commons.wikimedia.org/wiki/File:125TH_STREET_ELEVATED_TRAIN_PLATFORM_-_NARA_-_548254.jpg>) · Early IRT |
 | **125 St** · 2 3<br>`225` · IRT Lenox - White Plains Rd | [125 St · Downtown](<https://commons.wikimedia.org/wiki/File:125th_Street_Station_Sign_001.jpg>) · **Station** · Entrance |

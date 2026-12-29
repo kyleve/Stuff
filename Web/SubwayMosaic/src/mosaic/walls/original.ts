@@ -49,7 +49,6 @@ const finishes: Record<OriginalWall, Finish> = {
     irt96: finish(buff, '#bc9386', '#804131', '#8f483a'),
     irt103: finish('#c49d52', '#6f835f', '#33486c', '#b56a55'),
     cathedral: finish('#587361', '#bea565', '#384e69', '#aa6346', '#ba8a49'),
-    columbia: finish('#395556', '#36628a', '#233953', '#a6935c'),
     irt137: finish(buff, '#d2cbc1', '#53735a', '#f1e8cb'),
     irt145: finish('#d7d4bf', '#48628b', blueGrey, '#254362'),
 };
@@ -164,9 +163,9 @@ export function originalWall(id: OriginalWall, context: WallContext) {
             }
             continue;
         }
-        cornice(cut, w, f, id === 'eagle' || id === 'cathedral' || id === 'columbia' || id === 'irt23');
+        cornice(cut, w, f, id === 'eagle' || id === 'cathedral' || id === 'irt23');
         mosaic(cut, 0, 13.5, w, 3, f.band);
-        if (['eagle', 'bridge1904', 'caravels', 'irt28', 'irt96', 'irt103', 'cathedral', 'columbia', 'union1904', 'irt18'].includes(id)) {
+        if (['eagle', 'bridge1904', 'caravels', 'irt28', 'irt96', 'irt103', 'cathedral', 'union1904', 'irt18'].includes(id)) {
             panel(cut, 24, 20, w - 48, height - 24, 7, id === 'eagle' ? f.band : f.accent);
             if (id === 'irt96') {
                 for (const x of [24.5, w - 28]) {
@@ -177,11 +176,11 @@ export function originalWall(id: OriginalWall, context: WallContext) {
     }
     for (let i = Math.floor((crop.x - area.x) / w); area.x + i * w < end; i++) {
         const cut = shift(start + i * w);
-        pier(cut, id, f, badge, height, white, i);
+        pier(cut, id, f, badge, height, white);
     }
 }
 
-function pier(tile: WallTile, id: OriginalWall, f: Finish, badge: string, h: number, white: string, index: number) {
+function pier(tile: WallTile, id: OriginalWall, f: Finish, badge: string, h: number, white: string) {
     const relief = glaze(tile, f.accent, cream);
     if (id === 'grand1904') {
         tile(rectangle(-5, 0, 10, h), '#a59072', 1);
@@ -213,7 +212,7 @@ function pier(tile: WallTile, id: OriginalWall, f: Finish, badge: string, h: num
         pilaster(tile, f, badge, h);
         return;
     }
-    const wide = ['caravels', 'eagle', 'cathedral', 'columbia', 'irt96', 'irt28'].includes(id);
+    const wide = ['caravels', 'eagle', 'cathedral', 'irt96', 'irt28'].includes(id);
     if (wide) {
         for (const x of [-21, 14]) mosaic(tile, x, 12, 7, h - 12, f.band);
         for (const y of [14, h - 7]) mosaic(tile, -14, y, 28, 7, f.band);
@@ -231,10 +230,6 @@ function pier(tile: WallTile, id: OriginalWall, f: Finish, badge: string, h: num
             break;
         case 'caravels':
             ship(tile, f);
-            break;
-        case 'columbia':
-            if (index % 2 === 0) seal(tile, f);
-            else shield(tile, f, badge);
             break;
         case 'cathedral': case 'irt103': case 'irt96':
             shield(tile, f, badge);
@@ -382,33 +377,4 @@ function ship(tile: WallTile, f: Finish) {
     for (let k = -4; k <= 4; k++) {
         rosette(glaze(tile, f.band, gold), k * 4.2, 44 - k * k * .4, 2.6, 5);
     }
-}
-
-// Alternate Columbia's laurel-framed seal with the 116 shield.
-// https://www.nycsubway.org/perl/show?7886
-function seal(tile: WallTile, f: Finish) {
-    tile(rectangle(-21, 0, 42, 39), f.cornice, 1);
-    tile(rectangle(-18, 0, 36, 34), '#203146', 1);
-    oval(tile, 0, 16, 13, 15, '#375b7b', 1.4);
-    for (const side of [-1, 1]) {
-        for (let n = 0; n < 11; n++) {
-            const a = n * .24;
-            const x = side * 14 * sin(a), y = 17 + 14 * cos(a);
-            const leaf = [[0, 0], [1.5, 2.8], [4.7, 3.5], [3.4, .4]];
-            tile(leaf.map(([u, v]) => [x + side * (u * cos(a) + v * sin(a)), y - u * sin(a) + v * cos(a)]),
-                n % 2 ? buff : cream, 1.8);
-        }
-        const ornament = glaze(tile, f.accent, cream);
-        scroll(ornament, 7 * side, 3, 2.8, PI / 2, side);
-        scroll(ornament, 11 * side, 37, 2.7, PI / 2, side);
-    }
-    // A seated figure under a halo, flanked by a book and a child.
-    oval(tile, 0, 9, 4.4, 4.7, f.accent, 1.55);
-    oval(tile, 0, 9, 2.5, 2.7, cream, 1.9);
-    tile([[-8, 13], [-3, 12], [-1, 10], [3, 12], [6, 16], [3, 15], [6, 25],
-        [-6, 25], [-3, 14], [-7, 15]], cream, 1.9);
-    tile([[-2, 14], [2, 16], [-1, 17], [-3, 24], [-2, 17]], buff, 2);
-    tile([[-10, 10], [-8, 11], [-6, 10], [-6, 14], [-8, 15], [-10, 14]], buff, 2);
-    oval(tile, 8, 17, 1.4, 1.6, buff, 2);
-    tile([[7, 19], [9, 19], [10, 24], [6, 24]], buff, 1.9);
 }

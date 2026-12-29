@@ -6,7 +6,7 @@ import {
     glassTile, random, rectangle, type Glass, type Material, type PlaceTile, type Point, type Polygon, type TileFace,
 } from '../rendering/geometry.ts';
 import { indFrame } from './ind/frames.ts';
-import { colorsFor, isCanal, isCanarsie, isHistoricTablet, isIrtGlass, paintFinish, type Design, type Palette } from './design.ts';
+import { colorsFor, irtExit, isCanal, isCanarsie, isHistoricTablet, isIrtGlass, paintFinish, type Design, type Palette } from './design.ts';
 import { noise } from '../rendering/noise.ts';
 import { indPitch } from './ind.ts';
 import { indTablet } from './ind-tablet.ts';
@@ -168,7 +168,7 @@ function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 
     const fieldTint = irtGlass ? .34 : classic || design.tablet === 'sheridan' ? .53
         : frame?.fieldFinish === 'matte' ? .19 : frame?.form === 'guide' ? .42 : frame?.finish ? .58 : 1;
     const captionTint = frame?.form === 'squares' && frame.finish === 'uniform' ? .19 : 1;
-    const satin = classic || design.tablet === 'springTile' || frame?.rimFinish === 'satin';
+    const satin = classic || irtExit(design.tablet) || frame?.rimFinish === 'satin';
     const mix = classic ? 'dual' : isCanal(design.tablet) ? 'canal'
         : design.tablet === 'sheridan' || design.tablet === 'springVine' || isCanarsie(design.tablet) ? design.tablet : undefined;
     const irregularity = design.style === 'ind' || irtGlass ? .42 : design.style === 'dual' && !isCanarsie(design.tablet) ? .69 : 1;

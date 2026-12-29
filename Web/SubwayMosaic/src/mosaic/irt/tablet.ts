@@ -1,28 +1,36 @@
 import { glassTile, random, rectangle, type PlaceTile } from '../../rendering/geometry.ts';
-import type { Design, IrtGlass } from '../design.ts';
+import { irtExit, type Design, type IrtGlass } from '../design.ts';
 import { nameLine, placeLine } from '../lines.ts';
+import { universitySurround } from './columbia.ts';
 import { squares, vineBorder, type VinePattern } from './border.ts';
 import { rosette, springRosette } from './foliage.ts';
 
 const frames = {
+    columbiaVine: {
+        scale: .75, squeeze: 1, clearance: 4.25, casing: 4.5, wing: 13.5, height: 45,
+        pattern: {
+            ground: 'trim', vine: 'rim', leaf: 'accent', tip: 'accent', check: 'accent', bellPitch: 6.3,
+            diamond: 'accent', setting: 'ivory', inlay: 'rim', interval: 13.25,
+        },
+    },
     columbusVine: {
         scale: .75, squeeze: .93, clearance: 6, casing: 5, wing: 9, height: 45,
         pattern: {
-            ground: 'outer', vine: 'trim', tip: 'trim', check: 'rim',
+            ground: 'outer', vine: 'trim', tip: 'trim', check: 'rim', bellPitch: 5.6,
             diamond: 'rim', setting: 'accent', interval: 13.5,
         },
     },
     wallVine: {
         scale: 1, squeeze: 1, clearance: 18, casing: 6.25, wing: 0, height: 49.5,
         pattern: {
-            ground: 'trim', vine: 'rim', tip: 'letter', check: 'letter',
+            ground: 'trim', vine: 'rim', tip: 'letter', check: 'letter', bellPitch: 5.6,
             diamond: 'accent', setting: 'letter', inlay: 'trim', interval: 14.45,
         },
     },
     springVine: {
         scale: 1, squeeze: .938, clearance: 15, casing: 6.25, wing: 9, height: 49.5,
         pattern: {
-            ground: 'trim', vine: 'rim', tip: 'rim', check: 'rim', sash: 'accent',
+            ground: 'trim', vine: 'rim', tip: 'rim', check: 'rim', sash: 'accent', bellPitch: 7.9,
             diamond: 'accent', setting: 'rim', inlay: 'trim', interval: 13.94,
         },
     },
@@ -55,7 +63,8 @@ export function irtGlassTablet(id: IrtGlass, design: Design, place: PlaceTile) {
     const next = subtitle ? scale * 2 / 3 : scale;
     const run = squeeze * Math.max(first.width * scale, second ? second.width * next : 0);
     const side = frame ? 7 + casing : casing;
-    const span = 9 * Math.ceil((Math.max(27, run) + clearance + 2 * side) / 9);
+    const course = id === 'columbiaVine' ? 4.5 : 9;
+    const span = course * Math.ceil((Math.max(27, run) + clearance + 2 * side) / course);
     const height = single + (second ? 4.5 * Math.ceil(18 * next / 4.5) : 0);
     const width = span + 2 * wing;
     const w = span - 2 * side, h = height - 2 * side - (frame ? 3 : 0);
@@ -64,7 +73,10 @@ export function irtGlassTablet(id: IrtGlass, design: Design, place: PlaceTile) {
     const tile: PlaceTile = (shape, color) => place(shape, color, 0, color === 'field' || color === 'letter' ? glass : stone);
     const inset: PlaceTile = (shape, color) => tile(shape.map(([x, y]) => [wing + side + x, side + y]), color);
     const beds = [{ x: wing, y: 0, width: span, height }];
-    if (frame) {
+    if (id === 'columbiaVine') {
+        for (const x of [0, width - wing]) beds.push({ x, y: 0, width: wing, height: 22.5 });
+        universitySurround(width, height, tile, place);
+    } else if (frame) {
         squares(wing, 0, span, casing, 'outer', tile);
         squares(wing, height - casing, span, casing, 'outer', tile);
         for (const x of [wing, wing + span - casing]) squares(x, casing, casing, height - 2 * casing, 'outer', tile);
@@ -79,8 +91,8 @@ export function irtGlassTablet(id: IrtGlass, design: Design, place: PlaceTile) {
                 rosette(flower);
             }
         }
-        vineBorder(w, h, inset, frame.pattern);
     } else blueTiles(width, height, place);
+    if (frame) vineBorder(w, h, inset, frame.pattern);
     const dice = random(137);
     const rows = Math.round(h);
     for (let j = 0; j < rows; j++) {
@@ -95,6 +107,6 @@ export function irtGlassTablet(id: IrtGlass, design: Design, place: PlaceTile) {
     const gap = (h - (scale + next) * 16) / 3;
     placeLine(first, 0, second ? gap + 8 * scale : h / 2, scale, letters);
     if (second) placeLine(second, 0, h - gap - 8 * next, next, letters);
-    const captionGrid = id === 'springTile' ? { width: 6.75, height: 6.75, brickCourse: 4.5 } : undefined;
+    const captionGrid = irtExit(id) ? { width: 6.75, height: 6.75, brickCourse: 4.5 } : undefined;
     return { width, height, inset: 0, beds, directionWidth: span, captionGrid };
 }
