@@ -8,7 +8,7 @@
 
 Most of the cost and wait is in native validation, but even a web edit can require an iOS test.
 
-1. **Start with [native builds and tests in 08.5](08.5-native-selection.md).** Explain which apps must compile and which whole bundles must run. Measure compute and wait separately.
+1. **Choose apps and whole test bundles separately.** [08.5](08.5-native-selection.md#local-comparison) built Mr Review without Where and reproduced the requested cases. [Worker count](08.5-native-selection.md#could-we-just-start-fewer-macs) is a separate decision.
 2. **Then revisit the language boundaries with InstallerKit.** Decide whether to compare [two bundles against four](#would-a-smaller-run-help) for both a homepage edit and a catalog edit. Include whole site workspaces and tool package suites. Keep uncertain consumers together.
 3. **Explain every prediction while full validation continues.** Account for [file rules and permanent checks](#what-can-invalidate-a-check) alongside the graph. Check predictions against deliberately introduced failures. Enabling any reduction requires a separate decision.
 
@@ -119,7 +119,7 @@ A file can affect a check through compilation, a resource, generated data, comma
 
 ## A bounded trial
 
-This section describes the **later InstallerKit trial**. [08.5](08.5-native-selection.md) owns the first, native-only comparison.
+This section describes the **later InstallerKit trial**. [08.5](08.5-native-selection.md#2-what-did-the-predictor-request) covered iOS inputs. Tuist could see the script that prepares site fixtures, but the script's web inputs still need to be accounted for.
 
 A prediction trial is a dry run. Before looking at outcomes, a prototype lists the checks it would request and the reason for each. Run full validation anyway. If the [new reader](#could-a-flyover-color-change-break-installerkit) fails and the list omits its suite, reject that prediction even if every listed check passed.
 
@@ -147,7 +147,7 @@ Use the [fifth InstallerKit test](#could-a-flyover-color-change-break-installerk
 
 [08.4](08.4-test-inputs-and-commands.md#which-native-tests-can-see-the-original-edits) confirmed the [08.3 findings](08.3-repository-structure.md#does-this-change-the-two-versus-four-comparison) for [the original edits](08.1-estimate-savings.md#which-changes-are-we-comparing). [08.4a](08.4a-test-fixtures.md#outcome) completed [the remaining fixture work](README.md#q-97).
 
-On December 29 the owner chose [08.5](08.5-native-selection.md#resume-point) ahead of the installer timings. After reviewing [the native evidence](README.md#q-100), revisit [Q-14](README.md#questions-and-resolutions) with the owner. Which build would the two fixed requests share? Can the native comparison be reused across the site generator, WebKit and the feed reader? If 08.5 exposes a missing input or a poor tradeoff, resolve that before expanding. Retain [Q-89’s separate decision](README.md#q-89) and [the root command cost comparison](#what-if-a-root-command-changes).
+On December 29 the owner chose [08.5](08.5-native-selection.md#resume-point) ahead of the installer timings. Review [the native evidence](README.md#q-100) with the owner before revisiting [Q-14](README.md#questions-and-resolutions). Which build would the two fixed requests share? Which generator inputs reach WebKit, the Swift reader or both? Keep the [reader added on the target](08.5-native-selection.md#3-which-mistakes-did-the-controls-expose) as a control. Count build setup, including the cost of preparing both revisions, before choosing a schedule. Retain [Q-89’s separate decision](README.md#q-89) and [the root command cost comparison](#what-if-a-root-command-changes).
 
 During an approved prediction trial, replay the **same** inputs with the simplest command that runs the whole family and with an existing runner. Keep the required run complete. Count installation, declaration upkeep, special cases, Mac allocations, transfer time and end-to-end cost. Reject a candidate on any missed required consumer. Cut scope if another parser or provider-specific discovery service appears.
 
