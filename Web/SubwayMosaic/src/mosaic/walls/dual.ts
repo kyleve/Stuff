@@ -8,7 +8,7 @@ import { pedestrians } from './prince-inlays.ts';
 import { stoneBase, stoneTop } from './stone.ts';
 import { boards } from './wood.ts';
 import {
-    diamond, friezePanels, glassBed, jointOverlap, limewashed, paintedWall, type Wall, type WallContext, type WallSubject, type WallTile,
+    diamond, friezePanels, glassPanels, jointOverlap, limewashed, paintedWall, type Wall, type WallContext, type WallSubject, type WallTile,
 } from './geometry.ts';
 
 // Each repeat is measured in that station's own frieze tesserae. Leave
@@ -68,10 +68,9 @@ function frieze(id: DualWall, context: WallContext) {
     const span = unit * columns;
     const glass = id === 'prince' ? { surface: 'smalti', glass: glassTile(unit, .132) } as const : undefined;
     const start = sign.x + sign.width / 2;
-    const panels = friezePanels(crop, start, span);
-    if (id === 'prince') {
-        for (const { left } of panels) glassBed(context, left, area.y, span, bands.prince.rows * unit);
-    }
+    const panels = id === 'prince'
+        ? glassPanels(context, { x: start, y: area.y, width: span, height: bands.prince.rows * unit })
+        : friezePanels(crop, start, span);
     for (const { left, index: i } of panels) {
         draw((shape, color, level, finish) => {
             if (shape.every(([x]) => left + x * unit < crop.x) ||

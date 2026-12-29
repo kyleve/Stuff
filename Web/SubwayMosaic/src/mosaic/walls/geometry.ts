@@ -324,11 +324,17 @@ export function friezePanels(crop: View, start: number, width: number, opening =
     return panels;
 }
 
+// Lay all beds before the first glass. A long bed edge cuts across
+// the small irregular pieces at the end of the neighboring panel.
+export function glassPanels(context: WallContext, { x, y, width, height }: View, opening = 0) {
+    const panels = friezePanels(context.crop, x, width, opening);
+    for (const { left } of panels) glassBed(context, left, y, width, height);
+    return panels;
+}
+
 // The hand-cut pieces in neighboring rows of a frieze have different
 // lengths. A narrow gap between them should expose the grout beneath
 // the glass, even when the rest of the wall is white porcelain.
-// Lay all beds before the first glass. A long bed edge cuts across
-// the small irregular pieces at the end of the neighboring panel.
 export function glassBed({ tile, mortar }: WallContext, left: number, top: number, width: number, height: number) {
     tile(rectangle(left, top + jointOverlap, width, height - 2 * jointOverlap), mortar, -.1, 'cement');
 }

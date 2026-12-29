@@ -1,5 +1,5 @@
 import { glassTile, random, rectangle, type Point } from '../../rendering/geometry.ts';
-import { friezePanels, glassBed, type Wall, type WallContext, type WallSubject, type WallTile } from './geometry.ts';
+import { glassPanels, type Wall, type WallContext, type WallSubject, type WallTile } from './geometry.ts';
 import { ceilingPanels } from './ceiling.ts';
 
 // The Broadway name interrupts the band. On the Manhattan Bridge
@@ -34,8 +34,8 @@ function install(bridge: boolean, context: WallContext) {
     ceilingPanels(context, ceiling, '#b7ad9d', .28);
     if (band + 3 * pitch > crop.y && band < bottom) {
         const start = bridge ? sign.x + (sign.width - span) / 2 : sign.x;
-        const panels = friezePanels(crop, start, span, bridge ? 0 : sign.width);
-        for (const { left } of panels) glassBed(context, left, band, span, rows * unit);
+        const panel = { x: start, y: band, width: span, height: rows * unit };
+        const panels = glassPanels(context, panel, bridge ? 0 : sign.width);
         for (const { left, index } of panels) {
             const put: WallTile = (shape, color) => {
                 const cut = shape.map(([x, y]): Point => [left + unit * x, band + unit * y]);

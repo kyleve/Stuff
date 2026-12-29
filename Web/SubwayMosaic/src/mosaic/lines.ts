@@ -142,9 +142,7 @@ function irtGap(previous: string, key: string, style: IrtGlass) {
     return previous === 'I' ? 2.55 : 2.08;
 }
 
-const dualGap = 2.86;
-
-export function typeset(text: string, style: Style | IndTablet | IrtGlass | 'caravel', cast = false, ordinals: boolean | 'enamel' = false) {
+export function typeset(text: string, style: Style | IndTablet | IrtGlass | 'caravel' | 'princeStop', cast = false, ordinals: boolean | 'enamel' = false) {
     const irtGlass = isIrtGlass(style);
     const ind = style === 'ind' || isIndTablet(style);
     const frame = indFrame(style);
@@ -152,17 +150,22 @@ export function typeset(text: string, style: Style | IndTablet | IrtGlass | 'car
     const cut = frame ? name?.face ?? 'tablet' : 'standard';
     const spacing = name?.spacing ?? name?.face ?? 'tablet';
     const early = style === 'irt' || irtGlass;
-    const gap = ind ? 2 * indPitch : early ? 2.15 : dualGap;
+    const gap = ind ? 2 * indPitch : early ? 2.15 : 2.86;
     const keys = ind || ordinals ? ordinalKeys(text) : Array.from(text);
     let width = 0;
     const letters = keys.map((key, i) => {
         const seed = 7319 + 1337 * i + key.charCodeAt(0);
         let glyph = ind ? indGlyph(key, seed, cut)
             : key.length === 2 ? suffix(key, seed, cast, ordinals === 'enamel')
+            : style === 'princeStop' && key === '.' ? { width: 1, face: [rectangle(0, 15, 1, 1)], outline: [] }
             : style === 'caravel' ? castCapital(key) ?? classicGlyph(key, false, seed, true)
             : style === 'columbiaVine' ? universityGlyph(key, seed)
             : style === 'columbusVine' ? circleGlyph(key, seed)
             : irtGlass ? lexingtonGlyph(key, seed, style) : classicGlyph(key, early, seed, cast);
+        // A smaller wedge separates the words on the second Prince St
+        // tablet. One ivory piece sits tight against the end of the T.
+        // https://commons.wikimedia.org/wiki/File:Prince_Street_Station_Mosaic_Tile_001.jpg
+        if (style === 'princeStop' && key === ' ') smallWedge(glyph);
         // The West End plate sets the period beside the raised suffix.
         if (ordinals === 'enamel' && key === '.' && keys[i - 1]?.length === 2) {
             const lift = (shapes: Polygon[]): Polygon[] => shapes.map(shape => shape.map(([x, y]) => [x, y - 8]));
@@ -173,6 +176,9 @@ export function typeset(text: string, style: Style | IndTablet | IrtGlass | 'car
             else if (style === 'caravel') {
                 const pair = keys[i - 1] + key;
                 width += pair === 'CO' ? 2.65 : pair === 'US' || pair === 'BU' ? .91 : 1.84;
+            } else if (style === 'princeStop') {
+                const pair = keys[i - 1] + key;
+                width += pair === 'T.' ? -.42 : pair === 'ST' ? 2.55 : '.,'.includes(key) ? 1 : gap;
             } else if (frame) width += stationGap(keys, i, spacing) * indPitch;
             else width += !ind && '.,'.includes(key) ? .85 : gap;
         }
@@ -209,36 +215,14 @@ function canarsieLine(text: string, frame: CanarsieTablet) {
     return { ...line, width: line.width - kern };
 }
 
-// The second Prince Street tablet uses a smaller wedge and a
-// single piece of ivory glass tight against the end of the T.
-// https://commons.wikimedia.org/wiki/File:Prince_Street_Station_Mosaic_Tile_001.jpg
-function princeLine(text: string, ordinals = false) {
-    const line = typeset(text, 'dual', false, ordinals);
-    let width = 0;
-    for (const [i, letter] of line.letters.entries()) {
-        if (letter.key === '.') {
-            letter.glyph = { width: 1, face: [rectangle(0, 15, 1, 1)], outline: [] };
-        }
-        if (letter.key === ' ') smallWedge(letter.glyph);
-        if (i) {
-            const pair = line.letters[i - 1].key + letter.key;
-            width += pair === 'T.' ? -.42 : pair === 'ST' ? 2.55 : '.,'.includes(letter.key) ? 1 : dualGap;
-        }
-        letter.x = width;
-        width += letter.glyph.width;
-    }
-    return { ...line, width };
-}
-
 type Lettering = Pick<Design, 'style' | 'tablet' | 'ordinals'>;
 
 export function nameLine(text: string, { style, tablet, ordinals }: Lettering) {
     if (tablet === 'caravel') return typeset(text, 'caravel', true, ordinals);
-    if (tablet === 'princeStop') return princeLine(text, ordinals);
     if (tablet === 'sheridan') return sheridanLine(text);
     if (isCanal(tablet)) return canalLine(text);
     if (isCanarsie(tablet) && !trackPanelFrame(tablet) && tablet !== 'mosaicPier') return canarsieLine(text, tablet);
-    const form = isIrtGlass(tablet) || isIndTablet(tablet) ? tablet : style;
+    const form = tablet === 'princeStop' || isIrtGlass(tablet) || isIndTablet(tablet) ? tablet : style;
     return typeset(text, form, false, ordinals);
 }
 
