@@ -118,10 +118,7 @@ class CIWorkflowTests(unittest.TestCase):
                 expected = []
                 runner = root / "Apple/Apps/MrReview/Tools/host_tests.py"
                 runner.parent.mkdir(parents=True)
-                runner.write_text(
-                    'import os\nprint("host tests")\n'
-                    'raise SystemExit(int(os.getenv("HOST_STATUS", "0")))\n'
-                )
+                runner.write_text('print("host tests")\n')
                 if api:
                     package = root / "Apple/Apps/MrReview/API/Package.swift"
                     package.parent.mkdir(parents=True)
@@ -142,13 +139,24 @@ class CIWorkflowTests(unittest.TestCase):
                 output = subprocess.check_output(run, cwd=root, env=env, text=True)
                 self.assertEqual(output.splitlines(), expected)
                 if api and app:
-                    failure = subprocess.run(
+                    # Hold stdin open so the writer cannot exit on its own before
+                    # the check. Closing it also releases the writer on failure.
+                    runner.write_text(
+                        "import subprocess\n"
+                        'print(subprocess.Popen(["cat"], stdout=subprocess.DEVNULL).pid)\n'
+                        "raise SystemExit(53)\n"
+                    )
+                    with subprocess.Popen(
                         run,
                         cwd=root,
-                        env={**env, "HOST_STATUS": "53"},
-                        capture_output=True,
-                    )
-                    self.assertEqual(failure.returncode, 53)
+                        env=env,
+                        stdin=subprocess.PIPE,
+                        stdout=subprocess.PIPE,
+                    ) as failure:
+                        self.assertEqual(failure.wait(timeout=10), 53)
+                        writer = int(failure.stdout.read())
+                        with self.assertRaises(ProcessLookupError):
+                            os.kill(writer, 0)
                 if api and not app:
                     runner.unlink()
                     missing = subprocess.run(
