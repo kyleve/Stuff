@@ -140,7 +140,7 @@ Choose **33 St**. In **Wall**, put up to four letters or numbers on the eagle’
 
 ![Eagles flanking 33rd Street with the plaque lettering control below the wall](docs/screenshots/eagle.jpg)
 
-The route is from opening day. The editable illustrations use photographs from several decades. The [station survey](https://www.nycsubway.org/wiki/Architectural_Designs_for_New_York%27s_First_Subway_%28Framberger%29) helps identify colors in monochrome views. The [landmarks report](https://s-media.nyc.gov/agencies/lpc/lp/1096.pdf) describes the eagles, ships and seals. Some layouts adapt these details to fit a name. Columbus Circle has two settings for its glass name and a separate [faience tablet](https://forgotten-ny.com/wp-content/gallery/original-28-2-columbus-tablets/columbusterracotta.jpg). The [Grand Central shuttle](https://www.nycsubway.org/perl/show?88712) has an interpreted GC marker. At [125 St](https://commons.wikimedia.org/wiki/File:125TH_STREET_ELEVATED_TRAIN_PLATFORM_-_NARA_-_548254.jpg) the line goes outdoors, where the illustrated sign follows a later enamel board and railing.
+The route is from opening day. The editable illustrations use photographs from several decades. The [station survey](https://www.nycsubway.org/wiki/Architectural_Designs_for_New_York%27s_First_Subway_%28Framberger%29) helps identify colors in monochrome views. The [landmarks report](https://s-media.nyc.gov/agencies/lpc/lp/1096.pdf) describes the eagles, ships and seals. Some layouts adapt these details to fit a name. The Columbus Circle collection has three settings for the green glass name on the 1 line and a separate [faience tablet](https://forgotten-ny.com/wp-content/gallery/original-28-2-columbus-tablets/columbusterracotta.jpg). The [Grand Central shuttle](https://www.nycsubway.org/perl/show?88712) has an interpreted GC marker. At [125 St](https://commons.wikimedia.org/wiki/File:125TH_STREET_ELEVATED_TRAIN_PLATFORM_-_NARA_-_548254.jpg) the line goes outdoors, where the illustrated sign follows a later enamel board and railing.
 
 ## Follow the Canarsie Line
 
@@ -642,9 +642,11 @@ In **Collections → Columbus Circle**, compare the green mosaic under a beam wi
 
 The [two-line ceramic tablet](https://forgotten-ny.com/wp-content/gallery/original-28-2-columbus-tablets/columbusterracotta.jpg) has semicircular fans and larger slabs. Its green glaze follows the [restoration photographs](https://bostonvalley.com/custom-glaze-59th-street-columbus-circle-station-nyc-looking-great/). Turn on **Full platform view** for a reconstruction of the setting in the [early station drawing](https://images.cf.nycsubway.org/images/articles/subwaystations-2.jpg).
 
-**137 St · Broadway** pairs the earlier shield with the later [City College relief](https://commons.wikimedia.org/wiki/File:137th_Street_City_College_Mosaic_Tile.jpg).
-
 ![Four Columbus Circle settings with the numbered pier, carved vine cornice and two-line ceramic name tablet](docs/screenshots/columbus.jpg)
+
+The two blue bands in the same collection belong to the Eighth Avenue platforms. **Original 59** places [small numbers below the band](https://www.nycsubway.org/perl/show?709). **Inlaid 59** cuts [cream numerals through the band](https://commons.wikimedia.org/wiki/File:59th_Street_NYC_subway_tilework.jpg).
+
+**137 St · Broadway** pairs the earlier shield with the later [City College relief](https://commons.wikimedia.org/wiki/File:137th_Street_City_College_Mosaic_Tile.jpg).
 
 On Eighth Avenue at 23 St, compare the [gold glass below the reflected light](https://commons.wikimedia.org/wiki/File:IND_Eighth_23rd_Street_Mosaic_Name_Tablet.jpg) with a [darker view of the same exit](https://commons.wikimedia.org/wiki/File:23rd_Street_Mosaic_Tile_003.jpg). Look for one white course between the tablet and the six black squares below it. **23 St · Iron gate** opens in **Full platform view**. Look for the [bent pipe above the glass](https://commons.wikimedia.org/wiki/File:23rd_St_IND_Eighth_Av_td_(2018-11-23)_06.jpg) and the [WOMEN mosaic next to the gate](https://commons.wikimedia.org/wiki/File:23rd_St_IND_Eighth_Av_td_(2018-11-23)_07_-_Women%27s_Bathroom.jpg).
 
@@ -857,7 +859,7 @@ The [station library](src/mosaic/stations.ts) pairs each example with its refere
 
 You can keep editing while the preview updates. When a rendering step finishes, the editor can skip the remaining work for an older design. Closing Export before the render returns skips PNG encoding. If a browser worker stops unexpectedly, the next edit starts a new one.
 
-Astro draws the three **Station style** examples [at build time](src/pages/styles/%5Bstyle%5D.avif.ts) using the same tile layout and proof renderer as the editor. Their fixed “NY” lettering never needs the editing workers. They load after the first mosaic, so a direct sign link skips them.
+Astro draws the three **Station style** examples [at build time](src/pages/styles/%5Bstyle%5D.avif.ts) using the same tile layout and proof renderer as the editor. Their fixed “NY” lettering never needs the editing workers. The editor reveals them after the first mosaic finishes or the name is cleared. Lazy loading lets the browser skip those images when you open a sign link.
 
 For large mosaic previews and PNGs, up to three workers paint columns side by side. Each one lays out the entire wall before selecting its columns of pixels. Overlap gives a bevel or a shadow room to cross the join. The camera and brush both use the same column boundaries. Small previews, export proofs and SVGs use one worker each to avoid repeating the layout.
 
