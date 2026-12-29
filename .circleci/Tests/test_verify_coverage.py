@@ -168,10 +168,23 @@ class VerificationTests(WorkerReports):
             file.write_bytes(original)
 
     def test_moved_results_and_incomplete_grouping_fail(self):
+        # A worker can run another worker's suite and still label its own report correctly.
+        snapshot = self.results / "snapshots-0.xml"
+        original = snapshot.read_bytes()
+        report = ET.parse(snapshot)
+        report.find("testcase").set("file", "ExampleSnapshotTests/Reader")
+        report.write(snapshot)
+        with self.assertRaisesRegex(ValueError, "unexpected test"):
+            self.verify()
+        snapshot.write_bytes(original)
+
         unit = self.results / "units.xml"
-        unit.write_bytes((self.results / "snapshots-0.xml").read_bytes())
+        original_unit = unit.read_bytes()
+        unit.write_bytes(original)
         with self.assertRaisesRegex(ValueError, "misplaced"):
             self.verify()
+        unit.write_bytes(original_unit)
+
         manifest = json.loads(self.manifest.read_text())
         manifest.pop("groupedSuiteOwners")
         self.manifest.write_text(json.dumps(manifest))
