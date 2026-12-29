@@ -146,9 +146,10 @@ test('switching mosaic looks preserves unfinished fields and shared paint', { ta
     await page.locator('#directions-tab').click();
     await expect(page.locator('#direction-0')).toHaveValue('');
     await expect(page.locator('#direction-1')).toHaveValue('EXIT');
-    // Reopen with one worker. The brush must hit the same tile and the
-    // wide frame now spans two 2,048 px WebGL captures.
+    // Reopen with one worker. Give the preview room beside the editing
+    // panel to span two 2,048 px WebGL captures on desktop.
     await page.goto('about:blank');
+    if (project.name === 'desktop') await page.setViewportSize({ width: 1480, height: 850 });
     await page.goto(url);
     await ready(page);
     expect(page.workers()).toHaveLength(1);
