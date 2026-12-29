@@ -1,5 +1,5 @@
 import { curve, random, type Point, type Polygon } from '../../rendering/geometry.ts';
-import { eroded } from './bronze.ts';
+import { eroded, skeleton } from './bronze.ts';
 import { indSquare as pitch, type Wall, type WallSubject, type WallTile } from './geometry.ts';
 
 // AMNH's photograph shows the neck tucked under the 81. The tail
@@ -33,54 +33,13 @@ function cast(tile: WallTile) {
     ];
     tile(contour, rock, .22);
 
-    // Bend each ridge along the bone. The raised crown narrows at
-    // midshaft and widens again where the bones meet.
-    function ridge(path: Point[], width: number, z: number, color = bronze) {
-        const left: Point[] = [], right: Point[] = [];
-        path.forEach(([x, y], i) => {
-            const [a, b] = path[Math.max(0, i - 1)], [c, d] = path[Math.min(i + 1, path.length - 1)];
-            const neck = Math.sin(Math.PI * i / (path.length - 1));
-            const radius = width * (.57 - .21 * neck + .15 * roll()) / Math.hypot(c - a, d - b);
-            const dx = (b - d) * radius, dy = (c - a) * radius;
-            left.push([x + dx, y + dy]);
-            right.push([x - dx, y - dy]);
-        });
-        const tip = (index: number, next: number): Point => {
-            const [x, y] = path[index], [u, v] = path[next];
-            const t = width * .32 / Math.hypot(x - u, y - v);
-            return [x + (x - u) * t, y + (y - v) * t];
-        };
-        const last = path.length - 1;
-        tile([tip(0, 1), ...left, tip(last, last - 1), ...right.reverse()], color, z);
-    }
-    function bone(path: Point[], width: number, z = 1) {
-        ridge(path.map(([x, y]) => [x, y + width * .22]), width * 1.13, .42, recess);
-        ridge(path, width * .86, z, bronze);
-        const worn = path.slice(1, -2);
-        ridge(worn.map(([x, y]) => [x, y - width * .26]), width * .22, z + .4, polished);
-    }
+    const { ridge, bone, spine } = skeleton(tile, roll);
     function tarnish(path: Point[]) {
         for (const [x, y] of path) {
             for (let i = 0; i < 7; i++) {
                 const a = x + (roll() - .5) * 13, b = y + (roll() - .5) * 14;
                 ridge([[a, b], [a + 3.7, b + roll() * 4 - 1]], .7 + roll() * 2.1, .25, oxide);
             }
-        }
-    }
-    // A series of short knuckles breaks up the silhouette of the spine.
-    function spine(path: Point[], start: number, end: number) {
-        for (let i = 1; i < path.length; i++) {
-            const [x, y] = path[i - 1], [u, v] = path[i];
-            const w = start + (end - start) * i / (path.length - 1);
-            const d = Math.hypot(u - x, v - y);
-            function p(along: number, across: number): Point {
-                return [x + (u - x) * along + (y - v) * across * w / d, y + (v - y) * along + (u - x) * across * w / d];
-            }
-            const peak = .46 + .48 * roll();
-            tile([p(-.14, -.43), p(.22, -.78), p(.29, -peak), p(.68, -.54), p(.99, -.4), p(1.04, .33),
-                p(.73, .58), p(.46, .36), p(.17, .52), p(-.12, .28)], roll() < .14 ? '#55563b' : bronze, .95 + .3 * roll());
-            tile([p(.06, -.38), p(.46, -.52), p(.9, -.31), p(.59, -.18), p(.16, -.06)], polished, 1.5);
-            if (w > 14) ridge([p(.08, -.14), p(.44, -.48), p(.63, -peak)], 4, 1.37);
         }
     }
 

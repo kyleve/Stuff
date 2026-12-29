@@ -282,6 +282,7 @@ renderings('81 St Museum of Natural History', {
     quail: 'mosaic/81 St · Quail',
     salamanders: 'mosaic/81 St · Salamanders',
     coelophysis: 'mosaic/81 St · Coelophysis',
+    museumPlatform: { id: 'mosaic/81 St · Museum exit', fullPlatform: true },
 });
 
 renderings('Early IRT glass', {

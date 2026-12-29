@@ -447,7 +447,7 @@ The arrow runs through the second line on the [Garden panels](https://commons.wi
 
 ## Visit both levels of 81 St
 
-Open **Station library → Collections → 81 St · Natural History**. On the [upper level](https://commons.wikimedia.org/wiki/File:81st_Street-Museum_of_Natural_History_station_mosaic,_New_York_City,_November_2024.jpg), look for a short underline beneath the raised ST and a separate 81 in the arrow. On the [lower level](https://commons.wikimedia.org/wiki/File:81st_Street_Museum_of_Natural_History_Mosaic_Tile_005.jpg), small pieces of glass spell MUSEUM between the black end tiles. Use **Directions** to edit either exit.
+Open **Station library → Collections → 81 St · Natural History**. On the [upper level](https://commons.wikimedia.org/wiki/File:81st_Street-Museum_of_Natural_History_station_mosaic,_New_York_City,_November_2024.jpg), look for a short underline beneath the raised ST and a separate 81 in the arrow. On the [lower level](https://commons.wikimedia.org/wiki/File:81st_Street_Museum_of_Natural_History_Mosaic_Tile_005.jpg), small pieces of glass spell MUSEUM between the black end tiles. Use **Directions** to edit either exit. On **81 St · Museum exit**, turn on **Wall → Full platform view** to see the [tail below the arrow](https://www.nycsubway.org/perl/show?130233) and the [open jaws beyond the tablet](https://www.nycsubway.org/perl/show?40895).
 
 <img src="docs/screenshots/museum-library.jpg" width="410" alt="Two museum exits, the original illustrated wall and the lizard in the 81 St collection"> <img src="docs/screenshots/museum-arrow.jpg" width="410" alt="A left arrow with six mosaic letters under the museum name and the Directions controls">
 

@@ -9,7 +9,7 @@ export function marker(context: WallContext, id: EighthWall, center: number, top
 
 export function firedNumber(
     { fired }: WallContext, text: string, center: number, top: number,
-    tablet: 'indNumber' | 'indPennNumber' | 'indCrosstownCaption' = 'indNumber',
+    tablet: 'indNumber' | 'indPennNumber' | 'indCrosstownCaption' | 'indMuseumNumber' = 'indNumber',
     missing?: readonly number[],
 ) {
     const left = center - text.length * pitch / 2;
