@@ -3,6 +3,7 @@ import { fittedMarker } from '../ind-marker.ts';
 import { firedNumber } from './eighth-marker.ts';
 import { conduit } from './track-pipe.ts';
 import { disc, indSquare as pitch, type WallContext } from './geometry.ts';
+import { ceilingPanels } from './ceiling.ts';
 
 // This arrow sits beside a rectangular trace on the white tile.
 // Scrapes cut diagonally across its top, below the blue surround.
@@ -96,7 +97,8 @@ export function newtownPatch({ sign, stencil }: WallContext) {
 // The steel crosses the wall just above the conduit. Look for a
 // gray pair of parallel marks inside the yellow loop to the right.
 // https://commons.wikimedia.org/wiki/File:Grand_Av_Newtown_td_(2019-11-02)_01.jpg
-export function steppedBand({ crop, sign, stencil, tile }: WallContext) {
+export function steppedBand(context: WallContext) {
+    const { crop, sign, stencil, tile } = context;
     const middle = sign.x + sign.width / 2;
     const point = (u: number, v: number): Point => [middle + u * pitch, sign.y + v * pitch];
     const left = (crop.x - middle) / pitch, right = left + crop.width / pitch;
@@ -110,9 +112,7 @@ export function steppedBand({ crop, sign, stencil, tile }: WallContext) {
         };
         // Portrait wallpapers also show the ceiling beyond the beam.
         const ceiling = sign.y - 9.36 * pitch;
-        if (crop.y < ceiling) {
-            tile(rectangle(crop.x - pitch, crop.y - pitch, crop.width + 2 * pitch, ceiling - crop.y + pitch), '#423531', 0, 'plaster');
-        }
+        ceilingPanels(context, ceiling, '#423531', 0);
         const first = Math.floor(left / 14.32) - 1;
         const last = Math.ceil(right / 14.32);
         for (let i = first; i < last; i++) {
@@ -122,10 +122,12 @@ export function steppedBand({ crop, sign, stencil, tile }: WallContext) {
             slab(x - 1.42, -7.07, 2.83, .42, '#604d35');
             slab(x - 1.41, -6.82, 2.82, .44, '#312723');
         }
-        for (const [v, height, color, depth] of [
-            [-6.67, .45, '#372330', .5], [-6.72, .35, '#120f1b', .63], [-6.65, .07, '#372c2c', .72],
-        ] as const) {
-            tile(rectangle(...point(left - 1, v), (right - left + 2) * pitch, height * pitch), color, depth, 'steel');
+        for (let i = first; i < last; i++) {
+            for (const [v, height, color, depth] of [
+                [-6.67, .45, '#372330', .5], [-6.72, .35, '#120f1b', .63], [-6.65, .07, '#372c2c', .72],
+            ] as const) {
+                tile(rectangle(...point(14.32 * i, v), 14.32 * pitch, height * pitch), color, depth, 'steel');
+            }
         }
     }
     const run = random(5423);

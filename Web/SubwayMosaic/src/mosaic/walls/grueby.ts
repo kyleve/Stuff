@@ -1,6 +1,7 @@
 import { glassTile, rectangle, type PlaceTile, type Polygon } from '../../rendering/geometry.ts';
 import { rosette, scroll } from '../bleecker.ts';
-import { paintedWall, type Wall, type WallContext, type WallSubject, type WallTile } from './geometry.ts';
+import type { Wall, WallContext, WallSubject, WallTile } from './geometry.ts';
+import { ceilingPanels } from './ceiling.ts';
 import { shipPlaque } from './santa-maria.ts';
 import { stoneTop } from './stone.ts';
 
@@ -148,13 +149,14 @@ function cornice(tile: WallTile, w: number) {
     }
 }
 
-function ceiling({ tile, crop, sign }: WallContext, top: number, p: number) {
-    const x = crop.x - 1, width = crop.width + 2;
-    tile(rectangle(x, crop.y - 1, width, top - crop.y + 1), '#c2b08d', .38, paintedWall);
-    tile(rectangle(x, top - .53 * p, width, .53 * p), '#534532', .6, 'plaster');
-    tile(rectangle(x, top - .77 * p, width, .43 * p), '#e5d5ac', .93, 'plaster');
+function ceiling(context: WallContext, top: number, p: number) {
+    const { tile, crop, sign } = context;
+    ceilingPanels(context, top, '#c2b08d', .38, (x, width) => {
+        tile(rectangle(x, top - .53 * p, width, .53 * p), '#534532', .6, 'plaster');
+        tile(rectangle(x, top - .77 * p, width, .43 * p), '#e5d5ac', .93, 'plaster');
+    });
     const start = sign.x + sign.width / 2;
-    for (let i = Math.floor((x - start) / p); start + i * p < x + width; i++) {
+    for (let i = Math.floor((crop.x - start) / p); start + i * p < crop.x + crop.width; i++) {
         const a = start + i * p;
         tile([[a, top - .77 * p], [a + p * .51, top - 1.16 * p], [a + p, top - .77 * p]], '#e3cfa7', .82);
     }

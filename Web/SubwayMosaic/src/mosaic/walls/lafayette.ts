@@ -4,7 +4,8 @@ import { scroll } from '../bleecker.ts';
 import { placeLine, typeset } from '../lines.ts';
 import { backgrounds } from './catalog.ts';
 import { closeBench } from './close-bench.ts';
-import { paintedWall, type Wall, type WallContext, type WallSubject, type WallTile } from './geometry.ts';
+import type { Wall, WallContext, WallSubject, WallTile } from './geometry.ts';
+import { ceilingPanels } from './ceiling.ts';
 import { platformView } from './perspective.ts';
 import { stoneBase, stoneTop } from './stone.ts';
 import { tubeRail } from './tubes.ts';
@@ -92,9 +93,10 @@ function wainscot({ crop, sign, tile }: WallContext, top: number, bottom: number
     }
 }
 
-function cornice({ crop, sign, tile, overhang, badge }: WallContext, middle: number, bay: number) {
+function cornice(context: WallContext, middle: number, bay: number) {
+    const { crop, sign, tile, overhang, badge } = context;
     const top = sign.y - 19.5, end = crop.x + crop.width;
-    if (crop.y < top) tile(rectangle(crop.x - 1, crop.y - 1, crop.width + 2, top - crop.y + 1), '#6e6557', .24, paintedWall);
+    ceilingPanels(context, top, '#6e6557', .24);
     const width = 2 * bay / Math.round(2 * bay / 20);
     for (let i = Math.floor((crop.x - middle) / width); middle + i * width < end; i++) {
         const x = middle + i * width;

@@ -1,6 +1,7 @@
 import { glassTile, random, rectangle, type Point } from '../../rendering/geometry.ts';
 import { backgrounds } from './catalog.ts';
-import { paintedWall, type Wall, type WallContext, type WallSubject, type WallTile } from './geometry.ts';
+import type { Wall, WallContext, WallSubject, WallTile } from './geometry.ts';
+import { ceilingPanels } from './ceiling.ts';
 import { closeBench } from './close-bench.ts';
 import { platformView } from './perspective.ts';
 import { stoneBase, stoneTop } from './stone.ts';
@@ -83,14 +84,15 @@ function frieze({ crop, sign, tile }: WallContext, top: number) {
 
 // The conduit runs under the plaster joint, just above the glass.
 // https://commons.wikimedia.org/wiki/File:IRT_Broadway-Seventh_Christopher_Street_Northbound_Platform.jpg
-function ceiling({ tile, crop, overhang, sign }: WallContext, top: number) {
+function ceiling(context: WallContext, top: number) {
+    const { tile, crop, overhang, sign } = context;
     if (crop.y >= top) return;
-    const x = crop.x - 2, width = crop.width + 4;
-    tile(rectangle(x, crop.y - 1, width, top - crop.y + 1), '#a29989', .29, paintedWall);
-    overhang(rectangle(x, top - 3.22, width, 1.54), '#51463b', .6, { kind: 'ledge', reach: 2.5 });
-    tile(rectangle(x, top - 3, width, .91), '#b5ab97', .85, 'plaster');
+    ceilingPanels(context, top, '#a29989', .29, (x, width) => {
+        overhang(rectangle(x, top - 3.22, width, 1.54), '#51463b', .6, { kind: 'ledge', reach: 2.5 });
+        tile(rectangle(x, top - 3, width, .91), '#b5ab97', .85, 'plaster');
+    });
     const start = sign.x + sign.width / 2 - 19;
-    for (let i = Math.floor((x - start) / 54); start + i * 54 < x + width; i++) {
+    for (let i = Math.floor((crop.x - start - 2) / 54); start + i * 54 < crop.x + crop.width; i++) {
         const left = start + i * 54;
         tile(rectangle(left, top - 3.6, 1.14, 2.18), '#64594e', 1, 'steel');
         tile(rectangle(left + .21, top - 3.44, .57, 1.71), '#978573', 1.1, 'steel');

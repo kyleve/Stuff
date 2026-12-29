@@ -1,5 +1,6 @@
 import { glassTile, random, rectangle } from '../../rendering/geometry.ts';
 import { paintedWall, type Wall, type WallContext, type WallSubject } from './geometry.ts';
+import { ceilingPanels } from './ceiling.ts';
 import { irtArea, irtWall } from './irt.ts';
 import { stoneTop } from './stone.ts';
 
@@ -47,11 +48,11 @@ function course({ crop, sign, tile }: WallContext, top: number, rows: number) {
     }
 }
 
-function ceiling({ sign, crop, tile, overhang, stencil }: WallContext, bottom: number) {
+function ceiling(context: WallContext, bottom: number) {
+    const { sign, crop, tile, overhang, stencil } = context;
     if (bottom <= crop.y) return;
     const center = sign.x + sign.width / 2;
-    const x = crop.x - 1, width = crop.width + 2;
-    tile(rectangle(x, crop.y - 1, width, bottom - crop.y + 1), '#c2b8a1', .39, paintedWall);
+    ceilingPanels(context, bottom, '#c2b8a1', .39);
     const roll = random(187);
     for (const joint of [center - 45, center + 51]) {
         for (let i = 0; i < 18; i++) {

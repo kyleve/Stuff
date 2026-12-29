@@ -1,5 +1,6 @@
 import { glassTile, random, rectangle, type Point } from '../../rendering/geometry.ts';
-import { paintedWall, type Wall, type WallContext, type WallSubject, type WallTile } from './geometry.ts';
+import type { Wall, WallContext, WallSubject, WallTile } from './geometry.ts';
+import { ceilingPanels } from './ceiling.ts';
 
 // The Broadway name interrupts the band. On the Manhattan Bridge
 // branch two rows of square tile separate the band and the tablet.
@@ -24,14 +25,13 @@ export function canalWall(id: 'canal' | 'canalBridge', { sign, bounds }: WallSub
     };
 }
 
-function install(bridge: boolean, { sign, bounds, tile, crop }: WallContext) {
+function install(bridge: boolean, context: WallContext) {
+    const { sign, bounds, tile, crop } = context;
     const right = crop.x + crop.width;
     const bottom = crop.y + crop.height;
     const band = sign.y - (bridge ? 5 * pitch : 0);
     const ceiling = band - 3 * pitch;
-    if (crop.y < ceiling) {
-        tile(rectangle(crop.x - 1, crop.y - 1, crop.width + 2, ceiling - crop.y + 1), '#b7ad9d', .28, paintedWall);
-    }
+    ceilingPanels(context, ceiling, '#b7ad9d', .28);
     if (band + 3 * pitch > crop.y && band < bottom) {
         const start = bridge ? sign.x + (sign.width - span) / 2 : sign.x;
         // A short name still gets a complete return on each side.

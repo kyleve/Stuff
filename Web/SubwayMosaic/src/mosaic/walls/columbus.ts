@@ -1,5 +1,6 @@
 import { random, rectangle } from '../../rendering/geometry.ts';
-import { paintedWall, type Wall, type WallContext, type WallSubject } from './geometry.ts';
+import type { Wall, WallContext, WallSubject } from './geometry.ts';
+import { ceilingPanels } from './ceiling.ts';
 import { stoneTop } from './stone.ts';
 
 const course = 4.5;
@@ -52,14 +53,12 @@ function cap({ crop, sign, tile, stencil }: WallContext, y: number) {
 // The projecting beam shades the middle of the name. At its right
 // joint the brown streaks continue onto the first white courses.
 // https://commons.wikimedia.org/wiki/File:2026-11-18_10_57_06_The_tile_sign_next_to_the_platform_of_the_59th_Street_-_Columbus_Circle_stop_on_the_IRT_Broadway_-_Seventh_Avenue_Line_in_Manhattan,_New_York_City,_New_York.jpg
-function beam({ crop, tile, overhang, stencil, sign }: WallContext) {
+function beam(context: WallContext) {
+    const { crop, tile, overhang, stencil, sign } = context;
     const cx = sign.x + sign.width / 2;
     const lip = sign.y - 6.2;
     const roll = random(125);
     const cut = (x: number, y: number, w: number, h: number) => rectangle(cx + x, lip + y, w, h);
-    if (crop.y < lip - 20) {
-        tile(rectangle(crop.x - 1, crop.y - 1, crop.width + 2, lip - crop.y - 19), '#30281e', .1, paintedWall);
-    }
     for (let i = 0; i < 19; i++) {
         const x = cx + (i < 5 ? 41.06 : 46.12) + 2.4 * roll();
         const reach = 1.13 + roll() * 5.54;
@@ -80,18 +79,22 @@ function beam({ crop, tile, overhang, stencil, sign }: WallContext) {
             [x + roll() * 2, lip - h - 1.04], [x + .62, lip - h - roll() * .48]],
             i % 3 ? '#d8be95' : '#b58457');
     }
-    const span = (y: number, height: number) => rectangle(crop.x - 2, lip + y, crop.width + 4, height);
-    tile(span(-20, 11.2), '#4f4436', 1.44, 'steel');
-    tile(span(-20, 1.94), '#211b16', 1.56, 'plaster');
-    tile(span(-9.27, .55), '#958b74', 1.64, 'steel');
+    const pipes = [1.87, 2.69, 4.31].map((diameter, row) => ({ diameter, top: -22 - row * 4.1 }));
+    ceilingPanels(context, lip - 20, '#30281e', .1, (x, width) => {
+        const span = (y: number, height: number) => rectangle(x, lip + y, width, height);
+        tile(span(-20, 11.2), '#4f4436', 1.44, 'steel');
+        tile(span(-20, 1.94), '#211b16', 1.56, 'plaster');
+        tile(span(-9.27, .55), '#958b74', 1.64, 'steel');
+        for (const { diameter, top } of pipes) {
+            tile(span(top - .7, diameter + 1.08), '#282018', 1.7, 'plaster');
+            tile(span(top, diameter), '#706254', 1.78, 'steel');
+            tile(span(top + diameter * .51, diameter * .31), '#928374', 1.88, 'plaster');
+        }
+    });
     tile(cut(56, -9.02, 5.7, 2.68), '#302823', 1.81, 'steel');
     tile(cut(57, -7.09, 3.54, 1.72), '#211814', 1.85, 'steel');
     tile(cut(57.51, -6.09, 2.17, .48), '#755e48', 1.89, 'steel');
-    for (const [row, diameter] of [1.87, 2.69, 4.31].entries()) {
-        const top = -22 - row * 4.1;
-        tile(span(top - .7, diameter + 1.08), '#282018', 1.7, 'plaster');
-        tile(span(top, diameter), '#706254', 1.78, 'steel');
-        tile(span(top + diameter * .51, diameter * .31), '#928374', 1.88, 'plaster');
+    for (const { diameter, top } of pipes) {
         const start = 17 + Math.floor((crop.x - cx - 17) / 54) * 54;
         for (let x = start; x < crop.x + crop.width - cx; x += 54) {
             tile(cut(x, top - .42, 2.15, diameter + .97), '#453a32', 1.95, 'steel');
