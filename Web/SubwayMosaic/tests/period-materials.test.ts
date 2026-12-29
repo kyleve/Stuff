@@ -15,7 +15,7 @@ import { softenDistance } from '../src/mosaic/walls/platform-depth.ts';
 import { platformGlint, reflectionMap } from '../src/mosaic/walls/platform-light.ts';
 import { devices } from '../src/rendering/size.ts';
 import { rectangle } from '../src/rendering/geometry.ts';
-import { initial, type Design } from '../src/mosaic/design.ts';
+import { initial, princeStreet, type Design } from '../src/mosaic/design.ts';
 
 const end = vintageExamples.find(s => s.design.background === 'westEnd')!.design;
 const woodside = vintageExamples.find(s => s.design.background === 'woodside')!.design;
@@ -107,7 +107,7 @@ void test('visible light fixtures stay on their mounts across crops and disappea
 });
 
 void test('station lighting follows a crop and stays off the illustration', () => {
-    for (const background of ['courtRamp', 'steinwayStairwell'] as const) {
+    for (const background of ['courtRamp', 'steinwayStairwell', 'grandStep'] as const) {
         const design: Design = { ...initial, background, look: 'realistic' };
         const mosaic = compose(design);
         const view = framing(mosaic, true, 'wide');
@@ -122,6 +122,11 @@ void test('station lighting follows a crop and stays off the illustration', () =
             assert.ok(Math.abs(before.x - after.x - 11) < 1e-6);
             assert.ok(Math.abs(before.y - after.y + 7) < 1e-6);
         }
+        if (background === 'grandStep') {
+            assert.ok(original.shade && crop.shade);
+            assert.ok(Math.abs(original.shade.y - crop.shade.y + 7) < 1e-6);
+            assert.equal(original.shade.radius, crop.shade.radius);
+        }
         const grid = pixelGrid(view, 870, 300);
         const cutout = tileRelief(mosaic, grid, null);
         const plain = compose({ ...initial, look: 'realistic' });
@@ -129,6 +134,19 @@ void test('station lighting follows a crop and stays off the illustration', () =
         assert.notDeepEqual(cutout.illumination, original);
         const illustration = compose({ ...design, look: 'illustration' });
         assert.equal(tileRelief(illustration, pixelGrid(view, 870, 300)).illumination, undefined);
+    }
+});
+
+void test('changing the tablet finish leaves the surrounding glass and mortar intact', () => {
+    // Hold the geometry fixed to compare the same strip of Prince St glass.
+    const scene = compose({ ...princeStreet, style: 'ind', look: 'illustration' });
+    const strip = { x: scene.width / 2, y: scene.wallArea.y + 1, width: 8, height: 4 };
+    const plain = render(scene, strip, 64);
+    assert.ok(plain.ids.some(id => scene.tiles[id]?.wallSurface === 'smalti'));
+    for (const tablet of ['indUnderpassLeft', 'indMuseum', 'indPenn'] as const) {
+        const result = render({ ...scene, design: { ...scene.design, tablet } }, strip, 64);
+        assert.ok(result.relief.data.every((n, i) => n === plain.relief.data[i]), tablet);
+        assert.ok(result.pixels.every((n, i) => n === plain.pixels[i]), tablet);
     }
 });
 
@@ -175,6 +193,15 @@ void test('an image split across textures preserves the blur behind the Bushwick
     }
 });
 
+void test('a hidden frieze cannot change the sampling of a transparent tablet', () => {
+    const tablet = compose(princeStreet, {}, false);
+    const whole = compose(princeStreet);
+    // The frieze has smaller pieces. At four pixels per name tile
+    // the visible wall would use an extra sample in each direction.
+    const grid = pixelGrid({ x: 0, y: 0, width: 32, height: 20 }, 128, 80);
+    assert.deepEqual(renderProof(whole, grid, false).pixels, renderProof(tablet, grid, false).pixels);
+});
+
 void test('widening a Canal Street export keeps the same fine glass samples at fractional scale', () => {
     const design = canalStreet.find(s => s.design.background === 'canalExpress')!.design;
     // Both frames fit the height exactly. This puts the narrowest
@@ -217,6 +244,16 @@ void test('a beam whose center is outside a 50 Street export still covers the ed
     const wide = compose(design, { exact, margin: 6 });
     const wall = wallInfo(design);
     assert.deepEqual(renderSurface(mosaic, edge, wall).pixels, renderSurface(wide, edge, wall).pixels);
+});
+
+void test('the beams above a tight Wall St download still shade and stain the top course', () => {
+    const { design } = stations.find(s => s.name === 'Wall St')!;
+    const { mosaic } = frameRaster({ design, wall: true, width: 4096, frame: { margin: 0 } }, 'raster');
+    const wider = compose(design, { margin: 2 });
+    const strip = { ...framing(mosaic, true), height: 10 };
+    const tight = render(mosaic, strip, 640);
+    const reference = render(wider, strip, 640);
+    assert.ok(tight.pixels.every((value, i) => value === reference.pixels[i]));
 });
 
 void test('the ceiling above the grilles meets the same course in PNG and SVG phone wallpapers', () => {

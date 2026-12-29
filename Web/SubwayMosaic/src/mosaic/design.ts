@@ -28,6 +28,19 @@ export const historicTablets = {
     viaduct: '125 St · Enamel board',
 };
 export type HistoricTablet = keyof typeof historicTablets;
+const irtGlassTablets = {
+    columbiaVine: 'Columbia · Book and lamp',
+    columbusVine: 'Columbus Circle · Rosettes',
+    wallVine: 'Wall St · Gold diamonds',
+    springVine: 'Spring St · Rosettes',
+    springTile: 'Spring St · Blue tile',
+};
+export type IrtGlass = keyof typeof irtGlassTablets;
+
+export function isIrtGlass(id?: string): id is IrtGlass {
+    return !!id && Object.hasOwn(irtGlassTablets, id);
+}
+
 const canarsieTablets = {
     canarsie: 'Canarsie · Mixed glass',
     interlocked: 'Canarsie · Close-set AVE',
@@ -40,11 +53,28 @@ const canarsieTablets = {
     ribbon: 'Canarsie · Continuous frieze',
 };
 export type CanarsieTablet = keyof typeof canarsieTablets;
-export const tablets = { ...historicTablets, ...canarsieTablets, ...indTablets };
+const canalTablets = {
+    canal: 'Canal St · Stepped panels',
+    canalBraid: 'Canal St · Braided panels',
+};
+export type CanalTablet = keyof typeof canalTablets;
+export const tablets = {
+    ...historicTablets, ...irtGlassTablets,
+    princeStop: 'Prince St · Small wedge', sheridan: 'Christopher St · Two-tone glass',
+    ...canalTablets, ...canarsieTablets, ...indTablets,
+};
 export type Tablet = keyof typeof tablets;
 
 export function isHistoricTablet(id?: Tablet): id is HistoricTablet {
     return !!id && Object.hasOwn(historicTablets, id);
+}
+
+export function irtExit(id?: Tablet) {
+    return id === 'springTile' || id === 'columbiaVine';
+}
+
+export function isCanal(id?: Tablet): id is CanalTablet {
+    return !!id && Object.hasOwn(canalTablets, id);
 }
 
 export function isCanarsie(id?: Tablet): id is CanarsieTablet {
@@ -71,8 +101,8 @@ export function borderless(id?: Tablet) {
 }
 
 export function tabletStyle(id: Tablet): Style {
-    if (isHistoricTablet(id)) return 'irt';
-    if (isCanarsie(id)) return 'dual';
+    if (isHistoricTablet(id) || isIrtGlass(id)) return 'irt';
+    if (id === 'princeStop' || isCanal(id) || id === 'sheridan' || isCanarsie(id)) return 'dual';
     if (isIndTablet(id)) return 'ind';
     return id satisfies never;
 }
@@ -155,7 +185,7 @@ export function overheadLevel({ overhead }: Design) {
 const enamel = {
     umber: '#865331', ochre: '#c09257', porcelain: '#edeae2',
     ink: '#191713', mortar: '#908473', caption: '#191713', print: '#f3eee1', ivory: '#fff1cd', orange: '#ee8321', gold: '#edb33d',
-    ocean: '#2c5982', sky: '#83bbca', leaf: '#42744c', coral: '#cc513c',
+    ocean: '#2c5982', sky: '#83bbca', leaf: '#42744c', coral: '#cc513c', slate: '#645f6a', yellow: '#f9d949',
 };
 
 function palette(
@@ -192,7 +222,7 @@ export const styles = {
         title: 'Dual Contracts',
         year: '1913',
         palettes: [
-            palette('Cobalt', '#172f5e', '#516c74', '#1e3461', '#899672', '#cba14d'),
+            palette('Cobalt', '#182c5a', '#526b69', '#1d2a59', '#90a16f', '#caa358', '#f2e6c7'),
             palette('Pine', '#154b3c', '#425a52', '#313f38', '#bd8243', '#e4bf78'),
             palette('Claret', '#732e2e', '#535346', '#3b412b', '#938c56', '#d8ac66'),
             palette('Ochre', '#dda948', '#365968', '#203551', '#569589', '#143554', '#11294e'),
@@ -215,7 +245,7 @@ export const styles = {
 export const broadway: Design = {
     background: 'broadway', style: 'irt', palette: 1, text: panelName, wear: 0.32, gloss: 0.65,
     colors: {
-        field: '#1c314d', rim: '#d3b678', outer: '#46503b', trim: '#697f9f',
+        field: '#404752', rim: '#c8b58d', outer: '#585944', trim: '#919aa0',
         accent: '#ae8137', letter: '#fff1ce',
     },
 };
@@ -231,6 +261,9 @@ export function colorsFor(design: Design): Palette {
     const { glaze } = wallInfo(design);
     const wall = design.colors?.wall ?? glaze ?? base.wall;
     const colors = { ...base, ...design.colors, wall, mortar: design.grout ?? base.mortar, porcelain: design.colors?.wall ?? base.wall };
+    // The upright porcelain belongs to the historic artwork even
+    // on a different wall or when the background is transparent.
+    if (design.tablet === 'panel') colors.porcelain = design.colors?.wall ?? backgrounds.broadway.glaze;
     // Use the selected band color on borderless designs unless the
     // design sets the field explicitly.
     if (borderless(design.tablet)) colors.field = design.colors?.field ?? base.outer;

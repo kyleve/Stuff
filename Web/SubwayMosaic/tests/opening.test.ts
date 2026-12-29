@@ -46,6 +46,13 @@ void test('plaques reletter only the wall and remain independent of ordinals and
         before.tiles.filter(t => t.material === 'wall').map(t => t.shape));
 });
 
+void test('a shared Columbus Circle plaque opens on the numbered pier', () => {
+    const hash = '#v=1&name=HALF+MOON&style=irt&palette=0&wear=0.3&background=columbus&badge=AB';
+    const wall = stations.find(s => s.name === 'Columbus Circle · Number pier')!.design.background!;
+    assert.equal(plaqueText(wall), '59');
+    assert.deepEqual(readDesign(hash), { text: 'HALF MOON', style: 'irt', palette: 0, wear: .3, background: wall, badge: 'AB' });
+});
+
 void test('a station number and a numbered collection have separate search results', () => {
     const search = (text: string) => catalog.filter(entry => matches(entry, searchTerms(text).split(' ')));
     assert.equal(search('Original 28').length, 28);

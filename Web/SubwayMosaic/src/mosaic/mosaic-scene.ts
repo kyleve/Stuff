@@ -56,6 +56,10 @@ const ceramic = `
             vec2 bounce = (at - bounceRegion.xy) / bounceRegion.zw;
             light += bounceTint * exp(-.5 * dot(bounce, bounce));
         }
+        if (penumbraRange.y > 0.) {
+            float clear = smoothstep(penumbraRange.x - penumbraRange.y, penumbraRange.x + penumbraRange.y, at.y);
+            light *= mix(transmissionTint, vec3(1.), clear);
+        }
         enamel *= light;
     }
     outgoingLight = enamel * (1. - shadow) + shine * glaze;
@@ -165,6 +169,9 @@ function photographPart(target: CanvasRenderingContext2D, image: Photograph['par
             const pools = surface.illumination;
             const region = (light?: LightPool) =>
                 light ? new THREE.Vector4(light.x, light.y, light.spreadX, light.spreadY) : new THREE.Vector4();
+            const shade = pools?.shade;
+            shader.uniforms.penumbraRange = { value: new THREE.Vector2(shade?.y, shade?.radius) };
+            shader.uniforms.transmissionTint = { value: new THREE.Vector3(...(shade?.transmission ?? [1, 1, 1])) };
             shader.uniforms.wallAmbient = { value: pools?.ambient ?? 1 };
             for (const name of ['key', 'fill', 'bounce'] as const) {
                 const pool = pools?.[name];
@@ -190,6 +197,8 @@ function photographPart(target: CanvasRenderingContext2D, image: Photograph['par
             shader.fragmentShader = `
                 uniform vec4 tubes, keyRegion, fillRegion, bounceRegion;
                 uniform vec3 keyTint, fillTint, bounceTint, reflectionTint, panelColor, bandExtent, tubeMask;
+                uniform vec2 penumbraRange;
+                uniform vec3 transmissionTint;
                 uniform float wallAmbient;
                 uniform float pitch, wallTop, stripHeight, stripPower, fixtureCenter, lampPower, halfSeparation;
             ` + shader.fragmentShader.replace('#include <opaque_fragment>', ceramic);

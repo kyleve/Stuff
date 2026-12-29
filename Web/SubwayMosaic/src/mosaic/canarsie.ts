@@ -1,51 +1,9 @@
-import { random, rectangle, type Material, type PlaceTile, type Point, type Polygon } from '../rendering/geometry.ts';
-import { canarsieArrow, trackPanelFrame, type CanarsieTablet, type Design, type Palette } from './design.ts';
+import { random, rectangle, type PlaceTile, type Point, type Polygon } from '../rendering/geometry.ts';
+import { canarsieArrow, trackPanelFrame, type CanarsieTablet, type Design } from './design.ts';
 import { nameLine, placeLine } from './lines.ts';
 import { trackPanel } from './canarsie-panel.ts';
 import { pierLine } from './pier-letters.ts';
 import { surround } from './surround.ts';
-
-function blend(first: string, second: string, amount: number) {
-    const a = parseInt(first.slice(1), 16), b = parseInt(second.slice(1), 16);
-    return '#' + [16, 8, 0].map(shift =>
-        Math.round(((a >> shift) & 255) * (1 - amount) + ((b >> shift) & 255) * amount)
-            .toString(16).padStart(2, '0')).join('');
-}
-
-// On the Canarsie Line neighboring pieces can be entirely different
-// glazes. Use the chosen swatches for both the blends and the solid cuts.
-// A separate seed keeps glazing independent of joint and brush positions.
-export function mixedGlass(
-    { field, trim, outer, rim, accent, letter }: Pick<Palette, 'field' | 'trim' | 'outer' | 'rim' | 'accent' | 'letter'>,
-    frame: CanarsieTablet, seed = 3830,
-) {
-    const draw = random(seed);
-    const black = blend(field, '#0a0a11', .75);
-    const shade = blend(field, black, .32);
-    const mid = blend(field, accent, .35);
-    const highlight = blend(field, letter, .12);
-    const close = frame === 'interlocked';
-    const glass = [field, shade, black, mid, highlight, accent];
-    const panel = trackPanelFrame(frame);
-    const pools: Partial<Record<Material, string[]>> = panel ? {
-        field: [field, shade, highlight, shade, field, blend(field, outer, .2)],
-        outer: [outer, outer, blend(outer, '#1c130b', .24), blend(outer, rim, .32)],
-        rim: [rim, rim, blend(rim, outer, .35), blend(rim, letter, .22)],
-        trim: [trim, trim, blend(trim, letter, .17), blend(trim, outer, .58), blend(trim, field, .56)],
-        accent: [accent, blend(accent, '#72332b', .72), blend(accent, field, .61), blend(trim, accent, .6), blend(accent, '#89a8b4', .67)],
-    } : {
-        field: frame === 'mosaicPier' ? [black, accent, shade, rim, outer, field, black, highlight, field] :
-            [...glass, field, shade, mid, blend(black, accent, .57), ...(close ? [black, accent] : [field, shade, mid, field, field])],
-        outer: [outer, outer, blend(outer, '#1e1711', .15), blend(outer, rim, .23), blend(outer, trim, .22), blend(outer, accent, .4)],
-        rim: close ? glass : [rim, rim, rim, blend(rim, trim, .45), blend(rim, letter, .35)],
-        trim: [trim, trim, trim, blend(trim, letter, .24), blend(rim, trim, .4), blend(outer, trim, .58)],
-        accent: close ? [field, black, accent, black, shade] : [black, shade, shade, mid, field],
-    };
-    return (material: Material) => {
-        const pool = pools[material];
-        if (pool) return pool[Math.floor(draw() * pool.length)];
-    };
-}
 
 // The long shaft is a row of square pieces. Slanted cuts fan out into
 // the feathers and the triangular point at opposite ends of the inlay.
@@ -78,9 +36,13 @@ export function canarsieTablet(frame: CanarsieTablet, design: Design, place: Pla
     const first = nameLine(design.text, design);
     const second = design.line2 ? nameLine(design.line2, design) : undefined;
     const scale = design.layout === 'subtitle' ? .65 : 1;
-    const stretch = second ? 1.39 : frame === 'interlocked' ? 1.07 : 1.06;
+    const close = frame === 'interlocked';
+    const stretch = second ? 1.39 : close ? 1.026 : 1.06;
     const run = Math.max(first.width, (second?.width ?? 0) * scale);
-    const width = Math.ceil(Math.max(arrow ? 48 : 28, run * stretch + (arrow ? 7 : 13)));
+    // Leave ten pieces of blue glass after the tiny stop at Montrose.
+    // The full tablet ends on a joint between white wall squares.
+    const width = close ? 7 * Math.ceil((run * stretch + 24) / 7)
+        : Math.ceil(Math.max(arrow ? 48 : 28, run * stretch + (arrow ? 7 : 13)));
     const height = 21 + (second ? Math.round(5 + 16 * scale) : 0) + (arrow ? 8 : 0);
     const inset = arrow ? 2 : 7;
     if (arrow) {
@@ -89,9 +51,9 @@ export function canarsieTablet(frame: CanarsieTablet, design: Design, place: Pla
     } else {
         // One broad colored cube lies between two fine glass courses.
         // The rectangular glazed blocks turn vertically at the ends.
-        surround(width, height, 0, 1, 1, frame === 'interlocked' ? 'accent' : 'rim', place);
+        surround(width, height, 0, 1, 1, close ? 'accent' : 'rim', place);
         surround(width, height, 1, 2, 2, 'trim', place);
-        surround(width, height, 3, 1, 1, frame === 'interlocked' ? 'rim' : 'accent', place);
+        surround(width, height, 3, 1, 1, close ? 'rim' : 'accent', place);
         surround(width, height, 4, 3, 6, 'outer', place);
     }
     const roll = random(167);
@@ -103,12 +65,14 @@ export function canarsieTablet(frame: CanarsieTablet, design: Design, place: Pla
             x += w;
         }
     }
-    const letters: PlaceTile = (piece, material) => place(piece.map(([x, y]) =>
-        [width / 2 + (x - width / 2) * stretch, y]), material === 'field' ? 'accent' : material);
+    const letters: PlaceTile = (piece, material) => place(piece.map(([x, y]) => [
+        width / 2 + (x - width / 2) * stretch,
+        close && !second ? 10.5 + .91 * (y - 10.5) : y,
+    ]), material === 'field' ? 'accent' : material);
     placeLine(first, width / 2, 10.5, 1, letters);
     if (second) placeLine(second, width / 2, 24 + 8 * scale, scale, letters);
     if (arrow) inlay(width / 2, height - 4.2, width * .73, frame === 'arrowLeft', place);
-    return { width, height, inset };
+    return { width, height, inset, glass: close ? { pitch: 1, joints: { field: .071, letter: .081 } } : undefined };
 }
 
 // On the Bushwick pillars the glass is coarse. Five full pieces stand

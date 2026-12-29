@@ -86,7 +86,10 @@ export function stockade(place: PlaceTile) {
     place([[-4.5, 2], [-4.5, 0], [-3.3, 0], [-3.3, -1.5], [-2.1, -1.5], [-2.1, -3], [-1, -3],
         [-1, -4.5], [1, -4.5], [1, -3], [2.1, -3], [2.1, -1.5], [3.3, -1.5], [3.3, 0],
         [4.5, 0], [4.5, 2]], 'ivory', 1);
-    for (const x of [-1.25, 1.25]) place(rectangle(x - .32, -.94, .64, 1.35), 'ochre', 1);
+    for (const [x, y] of [[-1.13, -1.62], [1.13, -1.62], [0, -2.85]]) {
+        place(rectangle(x - .26, y, .52, 1.06), 'umber', 1);
+        place(rectangle(x - .04, y, .08, 1.06), 'ivory', 1.3);
+    }
     for (let i = 0; i < 40; i++) {
         const x = -14 + i * .7;
         place([[x, 8.5], [x, 1.55], [x + .35, .75], [x + .7, 1.55], [x + .7, 8.5]], 'ochre', 1);
@@ -120,6 +123,19 @@ export function stockade(place: PlaceTile) {
             tile(oval(x, y + .58, .77, .37, angle + .63), 'leaf', 2);
         }
     }
-    place(oval(0, -8, 2.4, 1.28), 'leaf', 2);
-    place(oval(0, -8, .84), 'ochre', 2);
+    // Two ribbons cross each swag. The central shield has a blue
+    // inset between the turned leaves, above the gabled house.
+    for (const side of [-1, 1]) {
+        const half = reflect(place, side);
+        half([[6.5, -6.92], [7.04, -7.09], [8.28, -5.41], [7.58, -5.39]], 'ivory', 2);
+        half([[7.67, -7.1], [8.32, -7.05], [6.83, -5.38], [6.1, -5.48]], 'ivory', 2);
+        half([[0, -9.32], [1.52, -8.98], [2.65, -9.25], [2.16, -7.81],
+            [2.61, -6.49], [1.64, -6.59], [0, -6.91]], 'leaf', 2);
+        for (const v of [-8.83, -6.6]) {
+            half(oval(2.11, v, .7), 'leaf', 2.3);
+            half(oval(2.11, v, .34), 'umber', 1.8);
+        }
+    }
+    place([[-1.38, -8.47], [-.57, -8.42], [0, -8.85], [.57, -8.42], [1.38, -8.47],
+        [1.52, -7.3], [0, -7.64], [-1.52, -7.3]], 'sky', 1.7);
 }

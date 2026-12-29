@@ -23,7 +23,7 @@ interface CenterSample {
 // When a glass piece spans only a few pixels, one sample can hide
 // the middle of an A or a whole joint. Project just the glass at a
 // finer pitch. Keep the original center sample for the brush and tilt.
-export function glassCoverage(tiles: Tile[], view: PixelGrid) {
+export function glassCoverage(tiles: Tile[], view: PixelGrid, wallVisible: boolean) {
     const { columns: width, rows: height, pitch } = view;
     // The Monastery panel at 179 St uses smaller glass in the letters.
     // Resolve the finest cuts and measure each joint in its own material.
@@ -31,7 +31,7 @@ export function glassCoverage(tiles: Tile[], view: PixelGrid) {
     const pieces: number[] = [];
     let left = width, right = 0, top = height, bottom = 0;
     tiles.forEach((tile, id) => {
-        if (!tile.glass) return;
+        if (!tile.glass || (!wallVisible && tile.material === 'wall')) return;
         pieces.push(id);
         size = min(size, tile.glass.pitch * pitch);
         for (const [x, y] of tile.shape) {
@@ -76,12 +76,14 @@ export function glassCoverage(tiles: Tile[], view: PixelGrid) {
         return Infinity;
     }
 
-    return function sampleGlass(
-        col: number, row: number, tile: Tile, distanceToEdge: number,
+    // The paint pass consumes each result before visiting the next
+    // pixel. Reuse one color and coverage record for this projection.
+    const rgb: Tile['rgb'] = [0, 0, 0];
+    const result = { amount: 0, edge: 0, rgb };
+    function sample(
+        col: number, row: number, tile: Tile,
         { variation, amount, edge: shoulder, bevel, mix }: CenterSample,
     ) {
-        // The center samples can miss thin cuts on small pieces.
-        if (samples === 2 && distanceToEdge >= 1.5) return;
         if (row < start || row >= start + rows) project(row);
         let red = 0, green = 0, blue = 0, area = 0, flat = 0;
         let seen = false;
@@ -123,15 +125,15 @@ export function glassCoverage(tiles: Tile[], view: PixelGrid) {
         const color = weight / (samples * samples);
         const current = (1 - weight) * amount;
         const total = current + area * color;
-        if (!total) return { amount: 0, edge: 1, rgb: tile.rgb };
-        return {
-            amount: total,
-            edge: ((area - flat) * color + current * shoulder) / total,
-            rgb: [
-                (red * color + current * tile.rgb[0]) / total,
-                (green * color + current * tile.rgb[1]) / total,
-                (blue * color + current * tile.rgb[2]) / total,
-            ],
-        };
-    };
+        result.amount = total;
+        result.edge = total ? ((area - flat) * color + current * shoulder) / total : 1;
+        rgb[0] = total ? (red * color + current * tile.rgb[0]) / total : tile.rgb[0];
+        rgb[1] = total ? (green * color + current * tile.rgb[1]) / total : tile.rgb[1];
+        rgb[2] = total ? (blue * color + current * tile.rgb[2]) / total : tile.rgb[2];
+        return result;
+    }
+
+    // Two taps can refine just the joints. On the smallest pieces
+    // the center alone can miss a whole cut inside a letter.
+    return { sample, maxDistance: samples === 2 ? 1.5 : Infinity };
 }

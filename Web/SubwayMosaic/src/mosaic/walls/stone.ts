@@ -5,7 +5,7 @@ import { disc, type WallContext, type WallSubject } from './geometry.ts';
 // Measure the nearest cover from the center of the tablet. The top
 // course can rise or drop under the stripe while the floor stays level.
 export interface PlatformStone {
-    sockets?: { offset: number; spacing: number };
+    sockets?: { offset: number; spacing: number; face?: 'covered' | 'open' };
     height?: number;
     granite?: string;
     step?: { after: number; direction: 'up' | 'down' };
@@ -113,6 +113,23 @@ function graniteCurb(
         const y = Math.max(floor - .79 * pitch, level(x) + .49 * pitch);
         const cut = (w: number, h: number, v = 0) =>
             rectangle(x - w * pitch / 2, y + (v - h / 2) * pitch, w * pitch, h * pitch);
+        // The dark hole in the 2007 view has a gray slotted
+        // cover by 2022. The middle cover sits at a slight angle.
+        if (sockets.face === 'open') {
+            tile(disc(x, y, .26 * pitch), '#453b32', .86, 'plaster');
+            tile(disc(x, y, .215 * pitch), '#191417', .9, 'plaster');
+            continue;
+        }
+        if (sockets.face === 'covered') {
+            const plate = (w: number, h: number, v = 0) => cut(w, h, v)
+                .map(([u, z]): [number, number] => [u, z - .31 * pitch - (i ? 0 : .13 * (u - x))]);
+            tile(plate(1, .92), '#796e61', .88, 'plaster');
+            for (const v of [-.16, .1]) {
+                tile(plate(.62, .14, v), '#494039', .91, 'plaster');
+                tile(plate(.56, .031, v + .07), '#a89681', .96, 'plaster');
+            }
+            continue;
+        }
         tile(cut(.95, .91), '#514236', .86, 'plaster');
         tile(cut(.86, .84, -.03), '#342b25', .94, 'plaster');
         for (const v of [-.16, .13]) {

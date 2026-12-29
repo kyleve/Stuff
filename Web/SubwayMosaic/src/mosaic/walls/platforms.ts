@@ -9,9 +9,9 @@ import { platformWalls, type PlatformWall } from './platform-catalog.ts';
 // frieze. The Eighth Avenue tablets have no color band at this height.
 const margins = {
     bridge181: [14, 17, 31], ferry: [91, 47, 18], college137: [12, 40, 13],
-    sheridan: [12, 31.5, 14], hunter: [12, 36, 14], eastern: [12, 31.5, 14],
+    hunter: [12, 36, 14], eastern: [12, 31.5, 14],
     vernon: [12, 27, 14],
-    chelsea: [23.2, 23.2, 19], eighth50: [46.4, 17.4, 19],
+    eighth50: [46.4, 17.4, 19],
 };
 
 export function platformArea(id: PlatformWall, { bounds, sign }: WallSubject): View {
@@ -60,14 +60,13 @@ export function platformWall(id: PlatformWall, context: WallContext) {
         case 'ferry': return ferry(context);
         case 'bridge181': return washingtonHeights(context, bottom);
         case 'college137': return college(context, center);
-        case 'chelsea': case 'eighth50': return eighthAvenue(id, context, bottom);
-        case 'sheridan': repeat(context, center - 54, 108, area.y, christopher, 1.125); break;
+        case 'eighth50': return fiftieth(context, bottom);
         case 'hunter': repeat(context, center - 54, 108, area.y, hunter, 1.5); break;
         case 'eastern': repeat(context, center - 45, 90, area.y, eastern, 1.5); break;
         case 'vernon': repeat(context, center - 9, 36, area.y, vernon, 1.5); break;
     }
     const base = sign.y + 9 * Math.ceil(Math.max(sign.height + 45, bottom - sign.y + 18) / 9);
-    const curb = id === 'sheridan' ? '#bd8160' : id === 'vernon' ? '#59524a' : '#635146';
+    const curb = id === 'vernon' ? '#59524a' : '#635146';
     wainscot(context, base, curb);
 }
 
@@ -80,27 +79,6 @@ function wainscot(context: WallContext, base: number, color: string) {
             tile(rectangle(0, y, 36, 36), '#726859', .5);
         }
     });
-}
-
-// An ochre and gray saltire interrupts the salmon field at Christopher St.
-function christopher(tile: WallTile) {
-    const clay = '#c98670', blue = '#303241', green = '#556556';
-    for (let x = 0; x < 96; x++) {
-        const dx = Math.min(x, 95 - x);
-        for (let y = 0; y < 20; y++) {
-            let color = clay;
-            if (y >= 2 && y <= 5 && x % 8 !== 0) color = y === 2 || y === 5 ? blue : green;
-            if (y === 7 || y === 17 || y === 19) color = blue;
-            if (y === 18 && x % 2) color = '#86746b';
-            if (dx <= 6 && y >= 7 && y <= 17) {
-                const v = Math.abs(y - 12);
-                if (dx <= v) color = '#d2b45c';
-                if (Math.abs(dx - v) <= 1) color = '#65677b';
-                if (dx === v) color = blue;
-            }
-            tile(rectangle(x, y, 1, 1), color);
-        }
-    }
 }
 
 function hunter(tile: WallTile) {
@@ -210,48 +188,25 @@ function washingtonHeights(context: WallContext, bottom: number) {
     });
 }
 
-// The cable drops to its connection just above the name tablet. It runs
-// under clamps anchored in the glazed tile.
-function conduit(context: WallContext, top: number, color: string) {
-    const { sign, tile } = context;
-    repeat(context, sign.x, 54, top, t => {
-        t(rectangle(0, 0, 54, 1.8), '#554b41', .5);
-        t(rectangle(0, .15, 54, 1.1), color, 1);
-        t(rectangle(22, -.5, 1.6, 2.8), '#75624d', 1.5);
-    });
-    const x = sign.x + sign.width / 2;
-    const y = sign.y - top - 7;
-    tile([[x + 7, top + 1], [x + 8.5, top + 1], [x + 8.5, top + y - 4], [x + 8, top + y - 2],
-        [x + 6, top + y - .5], [x + 4, top + y], [x - 8, top + y], [x - 8, top + y - 1.5],
-        [x + 4, top + y - 1.5], [x + 6, top + y - 2.3], [x + 7, top + y - 4]], color, 1);
-    tile(rectangle(x - 10, top + y - 2, 4, 2.6), '#706655', 1.5);
-    tile(rectangle(x - 9.5, top + y - 1.6, 3, 1.5), '#948370', 2);
-    tile(rectangle(x + 6.5, top + 5, 2.6, 1), '#726a61', 1.5);
-}
-
-function eighthAvenue(id: 'chelsea' | 'eighth50', context: WallContext, bottom: number) {
+function fiftieth(context: WallContext, bottom: number) {
     const { sign, area, badge, white } = context;
     const p = 5.8;
     const base = sign.y + p * Math.ceil((bottom + 10 - sign.y) / p);
-    if (id === 'chelsea') {
-        conduit(context, area.y + 2, '#ada59a');
-    } else {
-        // Inset blue tile at the ends of the square piers on the lower level.
-        // https://commons.wikimedia.org/wiki/File:50th_St_IND_8th_Av_15.jpg
-        const span = area.width - 4 * p;
-        const ink = '#202340';
-        repeat(context, area.x, span, area.y, tile => {
-            const height = base - area.y;
-            for (let y = height - p; y > context.crop.y - area.y - p; y -= p) {
-                for (let i = 0; i < 4; i++) {
-                    tile(rectangle(i * p, y, p, p), y < .1 || i === 0 || i === 3 ? ink : white, .7);
-                }
+    // Inset blue tile at the ends of the square piers on the lower level.
+    // https://commons.wikimedia.org/wiki/File:50th_St_IND_8th_Av_15.jpg
+    const span = area.width - 4 * p;
+    const ink = '#202340';
+    repeat(context, area.x, span, area.y, tile => {
+        const height = base - area.y;
+        for (let y = height - p; y > context.crop.y - area.y - p; y -= p) {
+            for (let i = 0; i < 4; i++) {
+                tile(rectangle(i * p, y, p, p), y < .1 || i === 0 || i === 3 ? ink : white, .7);
             }
-            tile(rectangle(p, 5 * p, 2 * p, p), '#101315', 1);
-            inscription(tile, badge || platformWalls.eighth50.badge, p * 2, p * 5.5, 1.75 * p, p * .8, '#f3eedd');
-        });
-    }
-    wainscot(context, base, id === 'chelsea' ? '#765e4a' : '#645043');
+        }
+        tile(rectangle(p, 5 * p, 2 * p, p), '#101315', 1);
+        inscription(tile, badge || platformWalls.eighth50.badge, p * 2, p * 5.5, 1.75 * p, p * .8, '#f3eedd');
+    });
+    wainscot(context, base, '#645043');
 }
 
 // 137 St's later pink tablet carries a three-faced relief, flanked by

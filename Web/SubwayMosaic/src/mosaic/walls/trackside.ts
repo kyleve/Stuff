@@ -80,7 +80,7 @@ export interface Recess {
 }
 
 export function trackBays(subject: WallSubject, bays: TrackBays, bottom: number) {
-    const bed = bays.bed && trackBed(subject, bottom, bays.bed);
+    const bed = bays.bed && trackBed(subject, bottom + 11.6 * pitch, pitch, bays.bed);
     // Six black squares can be the entire inscription. Show the
     // bay on either side of it when looking across both rails.
     const { sign } = subject;

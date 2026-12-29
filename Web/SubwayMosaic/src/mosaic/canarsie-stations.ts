@@ -10,7 +10,7 @@ const glazes = {
     lorimer: glass('#70392a', '#365667', '#a1744b', '#667367', '#a28564'),
     graham: glass('#1e3872', '#4b4c64', '#b38c45', '#6f6b4e', '#c9a554'),
     grand: glass('#213464', '#8d492d', '#345455', '#825536', '#c79561'),
-    montrose: glass('#394178', '#714647', '#a17446', '#717344', '#dea740'),
+    montrose: { ...glass('#484972', '#734e47', '#926c48', '#777654', '#c39641'), letter: '#d3cdc4' },
     morgan: glass('#935127', '#754133', '#8e7053', '#8f6239', '#ecd697'),
     jefferson: glass('#274564', '#84473b', '#263850', '#247060', '#dfa942'),
     dekalb: glass('#2a4066', '#655643', '#1b3150', '#d3b985', '#3f6459'),
@@ -20,7 +20,7 @@ const glazes = {
 } satisfies Record<CanarsieWall, Design['colors']>;
 
 function name(background: CanarsieWall, text: string, details?: Partial<Pick<Design,
-    'tablet' | 'wear' | 'directions' | 'layout' | 'line2'>>): Design {
+    'tablet' | 'wear' | 'gloss' | 'grout' | 'directions' | 'layout' | 'line2'>>): Design {
     return { background, style: 'dual', tablet: 'canarsie', palette: 0, wear: .35, text, colors: glazes[background], ...details };
 }
 
@@ -65,8 +65,8 @@ export const canarsie = [
         name('grand', 'GRAND ST.'),
         'Rust and blue pieces alternate in the field. Green and brown blocks turn vertically at the ends.'),
     study('L13', 'Montrose Av', ['ee', 'Montrose_Avenue_Mosaic_Tile_005.jpg'],
-        name('montrose', 'MONTROSE AVE.', { tablet: 'interlocked', wear: .45 }),
-        'Cobalt, wine and nearly black glass sit beside one another. A single row of larger yellow and olive cubes frames the lettering.'),
+        name('montrose', 'MONTROSE AVE.', { tablet: 'interlocked', wear: .43, gloss: .47, grout: '#857b70' }),
+        'The M above the name has the same shallow notch as the M below it. Look for the single white square after AVE and the navy course near the floor.'),
     study('L14', 'Morgan Av', ['f5', 'Morgan_Avenue_BMT_002.JPG'],
         name('morgan', 'MORGAN AVE.'),
         'Look for the terracotta field and light, angular pieces above. The frieze repeats the initial M.'),

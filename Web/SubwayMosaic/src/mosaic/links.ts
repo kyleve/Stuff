@@ -2,6 +2,16 @@ import { exitTilesFor } from './ind/exit-tiles.ts';
 import { backgrounds, hasFullPlatform, plaqueLimit } from './walls/catalog.ts';
 import { arrows, finishKeys, lettering, maxLength, maxPaint, mosaicLooks, motifs, panelName, styles, tablets, tabletStyle, tileColors, type Design, type Direction, type TileColor } from './design.ts';
 
+// Strokes identify pieces by their position in the foreground. A new
+// cut can give an old number to a different piece, even when the name
+// still fits. Keep the new strokes in a separate field so an editor
+// opened before the update cannot apply them to its older cuts.
+function paintField({ tablet, motif }: Design) {
+    const recut = tablet === 'panel' || tablet === 'broadway' || tablet === 'caravel' || tablet === 'interlocked' ||
+        motif === 'monarch' || motif === 'stockade';
+    return recut ? 'paint2' : 'paint';
+}
+
 export function editableLink(design: Design, address: string) {
     const url = new URL(address);
     const fields = new URLSearchParams({
@@ -30,7 +40,7 @@ export function editableLink(design: Design, address: string) {
         if (design[key] !== undefined) fields.set(key, String(design[key]));
     }
     if (design.paint?.length) {
-        fields.set('paint', design.paint.map(p => p.tile.toString(36) + p.color.slice(1)).join('.'));
+        fields.set(paintField(design), design.paint.map(p => p.tile.toString(36) + p.color.slice(1)).join('.'));
     }
     // A fragment keeps names out of requests to the static site.
     url.hash = fields.toString();
@@ -46,6 +56,10 @@ function validLine(text: string | null, limit = maxLength): text is string {
 }
 
 export function readDesign(hash: string): Design | undefined {
+    return readMosaicLink(hash)?.design;
+}
+
+export function readMosaicLink(hash: string) {
     if (hash.length > 2048) return;
     const fields = new URLSearchParams(hash.replace(/^#/, ''));
     const text = fields.get('name');
@@ -133,14 +147,21 @@ export function readDesign(hash: string): Design | undefined {
         if (!(amount >= 0 && amount <= 1)) return;
         design[key] = amount;
     }
-    if (fields.has('paint')) {
-        const strokes = fields.get('paint')!.split('.');
+    const saved = [...fields.getAll('paint'), ...fields.getAll('paint2')];
+    if (saved.length > 1) return;
+    if (saved.length) {
+        const strokes = saved[0].split('.');
         if (strokes.length > maxPaint) return;
-        design.paint = [];
+        const paint = [];
         for (const stroke of strokes) {
             if (!/^[0-9a-z]{1,4}[0-9a-fA-F]{6}$/.test(stroke)) return;
-            design.paint.push({ tile: parseInt(stroke.slice(0, -6), 36), color: '#' + stroke.slice(-6) });
+            paint.push({ tile: parseInt(stroke.slice(0, -6), 36), color: '#' + stroke.slice(-6) });
         }
+        if (!fields.has(paintField(design))) {
+            if (fields.has('paint2')) return;
+            return { design, paintReset: true };
+        }
+        design.paint = paint;
     }
-    return design;
+    return { design, paintReset: false };
 }

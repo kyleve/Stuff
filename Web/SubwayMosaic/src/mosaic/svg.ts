@@ -1,5 +1,5 @@
 import type { Mosaic, Tile, View } from './layout.ts';
-import { clearPigment, seamless, smaltiPitch, stencilWear, wooden } from './walls/geometry.ts';
+import { clearPigment, continuousFinish, smaltiPitch, stencilWear, wooden } from './walls/geometry.ts';
 import { noise } from '../rendering/noise.ts';
 import { groutColor, type Design } from './design.ts';
 
@@ -42,7 +42,11 @@ function enamel(tile: Tile, { wear, gloss = 0.5, light = 0.5 }: Design) {
 // A pale wash over a dark letter should leave the letter visible.
 // Move the neutral part of the ink into transparency so even editors
 // without multiply blending can still see the polygons underneath.
-function stencil({ rgb }: Tile, wear: number) {
+function stencil({ rgb, stencil }: Tile, wear: number) {
+    if (typeof stencil === 'object') {
+        const opacity = round(stencil.deposit * (1 - wear * stencilWear));
+        return `fill="${hex(...rgb)}" fill-opacity="${opacity}"`;
+    }
     const base = Math.max(0, Math.min(...rgb, clearPigment));
     const strength = clearPigment - base;
     const color = strength ? hex(...rgb.map(c => 255 * (c - base) / strength)) : '#ffffff';
@@ -66,7 +70,7 @@ function outline(tile: Tile) {
     // independently editable without adding cover strokes.
     // Preserve smooth edges on arches painted in the same coat.
     if (tile.paintEdge === 'panel') return ' stroke="none" shape-rendering="crispEdges"';
-    if (tile.material === 'print' || tile.material === 'mortar' || tile.stencil || tile.wallSurface === 'ink' || seamless(tile.wallSurface)) return ' stroke="none"';
+    if (tile.material === 'print' || tile.material === 'mortar' || tile.stencil || tile.wallSurface === 'ink' || continuousFinish(tile)) return ' stroke="none"';
     if (tile.ceramicJoint) return ` stroke-width="${round(tile.ceramicJoint)}"`;
     if (tile.glass) return ` stroke-width="${round(tile.glass.joint * tile.glass.pitch)}"`;
     const color = tile.grout ? ' stroke="' + hex(...tile.grout) + '"' : '';
@@ -99,8 +103,9 @@ export function svg(mosaic: Mosaic, view: View, wall: boolean): string {
         if (!wall && tile.material === 'wall') continue;
         // Blend each continuous run once. A weathered wall can
         // contain hundreds of marks between two pieces of tile.
-        if (!!tile.stencil !== staining) {
-            staining = !!tile.stencil;
+        const multiply = tile.stencil === 'multiply';
+        if (multiply !== staining) {
+            staining = multiply;
             parts.push(staining ? '<g style="mix-blend-mode:multiply">' : '</g>');
         }
         const points = tile.shape.map(([x, y]) => `${round(x)},${round(y)}`).join(' ');

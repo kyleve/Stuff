@@ -12,6 +12,7 @@ import { concourse } from './ind-guide.ts';
 import { ribbon, ribbonPitch } from './ribbon.ts';
 import { stairway } from './ind-stairs.ts';
 import { pairedLetters, pennTablet, streetAndAvenue } from './eighth-letters.ts';
+import { newtownTablet } from './ind/newtown.ts';
 import { museumTablet } from './museum-letters.ts';
 import { inlaidBand } from './ind-band.ts';
 import { marker } from './ind-marker.ts';
@@ -55,6 +56,7 @@ export function indTablet(id: IndTablet, design: Design, place: PlaceTile) {
             } : squares,
         };
         case 'penn': return { ...pennTablet(design, frame.border, indSquare, place), captionGrid: squares };
+        case 'newtown': return { ...newtownTablet(design, indSquare, place), captionGrid: squares };
         case 'museum': return { ...museumTablet(design, indSquare, place), captionGrid: squares };
         case 'transfer': {
             // Spring Street's arrows sit in the same platform wall

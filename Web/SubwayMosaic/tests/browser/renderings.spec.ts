@@ -132,7 +132,9 @@ renderings('IND Eighth Avenue · Midtown', {
     doubleArrow: 'mosaic/50 St · Double arrow',
     orchid: 'mosaic/42 St · Original orchid',
     stackedExits: 'mosaic/42 St · Lower platform, stacked exits',
+    chelsea: 'mosaic/23 St',
     miniature23: 'mosaic/23 St · Miniature',
+    chelseaGate: { id: 'mosaic/23 St · Iron gate' },
     mezzanine14: 'mosaic/14 St · Miniature',
     track14: 'mosaic/14 St · Track wall',
 });
@@ -282,6 +284,41 @@ renderings('81 St Museum of Natural History', {
     quail: 'mosaic/81 St · Quail',
     salamanders: 'mosaic/81 St · Salamanders',
     coelophysis: 'mosaic/81 St · Coelophysis',
+    museumPlatform: { id: 'mosaic/81 St · Museum exit', fullPlatform: true },
+});
+
+renderings('Early IRT glass', {
+    broadwayName: 'mosaic/72 St · Lettering adaptation',
+    panelSteel: { id: 'mosaic/72 St · Historic panel', fullPlatform: true },
+    columbiaExit: 'mosaic/Columbia University',
+    columbiaSeal: { id: 'mosaic/Columbia University · Seal', fullPlatform: true },
+    lafayette: 'mosaic/Spring St',
+    springShield: { id: 'mosaic/Spring St', fullPlatform: true },
+    springIrtArrow: 'mosaic/Spring St · Exit arrow',
+    wallGreen: 'mosaic/Wall St',
+    wallStockade: { id: 'mosaic/Wall St · Stockade', fullPlatform: true },
+    circleGlass: 'mosaic/Columbus Circle',
+    circlePier: { id: 'mosaic/Columbus Circle · Number pier', fullPlatform: true },
+    circleBeam: { id: 'mosaic/Columbus Circle', fullPlatform: true },
+});
+
+renderings('Queens Boulevard · Grand Avenue', {
+    grand54: 'mosaic/Grand Av – Newtown',
+    grandRight: 'mosaic/Grand Av · 54 Av right',
+    grandBroadway: { id: 'mosaic/Grand Av · Broadway left', fullPlatform: true },
+    grandBench: { id: 'mosaic/Grand Av · Broadway bench', fullPlatform: true },
+    grandStep: 'mosaic/Grand Av · Stepped band',
+    grandPatch: 'mosaic/Grand Av · Name tablet',
+});
+
+renderings('Platform tablet details', {
+    circleFans: 'mosaic/Columbus Circle · Faience',
+    circleShips: 'mosaic/Columbus Circle · Vine cornice',
+    canalBroadway: 'mosaic/Canal St',
+    canalBridge: 'mosaic/Canal St · Manhattan Bridge',
+    montrose: 'mosaic/Montrose Av',
+    sheridan: 'mosaic/Christopher St – Sheridan Sq',
+    sheridanPlatform: { id: 'mosaic/Christopher St – Sheridan Sq', fullPlatform: true },
 });
 
 renderings('MTA mosaics and enamel plates', {
@@ -315,6 +352,7 @@ renderings('MTA mosaics and enamel plates', {
 
 renderings('Alternate mosaic looks', {
     princeRealistic: { id: 'mosaic/Prince St', look: 'realistic' },
+    princePlatform: 'mosaic/Prince St · Bench',
     steinwayIllustration: { id: 'mosaic/Steinway St', look: 'illustration' },
     woodsideIllustration: { id: 'mosaic/61 St · Woodside', look: 'illustration' },
 });

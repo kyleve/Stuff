@@ -5,7 +5,39 @@ import { bowl, curve } from './ind/print-curves.ts';
 // flattened counters. The 2 and 5 at 125 have clipped terminals.
 // https://commons.wikimedia.org/wiki/File:IND_Eighth_168th_Street_Tile_Caption.jpg
 // https://commons.wikimedia.org/wiki/File:125th_Street_Station_001.jpg
-export function numberInk(key: string, numerals: 'eighth' | 'museum' | 'penn'): Polygon[] | undefined {
+export function numberInk(key: string, numerals: 'eighth' | 'museum' | 'penn' | 'chelsea'): Polygon[] | undefined {
+    // Shorten the inner stroke of the 2 and lift the 5's top bar clear
+    // of its bowl. The base of the 4 flares out in both directions.
+    // https://commons.wikimedia.org/wiki/File:IND_Eighth_23rd_Street_Mosaic_Name_Tablet.jpg
+    // https://commons.wikimedia.org/wiki/File:23rd_Street_Station_Mosaic.jpg
+    if (numerals === 'chelsea') {
+        if (key === '2') return [[
+            ...curve([.11, .286], [.259, -.004], [.86, -.036], [.86, .301]),
+            ...curve([.86, .301], [.86, .566], [.505, .589], [.378, .724]),
+            [.836, .724], [.913, .691], [.852, .93], [.108, .93],
+            ...curve([.108, .93], [.112, .509], [.54, .465], [.63, .337]),
+            ...curve([.63, .337], [.736, .171], [.315, .17], [.26, .432]),
+        ]];
+        if (key === '3') return [[
+            ...curve([.155, .19], [.358, -.075], [.952, .074], [.831, .391]),
+            [.782, .46], ...curve([.782, .46], [1.136, .838], [.487, 1.154], [.084, .705]),
+            ...curve([.231, .537], [.321, .816], [.753, .76], [.674, .616]),
+            ...curve([.674, .616], [.644, .558], [.577, .538], [.51, .552]),
+            [.454, .392], ...curve([.454, .392], [.831, .331], [.472, .084], [.296, .34]),
+        ]];
+        if (key === '4') return [
+            [[.059, .63], [.62, .087], [.753, .087], [.75, .256], [.365, .528], [.059, .717]],
+            [[.059, .63], [.365, .528], [.899, .528], [.899, .72], [.059, .72]],
+            [[.56, .34], [.62, .087], [.753, .087], [.753, .882], [.782, .932], [.533, .932], [.56, .881]],
+        ];
+        if (key === '5') return [[
+            [.16, .085], [.817, .085], [.801, .28], ...curve([.801, .28], [.71, .22], [.481, .188], [.344, .242]),
+            [.344, .335], ...curve([.344, .335], [.576, .24], [.885, .327], [.883, .59]),
+            ...curve([.883, .59], [.88, .924], [.515, 1.049], [.109, .742]),
+            [.197, .574], ...curve([.197, .574], [.413, .743], [.686, .751], [.686, .592]),
+            ...curve([.686, .592], [.687, .465], [.423, .418], [.294, .567]), [.16, .52],
+        ]];
+    }
     // Keep the old museum figures on their own proportions, including the broader foot of the 1.
     // https://commons.wikimedia.org/wiki/File:For_Want_of_a_Nail_155.jpg
     if (numerals === 'museum') {

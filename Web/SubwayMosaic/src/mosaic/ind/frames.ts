@@ -33,9 +33,9 @@ export type Frame = {
     title: string;
     finish?: 'polished' | 'fine' | 'uniform' | 'convex';
     fieldFinish?: 'matte' | 'smooth';
-    rimFinish?: 'satin';
+    rimFinish?: 'satin' | 'cushioned';
     captionColors?: { field: string; ink: string };
-    captionFace?: 'eighth' | 'museum' | 'penn' | 'crosstown' | 'street' | 'canal' | 'chambers' | 'hudson' | 'nassau' | 'fulton' | 'highStreet' | 'jay' | 'jayRebuilt';
+    captionFace?: 'eighth' | 'chelsea' | 'museum' | 'penn' | 'crosstown' | 'street' | 'canal' | 'chambers' | 'hudson' | 'nassau' | 'fulton' | 'highStreet' | 'jay' | 'jayRebuilt';
     exit?: 'double' | 'spaced' | 'smallC' | 'glass' | 'long' | 'low';
 } & (
     | {
@@ -53,7 +53,7 @@ export type Frame = {
     | { form: 'stair'; arrow: StairArrow }
     | { form: 'transfer'; setting: 'below' | 'street' | 'inline' | 'steinway' | 'underpass'; arrow: 'left' | 'right' }
     | { form: 'transfer'; setting: 'highExit'; variant: HighExit; arrow: 'left' | 'right' }
-    | { form: 'museum' | 'marker' | 'ribbon' }
+    | { form: 'museum' | 'marker' | 'ribbon' | 'newtown' }
 );
 
 const standard = { form: 'name', face: 'tablet', grid: { rows: 19, padding: 10, alignment: 'center' } } as const;
@@ -63,6 +63,10 @@ const queens = {
 const polished = { finish: 'polished', captionFace: 'eighth' } as const;
 const eighth = { ...polished, form: 'name', face: 'eighth', grid: { rows: 19, padding: 12, alignment: 'left' } } as const;
 const crosstown = { form: 'crosstown', finish: 'fine', captionFace: 'crosstown' } as const;
+const midtown = {
+    ...eighth, face: 'midtown', exit: 'double',
+    grid: { ...eighth.grid, alignment: 'right', extraColumn: true },
+} as const;
 const replacement = {
     form: 'downtown', fieldFinish: 'matte', finish: 'uniform', rimFinish: 'satin', captionFace: 'crosstown',
 } as const;
@@ -80,19 +84,24 @@ const lower = { ...polished, form: 'lower', face: 'eighth', spacing: 'lower' } a
 const frames = {
     indName: { ...standard, title: 'Name tablet' },
     indQueens: {
-        ...queens, title: 'Queens Boulevard', face: 'queens', exitPlacement: 'rightOnTie',
+        ...queens, title: 'Queens Boulevard', face: 'queens', rimFinish: 'cushioned', exitPlacement: 'rightOnTie',
         grid: { ...standard.grid, alignment: 'left' },
     },
     indSteinway: {
         ...queens, title: 'Steinway Street', face: 'steinway', rimFinish: 'satin', exitPlacement: 'towardArrow',
         grid: { ...standard.grid, padding: 12, alignment: 'left', extraColumn: true },
     },
+    indNewtown: {
+        title: 'Grand Av · Newtown', form: 'newtown', exit: 'spaced', captionFace: 'street',
+        finish: 'polished', rimFinish: 'satin', captionColors: { field: '#0e0c10', ink: '#e7e0d9' },
+    },
     indEighth: { ...eighth, title: 'Eighth Avenue', paired: 'avenue' },
     indLower: { ...lower, title: 'Lower level, paired exits', stacked: false },
     indLowerStack: { ...lower, title: 'Lower level, stacked exits', stacked: true },
-    indMidtown: {
-        ...eighth, title: 'Midtown', face: 'midtown', exit: 'double',
-        grid: { ...eighth.grid, alignment: 'right', extraColumn: true },
+    indMidtown: { ...midtown, title: 'Midtown' },
+    indChelsea: {
+        ...midtown, title: '23 St · Gold glass', captionFace: 'chelsea',
+        captionColors: { field: '#0d0d16', ink: '#e7e9ef' },
     },
     indFourteenth: {
         ...eighth, title: '14 St replacement', face: 'fourteenth',
