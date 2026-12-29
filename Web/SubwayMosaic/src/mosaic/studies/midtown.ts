@@ -90,6 +90,11 @@ export const midtown = [
         ...chelsea, ...exit('25', 'right'), background: 'midtownTile', light: .32, gloss: .35, grout: '#62584d',
         colors: { field: '#a35f1d', letter: '#d8d4c9', outer: '#ab6a1f' },
     }, 'In this view the white reflection runs above the frame. The gold glass looks almost brown.'),
+    study('A30', '23 St · Iron gate', ['ef', '23rd_St_IND_Eighth_Av_td_(2018-11-23)_05.jpg'], {
+        ...chelsea, ...exit('23', 'right'), background: 'chelseaGate', fullPlatform: true,
+        gloss: .61, wear: .43, grout: '#4a3728',
+        colors: { field: '#ac7521', outer: '#bd8017', letter: '#fef7ed' },
+    }, 'A short pipe bends down above the name. Beside the gate, the gold surrounding WOMEN has lost some of its glaze.'),
     study('A30', '23 St · Miniature', ['f7', '23rd_St_IND_Eighth_Av_td_(2019-11-15)_05.jpg'], { ...chelsea, background: 'mini23', ...exit('23', 'right') },
         'In this 2019 view a tiny orange copy of the tablet fits in the gap above the exit number. Look for a second arrow on it.'),
     study('A30', '23 St · Name tablet', ['91', '23rd_Street_Mosaic_Tile_002.jpg'], chelsea,

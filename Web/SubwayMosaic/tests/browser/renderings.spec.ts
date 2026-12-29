@@ -134,6 +134,7 @@ renderings('IND Eighth Avenue · Midtown', {
     stackedExits: 'mosaic/42 St · Lower platform, stacked exits',
     chelsea: 'mosaic/23 St',
     miniature23: 'mosaic/23 St · Miniature',
+    chelseaGate: { id: 'mosaic/23 St · Iron gate' },
     mezzanine14: 'mosaic/14 St · Miniature',
     track14: 'mosaic/14 St · Track wall',
 });

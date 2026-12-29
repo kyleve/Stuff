@@ -30,8 +30,8 @@ Use this index to see which signs you can edit at each station. In [Station Type
 | [Queens](#queens) | 82 | 26 | 1 | 55 |
 | **Citywide** | 472 | 138 | 15 | 319 |
 
-Across 475 active platform groups and 5 closed platforms, the archive contains **425 editable designs**.
-The mosaic editor has 390 examples. The modern sign editors have 20 station signs and 15 wayfinding boards.
+Across 475 active platform groups and 5 closed platforms, the archive contains **426 editable designs**.
+The mosaic editor has 391 examples. The modern sign editors have 20 station signs and 15 wayfinding boards.
 
 ## Manhattan
 
@@ -54,7 +54,7 @@ The mosaic editor has 390 examples. The modern sign editors have 20 station sign
 | **14 St-Union Sq** · 4 5 6<br>`635` · IRT Lexington Av | [14 St – Union Square](<https://commons.wikimedia.org/wiki/File:NYC_subway_Union_Square_49.JPG>) · Early IRT |
 | **14 St-Union Sq** · N Q R W<br>`R20` · BMT Broadway - Brighton | No design yet |
 | **18 St** · 1<br>`131` · IRT Broadway - 7Av | No design yet |
-| **23 St** · C E<br>`A30` · IND 8th Av - Fulton St | [23 St](<https://commons.wikimedia.org/wiki/File:IND_Eighth_23rd_Street_Mosaic_Name_Tablet.jpg>) · Gold glass<br>[23 St · 23 Street exit](<https://commons.wikimedia.org/wiki/File:Mosaic_at_23rd_Street_station_(8th_Ave),_June_12_2026.jpg>) · Gold glass<br>[23 St · 24 Street exit](<https://commons.wikimedia.org/wiki/File:23rd_Street_Station_Mosaic.jpg>) · Gold glass<br>[23 St · 25 Street exit](<https://commons.wikimedia.org/wiki/File:23rd_Street_Mosaic_Tile_003.jpg>) · Gold glass<br>[23 St · Miniature](<https://commons.wikimedia.org/wiki/File:23rd_St_IND_Eighth_Av_td_(2019-11-15)_05.jpg>) · Gold glass<br>[23 St · Name tablet](<https://commons.wikimedia.org/wiki/File:23rd_Street_Mosaic_Tile_002.jpg>) · Gold glass |
+| **23 St** · C E<br>`A30` · IND 8th Av - Fulton St | [23 St](<https://commons.wikimedia.org/wiki/File:IND_Eighth_23rd_Street_Mosaic_Name_Tablet.jpg>) · Gold glass<br>[23 St · 23 Street exit](<https://commons.wikimedia.org/wiki/File:Mosaic_at_23rd_Street_station_(8th_Ave),_June_12_2026.jpg>) · Gold glass<br>[23 St · 24 Street exit](<https://commons.wikimedia.org/wiki/File:23rd_Street_Station_Mosaic.jpg>) · Gold glass<br>[23 St · 25 Street exit](<https://commons.wikimedia.org/wiki/File:23rd_Street_Mosaic_Tile_003.jpg>) · Gold glass<br>[23 St · Iron gate](<https://commons.wikimedia.org/wiki/File:23rd_St_IND_Eighth_Av_td_(2018-11-23)_05.jpg>) · Gold glass · **Wide**<br>[23 St · Miniature](<https://commons.wikimedia.org/wiki/File:23rd_St_IND_Eighth_Av_td_(2019-11-15)_05.jpg>) · Gold glass<br>[23 St · Name tablet](<https://commons.wikimedia.org/wiki/File:23rd_Street_Mosaic_Tile_002.jpg>) · Gold glass |
 | **23 St** · R W<br>`R19` · BMT Broadway - Brighton | No design yet |
 | **23 St** · F M<br>`D18` · IND 6th Av - Culver | No design yet |
 | **23 St** · 1<br>`130` · IRT Broadway - 7Av | No design yet |
