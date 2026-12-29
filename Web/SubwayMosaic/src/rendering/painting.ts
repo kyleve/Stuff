@@ -76,16 +76,19 @@ export async function request(job: StudioRequest, obsolete?: () => boolean) {
         }
     }
     const fields = { ...settings, design: job.design };
-    const result = await submit(surface
-        ? { ...fields, format: 'raster', textureLimit: surface.textureLimit }
-        : { ...fields, format: job.format === 'svg' ? 'svg' : 'proof' });
-    // An edit or a closed dialog can make the worker's result obsolete.
-    // Drop it before importing Three.js or starting a synchronous GPU pass.
-    if (obsolete?.()) return null;
-    if (!result || typeof result === 'string' || !('parts' in result)) return result;
     try {
-        const { photographTiles } = await import('../mosaic/mosaic-scene.ts');
-        return obsolete?.() ? null : photographTiles(result);
+        // Fetch the camera while the worker paints its textures. Proofs
+        // and SVGs never load Three.js, even on a WebGL-capable device.
+        const [result, camera] = await Promise.all([
+            submit(surface
+                ? { ...fields, format: 'raster', textureLimit: surface.textureLimit }
+                : { ...fields, format: job.format === 'svg' ? 'svg' : 'proof' }),
+            surface && import('../mosaic/mosaic-scene.ts'),
+        ]);
+        // An edit or a closed dialog may have superseded this frame.
+        if (obsolete?.()) return null;
+        if (!result || typeof result === 'string' || !('parts' in result)) return result;
+        return camera?.photographTiles(result) ?? null;
     } catch (error) {
         console.error(error);
         return null;

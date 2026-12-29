@@ -236,7 +236,7 @@ async function refresh() {
             const frame = raster({
                 design: current, width, frame: fullscreenFrame(width),
                 wall: true, vectorProof: draftPreview,
-                preview: compact.matches ? 'compact' : 'wide',
+                preview: compact.matches ? 'compact' : 'wide', pickTiles: true,
             }, obsolete);
             if (!('kind' in current)) startSamples();
             const image = await frame;
