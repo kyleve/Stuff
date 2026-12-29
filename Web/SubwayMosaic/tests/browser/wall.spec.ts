@@ -70,7 +70,7 @@ test('customize a station and restore the artwork, signs and finish on a second 
     await page.goto('./');
     await page.locator('#library-button').click();
     const library = page.locator('#library');
-    await expect(library.locator('a')).toHaveCount(stations.filter(station => station.source).length);
+    await expect(library.locator('#library-grid a')).toHaveCount(stations.filter(station => station.source).length);
     await expect(library.locator('.station-choice')).toHaveCount(stations.length);
     await expect(library.locator('canvas[data-loaded]').first()).toBeVisible();
     await library.getByRole('button', { name: /Use 81 St – Museum of Natural History/ }).click();
