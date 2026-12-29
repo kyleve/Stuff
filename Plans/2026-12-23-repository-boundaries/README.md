@@ -11,7 +11,7 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-**December 29, 2026.** After [#862](https://github.com/kyleve/Stuff/pull/862) and [#876](https://github.com/kyleve/Stuff/pull/876) merged, the owner requested [08.3 refinement](08.3-repository-structure.md) and [a rule about test data](#q-95). The [rule](../../.agents/references/test-design.md#which-data-should-a-test-use) is in the guide. [08.3 is ready](#reviewing-the-repository-layout-proposal). Wait for an execution request before [refreshing the inventory](08.3-repository-structure.md#1-refresh-the-inventory) or running either trial. [08](08-affected-checks.md) remains an outline and full validation continues.
+**December 29, 2026.** At the owner’s request, [08.3](08.3-repository-structure.md) is complete in [#878](https://github.com/kyleve/Stuff/pull/878). See the [inventory](inventory.md#december-29-inventory), [eight edits](08.3-repository-structure.md#where-did-each-edit-lead), [two local trials](08.3-repository-structure.md#what-did-the-two-local-trials-show) and [review](#reviewing-the-repository-layout-results). Next, discuss [which prerequisites to take](#q-96) with the owner. [08](08-affected-checks.md) remains an outline. Full validation continues.
 
 The [rollout checklist](#post-merge-cleanup-and-verification) still needs a real stack promotion and the first automatic Where publication after [the recovery](https://github.com/kyleve/Stuff/actions/runs/52500906306).
 
@@ -138,7 +138,7 @@ December 25. The owner requested execution of [04a](04a-signing-and-publication.
 | R-01 | Delete automatic test selection, reuse and skipped-work evidence. Validate every ordinary bottom PR and main push including documentation. Keep basic upper checks and the explicit PR opt-out. | US-01 | [01](01-run-every-test.md) |
 | R-02 | Plain `./test` checks every model and runs all host, unit and snapshot tests. Named and filtered requests run the selected tests and their inputs. Keep artifact execution. Run lint explicitly, including all Bumper checks. | US-01 | [01](01-run-every-test.md), revised by [06a](06a-command-ownership.md#what-should-lint-check) and preserved in [06a.3](06a.3-python-tools.md) |
 | R-03 | Keep signed publication separate. Plan an archive for every eligible app on main. Keep the existing validation providers in this step. | US-02 | [01](01-run-every-test.md), preserved by [04](04-tools-and-delivery.md), [04a](04a-signing-and-publication.md), [06a.1](06a.1-fastlane-gem.md), [06a.2](06a.2-signing-operations.md), [06a.4](06a.4-agent-bootstrap.md#when-can-a-pr-be-signed) and [06a.5](06a.5-ruby-scope.md#when-can-the-ruby-preflight-go) |
-| R-04 | Inventory languages, products and responsibilities, including generators, checks, shared data, tools and publication. Compare real repositories and build tools. | US-02, US-03 | [02](02-boundary-trials.md) |
+| R-04 | Inventory languages, products and responsibilities, including generators, checks, shared data, tools and publication. Compare real repositories and build tools. | US-02, US-03 | [02](02-boundary-trials.md) and [08.3 inventory refresh](inventory.md#december-29-inventory) |
 | R-05 | Try local Python and Ruby packages and reproduce the missing stylesheet reader. Explain what simpler structure can prevent and where full coverage must remain. | US-03 | [02](02-boundary-trials.md) |
 | R-06 | Design explicit boundaries for developer tooling, InstallerKit, Flyover and RegionKit. Plan moving the remaining Mac jobs to CircleCI and eventual test selection. | US-01–03 | [02](02-boundary-trials.md), [03a trial](03a-flyover-trial.md), [03–08](#execution-order-and-planning-horizon) |
 | R-07 | Design for a small pinned bootstrap, an installer handoff first, then whole bundles, workspaces and package suites with uncertain consumers kept together. | US-01–03 | [03](03-installer-handoff.md), [03a](03a-flyover-trial.md), [04](04-tools-and-delivery.md), [04.2](04.2-python-fixtures.md), [04a](04a-signing-and-publication.md), [05](05-flyover-and-pages.md), [05.1](05.1-installer-and-editor.md), [06](06-region-release.md), [06a](06a-command-ownership.md), [06a.1–5](#where-should-ruby-stop), [06b](06b-web-tooling.md), [08](08-affected-checks.md) |
@@ -187,7 +187,7 @@ Before [06a.2](06a.2-signing-operations.md#why-did-setup-enter-the-command-twice
 
 [PR #725](https://github.com/kyleve/Stuff/pull/725) put Mr Review’s images in the installer tool. [The web examples](#which-icons-do-the-installer-examples-check) still missed a broken Mr Review icon because none of them showed that app. [08.2](08.2-installer-configuration.md) checks every registered app directly and gives the shared examples their own data.
 
-The [Flyover example](#which-flyover-tests-read-the-app-list) shows why two tests can name the same method while only one reads the app list. Sometimes two callers really do repeat a decision. The [local test command](../../Tools/run_tests.py#L265-L270) and [CircleCI](../../.circleci/config.yml#L587-L601) each decide whether Mr Review needs host tests. Moving the API package would require both callers to agree on its new location. [08.3](08.3-repository-structure.md) examines both kinds of maintenance cost.
+In [08.3](08.3-repository-structure.md#what-would-justify-more-prework) a registration edit broke a file test that never ran the Swift method. Moving an API in a fixture left both commands green even though one silently dropped coverage. A third dependency appears before tests run. [Importing a distribution test](08.3-repository-structure.md#why-can-an-unrelated-app-stop-test-discovery) reads every enrolled app’s settings.
 
 ### When does a green PR describe the wrong work?
 
@@ -199,7 +199,7 @@ The [Flyover example](#which-flyover-tests-read-the-app-list) shows why two test
 
 ### Who owns a tool’s inputs?
 
-**The tool owns the format and behavior. Each caller owns its choices. [Tests own their examples](../../.agents/references/test-design.md#which-data-should-a-test-use).** For [InstallerKit](08.2-installer-configuration.md), the root lists the [enrolled product directories](#q-92). Each product owns its identity, branding and signing settings. Use fictional app data to exercise the real renderer. Keep a separate check for the actual registrations. [Review other tools](08.3-repository-structure.md) against the same principle.
+**The tool owns the format and behavior. Each caller owns its choices. [Tests own their examples](../../.agents/references/test-design.md#which-data-should-a-test-use).** For [InstallerKit](08.2-installer-configuration.md), the root lists the [enrolled product directories](#q-92). Each product owns its identity, branding and signing settings. Use fictional app data to exercise the real renderer. Keep a separate check for the actual registrations. [08.3](08.3-repository-structure.md#what-would-adding-one-more-app-require) applies the same principle to Flyover.
 
 ### Does this dependency need to exist?
 
@@ -361,7 +361,7 @@ A phase can be complete on this stack while `main` still runs older code. On Dec
 
 At [`f5545ec19`](https://github.com/kyleve/Stuff/tree/f5545ec194d3e5319a4100b1d932af51171929c2), [the web worker](../../Tools/CI/web_worker.py#L153) runs a shell test from the Apple tree. [The CLI](../../Tools/Flyover/flyover_cli.py#L60-L78) reads [the real registration](../../Tools/Flyover/flyover_apps.py#L21-L32). Even the [temporary checkout](../../Apple/Shared/Flyover/Tools/Tests/flyover_test.sh#L409-L426) copies it. [The Python case](../../Tools/Flyover/Tests/test_flyover_export.py#L16-L57) supplies an app directly. Both paths reach [the exporter](../../Tools/Flyover/flyover_export.py#L119-L131), which validates the bundle and forwards the method. [The Swift test](../../Apple/Apps/Where/WhereUI/SnapshotTests/WhereFlyoverWebExportTests.swift#L10-L16) can return without recording when no export is requested.
 
-The shared manifest is a useful comparison. [Swift](../../Apple/Shared/Flyover/Tests/FlyoverWebManifestTests.swift#L9), [Python](../../Tools/Flyover/Tests/test_flyover_schema.py#L15) and [Node](../../Web/Flyover/tests/catalog.test.ts#L63) deliberately consume one example. Separate copies would lose that agreement check. These are source observations. The [rename](08.3-repository-structure.md#would-renaming-one-swift-method-break-the-web-job) is illustrative.
+The shared manifest is a useful comparison. [Swift](../../Apple/Shared/Flyover/Tests/FlyoverWebManifestTests.swift#L9), [Python](../../Tools/Flyover/Tests/test_flyover_schema.py#L15) and [Node](../../Web/Flyover/tests/catalog.test.ts#L63) deliberately consume one example. Separate copies would lose that agreement check. These are source observations. In the [registration trial](08.3-repository-structure.md#would-renaming-one-swift-method-break-the-web-job) the fake rejected the new name before the directory check. Swift stayed unchanged.
 
 ### Which icons do the installer examples check?
 
@@ -1337,7 +1337,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 | [07a · Migrate CI](07a-ci-migration.md) | [Verify the first real promotion](#post-merge-cleanup-and-verification) after the switch. Other PRs update before merging. |
 | [08.1 · Estimate savings](08.1-estimate-savings.md) | [The estimates](08.1-estimate-savings.md#3-stop-for-discussion) leave the benefit of a smaller run unresolved. |
 | [08.2 · InstallerKit configuration and examples](08.2-installer-configuration.md) | [Complete](08.2-installer-configuration.md#outcome). Every enrolled app has independent validation. Moving the settings preserved all 28 files in the three-app comparison. |
-| [08.3 · Repository structure](08.3-repository-structure.md) | [Ready](#reviewing-the-repository-layout-proposal). Trace eight representative edits. Bring [any proposed prerequisites](08.3-repository-structure.md#what-would-justify-more-prework) to the owner before scheduling cleanup or prediction. |
+| [08.3 · Repository structure](08.3-repository-structure.md) | [Complete](#reviewing-the-repository-layout-results). The owner will review [proposed prerequisites](#q-96) before further work. |
 | [08 · Affected checks](08-affected-checks.md) | Outline. If requested, compare predictions with forced results for one family and measure [the cost of root command changes](08-affected-checks.md#what-if-a-root-command-changes). Keep all required checks running. |
 
 [04](04-tools-and-delivery.md) needs 03. [04.1](04.1-python-boundaries.md) builds on 04. Its findings guide [04.2](04.2-python-fixtures.md), which supplies the fixture layout and lint checks for [04a](04a-signing-and-publication.md). The inserted numbers keep 04a’s reviewed filename and links stable.
@@ -1352,7 +1352,7 @@ We originally expected [06b](06b-web-tooling.md) to need only 06a. [The late wri
 
 The [original estimate proposal](https://github.com/kyleve/Stuff/blob/f35431217f57b6ec4519486c2644e25d4ead6818/Plans/2026-12-23-repository-boundaries/README.md#L1278) called for revisiting any early estimate after the migration. [07a](07a-ci-migration.md#after-the-switch) has now landed. [08.1](08.1-estimate-savings.md) used that layout. Neither [open rollout observation](#post-merge-cleanup-and-verification) changes the recorded runs. Keep [01](01-run-every-test.md) and [02](02-boundary-trials.md) as history.
 
-[08.2](08.2-installer-configuration.md#outcome) separated example data from real registrations while preserving [the setup checks from 06a.2](06a.2-signing-operations.md#who-can-enable-distribution) and [earlier installer work](#what-remains-for-installerkit). Next, [08.3](08.3-repository-structure.md) compares that result with [02a](02a-normalize-layout.md). Revisit [08](08-affected-checks.md#refinement-trigger-and-resume-point) with the remaining dependencies. No timing run, selector prototype or skip is authorized.
+[08.2](08.2-installer-configuration.md#outcome) separated example data from real registrations while preserving [the setup checks from 06a.2](06a.2-signing-operations.md#who-can-enable-distribution) and [earlier installer work](#what-remains-for-installerkit). [08.3](08.3-repository-structure.md) compared the remaining inputs with [02a](02a-normalize-layout.md). Resolve [Q-96](#q-96) before [refining 08](08-affected-checks.md#refinement-trigger-and-resume-point). No timing run, selector prototype or skip is authorized.
 
 ## Questions and resolutions
 
@@ -1567,7 +1567,7 @@ This updates the order in [07.3](07.3-ci-layouts.md#outcome), [the trial results
 
 #### How far should the repository review go?
 
-**Closed.** R-12, R-23. On December 29 the owner allowed [up to two local trials](08.3-repository-structure.md#3-test-at-most-two-uncertainties) during 08.3. Use disposable copies and leave repository code and CI alone. The current request is to refine the plan. [Review](#reviewing-the-repository-layout-proposal) confirmed the trial limits.
+**Closed.** R-12, R-23. On December 29 the owner allowed [up to two local trials](08.3-repository-structure.md#what-did-the-two-local-trials-show) during 08.3. Use disposable copies and leave repository code and CI alone. The owner requested execution after refinement. [Review](#reviewing-the-repository-layout-proposal) confirmed the trial limits.
 
 ### Q-94
 
@@ -1580,6 +1580,12 @@ This updates the order in [07.3](07.3-ci-layouts.md#outcome), [the trial results
 #### When should a test read a real product file?
 
 **Closed.** R-12, R-23. On December 29 the owner asked for [controlled samples by default](../../.agents/references/test-design.md#which-data-should-a-test-use) in the shared test guide now. Keep product inputs when a sample would miss a specific failure. [08.3](08.3-repository-structure.md#what-would-adding-one-more-app-require) applies the rule. [Review](#reviewing-the-repository-layout-proposal) clarified the real artwork example. Existing tests stay unchanged.
+
+### Q-96
+
+#### Which findings should we address before predicting tests?
+
+**Deferred.** R-12, R-23. The owner asked to review [the results](08.3-repository-structure.md#what-would-justify-more-prework) before choosing further work. Discuss InstallerKit discovery, Flyover’s file tests and local default, and Mr Review’s optional host check. Record the decision before [refining 08](08-affected-checks.md#refinement-trigger-and-resume-point). This blocks refinement of 08 only. [Timing and prediction](#q-89) remain separate decisions.
 
 ## Plan review
 
@@ -2150,9 +2156,19 @@ December 29, 2026. Reviewed [08.3](08.3-repository-structure.md) and the [test d
 
 - **Architecture.** An independent reviewer traced the next Flyover app, Mr Review’s absent runner and RegionKit’s backup reader. The plan compares files that happen to be shared with inputs that protect a real contract.
 - **Readability.** An independent reader separated giving WebKit its own examples from proving the result with a fourth app. We named the web worker, showed what each caller would request in the Mr Review trial and clarified that both temporary trees get the same move. The reader rechecked the examples. We checked the diagram at 360 and 536 pixels.
-- **Technical review.** A separate reviewer traced the commands and evidence. Apps can omit icons. A declared path must lead to a valid image. The Flyover script can hide two different errors behind the same failure. We narrowed the guide’s example and specified the [diagnostics to preserve](08.3-repository-structure.md#3-test-at-most-two-uncertainties). The revised cases distinguish a request from a completed test and catalog membership from packaged files.
+- **Technical review.** A separate reviewer traced the commands and evidence. Apps can omit icons. A declared path must lead to a valid image. The Flyover script can hide two different errors behind the same failure. We narrowed the guide’s example and specified the [diagnostics to preserve](https://github.com/kyleve/Stuff/blob/ae7a9bdbf286dd3938389486619b97447673c60d/Plans/2026-12-23-repository-boundaries/08.3-repository-structure.md#3-test-at-most-two-uncertainties). The revised cases distinguish a request from a completed test and catalog membership from packaged files.
 
 Checked local links, the command syntax and referenced test names, 95 question IDs and 65 dependencies across 31 plans. [Q-93](#q-93), [Q-94](#q-94) and [Q-95](#q-95) are resolved. No coordination behavior changes. Neither trial ran. The [timing and prediction decisions](#q-89) stay with the owner.
+
+### Reviewing the repository layout results
+
+December 29, 2026. Reviewed [08.3](08.3-repository-structure.md) at [`ae7a9bdbf`](https://github.com/kyleve/Stuff/tree/ae7a9bdbf286dd3938389486619b97447673c60d) against [main](https://github.com/kyleve/Stuff/tree/f5545ec194d3e5319a4100b1d932af51171929c2). [#878](https://github.com/kyleve/Stuff/pull/878) had no conversation comments, reviews or inline feedback. The two trials used a detached checkout with fake capture and host tools. Both [restored baselines](08.3-repository-structure.md#what-did-the-two-local-trials-show) passed. The checkout was clean before removal.
+
+- **Architecture and simplicity.** The early review found a live registration read in a copied Flyover checkout and another at Python import time. Separate final reviewers identified the required [host guard](../../Tools/CI/validation.py#L24-L35) and a valid but wrong [smoke method](../../Apple/Apps/Where/WhereUI/SnapshotTests/WhereFlyoverWebExportTests.swift#L41-L51). Checking that a method exists would miss that mistake. We kept one independent product expectation in the proposal and narrowed the InstallerKit change to direct calls.
+- **Readability.** An independent reader asked what the file test must protect and which bundles each timing request includes. We explained the overwrite risk, named both sets and separated Flyover’s local default from its test inputs. The reader rechecked the changes.
+- **Technical review.** A separate reviewer checked all eight paths and both sets of logs. We distinguished generation of offline pages from WebKit capture and verified when the site checks artwork paths and when it reads images. We corrected the owners of eligibility and package classification. The reviewer rechecked the revised account.
+
+Verified the illustration at 360 and 536 pixels, the guidance check, diff whitespace, local links and line ranges, 96 question IDs and 65 acyclic dependencies across 31 plans. The [two-versus-four comparison](08.3-repository-structure.md#does-this-change-the-two-versus-four-comparison) still needs a separate timing decision. No selector, live capture, real host test or release ran in this review.
 
 ## Review and delivery
 
@@ -2250,4 +2266,4 @@ Revision `e631263c-ace4-4f0c-bbc9-9b4d6fb2184b` in [#862](https://github.com/kyl
 
 Revision `4b118795-37f2-4729-bd91-be9ece8590d4` in [#862](https://github.com/kyleve/Stuff/pull/862) guided [08.2](https://github.com/kyleve/Stuff/blob/e0fe5aaea80dcd29abe43ebc69e3c9b0bc078dbe/Plans/2026-12-23-repository-boundaries/08.2-installer-configuration.md) after [Q-92](#q-92). The same PR delivers [all three steps](08.2-installer-configuration.md#execution-record). [The review](#reviewing-the-installerkit-configuration-delivery) covers the original branding change, signing checks and example isolation. The estimate retains its revision. 08.3 and 08 remain outlines.
 
-Revision `e9aa269a-0afa-4ed4-aa09-c30d1ea4e222` follows [#862](https://github.com/kyleve/Stuff/pull/862) and [#876](https://github.com/kyleve/Stuff/pull/876). It proposes [08.3](08.3-repository-structure.md) and records the [test data rule](#q-95). The owner requested planning and guidance only.
+Revision `e9aa269a-0afa-4ed4-aa09-c30d1ea4e222` in [#878](https://github.com/kyleve/Stuff/pull/878) follows [#862](https://github.com/kyleve/Stuff/pull/862) and [#876](https://github.com/kyleve/Stuff/pull/876). It proposed [08.3](https://github.com/kyleve/Stuff/blob/ae7a9bdbf286dd3938389486619b97447673c60d/Plans/2026-12-23-repository-boundaries/08.3-repository-structure.md) and recorded the [test data rule](#q-95). The owner then requested execution. The same PR delivers [the findings](08.3-repository-structure.md#what-would-justify-more-prework) and [the inventory](inventory.md#december-29-inventory). [Q-96](#q-96) reserves the next decision.

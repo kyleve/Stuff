@@ -135,7 +135,7 @@ Use the [fifth InstallerKit test](#could-a-flyover-color-change-break-installerk
 
 ## Refinement trigger and resume point
 
-Review the remaining product dependencies from [08.2](08.2-installer-configuration.md) and [08.3](08.3-repository-structure.md) first. Check whether the two bundle sets still cover [the original edits](08.1-estimate-savings.md#which-changes-are-we-comparing). Discuss [08.1’s results](08.1-estimate-savings.md#3-stop-for-discussion) under [Q-14](README.md#questions-and-resolutions).
+[08.3](08.3-repository-structure.md#does-this-change-the-two-versus-four-comparison) found the same native readers for [the original edits](08.1-estimate-savings.md#which-changes-are-we-comparing) after [08.2](08.2-installer-configuration.md). Resolve [Q-96](README.md#q-96) with the owner first. Recheck the readers after any approved cleanup, then discuss [08.1’s results](08.1-estimate-savings.md#3-stop-for-discussion) under [Q-14](README.md#questions-and-resolutions).
 
 [Q-89](README.md#q-89) leaves two decisions with the owner. If the owner requests measurements, compare the two fixed sets on one build. If the owner requests a prediction trial, refine this outline before implementation and include [the cost of root command changes](#what-if-a-root-command-changes).
 
