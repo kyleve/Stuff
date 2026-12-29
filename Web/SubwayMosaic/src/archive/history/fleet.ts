@@ -4,6 +4,7 @@
 type Doors = {
     pairs: 3 | 4;
     inset: number;
+    spacing?: number;
     windows: 'sealed' | readonly [panes: number, width: number];
 };
 
@@ -13,8 +14,8 @@ interface Car {
     number: number;
     width: number;
     paint: string;
-    roof: 'clerestory' | 'vents' | 'AC';
-    livery: 'plain' | 'orange' | 'bluebird' | 'blue-stripe' | 'red-end' | 'wave';
+    roof: 'clerestory' | 'vents' | 'AC' | 'smooth';
+    livery: 'plain' | 'orange' | 'bluebird' | 'slant' | 'fluted' | 'red-end' | 'wave';
     doors: 'gibbs' | 'hedley' | Doors;
 }
 
@@ -33,10 +34,16 @@ const fleet: Car[] = [
         roof: 'vents', livery: 'orange', doors: { pairs: 4, inset: 18, windows: [2, 9] } },
     { year: 1963, name: 'World’s Fair R33', number: 9306, width: 128, paint: '#1bb4c9',
         roof: 'vents', livery: 'bluebird', doors: redbird },
-    { year: 1975, name: 'R46', number: 500, width: 168, paint: stainless,
-        roof: 'vents', livery: 'blue-stripe', doors: { pairs: 4, inset: 18, windows: [2, 12] } },
+    // The front bulkhead leaves more room beyond the last door.
+    // https://www.nycsubway.org/perl/show?5193
+    { year: 1968, name: 'R40 Slant', number: 4248, width: 144, paint: stainless,
+        roof: 'smooth', livery: 'slant', doors: { pairs: 4, inset: 18, spacing: 32, windows: [1, 13] } },
     { year: 1984, name: 'Redbird', number: 9327, width: 128, paint: '#d5221a',
         roof: 'AC', livery: 'plain', doors: redbird },
+    // Represent the R46 after overhaul and renumbering, with bare steel
+    // between two groups of ribs. https://www.nycsubway.org/perl/show?133068
+    { year: 1995, name: 'R46', number: 6244, width: 168, paint: stainless,
+        roof: 'smooth', livery: 'fluted', doors: { pairs: 4, inset: 18, spacing: 42, windows: [1, 15] } },
     { year: 2000, name: 'R142', number: 6301, width: 128, paint: stainless,
         roof: 'AC', livery: 'red-end', doors: { pairs: 3, inset: 18, windows: 'sealed' } },
     { year: 2006, name: 'R160', number: 8713, width: 144, paint: stainless,
@@ -109,8 +116,12 @@ function stripes({ livery, width: w }: Car) {
             <rect x="10" y="5" width="${w - 20}" height="12" fill="white" rx="6"/>` +
             rect(1, 19, w - 2, 1, '#fff');
     }
-    if (livery === 'blue-stripe') {
-        return rect(1, 16, w - 2, 5, '#013da9') + rect(1, 22, w - 2, 1, '#66717b');
+    if (livery === 'fluted') {
+        return repeat(2, i => rect(1, 16 + 5 * i, w - 2, 1, '#78858f') +
+            rect(1, 17 + 5 * i, w - 2, 1, '#f4f7f9') + rect(1, 18 + 5 * i, w - 2, 1, '#919da4'));
+    }
+    if (livery === 'slant') {
+        return rect(1, 16, w - 2, 8, '#737e8c') + rect(1, 23, w - 2, 1, '#c5ced9');
     }
     if (livery === 'red-end') return rect(1, 4, 2, 20, '#dc1324');
     if (livery === 'wave') {
@@ -125,7 +136,7 @@ function doubleDoors(car: Car, doors: Doors) {
     const { pairs, inset, windows } = doors;
     const { width: w, livery } = car;
     const modern = windows === 'sealed';
-    const pitch = (w - 2 * inset) / (pairs - 1);
+    const pitch = doors.spacing ?? (w - 2 * inset) / (pairs - 1);
     const frame = modern ? undefined : car.roof === 'clerestory' ? '#d3ad72' : trim;
     const door = livery === 'wave' ? 15 : 13;
     const banks = repeat(pairs, i => {
@@ -134,6 +145,7 @@ function doubleDoors(car: Car, doors: Doors) {
         const opening = rect(x, 5, door, 20, '#08141e55') + rect(x + 1, 6, door - 2, 18, color) +
             (livery === 'bluebird' ? rect(x + 1, 17, door - 2, 7, car.paint) : '') +
             (livery === 'orange' ? rect(x + 1, 18, door - 2, 6, '#252f38') + rect(x + 1, 17, door - 2, 2, '#ff6300') : '') +
+            (livery === 'slant' ? rect(x + 1, 16, door - 2, 8, '#697586') : '') +
             rect(x + 1, 6, 1, 17, '#ffffff40') + rect(center, 6, 1, 18, '#0b151ea6') +
             glass(x + 2, center - x - 3) + glass(center + 2, center - x - 3);
         if (i === pairs - 1) return opening;
@@ -145,11 +157,22 @@ function doubleDoors(car: Car, doors: Doors) {
         }
         const [panes, width] = windows;
         const first = middle + 1 - (width + 1) * panes / 2;
-        return opening + repeat(panes, j => glass(first + j * (width + 1), width, frame));
+        const sign = i === 1 && livery === 'slant'
+            ? rect(first, 6, width, 4, ink) + rect(middle - 1, 6, 3, 4, '#c12c6a') : '';
+        return opening + repeat(panes, j => glass(first + j * (width + 1), width, frame)) + sign;
     });
-    const flag = modern ? rect(w - 11, 16, 9, 5, '#fff') +
-        repeat(3, i => rect(w - 11, 16 + i * 2, 9, 1, '#cd1431')) + rect(w - 11, 16, 4, 3, '#003986') : '';
-    return glass(4, 6, frame) + glass(w - 10, 6, frame) + banks + flag;
+    const flag = (x: number, y: number) => rect(x, y, 9, 5, '#fff') +
+        repeat(3, i => rect(x, y + i * 2, 9, 1, '#cd1431')) + rect(x, y, 4, 3, '#003986');
+    if (livery === 'fluted') {
+        return banks + flag(2, 11) + glass(w - 8, 5) +
+            '<circle cx="155" cy="10" r="3.5" fill="#f9fbfb" stroke="#8b9295"/><circle cx="154.5" cy="10" r="2" fill="#426390"/>';
+    }
+    if (livery === 'slant') {
+        return banks + rect(131, 4, 12, 20, '#c5cbd1') + glass(132, 5) +
+            '<path d="M137 4 143 24" stroke="#454b52"/><circle cx="125.5" cy="10" r="4" fill="#bec6cb"/>' +
+            '<path d="M122.5 8h6m-3 0-2 4" stroke="#233e66"/><path d="M125 12l1-2h1l-1 2h2" stroke="#de5725" fill="none"/>';
+    }
+    return glass(4, 6, frame) + glass(w - 10, 6, frame) + banks + (modern ? flag(w - 11, 16) : '');
 }
 
 function roof({ roof, livery, width: w }: Car) {
@@ -160,20 +183,26 @@ function roof({ roof, livery, width: w }: Car) {
             repeat(13, i => rect(11 + i * Math.floor((w - 19) / 13), 1, 5, 1, '#f1d69d'));
     }
     if (roof === 'vents') return top + repeat(10, i => rect(9 + i * Math.floor((w - 12) / 10), 2, 6, 2, ink));
+    if (roof === 'smooth') return top + rect(6, 2, w - 12, 1, '#d9dfe4');
     return top + rect(23, 0, w - 46, 3, '#383d42') + rect(30, 0, 20, 2, '#a4abae') + rect(w - 50, 0, 20, 2, '#a4abae');
 }
 
 export function carGraphic(car: Car) {
-    const { doors, width: w, paint, number } = car;
+    const { doors, width: w, paint, number, livery } = car;
     const numberPlate = car.roof !== 'clerestory';
+    const highPlate = livery === 'fluted' || livery === 'slant';
+    const plateY = highPlate ? 5 : 17;
+    const slant = livery === 'slant';
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="32" viewBox="0 0 ${w} 32"
         font-family="Helvetica,Arial,sans-serif" font-weight="bold">
-        <defs>${steel}</defs>
+        <defs>${steel}${slant ? '<clipPath id="cab"><path d="M0 0H136L144 25H0Z"/></clipPath>' : ''}</defs>
         ${rect(33, 25, w - 66, 3, '#24282b')}${truck(18)}${truck(w - 18)}
+        <g${slant ? ' clip-path="url(#cab)"' : ''}>
         ${rect(0, 3, w, 22, '#313537')}${rect(1, 4, w - 2, 20, paint)}${roof(car)}
         ${stripes(car)}${typeof doors === 'string' ? interborough(car) : doubleDoors(car, doors)}
         ${rect(1, 4, w - 2, 1, '#ffffff3b')}${rect(1, 23, w - 2, 1, '#0003')}
-        ${numberPlate ? rect(1, 17, 11, 5, '#21262a') : ''}
-        <text x="2" y="21" font-size="4" fill="${numberPlate ? '#fff' : '#ffe9a0'}">${number}</text>
+        </g>
+        ${numberPlate ? rect(1, plateY, 11, 5, '#21262a') : ''}
+        <text x="2" y="${plateY + 4}" font-size="4" fill="${numberPlate ? '#fff' : '#ffe9a0'}">${number}</text>
     </svg>`;
 }
