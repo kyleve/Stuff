@@ -67,6 +67,8 @@ class StationTypeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "canonical"):
             check_editor(self.files, "https://example.org/other/")
 
+
+class EditorURLTests(unittest.TestCase):
     def test_invalid_public_base_is_rejected(self):
         for url in (
             "http://site.test/",
