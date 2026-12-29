@@ -62,6 +62,8 @@ function designCount(total: number, style = '') {
     return count;
 }
 
+type Sidebar = 'stations' | 'details';
+
 export function setupArchive({ load, render }: LibraryActions) {
     const root = byId('archive');
     const query = byId<HTMLInputElement>('station-query');
@@ -76,6 +78,9 @@ export function setupArchive({ load, render }: LibraryActions) {
     const filterToggle = byId('archive-filters');
     const fields = byId('archive-fields');
     const listToggle = byId('archive-list-toggle');
+    const stationPanel = byId('archive-stations-toggle');
+    const activeFilters = byId('archive-active-filters');
+    const detailPanel = byId('archive-details-toggle');
     const expand = byId('archive-expand');
     const summary = byId('archive-summary');
     const nearby = byId('archive-nearby');
@@ -90,7 +95,12 @@ export function setupArchive({ load, render }: LibraryActions) {
     let displayed: { stop: Stop; examples: Work[] } | undefined;
     const data = network(stops, covered);
     let camera: Camera | undefined;
-    let listPosition = 0, detailPosition = 0;
+    let position: { list?: { top: number; width: number; height: number }; detail: number } = { detail: 0 };
+    const desktop = matchMedia('(width > 1080px)');
+    // Expand temporarily hides both sidebars. Remember which ones to
+    // restore, even if the window crosses the compact layout in between.
+    let sidebars: Sidebar | 'split' = 'split';
+    let view: 'split' | 'map' | 'list' = 'split';
 
     function card({ entry, era, designer }: Work) {
         const article = element('article');
@@ -123,7 +133,7 @@ export function setupArchive({ load, render }: LibraryActions) {
             examples.every((work, i) => work === displayed!.examples[i])) return;
         clearWorks();
         displayed = { stop, examples };
-        detail.scrollTop = 0;
+        position.detail = 0;
         if (examples.length) articles.append(...examples.map(card));
         else articles.append(element('p', 'No editable designs for this platform yet.', 'archive-missing'));
     }
@@ -176,13 +186,41 @@ export function setupArchive({ load, render }: LibraryActions) {
         showWorks(stop, examples);
     }
 
-    function layout(view: 'split' | 'list' | 'map') {
-        root.dataset.view = view;
+    function labelList() {
         listToggle.textContent = view === 'list' ? 'Map' : 'List (' + visible.length + ')';
-        listToggle.setAttribute('aria-expanded', String(view === 'list'));
-        summary.hidden = view !== 'map';
-        expand.setAttribute('aria-pressed', String(view === 'map'));
-        expand.title = view === 'map' ? 'Show designs' : 'Expand map';
+    }
+
+    function layout(next: typeof view) {
+        view = next;
+        const shown = desktop.matches && view !== 'map' ? sidebars : view;
+        root.dataset.view = shown;
+        const stations = shown === 'split' || shown === 'stations';
+        const details = shown !== 'map' && shown !== 'stations';
+        stationPanel.setAttribute('aria-expanded', String(stations));
+        stationPanel.title = stations ? 'Hide station list' : 'Show station list';
+        detailPanel.setAttribute('aria-expanded', String(details));
+        detailPanel.title = details ? 'Hide station details' : 'Show station details';
+        labelList();
+        listToggle.setAttribute('aria-expanded', String(shown === 'list'));
+        summary.hidden = details;
+        expand.setAttribute('aria-pressed', String(shown === 'map'));
+        expand.title = shown === 'map' ? 'Restore map layout' : 'Expand map';
+        positionPanels();
+    }
+
+    function togglePanel(panel: Sidebar) {
+        if (view === 'map') sidebars = panel;
+        else if (sidebars === panel) return layout('map');
+        else if (sidebars === 'split') sidebars = panel === 'stations' ? 'details' : 'stations';
+        else sidebars = 'split';
+        layout('split');
+    }
+
+    function showPanel(panel: Sidebar) {
+        if (!desktop.matches) layout(panel === 'stations' ? 'list' : 'split');
+        else if (view === 'map' || sidebars !== 'split' && sidebars !== panel) togglePanel(panel);
+        if (panel === 'details') detail.focus({ preventScroll: true });
+        else list.querySelector<HTMLButtonElement>('[aria-current]')?.focus();
     }
 
     function select(stop?: Stop, action: MapAction = 'reveal') {
@@ -194,17 +232,36 @@ export function setupArchive({ load, render }: LibraryActions) {
         selected = stop;
         map?.update(visible, selected, action, filters.route);
         showDetail();
-        if (!stop) return;
-        const row = list.children[visible.indexOf(stop)] as HTMLButtonElement;
-        row.tabIndex = 0;
-        row.setAttribute('aria-current', 'true');
-        reveal(row);
+        if (stop) {
+            const row = list.children[visible.indexOf(stop)] as HTMLButtonElement;
+            row.tabIndex = 0;
+            row.setAttribute('aria-current', 'true');
+        }
+        position.list = undefined;
+        positionPanels();
     }
 
-    function reveal(row: HTMLElement) {
-        if (row.offsetTop < list.scrollTop || row.offsetTop + row.offsetHeight > list.scrollTop + list.clientHeight) {
+    function rememberList() {
+        if (list.clientHeight) {
+            position.list = { top: list.scrollTop, width: list.clientWidth, height: list.clientHeight };
+        }
+    }
+
+    // A hidden panel ignores scrollTop writes. Restore an offset only
+    // when the same results fit the same space. After rotating a phone,
+    // a row centered in the old list may be below the new one's bottom.
+    function positionPanels() {
+        detail.scrollTop = position.detail;
+        if (!list.clientHeight) return;
+        if (position.list?.height === list.clientHeight && position.list.width === list.clientWidth) {
+            list.scrollTop = position.list.top;
+            return;
+        }
+        const row = list.querySelector<HTMLButtonElement>('[aria-current]');
+        if (row && (row.offsetTop < list.scrollTop || row.offsetTop + row.offsetHeight > list.scrollTop + list.clientHeight)) {
             list.scrollTop = row.offsetTop - (list.clientHeight - row.offsetHeight) / 2;
         }
+        rememberList();
     }
 
     function rowFor(stop: Stop) {
@@ -219,21 +276,25 @@ export function setupArchive({ load, render }: LibraryActions) {
         if (n) row.append(designCount(n, 'archive-total'));
         row.onclick = () => {
             select(stop);
-            if (root.dataset.view === 'list') {
-                layout('split');
-                detail.focus({ preventScroll: true });
-            }
+            if (root.dataset.view === 'list') showPanel('details');
         };
         return row;
     }
 
     function update(action: MapAction = 'fit') {
         filters.query = query.value.trim();
-        const n = [...fields.querySelectorAll('select')].filter(input => input.value).length;
+        const active = [...root.querySelectorAll('select')].filter(input => input.value);
+        const n = active.filter(input => fields.contains(input)).length;
         filterToggle.querySelector('span')!.textContent = n ? 'Filters (' + n + ')' : 'Filters';
+        activeFilters.textContent = active.length ? String(active.length) : '';
+        stationPanel.ariaLabel = active.length
+            ? 'Station list, ' + active.length + (active.length === 1 ? ' active filter' : ' active filters')
+            : 'Station list';
+        stationPanel.ariaDescription = active.length ? 'Filtered by ' + active.map(input => input.value).join(', ') : null;
+        activeFilters.title = stationPanel.ariaDescription ?? '';
         visible = findStops(filters);
         nearby.hidden = !filters.query || !visible.length;
-        layout(root.dataset.view === 'list' ? 'list' : root.dataset.view === 'map' ? 'map' : 'split');
+        labelList();
         count.textContent = visible.length === stops.length
             ? coverage.modeled + ' of ' + coverage.total + ' active stations with designs'
             : visible.length + (visible.length === 1 ? ' platform' : ' platforms') + ' · ' +
@@ -279,11 +340,11 @@ export function setupArchive({ load, render }: LibraryActions) {
         query.value = '';
         update('keep');
     };
-    expand.onclick = () => layout(root.dataset.view === 'map' ? 'split' : 'map');
-    summary.onclick = () => {
-        layout('split');
-        detail.focus({ preventScroll: true });
-    };
+    stationPanel.onclick = () => togglePanel('stations');
+    detailPanel.onclick = () => togglePanel('details');
+    desktop.addEventListener('change', () => layout(view === 'list' ? 'split' : view));
+    expand.onclick = () => layout(view === 'map' ? 'split' : 'map');
+    summary.onclick = () => showPanel('details');
     query.oninput = () => {
         // A previous selection can still match through a note or alias.
         // Follow the new first result only when entering a search.
@@ -301,30 +362,21 @@ export function setupArchive({ load, render }: LibraryActions) {
         (list.children[i] as HTMLButtonElement).focus({ preventScroll: true });
     };
     query.onkeydown = event => {
-        if (event.key === 'Enter') {
-            layout('split');
-            detail.focus({ preventScroll: true });
-        } else if (event.key === 'ArrowDown' && selected) {
+        if (event.key === 'Enter') showPanel('details');
+        else if (event.key === 'ArrowDown' && selected) {
             event.preventDefault();
-            if (listToggle.clientWidth) layout('list');
-            list.querySelector<HTMLButtonElement>('[aria-current]')!.focus();
+            showPanel('stations');
         }
     };
     filterToggle.onclick = () => {
         fields.hidden = !fields.hidden;
         filterToggle.setAttribute('aria-expanded', String(!fields.hidden));
     };
-    listToggle.onclick = () => {
-        layout(root.dataset.view === 'list' ? 'split' : 'list');
-        const row = list.querySelector<HTMLButtonElement>('[aria-current]');
-        if (row) reveal(row);
-    };
+    listToggle.onclick = () => layout(view === 'list' ? 'split' : 'list');
     byId('archive-reset').onclick = () => reset();
-    list.onscroll = () => {
-        if (list.clientHeight) listPosition = list.scrollTop;
-    };
+    list.onscroll = rememberList;
     detail.onscroll = () => {
-        if (detail.clientHeight) detailPosition = detail.scrollTop;
+        if (detail.clientHeight) position.detail = detail.scrollTop;
     };
     return {
         show(code?: string) {
@@ -334,12 +386,12 @@ export function setupArchive({ load, render }: LibraryActions) {
             if (target) {
                 fields.hidden = true;
                 filterToggle.setAttribute('aria-expanded', 'false');
-                listPosition = detailPosition = 0;
                 reset(target, 'center');
             } else {
+                const saved = { ...position };
                 update(camera ? 'keep' : 'fit');
-                if (listPosition) list.scrollTop = listPosition;
-                detail.scrollTop = detailPosition;
+                if (camera) position = saved;
+                layout(view);
             }
             if (matchMedia('(pointer: fine)').matches) query.focus({ preventScroll: true });
         },

@@ -253,6 +253,47 @@ test('change platforms in a complex, explore nearby and return to the same map a
     await expect(edit).toBeVisible();
 });
 
+test('the map uses the space from each sidebar and restores the current selection after expanding', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 850 });
+    await page.goto('./');
+    await page.click('#library-button');
+    await page.click('#archive-toggle');
+    const list = page.getByRole('button', { name: 'Station list', exact: true });
+    const details = page.getByRole('button', { name: 'Station details', exact: true });
+    const expand = page.locator('#archive-expand');
+    const query = page.locator('#station-query');
+    const current = page.locator('#archive-list [aria-current]');
+    const mapWidth = () => page.locator('canvas.station-map').evaluate(el => el.clientWidth);
+    const split = await mapWidth();
+    await list.click();
+    expect(await mapWidth()).toBeGreaterThan(split);
+    await expect(details).toHaveAttribute('aria-expanded', 'true');
+    await list.click();
+    await details.click();
+    const withList = await mapWidth();
+    expect(withList).toBeGreaterThan(split);
+    await expand.click();
+    expect(await mapWidth()).toBeGreaterThan(withList);
+    await query.fill('Far Rockaway');
+    await page.click('#archive-nearby');
+    await expand.click();
+    await expect(details).toHaveAttribute('aria-expanded', 'false');
+    await expect(current).toBeInViewport({ ratio: 0.9 });
+    await expect(page.locator('#archive-summary')).toContainText('Far Rockaway');
+    await query.press('Enter');
+    await expect(page.locator('#archive-detail')).toBeFocused();
+    await expect(page.locator('#archive-name')).toBeInViewport();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.click('#archive-list-toggle');
+    await expect(current).toBeInViewport({ ratio: 0.9 });
+    await current.press('End');
+    await page.click('#archive-list-toggle');
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.click('#archive-list-toggle');
+    await expect(current).toBeInViewport({ ratio: 0.9 });
+});
+
 test('undoing a station switch restores unfinished lettering and the active mosaic tool', async ({ page }) => {
     await page.goto('./');
     await page.click('#streets');

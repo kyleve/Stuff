@@ -16,10 +16,86 @@
     display: contents;
 }
 
-.archive-tools .finder {
+.archive-search, .archive-trains {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding-inline: var(--inset);
+}
+
+.archive-search {
     grid-area: 1 / 1;
-    padding: 12px 0;
-    margin-inline: var(--inset);
+    padding-block: 12px;
+}
+
+.archive-trains {
+    grid-area: 1 / 2 / auto / -1;
+}
+
+.archive-tools .finder, #archive-routes {
+    min-width: 0;
+    flex: 1;
+}
+
+.sidebar-toggle {
+    position: relative;
+    border: 1px solid var(--line);
+    font-size: 14px;
+}
+
+.sidebar-toggle svg {
+    width: 22px;
+    height: 22px;
+}
+
+.sidebar-toggle[aria-expanded='true'] {
+    background: var(--ink);
+    color: white;
+}
+
+.sidebar-toggle[aria-expanded='false'] .sidebar-arrow {
+    transform: scaleX(-1);
+    transform-box: fill-box;
+    transform-origin: center;
+}
+
+.sidebar-toggle:enabled:hover {
+    background: var(--yellow);
+    color: var(--ink);
+}
+
+#archive-active-filters {
+    display: none;
+}
+
+.sidebar-toggle[aria-expanded='false'] #archive-active-filters:not(:empty) {
+    display: block;
+    position: absolute;
+    top: -9px;
+    right: -8px;
+    width: 20px;
+    line-height: 18px;
+    font-size: 12px;
+    border: 1px solid var(--ink);
+    border-radius: 50%;
+    background: var(--yellow);
+}
+
+@media (width > 1080px) and (pointer: fine) {
+    #archive-routes .route-strip {
+        padding-inline-end: 2px;
+    }
+
+    #archive-routes .route-strip label:not(:first-child) {
+        flex-shrink: 1;
+        min-width: 24px;
+        container-type: inline-size;
+    }
+
+    #archive-routes .route-disc {
+        --disc: min(19px, 54cqi);
+    }
 }
 
 .archive-options {
@@ -69,12 +145,6 @@
 
 #archive-list-toggle {
     display: none;
-}
-
-#archive-routes {
-    grid-area: 1 / 2 / auto / -1;
-    align-self: center;
-    padding-inline: var(--inset);
 }
 
 #archive-matches {
@@ -169,7 +239,7 @@
 }
 
 .archive-chart {
-    grid-area: 2 / 2 / -1;
+    grid-area: 2 / 2 / -1 / 3;
     display: flex;
     position: relative;
     flex-direction: column;
@@ -340,12 +410,22 @@
     white-space: nowrap;
 }
 
-#archive[data-view='map'] #archive-detail {
+#archive:is([data-view='map'], [data-view='stations']) #archive-detail {
     display: none;
 }
 
-#archive[data-view='map'] .archive-chart {
-    grid-column: 2 / -1;
+#archive:is([data-view='map'], [data-view='stations']) .archive-chart {
+    grid-column-end: -1;
+}
+
+@media (width > 1080px) {
+    #archive:is([data-view='map'], [data-view='details']) :is(.archive-options, #archive-fields, #archive-matches) {
+        display: none;
+    }
+
+    #archive:is([data-view='map'], [data-view='details']) .archive-chart {
+        grid-column-start: 1;
+    }
 }
 
 @media (width <= 1080px) {
@@ -361,9 +441,12 @@
         padding: 12px var(--gutter) 6px;
     }
 
-    .archive-tools .finder {
-        margin: 0;
-        padding: 0;
+    .archive-search, .archive-trains {
+        display: contents;
+    }
+
+    .sidebar-toggle, #archive[data-view='map'] .archive-tools {
+        display: none;
     }
 
     .archive-options {
@@ -378,7 +461,6 @@
     }
 
     #archive-routes {
-        padding: 0;
         grid-area: auto / 1 / auto / -1;
     }
 
@@ -432,16 +514,12 @@
         padding-block: 4px;
         gap: 3px;
     }
-
-    #archive[data-view='map'] .archive-tools {
-        display: none;
-    }
 }
 
 @media (560px <= width <= 1080px) and (height < 360px) {
     /* Leave enough height for the map. Expose the trains with the other
        filters, keeping the strip visible when a train is selected. */
-    #archive-fields[hidden] + #archive-routes:has([value='']:checked) {
+    #archive-fields[hidden] + .archive-trains #archive-routes:has([value='']:checked) {
         display: none;
     }
 }

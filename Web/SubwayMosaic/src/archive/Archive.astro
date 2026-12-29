@@ -5,11 +5,21 @@ import MapKey from './MapKey.astro';
 ---
 <div id="archive" hidden>
     <div class="archive-tools">
-        <label class="finder">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>
-            <input id="station-query" type="search" autocomplete="off" aria-label="Find a subway station" placeholder="Station or borough" />
-        </label>
-        <div class="archive-options">
+        <div class="archive-search">
+            <button id="archive-stations-toggle" class="sidebar-toggle" aria-label="Station list"
+                aria-expanded="true" aria-controls="archive-options archive-fields archive-matches">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="2" y="3" width="20" height="18" rx="2"/><path d="M9 3v18"/>
+                    <path class="sidebar-arrow" d="m17 9-3 3 3 3"/>
+                </svg>
+                List <span id="archive-active-filters" aria-hidden="true"></span>
+            </button>
+            <label class="finder">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>
+                <input id="station-query" type="search" autocomplete="off" aria-label="Find a subway station" placeholder="Station or borough" />
+            </label>
+        </div>
+        <div class="archive-options" id="archive-options">
             <select id="archive-status" aria-label="Design coverage or collection"><option value="">All stations</option></select>
             <button id="archive-filters" aria-expanded="false" aria-controls="archive-fields">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h3m4 0h11M3 12h10m4 0h4M3 18h5m4 0h9"/><circle cx="8" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></svg>
@@ -25,7 +35,17 @@ import MapKey from './MapKey.astro';
             <select id="archive-era" aria-label="Design era"><option value="">All eras</option></select>
             <select id="archive-designer" aria-label="Design tradition"><option value="">All designers</option></select>
         </div>
-        <div id="archive-routes" role="group" aria-label="Filter stations by train"></div>
+        <div class="archive-trains">
+            <div id="archive-routes" role="group" aria-label="Filter stations by train"></div>
+            <button id="archive-details-toggle" class="sidebar-toggle" aria-label="Station details"
+                aria-expanded="true" aria-controls="archive-detail">
+                Details
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="2" y="3" width="20" height="18" rx="2"/><path d="M15 3v18"/>
+                    <path class="sidebar-arrow" d="m7 9 3 3-3 3"/>
+                </svg>
+            </button>
+        </div>
     </div>
     <div class="archive-body">
         <div id="archive-matches">
