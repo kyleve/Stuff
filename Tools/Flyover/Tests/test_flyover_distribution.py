@@ -134,6 +134,42 @@ class FlyoverDistributionTests(unittest.TestCase):
         self.assertFalse(self.github.refs)
         self.assertFalse(self.server.requests)
 
+    def test_publish_while_new_drafts_are_missing_from_the_release_list(self):
+        with patch.object(self.github, "releases", return_value=[]):
+            self.assertEqual(self.run_daily(), 0, self.logs.getvalue())
+        self.assertCountEqual(
+            [r.capture for r in self.github.releases() if r.published],
+            [Capture(app.app_id, SHA) for app in self.apps],
+        )
+        self.assertEqual(self.github.pages, 1)
+
+    def test_upload_rejects_a_draft_returned_for_a_different_capture(self):
+        self.apps = [WHERE]
+        api = self.github.api
+
+        def wrong_capture(path, *options):
+            response = api(path, *options)
+            if path == "releases":
+                response["tag_name"] = Capture(REVIEW.app_id, SHA).tag
+            return response
+
+        with patch.object(self.github, "api", side_effect=wrong_capture):
+            self.assertEqual(self.run_daily(), 1)
+        self.assertFalse(self.github.assets)
+        self.assertEqual(self.github.pages, 0)
+
+    def test_lost_upload_does_not_retry_if_the_draft_ceases_to_be_a_prerelease(self):
+        self.apps = [WHERE]
+
+        def change_draft(draft, archive):
+            self.github.rows[draft.identifier]["prerelease"] = False
+            raise TimeoutError()
+
+        with patch.object(self.github, "upload", side_effect=change_draft) as upload:
+            self.assertEqual(self.run_daily(), 1)
+        upload.assert_called_once()
+        self.assertEqual(self.github.pages, 0)
+
     def test_failed_pages_request_reports_the_published_apps_and_recovery(self):
         with patch.object(self.github, "request_pages", side_effect=OSError("secret")):
             self.assertEqual(self.run_daily(), 1)

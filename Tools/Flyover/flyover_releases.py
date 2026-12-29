@@ -185,22 +185,37 @@ class GitHub:
 
     def create_draft(self, capture: Capture, notes: str) -> Release:
         self.create_tag(capture.tag, capture.commit)
-        self._run(
-            "release",
-            "create",
-            capture.tag,
-            "--repo",
-            self.repository,
-            "--verify-tag",
-            "--draft",
-            "--prerelease",
-            "--latest=false",
-            "--title",
-            f"Flyover {capture.app_id} at {capture.commit[:10]}",
-            "--notes",
-            notes,
+        # GitHub's release list can omit a draft it just created. The creation
+        # response identifies the exact draft to use for upload and verification.
+        created = self.api(
+            "releases",
+            "--method",
+            "POST",
+            "-f",
+            f"tag_name={capture.tag}",
+            "-f",
+            f"target_commitish={capture.commit}",
+            "-f",
+            f"name=Flyover {capture.app_id} at {capture.commit[:10]}",
+            "-f",
+            f"body={notes}",
+            "-F",
+            "draft=true",
+            "-F",
+            "prerelease=true",
+            "-f",
+            "make_latest=false",
         )
-        return next(item for item in self.releases() if item.capture == capture)
+        draft = Release.read(created)
+        if (
+            draft.capture != capture
+            or draft.published is not None
+            or created["prerelease"] is not True
+            or created["body"] != notes
+            or created["assets"] != []
+        ):
+            raise ValueError("Expected a new, empty Flyover draft for this capture")
+        return draft
 
     def upload(self, draft: Release, archive: Path) -> None:
         # "gh release upload" retries a lost response before we can check
@@ -239,6 +254,7 @@ class GitHub:
         if (
             current.identifier != draft.identifier
             or current.capture != draft.capture
+            or current.data["prerelease"] is not True
             or current.data["body"] != draft.data["body"]
         ):
             raise ValueError("The Flyover release changed during publication")

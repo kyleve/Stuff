@@ -158,12 +158,6 @@ def _publish_app(
         }
     )
     draft = github.create_draft(capture, notes)
-    if (
-        draft.published is not None
-        or draft.data["body"] != notes
-        or draft.data["assets"] != []
-    ):
-        raise ValueError("Expected a new, empty Flyover draft")
     uploaded = _upload(github, draft, archive)
     _finish(github, uploaded, asset)
 
