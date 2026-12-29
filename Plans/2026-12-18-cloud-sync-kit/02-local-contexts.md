@@ -50,6 +50,8 @@ Review [WhereDatabase.swift](WhereDatabase.swift) and [WhereModel.swift](WhereMo
 
 Which parts should the developer declare once? Try [registering the model](#describe-the-sync-model) explicitly and by following ownership from `Account`. Compare [passing a context with scoped lookup](#which-context-does-a-model-method-use) during the move. Agree on the calls and results before [comparing stores](#compare-local-stores). If a different database forces Where to rewrite a model or query, bring that constraint back to the API review.
 
+When a choice seems natural for stays, try [an independent app model](README.md#q-21) against the same API. Can its developer describe the intended behavior using the public declarations and ordinary context operations? Identify any step that assumes Where’s ownership tree or date rules.
+
 ## When does a snapshot advance?
 
 The phone reads a stay that ends on March 10. The tablet moves that departure and the next stay’s arrival to March 12 in one save. The phone receives the change before looking up the second stay for the first time. Mixing the old departure with the latest arrival would leave March 11 uncovered even though both devices had a stay that day.

@@ -13,6 +13,7 @@ WhereCore declares what changes mean and reads current values through a context.
 - [One move, two devices](#q-15) When can the phone confirm the move if [two GPS fixes are still waiting](02-local-contexts.md#how-can-a-caller-follow-publication)?
 - [A stalled upload](#q-16) Can the tablet publish a region choice while the phone keeps [recording fixes locally](04-where.md#can-recording-continue-while-a-move-waits)? Which edits can appear in a checkpoint?
 - [Evidence for a model change](#q-20) Which checks can CloudSyncKit supply from model declarations? How would we catch an older writer dropping a new field when it edits a different one?
+- [Models outside Where](#q-21) Which assumption about editing or syncing would a to-do or notes app challenge? Would the shared API let its developer express the intended result?
 - [A missing CloudKit zone](#q-18) Could an automatic retry restore trips the traveler deleted in Settings? What if they were recovering the account instead?
 - [The API Where needs](02-local-contexts.md#design-the-public-api-first) Would moving a shared day or reading a day of GPS history look different to the caller if the database changed?
 - [One stay on two screens](04-where.md#two-forms-for-the-same-stay) Does choosing Spain update both labels immediately? Can a separate sheet cancel its own edit without disturbing either screen?
@@ -30,9 +31,9 @@ WhereCore declares what changes mean and reads current values through a context.
 
 ## Planning checkpoint
 
-**December 29, 2026 · Phase 02 design** · [STU-391](https://linear.app/kve/issue/STU-391) · [#754](https://github.com/kyleve/Stuff/pull/754). The owner asked to include [reusable TLA+ specifications](#q-20) in the options for checking behavior across model revisions.
+**December 29, 2026 · Phase 02 design** · [STU-391](https://linear.app/kve/issue/STU-391) · [#754](https://github.com/kyleve/Stuff/pull/754). The owner asked to include [reusable TLA+ specifications](#q-20) in the options for checking behavior across model revisions. [Q-21](#q-21) adds independent app models to consider during API design and framework testing.
 
-**Next discussion.** Use [the same edits in both directions](04-where.md#what-needs-a-new-check) to decide when a model can inherit a check and what its author must still verify. Return to [the caller API](#q-09) before [comparing local stores](#q-12). Resolve [zone loss](#q-18) before adopting recovery behavior. [02–04](#execution-order-and-planning-horizon) remain outlines. No library implementation, personal export, live sync or rollout is authorized here.
+**Next discussion.** Use [the same edits in both directions](04-where.md#what-needs-a-new-check) to decide when a model can inherit a check and what its author must still verify. When revisiting [the caller API](#q-09), choose the first assumption to test [outside Where](#q-21). Review the API before [comparing local stores](#q-12). Resolve [zone loss](#q-18) before adopting recovery behavior. [02–04](#execution-order-and-planning-horizon) remain outlines. No library implementation, personal export, live sync or rollout is authorized here.
 
 ## Execution order and planning horizon
 
@@ -53,6 +54,7 @@ The current horizon is the **caller experience in 02 and 04**. The results of 01
 | --- | --- |
 | [Q-09 · Public API](#q-09) | Settle observation recovery, retries, editor refresh, context access, lifetime declarations, query composition and model registration. |
 | [Q-20 · Model verification](#q-20) | Decide which checks a model can inherit from CloudSyncKit and when a change needs a new check. Compare both directions across versions. |
+| [Q-21 · Independent app models](#q-21) | Choose which models and scenarios would expose assumptions specific to Where. Revisit them as the API and implementation evolve. |
 | [Q-17 · Shared store](#q-17) | Recover extension writes when the main app misses a notification. |
 | [Q-18 · Missing zone](#q-18) | Distinguish a purge in Settings, encrypted-data recovery and an unexplained absence. |
 | [Q-19 · Newly readable fields](#q-19) | Check a compatible in-place upgrade with no new server changes. |
@@ -837,6 +839,16 @@ Compare [reuse with writing a new check for each revision](04-where.md#what-need
 
 When a new combination changes which histories are legal, try [a focused model check](../../Specifications/Where/README.md). Show that the difficult case is reachable, that a deliberately broken variant fails for the expected reason and that the proposed behavior survives the same schedules. [01b](../../Specifications/Where/CloudSyncKitEquivalence/README.md#what-each-reader-knows) checks literal examples too because both readers can agree on a wrong answer. A bounded run covers only the modeled behavior. Replay the failures against Swift separately.
 
+### Q-21
+
+#### Which assumptions about CloudSyncKit would a to-do or notes app challenge? How should we test them as the framework evolves?
+
+**Open · R-01–03, R-11 · Phases 02 and 03.** December 29 · The owner suggested a **to-do app** and a **notes app**. Choose the first case together during [API review](02-local-contexts.md#design-the-public-api-first). Describe what users expect before choosing a model or merge policy. [X-01](#exclusions) still limits the first release to demonstrated Where needs.
+
+What should someone see after completing a task on one device while another renames it offline? What if one device edits a note while another deletes it? Can the same public API express each app’s intent without requiring the developer to know how CloudSyncKit delivers changes?
+
+Revisit the relevant case when a rule changes. During design, walk through the declarations, edits and expected result on each device. Once the [simulated devices](03-transport.md#simulate-sync-across-devices) are available, replay the same edits in both delivery orders. Use [Q-20](#q-20) when the change crosses model versions. Record any failure with the smallest sequence that reproduces it and the assumption it challenges. A different product preference alone need not change the framework.
+
 ## Plan review
 
 **December 26, 2026 · [#754](https://github.com/kyleve/Stuff/pull/754)** · Reviewed all six phases, the examples and the branch diff against main `3e223343a` from `7e8f8584e` through [the revised tests](https://github.com/kyleve/Stuff/commit/a3d25e57f7fe4f26f7ac2ef92ae83b4d23cdf3b0) and this revision. Rechecked the five [API threads](#q-09) at `71ed862de` at 15:49 UTC. All had replies. [Previous reviews](https://github.com/kyleve/Stuff/blob/7e8f8584e3896feea251d6518f6c8a83bcf4c0b3/Plans/2026-12-18-cloud-sync-kit/README.md#plan-review) retain the earlier evidence.
@@ -931,6 +943,8 @@ December 27 · Reviewed [publication order](#q-16) and [model verification](#q-2
 Independent technical review caught a [replacement with an intact counter](03-transport.md#test-a-forced-resync) that could strand the next save. Both reviewers rechecked that example. An isolated check matched the [wait](02-local-contexts.md#how-can-a-caller-follow-publication) and [batch](03-transport.md#can-a-gps-fix-publish-first) tables and both batch groupings. The existing bounded checks do not establish the new order. No Swift or live transfer ran.
 
 December 29 · Reviewed the [Q-20 clarification](#q-20) against `45472da51`. Checked the [four version examples](04-where.md#what-needs-a-new-check) against the [field declarations](02-local-contexts.md#adding-a-synced-field) and [replay scenarios](03-transport.md#replay-past-models). The examples distinguish a missing value from a new edit and a required update from a successful round trip. The verification method stays open. This was a plan review only.
+
+December 29 · Reviewed [Q-21](#q-21) against `c7732704d`. Traced the [API comparison](02-local-contexts.md#design-the-public-api-first) to the [standalone consumer test](03-transport.md#simulate-sync-across-devices). Both use the same expected outcome. The choice of models and their conflict rules remains open.
 
 ## Review and delivery
 
