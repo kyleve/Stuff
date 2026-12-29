@@ -1,4 +1,5 @@
 import { canarsie } from './canarsie-stations.ts';
+import { originalChelsea } from './studies/midtown.ts';
 import { eighthAvenue } from './studies/eighth-avenue.ts';
 import { lowerWestFourth } from './studies/west-fourth.ts';
 import { crosstown } from './studies/crosstown.ts';
@@ -122,15 +123,7 @@ export const stations: Station[] = [
             },
         },
     },
-    {
-        name: '23 St',
-        source: commons + 'IND_Eighth_23rd_Street_Mosaic_Name_Tablet.jpg',
-        design: {
-            background: 'chelsea',
-            style: 'ind', palette: 4, wear: 0.2, text: '23RD ST.',
-            directions: [{ text: '25', arrow: 'right' }],
-        },
-    },
+    originalChelsea,
     study('117', 'Columbia University', ['eb', '116th_Street_Columbia_University_Mosaic_Tile.jpg'], {
         ...columbia, directions: [{ text: '116TH ST', arrow: 'left' }],
     }, 'A lamp and an open book flank the two-line name. The exit below it has a raised, underlined TH.'),

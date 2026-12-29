@@ -51,6 +51,7 @@ function withEighthNumbers(letters: Alphabet): Alphabet {
 
 const alphabets: Record<NonNullable<Frame['captionFace']>, Alphabet> = {
     eighth: key => numberInk(key, 'eighth'),
+    chelsea: key => numberInk(key, 'chelsea'),
     penn: key => numberInk(key, 'penn'),
     museum: key => numberInk(key, 'museum'),
     street: key => numberInk(key, 'eighth') ?? crosstownInk(key),
@@ -116,6 +117,19 @@ function arrowEnd(head: boolean): Polygon[] {
     ];
 }
 
+// At 23 St both shoulders of the head are clipped. The notch in
+// the tail is twice as deep as the one on the 50 Street arrows.
+// https://commons.wikimedia.org/wiki/File:23rd_Street_Mosaic_Tile_003.jpg
+function chelseaEnd(head: boolean): Polygon[] {
+    return head ? [
+        [[.14, .497], [.99, .331], [.99, .669], [.14, .503]],
+        [[.01, .331], [.32, .274], [.408, .426], [.99, .426], [.99, .574], [.408, .574], [.32, .726], [.01, .669]],
+    ] : [
+        [[.186, .287], [.99, .287], [.99, .713], [.186, .713], [.381, .5]],
+        [[.01, .287], [.294, .287], [.434, .426], [.99, .426], [.99, .574], [.434, .574], [.294, .713], [.01, .713]],
+    ];
+}
+
 // The Spring Street extension has a two-square head and only
 // the short end of a straight shaft beyond the lettering.
 // https://commons.wikimedia.org/wiki/File:SpringmosaicDWN.JPG
@@ -173,7 +187,7 @@ export function captionSquares(design: Pick<Design, 'style' | 'tablet' | 'direct
     const frame = indFrame(design.tablet);
     const exit = frame?.exit;
     const curved = frame?.captionFace === 'street' || frame?.captionFace === 'crosstown';
-    const cut = irtExit(design.tablet) ? irtEnd
+    const cut = irtExit(design.tablet) ? irtEnd : frame?.captionFace === 'chelsea' ? chelseaEnd
         : exit === 'long' ? longEnd : curved ? crosstownEnd : arrowEnd;
     const squares: Square[] = [];
     for (const { text, arrow } of design.directions ?? []) {

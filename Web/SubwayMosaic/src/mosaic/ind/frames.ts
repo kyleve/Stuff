@@ -35,7 +35,7 @@ export type Frame = {
     fieldFinish?: 'matte' | 'smooth';
     rimFinish?: 'satin';
     captionColors?: { field: string; ink: string };
-    captionFace?: 'eighth' | 'museum' | 'penn' | 'crosstown' | 'street' | 'canal' | 'chambers' | 'hudson' | 'nassau' | 'fulton' | 'highStreet' | 'jay' | 'jayRebuilt';
+    captionFace?: 'eighth' | 'chelsea' | 'museum' | 'penn' | 'crosstown' | 'street' | 'canal' | 'chambers' | 'hudson' | 'nassau' | 'fulton' | 'highStreet' | 'jay' | 'jayRebuilt';
     exit?: 'double' | 'spaced' | 'smallC' | 'glass' | 'long' | 'low';
 } & (
     | {
@@ -63,6 +63,10 @@ const queens = {
 const polished = { finish: 'polished', captionFace: 'eighth' } as const;
 const eighth = { ...polished, form: 'name', face: 'eighth', grid: { rows: 19, padding: 12, alignment: 'left' } } as const;
 const crosstown = { form: 'crosstown', finish: 'fine', captionFace: 'crosstown' } as const;
+const midtown = {
+    ...eighth, face: 'midtown', exit: 'double',
+    grid: { ...eighth.grid, alignment: 'right', extraColumn: true },
+} as const;
 const replacement = {
     form: 'downtown', fieldFinish: 'matte', finish: 'uniform', rimFinish: 'satin', captionFace: 'crosstown',
 } as const;
@@ -90,9 +94,10 @@ const frames = {
     indEighth: { ...eighth, title: 'Eighth Avenue', paired: 'avenue' },
     indLower: { ...lower, title: 'Lower level, paired exits', stacked: false },
     indLowerStack: { ...lower, title: 'Lower level, stacked exits', stacked: true },
-    indMidtown: {
-        ...eighth, title: 'Midtown', face: 'midtown', exit: 'double',
-        grid: { ...eighth.grid, alignment: 'right', extraColumn: true },
+    indMidtown: { ...midtown, title: 'Midtown' },
+    indChelsea: {
+        ...midtown, title: '23 St · Gold glass', captionFace: 'chelsea',
+        captionColors: { field: '#0d0d16', ink: '#e7e9ef' },
     },
     indFourteenth: {
         ...eighth, title: '14 St replacement', face: 'fourteenth',

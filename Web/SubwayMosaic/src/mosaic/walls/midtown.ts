@@ -4,6 +4,7 @@ import { localPlatform } from './eighth.ts';
 import { indSquare as pitch, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 import type { MidtownWall } from './midtown-catalog.ts';
 import { midtownTrack } from './midtown-track.ts';
+import { chelseaWall } from './chelsea.ts';
 import { miniature } from './miniature.ts';
 import { stoneBase } from './stone.ts';
 
@@ -59,6 +60,7 @@ function cabinets({ crop, sign, tile }: WallContext) {
 }
 
 export function midtownWall(id: MidtownWall, design: Design, subject: WallSubject): Wall {
+    if (id === 'chelsea') return chelseaWall(subject);
     if (id === 'midtownTile') return localPlatform(subject);
     if (id === 'fiftyTrack' || id === 'fourteenBand') return midtownTrack(id, subject);
     const { sign, bounds } = subject;

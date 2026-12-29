@@ -27,6 +27,7 @@ function description(design: Artwork) {
         if (design.tablet === 'springVine') return 'Copper rosettes';
         if (design.tablet === 'springTile') return 'Blue tile frame';
         if (design.tablet === 'wallVine') return 'Gold diamonds';
+        if (design.tablet === 'indChelsea') return 'Gold glass';
         if (design.tablet === 'sheridan') return 'Two-tone glass';
         if (design.tablet === 'canal') return 'Stepped panels';
         if (design.tablet === 'canalBraid') return 'Braided panels';

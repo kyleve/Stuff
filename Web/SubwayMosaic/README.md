@@ -622,7 +622,7 @@ The [two-line ceramic tablet](https://forgotten-ny.com/wp-content/gallery/origin
 
 ![The two Columbus Circle tablets above the entrance and exit signs](docs/screenshots/columbus.jpg)
 
-The earlier 23 St wall on Eighth Avenue has a conduit in place of a colored stripe. The original 50 St example combines the [tablet](https://commons.wikimedia.org/wiki/File:50th_St_IND_8th_Av_04.jpg) with [details elsewhere on the platform](https://commons.wikimedia.org/wiki/File:50th_St_IND_8th_Av_15.jpg).
+On Eighth Avenue at 23 St, compare the [gold glass below the reflected light](https://commons.wikimedia.org/wiki/File:IND_Eighth_23rd_Street_Mosaic_Name_Tablet.jpg) with a [darker view of the same exit](https://commons.wikimedia.org/wiki/File:23rd_Street_Mosaic_Tile_003.jpg). Look for one white course between the tablet and the six black squares below it. The original 50 St example combines the [tablet](https://commons.wikimedia.org/wiki/File:50th_St_IND_8th_Av_04.jpg) with [details elsewhere on the platform](https://commons.wikimedia.org/wiki/File:50th_St_IND_8th_Av_15.jpg).
 
 Your words, directions, artwork and painted pieces stay in place when you change walls. Under **Materials**, the **Wall** color overrides the base tile or brick color. **Restore palette and finish** brings back the station colors for the wall. An editable link remembers your choice. Older links keep their original tile or Broadway panel.
 

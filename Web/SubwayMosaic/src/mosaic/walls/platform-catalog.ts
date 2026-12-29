@@ -7,7 +7,6 @@ export const platformWalls = {
     college137: { title: '137 St · City College', photo: commons + '137th_Street_City_College_Mosaic_Tile.jpg' },
     eastern: { title: 'Eastern Pkwy', photo: commons + 'Eastern_Parkway_Brooklyn_Museum_Mosaic_Tile.jpg' },
     vernon: { title: 'Vernon–Jackson', photo: commons + 'Vernon_Jackson_Mosaic_Tile.jpg' },
-    chelsea: { title: '23 St · Eighth Av', photo: commons + '23rd_St_IND_Eighth_Av_td_(2018-11-23)_05.jpg' },
     eighth50: { title: '50 St · Eighth Av', photo: commons + '50th_St_IND_8th_Av_04.jpg', badge: '50' },
 };
 export type PlatformWall = keyof typeof platformWalls;

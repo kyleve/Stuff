@@ -77,7 +77,7 @@ export function stationWall(design: Design, subject: WallSubject): Wall {
         return { area: lostArea(id, subject), grid, pitch, draw: context => lostWall(id, context) };
     }
     if (isPlatform(id)) {
-        const ind = id === 'chelsea' || id === 'eighth50';
+        const ind = id === 'eighth50';
         const irt = id === 'bridge181' || id === 'ferry';
         return {
             area: platformArea(id, subject), grid: irt ? 'brick' : 'square', pitch: irt ? 4.5 : ind ? indSquare : 9,
