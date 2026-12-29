@@ -6,37 +6,6 @@ import { matchesStation, namesFirst, stationTerms, stationWords } from '../archi
 import { previews } from './previews.ts';
 import { byId } from '../rendering/painting.ts';
 
-const choices = new Map<Background, HTMLInputElement>();
-let selectedWall: HTMLInputElement | undefined;
-
-function selectWall(key: Background) {
-    // A search can detach the previous choice from its radio group.
-    // Clear it even then so it cannot reclaim the selection on return.
-    const radio = choices.get(key);
-    if (selectedWall && selectedWall !== radio) selectedWall.checked = false;
-    if (radio) radio.checked = true;
-    selectedWall = radio;
-}
-
-export function updateWall(design: Design) {
-    const key = backgroundFor(design);
-    const { title, photo } = backgrounds[key];
-    byId('platform-picker').hidden = !hasFullPlatform(key);
-    byId<HTMLInputElement>('full-platform').checked = !!design.fullPlatform;
-    const badge = plaqueText(key);
-    byId('plaque-tools').hidden = !badge;
-    const field = byId<HTMLInputElement>('plaque');
-    field.maxLength = plaqueLimit(key);
-    byId('plaque-limit').textContent = String(field.maxLength);
-    field.placeholder = badge ?? '';
-    if (field.value !== (design.badge ?? '')) field.value = design.badge ?? '';
-    selectWall(key);
-    const link = byId<HTMLAnchorElement>('wall-photo');
-    link.hidden = !photo;
-    link.href = photo;
-    link.textContent = title + ' photo ↗';
-}
-
 function paintArtwork(design: Design) {
     const colors = colorsFor(design);
     for (const canvas of document.querySelectorAll<HTMLCanvasElement>('[data-art]')) {
@@ -54,24 +23,8 @@ function paintArtwork(design: Design) {
     }
 }
 
-export function selectPanel(id: string, design: Design) {
-    byId('fields').scrollTop = 0;
-    for (const tab of document.querySelectorAll<HTMLButtonElement>('[role="tab"]')) {
-        const panel = byId(tab.getAttribute('aria-controls')!);
-        const selected = panel.id === id;
-        tab.setAttribute('aria-selected', String(selected));
-        tab.tabIndex = selected ? 0 : -1;
-        panel.hidden = !selected;
-    }
-    const search = byId<HTMLInputElement>('wall-search');
-    if (id !== 'walls' && search.value) {
-        search.value = '';
-        search.dispatchEvent(new Event('input'));
-    }
-    if (id === 'art') paintArtwork(design);
-}
-
-function setupWalls(design: Design, change: (wall: Background) => void) {
+function setupWalls(change: (wall: Background) => void) {
+    const choices = new Map<Background, HTMLInputElement>();
     const thumbs = previews(null);
     const search = byId<HTMLInputElement>('wall-search');
     const container = byId('walls').querySelector<HTMLElement>('.choices')!;
@@ -96,7 +49,6 @@ function setupWalls(design: Design, change: (wall: Background) => void) {
         const terms = stationTerms([wall.title, 'alias' in wall ? wall.alias : '', aliases[id], plaqueText(id)].join(' '));
         return { name: wall.title, label, terms };
     });
-    selectWall(backgroundFor(design));
     const filter = () => {
         const words = stationWords(search.value);
         const results = namesFirst(walls.filter(wall => matchesStation(wall.terms, words)), words);
@@ -109,14 +61,25 @@ function setupWalls(design: Design, change: (wall: Background) => void) {
     };
     search.oninput = filter;
     filter();
+
+    let selectedWall: HTMLInputElement | undefined;
+    return selectWall;
+
+    function selectWall(key: Background) {
+        // A search can detach the previous choice from its radio group.
+        // Clear it even then so it cannot reclaim the selection on return.
+        const radio = choices.get(key)!;
+        if (selectedWall && selectedWall !== radio) selectedWall.checked = false;
+        radio.checked = true;
+        selectedWall = radio;
+    }
 }
 
 export function setupPickers(getDesign: () => Design, change: (wall: Background) => void) {
-    // Defer the radio group and its canvases until the first visit.
-    byId('walls-tab').addEventListener('click', () => setupWalls(getDesign(), change), { once: true });
+    let selectWall: ReturnType<typeof setupWalls> | undefined;
     const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
     tabs.forEach((tab, i) => {
-        tab.onclick = () => selectPanel(tab.getAttribute('aria-controls')!, getDesign());
+        tab.onclick = () => selectPanel(tab.getAttribute('aria-controls')!);
         tab.onkeydown = event => {
             const index = new Map([
                 ['ArrowLeft', (i + tabs.length - 1) % tabs.length], ['ArrowRight', (i + 1) % tabs.length],
@@ -128,4 +91,46 @@ export function setupPickers(getDesign: () => Design, change: (wall: Background)
             tabs[index].click();
         };
     });
+    return { selectPanel, updateWall };
+
+    function selectPanel(id: string) {
+        if (id === 'walls' && !selectWall) {
+            selectWall = setupWalls(change);
+            selectWall(backgroundFor(getDesign()));
+        }
+        byId('fields').scrollTop = 0;
+        for (const tab of tabs) {
+            const panel = byId(tab.getAttribute('aria-controls')!);
+            const selected = panel.id === id;
+            tab.setAttribute('aria-selected', String(selected));
+            tab.tabIndex = selected ? 0 : -1;
+            panel.hidden = !selected;
+        }
+        const search = byId<HTMLInputElement>('wall-search');
+        if (id !== 'walls' && search.value) {
+            search.value = '';
+            search.dispatchEvent(new Event('input'));
+        }
+        if (id === 'art') paintArtwork(getDesign());
+    }
+
+    function updateWall() {
+        const design = getDesign();
+        const key = backgroundFor(design);
+        const { title, photo } = backgrounds[key];
+        byId('platform-picker').hidden = !hasFullPlatform(key);
+        byId<HTMLInputElement>('full-platform').checked = !!design.fullPlatform;
+        const badge = plaqueText(key);
+        byId('plaque-tools').hidden = !badge;
+        const field = byId<HTMLInputElement>('plaque');
+        field.maxLength = plaqueLimit(key);
+        byId('plaque-limit').textContent = String(field.maxLength);
+        field.placeholder = badge ?? '';
+        if (field.value !== (design.badge ?? '')) field.value = design.badge ?? '';
+        selectWall?.(key);
+        const link = byId<HTMLAnchorElement>('wall-photo');
+        link.hidden = !photo;
+        link.href = photo;
+        link.textContent = title + ' photo ↗';
+    }
 }

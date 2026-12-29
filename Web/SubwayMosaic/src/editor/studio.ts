@@ -22,7 +22,7 @@ import { families, isFlat, placements, type Artwork, type TransitSign } from '..
 import { draftPreview, previewLimit } from './previews.ts';
 import { setupLibrary } from './library.ts';
 import { backgroundFor, backgrounds, historicWalls, plaqueText } from '../mosaic/walls/catalog.ts';
-import { selectPanel, setupPickers, updateWall } from './pickers.ts';
+import { setupPickers } from './pickers.ts';
 
 const second = byId<HTMLInputElement>('second');
 const layout = byId<HTMLSelectElement>('layout');
@@ -122,7 +122,7 @@ function describe(current: Artwork) {
 
 function updatePalette(look: MosaicLook) {
     for (const input of looks) input.checked = input.value === look;
-    updateWall(design);
+    updateWall();
     if (frameStyle !== design.style) {
         const options = (Object.keys(tablets) as Tablet[])
             .filter(key => tabletStyle(key) === design.style)
@@ -632,7 +632,7 @@ function load(next: Artwork) {
     });
     for (const input of eras) input.checked = input.value === next.style;
     for (const input of artwork) input.checked = input.value === (next.motif ?? '');
-    selectPanel('design', design);
+    selectPanel('design');
     edit();
 }
 
@@ -763,7 +763,7 @@ function beforeReset() {
         if ('kind' in draft) {
             if (draft.kind === 'bay') vehicle();
         } else {
-            selectPanel(panel, design);
+            selectPanel(panel);
             paint.checked = paintingTiles;
             paintTip();
         }
@@ -826,7 +826,7 @@ function openLink() {
     if (location.hash && !shared) notice.textContent = 'This link could not be read. Showing the original design.';
 }
 window.addEventListener('hashchange', openLink);
-setupPickers(() => design, background => {
+const { selectPanel, updateWall } = setupPickers(() => design, background => {
     display.invalidate('layout');
     edit({ background });
 });
