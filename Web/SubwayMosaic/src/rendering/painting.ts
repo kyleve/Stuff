@@ -80,40 +80,10 @@ function columnCount(longEdge: number) {
     return cores >= 6 ? 3 : cores >= 4 ? 2 : 1;
 }
 
-// The caller owns the destination and decides when to release it. Keep the
-// photographed tiles on this canvas through resizing, zoom and PNG encoding.
-export async function request(canvas: HTMLCanvasElement, job: StudioRequest, obsolete?: () => boolean): Promise<Framing | string | null> {
-    // Flat artwork, SVG proofs and picker samples never need a GPU.
-    const { vectorProof, ...settings } = job;
-    const needsModel = job.format === 'raster' && !vectorProof && !isFlat(job.design);
-    const surface = needsModel ? modelSurface() : undefined;
-    if (surface === null) return null;
-    if ('kind' in job.design) {
-        try {
-            if (job.design.kind === 'street') {
-                const { paintStreet } = await import('../streets/render.ts');
-                if (obsolete?.()) return null;
-                return await paintStreet(canvas, { ...job, design: job.design }, obsolete);
-            }
-            return await paintSign(canvas, { ...job, design: job.design, obsolete });
-        } catch (error) {
-            console.error(error);
-            return null;
-        }
-    }
-    const fields = { ...settings, design: job.design };
-    if (!surface) {
-        const image = await submit({ ...fields, format: job.format === 'svg' ? 'svg' : 'proof' });
-        if (obsolete?.() || isPhotograph(image)) return null;
-        if (!image || typeof image === 'string') return image;
-        canvas.width = image.width;
-        canvas.height = image.height;
-        canvas.getContext('2d')!.putImageData(new ImageData(image.pixels, image.width, image.height), 0, 0);
-        return { aspect: image.aspect, tileMap: image.tileMap };
-    }
+async function photograph(canvas: HTMLCanvasElement, job: PaintRequest, textureLimit: number, obsolete?: () => boolean) {
     const count = columnCount(job.width);
     const painting = Promise.all(Array.from({ length: count }, (_, index) => submit({
-        ...fields, format: 'raster', textureLimit: surface.textureLimit, column: { index, count },
+        ...job, format: 'raster', textureLimit, column: { index, count },
     }, index, obsolete)));
     // Start both requests together. Always drain every worker, even if
     // another column or the camera fails, so edits cannot pile up.
@@ -127,8 +97,38 @@ export async function request(canvas: HTMLCanvasElement, job: StudioRequest, obs
     if (obsolete?.() || !result.every(isPhotograph)) return null;
     const scene = await camera;
     if (!scene || obsolete?.()) return null;
+    return scene.photographTiles(canvas, result);
+}
+
+// The caller owns the destination and decides when to release it. Keep the
+// photographed tiles on this canvas through resizing, zoom and PNG encoding.
+export async function request(canvas: HTMLCanvasElement, job: StudioRequest, obsolete?: () => boolean): Promise<Framing | string | null> {
     try {
-        return scene.photographTiles(canvas, result);
+        // Flat artwork, SVG proofs and picker samples never need a GPU.
+        const { vectorProof, ...settings } = job;
+        const needsModel = job.format === 'raster' && !vectorProof && !isFlat(job.design);
+        const surface = needsModel ? modelSurface() : undefined;
+        if (surface === null) return null;
+        if ('kind' in job.design) {
+            if (job.design.kind === 'street') {
+                const { paintStreet } = await import('../streets/render.ts');
+                if (obsolete?.()) return null;
+                return await paintStreet(canvas, { ...job, design: job.design }, obsolete);
+            }
+            return await paintSign(canvas, { ...job, design: job.design, obsolete });
+        }
+        const fields = { ...settings, design: job.design };
+        if (surface) return await photograph(canvas, fields, surface.textureLimit, obsolete);
+
+        const image = await submit({ ...fields, format: job.format === 'svg' ? 'svg' : 'proof' });
+        if (obsolete?.() || isPhotograph(image)) return null;
+        if (!image || typeof image === 'string') return image;
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const context = canvas.getContext('2d');
+        if (!context) return null;
+        context.putImageData(new ImageData(image.pixels, image.width, image.height), 0, 0);
+        return { aspect: image.aspect, tileMap: image.tileMap };
     } catch (error) {
         console.error(error);
         return null;
@@ -141,7 +141,7 @@ export async function raster(canvas: HTMLCanvasElement, job: RasterRequest, obso
     return image && typeof image !== 'string' ? image : null;
 }
 
-// The style and vehicle buttons normally paint only once. A worker failure
+// The wall and vehicle buttons normally paint only once. A worker failure
 // can lose the whole batch. Retry just the missing samples after the editor
 // next renders successfully, so persistent failures cannot start a retry loop.
 const missingSamples = new Map<HTMLCanvasElement, RasterRequest>();
