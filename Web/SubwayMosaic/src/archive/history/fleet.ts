@@ -16,11 +16,16 @@ interface Car {
     paint: string;
     roof: 'clerestory' | 'vents' | 'AC' | 'smooth';
     livery: 'plain' | 'orange' | 'bluebird' | 'slant' | 'fluted' | 'red-end' | 'wave';
+    handrail?: 'low' | 'high';
     doors: 'gibbs' | 'hedley' | Doors;
 }
 
 const redbird: Doors = { pairs: 3, inset: 18, windows: [4, 6] };
 const stainless = 'url(#steel)';
+const slant = {
+    name: 'R40 Slant', number: 4248, width: 144, paint: stainless,
+    roof: 'smooth', livery: 'slant', doors: { pairs: 4, inset: 18, spacing: 32, windows: [1, 13] },
+} as const;
 const fleet: Car[] = [
     { year: 1904, name: 'Gibbs Hi-V', number: 3352, width: 128, paint: '#a2331d',
         roof: 'clerestory', livery: 'plain', doors: 'gibbs' },
@@ -34,10 +39,10 @@ const fleet: Car[] = [
         roof: 'vents', livery: 'orange', doors: { pairs: 4, inset: 18, windows: [2, 9] } },
     { year: 1963, name: 'World’s Fair R33', number: 9306, width: 128, paint: '#1bb4c9',
         roof: 'vents', livery: 'bluebird', doors: redbird },
-    // The front bulkhead leaves more room beyond the last door.
-    // https://www.nycsubway.org/perl/show?5193
-    { year: 1968, name: 'R40 Slant', number: 4248, width: 144, paint: stainless,
-        roof: 'smooth', livery: 'slant', doors: { pairs: 4, inset: 18, spacing: 32, windows: [1, 13] } },
+    // The slanted ends survived the addition of taller handholds.
+    // https://www.nycsubway.org/perl/show?5193 and /perl/show?87197
+    { ...slant, year: 1968, handrail: 'low' },
+    { ...slant, year: 1969, handrail: 'high' },
     { year: 1984, name: 'Redbird', number: 9327, width: 128, paint: '#d5221a',
         roof: 'AC', livery: 'plain', doors: redbird },
     // Represent the R46 after overhaul and renumbering, with bare steel
@@ -192,16 +197,18 @@ export function carGraphic(car: Car) {
     const numberPlate = car.roof !== 'clerestory';
     const highPlate = livery === 'fluted' || livery === 'slant';
     const plateY = highPlate ? 5 : 17;
-    const slant = livery === 'slant';
+    const angled = livery === 'slant';
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="32" viewBox="0 0 ${w} 32"
         font-family="Helvetica,Arial,sans-serif" font-weight="bold">
-        <defs>${steel}${slant ? '<clipPath id="cab"><path d="M0 0H136L144 25H0Z"/></clipPath>' : ''}</defs>
+        <defs>${steel}${angled ? '<clipPath id="cab"><path d="M0 0H136L144 25H0Z"/></clipPath>' : ''}</defs>
         ${rect(33, 25, w - 66, 3, '#24282b')}${truck(18)}${truck(w - 18)}
-        <g${slant ? ' clip-path="url(#cab)"' : ''}>
+        <g${angled ? ' clip-path="url(#cab)"' : ''}>
         ${rect(0, 3, w, 22, '#313537')}${rect(1, 4, w - 2, 20, paint)}${roof(car)}
         ${stripes(car)}${typeof doors === 'string' ? interborough(car) : doubleDoors(car, doors)}
         ${rect(1, 4, w - 2, 1, '#ffffff3b')}${rect(1, 23, w - 2, 1, '#0003')}
         </g>
+        ${car.handrail === 'high' ? '<path d="M140 12 143 10V24M141 18H143" fill="none" stroke="#47515b"/>' : ''}
+        ${car.handrail === 'low' ? '<path d="M141 16H143V24" fill="none" stroke="#69737b"/>' : ''}
         ${numberPlate ? rect(1, plateY, 11, 5, '#21262a') : ''}
         <text x="2" y="${plateY + 4}" font-size="4" fill="${numberPlate ? '#fff' : '#ffe9a0'}">${number}</text>
     </svg>`;
