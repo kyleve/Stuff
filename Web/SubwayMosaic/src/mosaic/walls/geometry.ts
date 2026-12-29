@@ -1,4 +1,4 @@
-import type { Point, Polygon } from '../../rendering/geometry.ts';
+import type { Glass, Point, Polygon } from '../../rendering/geometry.ts';
 import type { CaptionLine } from '../caption.ts';
 import type { View } from '../layout.ts';
 
@@ -41,7 +41,7 @@ export const paintedVault = { surface: 'vault', edge: 'panel' } as const;
 
 export type WallTile = (
     shape: Polygon, color: string, elevation?: number,
-    finish?: WallFinish | PaintCoat,
+    finish?: WallFinish | PaintCoat | { surface: 'smalti'; glass: Glass },
 ) => void;
 
 // Stencils multiply the color of the tile under them. This channel

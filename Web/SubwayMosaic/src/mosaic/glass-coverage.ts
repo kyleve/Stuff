@@ -23,7 +23,7 @@ interface CenterSample {
 // When a glass piece spans only a few pixels, one sample can hide
 // the middle of an A or a whole joint. Project just the glass at a
 // finer pitch. Keep the original center sample for the brush and tilt.
-export function glassCoverage(tiles: Tile[], view: PixelGrid) {
+export function glassCoverage(tiles: Tile[], view: PixelGrid, wallVisible: boolean) {
     const { columns: width, rows: height, pitch } = view;
     // The Monastery panel at 179 St uses smaller glass in the letters.
     // Resolve the finest cuts and measure each joint in its own material.
@@ -31,7 +31,7 @@ export function glassCoverage(tiles: Tile[], view: PixelGrid) {
     const pieces: number[] = [];
     let left = width, right = 0, top = height, bottom = 0;
     tiles.forEach((tile, id) => {
-        if (!tile.glass) return;
+        if (!tile.glass || (!wallVisible && tile.material === 'wall')) return;
         pieces.push(id);
         size = min(size, tile.glass.pitch * pitch);
         for (const [x, y] of tile.shape) {

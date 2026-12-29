@@ -70,7 +70,7 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
     const { columns: width, rows: height, pitch } = view;
     const { field, pixels, d, stencil, shadow } = rasterize(mosaic, view, wallVisible);
     const { ids: layer, first: origin, stride } = field;
-    const sampleGlass = glassCoverage(mosaic.tiles, view);
+    const sampleGlass = glassCoverage(mosaic.tiles, view, wallVisible);
     // The vector file contains the colored polygons, without the
     // sunbeams and depth of field of the photographed platform.
     const shade = relief && wallVisible && overheadShade(mosaic, view.x, width, pitch);

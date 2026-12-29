@@ -192,7 +192,7 @@ export const styles = {
         title: 'Dual Contracts',
         year: '1913',
         palettes: [
-            palette('Cobalt', '#172f5e', '#516c74', '#1e3461', '#899672', '#cba14d'),
+            palette('Cobalt', '#182c5a', '#526b69', '#1d2a59', '#90a16f', '#caa358', '#f2e6c7'),
             palette('Pine', '#154b3c', '#425a52', '#313f38', '#bd8243', '#e4bf78'),
             palette('Claret', '#732e2e', '#535346', '#3b412b', '#938c56', '#d8ac66'),
             palette('Ochre', '#dda948', '#365968', '#203551', '#569589', '#143554', '#11294e'),

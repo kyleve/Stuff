@@ -1,51 +1,9 @@
-import { random, rectangle, type Material, type PlaceTile, type Point, type Polygon } from '../rendering/geometry.ts';
-import { canarsieArrow, trackPanelFrame, type CanarsieTablet, type Design, type Palette } from './design.ts';
+import { random, rectangle, type PlaceTile, type Point, type Polygon } from '../rendering/geometry.ts';
+import { canarsieArrow, trackPanelFrame, type CanarsieTablet, type Design } from './design.ts';
 import { nameLine, placeLine } from './lines.ts';
 import { trackPanel } from './canarsie-panel.ts';
 import { pierLine } from './pier-letters.ts';
 import { surround } from './surround.ts';
-
-function blend(first: string, second: string, amount: number) {
-    const a = parseInt(first.slice(1), 16), b = parseInt(second.slice(1), 16);
-    return '#' + [16, 8, 0].map(shift =>
-        Math.round(((a >> shift) & 255) * (1 - amount) + ((b >> shift) & 255) * amount)
-            .toString(16).padStart(2, '0')).join('');
-}
-
-// On the Canarsie Line neighboring pieces can be entirely different
-// glazes. Use the chosen swatches for both the blends and the solid cuts.
-// A separate seed keeps glazing independent of joint and brush positions.
-export function mixedGlass(
-    { field, trim, outer, rim, accent, letter }: Pick<Palette, 'field' | 'trim' | 'outer' | 'rim' | 'accent' | 'letter'>,
-    frame: CanarsieTablet, seed = 3830,
-) {
-    const draw = random(seed);
-    const black = blend(field, '#0a0a11', .75);
-    const shade = blend(field, black, .32);
-    const mid = blend(field, accent, .35);
-    const highlight = blend(field, letter, .12);
-    const close = frame === 'interlocked';
-    const glass = [field, shade, black, mid, highlight, accent];
-    const panel = trackPanelFrame(frame);
-    const pools: Partial<Record<Material, string[]>> = panel ? {
-        field: [field, shade, highlight, shade, field, blend(field, outer, .2)],
-        outer: [outer, outer, blend(outer, '#1c130b', .24), blend(outer, rim, .32)],
-        rim: [rim, rim, blend(rim, outer, .35), blend(rim, letter, .22)],
-        trim: [trim, trim, blend(trim, letter, .17), blend(trim, outer, .58), blend(trim, field, .56)],
-        accent: [accent, blend(accent, '#72332b', .72), blend(accent, field, .61), blend(trim, accent, .6), blend(accent, '#89a8b4', .67)],
-    } : {
-        field: frame === 'mosaicPier' ? [black, accent, shade, rim, outer, field, black, highlight, field] :
-            [...glass, field, shade, mid, blend(black, accent, .57), ...(close ? [black, accent] : [field, shade, mid, field, field])],
-        outer: [outer, outer, blend(outer, '#1e1711', .15), blend(outer, rim, .23), blend(outer, trim, .22), blend(outer, accent, .4)],
-        rim: close ? glass : [rim, rim, rim, blend(rim, trim, .45), blend(rim, letter, .35)],
-        trim: [trim, trim, trim, blend(trim, letter, .24), blend(rim, trim, .4), blend(outer, trim, .58)],
-        accent: close ? [field, black, accent, black, shade] : [black, shade, shade, mid, field],
-    };
-    return (material: Material) => {
-        const pool = pools[material];
-        if (pool) return pool[Math.floor(draw() * pool.length)];
-    };
-}
 
 // The long shaft is a row of square pieces. Slanted cuts fan out into
 // the feathers and the triangular point at opposite ends of the inlay.

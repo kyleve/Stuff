@@ -1,5 +1,5 @@
 import { random, rectangle, type Point, type Polygon } from '../../rendering/geometry.ts';
-import { mixedGlass } from '../canarsie.ts';
+import { mixedGlass } from '../glass-colors.ts';
 import { badge as placeBadge, shards } from '../canarsie-panel.ts';
 import { canarsieWalls, trackWalls, type CanarsieWall, type TrackWall } from './canarsie-catalog.ts';
 import { disc, type Wall, type WallContext, type WallSubject, type WallTile } from './geometry.ts';

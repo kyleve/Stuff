@@ -61,6 +61,7 @@ export const stations: Station[] = [
     {
         name: 'Prince St',
         source: commons + 'Prince_Street_BMT_002.JPG',
+        note: 'The two diamond pendants interrupt the white tile above the name. A wedge of ivory glass separates the words.',
         design: princeStreet,
     },
     {

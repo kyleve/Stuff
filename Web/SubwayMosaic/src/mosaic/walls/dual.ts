@@ -1,11 +1,11 @@
-import { random, rectangle } from '../../rendering/geometry.ts';
+import { glassTile, random, rectangle } from '../../rendering/geometry.ts';
 import type { View } from '../layout.ts';
-import type { WallContext, WallSubject, WallTile } from './geometry.ts';
+import { paintedWall, type WallContext, type WallSubject, type WallTile } from './geometry.ts';
 
 // Each repeat is measured in that station's own frieze tesserae. Leave
 // enough white courses below the frieze for any pendant to clear the name.
 const bands = {
-    prince: { unit: 1.125, columns: 64, rows: 16, gap: 9, draw: prince },
+    prince: { unit: .75, columns: 111, rows: 24, gap: 9, draw: prince },
     canal: { unit: 1.5, columns: 96, rows: 18, gap: 9, draw: canal },
     cypress: { unit: 2.25, columns: 36, rows: 10, gap: 9, draw: cypress },
 };
@@ -22,6 +22,7 @@ export function dualWall(id: DualWall, context: WallContext) {
     const { crop, area, sign, tile } = context;
     const { unit, columns, draw } = bands[id];
     const span = unit * columns;
+    const frieze = id === 'prince' ? { surface: 'smalti', glass: glassTile(unit, .132) } as const : undefined;
     const pendants = id === 'prince' || id === 'cypress';
     const start = sign.x + sign.width / 2 - (pendants ? 0 : span / 2);
     // The Prince Street pendants cross the white mitered frame.
@@ -30,10 +31,11 @@ export function dualWall(id: DualWall, context: WallContext) {
     // export only reveals more panels at the ends of the same wall.
     for (let i = Math.floor((crop.x - start) / span); start + i * span < crop.x + crop.width; i++) {
         const left = start + i * span;
-        draw((shape, color) => {
+        if (id === 'prince' && crop.y < area.y) princeCeiling(tile, left, area.y, span, crop.y);
+        draw((shape, color, level, finish) => {
             if (shape.every(([x]) => left + x * unit < crop.x) ||
                 shape.every(([x]) => left + x * unit > crop.x + crop.width)) return;
-            tile(shape.map(([x, y]) => [left + x * unit, area.y + y * unit]), color);
+            tile(shape.map(([x, y]) => [left + x * unit, area.y + y * unit]), color, level, finish ?? frieze);
         }, i);
     }
     base(id, context);
@@ -68,26 +70,71 @@ function princeFrame({ tile, crop, sign, bounds, white }: WallContext) {
     }
 }
 
+// On a taller wall the ends of the beams sit over the pendants.
+// Keep each plaster bay fixed to its panel, even on portrait wallpaper.
+function princeCeiling(tile: WallTile, left: number, bottom: number, span: number, top: number) {
+    const x = left + span / 2;
+    for (let edge = bottom; edge > top; edge -= 50) {
+        const y = edge - 50;
+        const end = Math.min(edge + .25, bottom - 10);
+        tile(rectangle(left - .15, y, span + .3, 50.25), '#bbb5a3', .02, paintedWall);
+        tile(rectangle(x - 7.5, y, 14, end - y), '#6b6656', .11, paintedWall);
+        tile(rectangle(x - 6.4, y, 12, end - y - .2), '#98907a', .55, paintedWall);
+        tile(rectangle(x + 5.6, y, .37, end - y - .2), '#bfb59c', .55, paintedWall);
+    }
+    tile(rectangle(left - .15, bottom - .43, span + .3, .56), '#d9ccac', .06, paintedWall);
+}
+
+// The staggered cream and slate courses stop at a square grid around
+// the pendant. The six-by-six inset is turned 45 degrees in that grid.
+// https://commons.wikimedia.org/wiki/File:Prince_Street_BMT_002.JPG
 function prince(tile: WallTile, panel: number) {
     const roll = random(302 + panel);
-    const blue = '#26366b', amber = '#dbab4d', green = '#899c63';
-    const cream = ['#e0c896', '#ddcbaf', '#e4dbc8', '#c7ba91', '#d4d3b7', '#d2b692'];
-    for (let x = 0; x < 64; x++) {
-        const dx = Math.abs(x + 0.5 - 32);
-        for (let y = 0; y < 16; y++) {
-            const dy = Math.abs(y + 0.5 - 8);
-            let color = dy > 6 ? '#3b4658' : dy > 5 ? amber : dy > 3 ? green : cream[Math.floor(roll() * cream.length)];
-            if (dx < 7 && dy < 6) color = dx > 6 ? green : dx > 5 || dy > 5 ? blue : '#e2cfa3';
-            if (dx < 2) color = dx < 1 ? '#404352' : amber;
-            tile(rectangle(x, y, 1, 1), color);
+    const pick = (colors: string[]) => colors[Math.floor(roll() * colors.length)];
+    const slate = ['#354159', '#343c4b', '#545c66', '#3d4757', '#4c5262', '#343d52', '#60656b'];
+    const amber = ['#bd9245', '#c29749', '#c09a51', '#ab8139', '#cc9e57'];
+    const green = ['#879368', '#8b9a70', '#819467', '#89945e', '#788c5a'];
+    const cream = ['#d8c5a8', '#deceb5', '#dfd7c6', '#cebf98', '#b2a784', '#e8d8c8', '#e2d9be', '#c0b59e', '#b8b598', '#ccc59f'];
+    const olive = ['#50633c', '#545d3c', '#535d33', '#5b633d', '#606738'];
+    const center = 55.5;
+    for (let row = 0; row < 24; row++) {
+        const y = Math.abs(row + .5 - 12);
+        const stagger = y < 6 || y > 9;
+        if (stagger) {
+            const count = 39 + Math.floor(5 * roll());
+            for (const left of [0, 65]) {
+                let x = left;
+                for (let i = 1; i <= count; i++) {
+                    const end = left + (i === count ? 46 : i * 46 / count + .45 * (roll() - .5));
+                    tile(rectangle(x, row, end - x, 1), pick(y < 6 ? cream : slate));
+                    x = end;
+                }
+            }
+        }
+        for (let column = stagger ? 46 : 0; column < (stagger ? 65 : 111); column++) {
+            const x = Math.abs(column + .5 - center);
+            if (x + y < 4.5) continue;
+            let color = pick(y > 9 ? slate : y > 8 ? amber : y > 6 ? green : cream);
+            if (x <= 9 && y < 7) color = x >= 7 || y >= 6 ? pick(green) : x === 6 || y >= 5 ? '#1a2f55' : pick(cream);
+            if (x <= 2) color = pick(x === 2 ? amber : slate);
+            // The field pieces touching the inset are triangles.
+            // The center column meets its tip.
+            const square = rectangle(column, row, 1, 1);
+            const cut = x && x + y === 4.5 ? square.filter(([u, v]) => Math.abs(u - center) + Math.abs(v - 12) >= 4.5) : square;
+            tile(cut, color);
         }
     }
-    diamond(tile, 32, 8, 4.5, amber);
-    diamond(tile, 32, 8, 3.2, '#637644');
-    for (let y = 16; y < 20; y++) {
-        for (const x of [31, 32]) tile(rectangle(x, y, 1, 1), '#38425a');
+    for (let i = 0; i < 6; i++) {
+        for (let j = 0; j < 6; j++) {
+            const border = i === 0 || i === 5 || j === 0 || j === 5;
+            diamond(tile, center + (i - j) * .75, 12 + (i + j - 5) * .75, .75, pick(border ? amber : olive));
+        }
     }
-    diamond(tile, 32, 20, 1.8, blue);
+    for (let y = 24; y < 30; y++) {
+        for (let x = 54; x <= 56; x++) tile(rectangle(x, y, 1, 1), pick(slate));
+    }
+    diamond(tile, center, 30, 2.14, '#111f3f');
+    diamond(tile, center, 30, 1.9, '#233b62');
 }
 
 // Canal St, nycsubway.org/perl/show?1662 and ?1660. The green field

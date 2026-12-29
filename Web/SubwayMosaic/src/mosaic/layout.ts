@@ -11,7 +11,8 @@ import { noise } from '../rendering/noise.ts';
 import { indPitch } from './ind.ts';
 import { indTablet } from './ind-tablet.ts';
 import { surround } from './surround.ts';
-import { canarsieTablet, mixedGlass } from './canarsie.ts';
+import { canarsieTablet } from './canarsie.ts';
+import { mixedGlass } from './glass-colors.ts';
 import { irtFrame, irtInset } from './irt-frame.ts';
 import { nameLine, placeLine } from './lines.ts';
 import { diamond, placeExtras, type TabletLayout } from './directions.ts';
@@ -159,11 +160,13 @@ function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 
     const backdrop = layer === 'wall';
     const finish = random(156);
     const frame = indFrame(design.tablet);
-    const fieldTint = frame?.fieldFinish === 'matte' ? .19 : frame?.form === 'guide' ? .42 : frame?.finish ? .58 : 1;
+    const classic = design.style === 'dual' && !design.tablet;
+    const fieldTint = classic ? .53 : frame?.fieldFinish === 'matte' ? .19 : frame?.form === 'guide' ? .42 : frame?.finish ? .58 : 1;
     const captionTint = frame?.form === 'squares' && frame.finish === 'uniform' ? .19 : 1;
-    const satin = frame?.rimFinish === 'satin';
-    const irregularity = design.style === 'ind' ? 0.42 : 1;
-    const batch = !backdrop && isCanarsie(design.tablet) ? mixedGlass(colors, design.tablet) : undefined;
+    const satin = classic || frame?.rimFinish === 'satin';
+    const irregularity = design.style === 'ind' ? 0.42 : classic ? .69 : 1;
+    const mix = classic ? 'dual' : isCanarsie(design.tablet) ? design.tablet : undefined;
+    const batch = !backdrop && mix ? mixedGlass(colors, mix) : undefined;
     // Distorting shared corners in world space keeps adjacent pieces together.
     const cut = (points: Polygon) => points.map(([x, y]): Point => [
         x + irregularity * (0.16 * noise(0.36 * x, 0.27 * y) + 0.078 * noise(2 * x, 1.4 * y)),
@@ -194,6 +197,9 @@ function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 
         const hex = parseInt(color.slice(1), 16);
         const rgb: Tile['rgb'] = [(hex >> 16) + shade + hue, ((hex >> 8) & 255) + shade, (hex & 255) + shade - hue];
         const tile: Tile = { shape, material: backdrop ? 'wall' : material, x, y, rgb, elevation,
+            // The same shading loop sees plaster, glass and porcelain.
+            // Give all three the same property layout as they are made.
+            wallSurface: wall?.surface, glass: undefined, paintEdge: undefined,
             tiltX: dice() - 0.5, tiltY: dice() - 0.5, gloss: dice() };
         // On the Steinway frame the reflected tubes vary slightly
         // across the border, even where they break up on the glass.
@@ -211,7 +217,6 @@ function placer(tiles: Tile[], colors: Palette, design: Design, layer: 'tile' | 
         // The fired squares have a continuous gloss even where the
         // vertical streaks make one face duller than the next.
         if (wall?.surface === 'streaked') tile.gloss = .36 + .52 * tile.gloss;
-        if (wall?.surface) tile.wallSurface = wall.surface;
         if (backdrop && material === 'print') tile.stencil = true;
         tiles.push(tile);
         if (face) {
@@ -293,7 +298,8 @@ function nameTablet(design: Design, place: PlaceTile) {
         }
         placeLine(second, center(second.width * scale), cy, scale, place);
     }
-    return { width, height, inset, glass: ind ? { pitch } : undefined };
+    const glass = ind ? { pitch } : early ? undefined : { pitch, joints: { letter: .082, field: .103 } };
+    return { width, height, inset, glass };
 }
 
 function placeTablet(design: Design, place: PlaceTile): TabletLayout {
@@ -378,7 +384,12 @@ export function prepareMosaic(design: Design, frame: ExportFrame = {}) {
                 const piece = backdrop(shape, 'wall', elevation, undefined, { color, surface });
                 if (typeof finish === 'object') {
                     if ('grout' in finish) piece.grout = finish.grout;
-                    else piece.paintEdge = finish.edge;
+                    else if ('glass' in finish) {
+                        piece.glass = finish.glass;
+                        // The upright frieze only catches a few points of
+                        // light above the reflective white subway tile.
+                        piece.gloss *= .32;
+                    } else piece.paintEdge = finish.edge;
                 }
             },
             overhang(shape, color, elevation, shadow) {

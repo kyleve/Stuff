@@ -15,7 +15,7 @@ import { softenDistance } from '../src/mosaic/walls/platform-depth.ts';
 import { platformGlint, reflectionMap } from '../src/mosaic/walls/platform-light.ts';
 import { devices } from '../src/rendering/size.ts';
 import { rectangle } from '../src/rendering/geometry.ts';
-import { initial, type Design } from '../src/mosaic/design.ts';
+import { initial, princeStreet, type Design } from '../src/mosaic/design.ts';
 
 const end = vintageExamples.find(s => s.design.background === 'westEnd')!.design;
 const woodside = vintageExamples.find(s => s.design.background === 'woodside')!.design;
@@ -173,6 +173,15 @@ void test('an image split across textures preserves the blur behind the Bushwick
         assert.deepEqual(visible.subarray(4 * start, 4 * (start + 129)), wide.pixels.subarray(4 * reference, 4 * (reference + 129)));
         assert.deepEqual(photo.ids?.subarray(start, start + 129), wide.ids.subarray(reference, reference + 129));
     }
+});
+
+void test('a hidden frieze cannot change the sampling of a transparent tablet', () => {
+    const tablet = compose(princeStreet, {}, false);
+    const whole = compose(princeStreet);
+    // The frieze has smaller pieces. At four pixels per name tile
+    // the visible wall would use an extra sample in each direction.
+    const grid = pixelGrid({ x: 0, y: 0, width: 32, height: 20 }, 128, 80);
+    assert.deepEqual(renderProof(whole, grid, false).pixels, renderProof(tablet, grid, false).pixels);
 });
 
 void test('widening a Canal Street export keeps the same fine glass samples at fractional scale', () => {
