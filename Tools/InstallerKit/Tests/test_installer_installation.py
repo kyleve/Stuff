@@ -3,7 +3,6 @@ import unittest
 from urllib.parse import parse_qs, urlsplit
 
 from Tools.InstallerKit.github_releases import asset_url
-from Tools.InstallerKit.installer_apps import load_app
 from Tools.InstallerKit.installer_installation import (
     install_url,
     manifest,
@@ -11,6 +10,7 @@ from Tools.InstallerKit.installer_installation import (
     site_url,
     validate_release,
 )
+from Tools.InstallerKit.Tests.Support.release_catalogs import WHERE_DEV
 
 
 class InstallerInstallationTests(unittest.TestCase):
@@ -33,7 +33,7 @@ class InstallerInstallationTests(unittest.TestCase):
             "bundleVersion": "2.3.4",
         }
         validate_release(release, "fixture/Stuff", "where", "pr-42", feed)
-        original_manifest = manifest(load_app("where").metadata, release)
+        original_manifest = manifest(WHERE_DEV, release)
         release["buildDetails"] = {
             "version": "0.9.2",
             "minimumOSVersion": "27.0",
@@ -43,10 +43,8 @@ class InstallerInstallationTests(unittest.TestCase):
             "Fix **refresh** & keep <older builds> working — 更新"
         )
         validate_release(release, "fixture/Stuff", "where", "pr-42", feed)
-        self.assertEqual(
-            manifest(load_app("where").metadata, release), original_manifest
-        )
-        item = plistlib.loads(manifest(load_app("where").metadata, release))["items"][0]
+        self.assertEqual(manifest(WHERE_DEV, release), original_manifest)
+        item = plistlib.loads(original_manifest)["items"][0]
         self.assertEqual(
             item["assets"], [{"kind": "software-package", "url": release["ipaURL"]}]
         )

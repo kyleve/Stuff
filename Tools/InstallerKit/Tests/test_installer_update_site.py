@@ -14,7 +14,6 @@ from unittest.mock import patch
 
 from Tools.InstallerKit.catalog_project import tool_paths
 from Tools.InstallerKit.installer_installation import asset_url, manifest_url
-from Tools.InstallerKit.installer_apps import load_app
 from Tools.InstallerKit.Tests.Support.registrations import (
     ENROLLMENT,
     settings,
@@ -276,9 +275,8 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             self.assertEqual(registered_branding(root).registrations, [fields])
 
     def test_missing_registered_artwork_fails_command_before_any_site_is_written(self):
-        app = load_app("where")
         broken = {
-            **app.metadata,
+            **WHERE_DEV,
             "site": {"subtitle": "An app", "icon": "missing-icon.png"},
         }
         with tempfile.TemporaryDirectory() as temporary:
