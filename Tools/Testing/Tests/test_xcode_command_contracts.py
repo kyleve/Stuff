@@ -20,8 +20,50 @@ MACRO_COMMAND = (
     r" --scratch-path \.build/periscope-macro-tests --force-resolved-versions$"
 )
 
+# Only ./test and Flyover stream scheme output through the progress reporter.
+SCHEME_OUTPUT = ("Apple/test_output.sh", "Testing/test_runner.py")
+COMMAND_FILES = {
+    "test": (
+        "run_tests.py",
+        "Apple/artifacts.py",
+        "Apple/macros.py",
+        "Apple/mr_review.py",
+        "Apple/native.py",
+        "Testing/periscope_macro_package.py",
+        "Testing/run_unittests.py",
+        "Testing/snapshot_reports.py",
+        *SCHEME_OUTPUT,
+    ),
+    "profile": (
+        "Apple/artifacts.py",
+        "Apple/profile.py",
+        "Apple/profile_results.py",
+        "Testing/snapshot_reports.py",
+    ),
+    "flaky": ("Apple/artifacts.py", "Apple/flaky.py", "Apple/flaky_results.py"),
+    "flyover": (
+        "Flyover/flyover_apps.py",
+        "Flyover/flyover_artifact_access.py",
+        "Flyover/flyover_canvas.py",
+        "Flyover/flyover_cli.py",
+        "Flyover/flyover_export.py",
+        "Flyover/flyover_images.py",
+        "Flyover/flyover_manifest.py",
+        "Flyover/flyover_png.py",
+        "Flyover/flyover_preview.py",
+        "Flyover/flyover_publication.py",
+        "Flyover/flyover_schema.py",
+        "Flyover/flyover_schema_values.py",
+        "Flyover/record.py",
+        "png.py",
+        *SCHEME_OUTPUT,
+    ),
+}
+
 
 class XcodeCommandFixture:
+    expected_xcode_version = "27.2"
+
     def __init__(self, temporary: str):
         self.root = Path(temporary) / "repository with spaces ü"
         self.bin = self.root / "fake bin"
@@ -33,29 +75,13 @@ class XcodeCommandFixture:
         for directory in (self.bin, self.outside, self.home):
             directory.mkdir(parents=True, exist_ok=True)
 
-        for command in ("test", "profile", "flaky"):
-            self._copy(command)
         for module in (
-            "run_tests.py",
-            "Apple/artifacts.py",
-            "Apple/macros.py",
-            "Apple/mr_review.py",
-            "Apple/native.py",
-            "Apple/test_output.sh",
             "Apple/xcode.py",
-            "Apple/flaky.py",
-            "Apple/flaky_results.py",
             "Testing/grouped_tests.py",
-            "Testing/run_unittests.py",
-            "Testing/periscope_macro_package.py",
-            "Apple/profile.py",
-            "Apple/profile_results.py",
-            "Testing/snapshot_reports.py",
-            "Testing/test_runner.py",
             "Testing/test_targets.py",
+            "Testing/xcode_results.py",
             "repository.py",
             "process_group.py",
-            "Testing/xcode_results.py",
         ):
             self._copy(f"Tools/{module}")
         self._write_executable(
@@ -90,14 +116,13 @@ class XcodeCommandFixture:
             "    print('mr-review-host', file=log)\n"
             "raise SystemExit(int(os.getenv('MR_REVIEW_STATUS', '0')))\n"
         )
-        self._copy(".xcode-version")
+        (self.root / ".xcode-version").write_text(self.expected_xcode_version + "\n")
         self._write_executable(
             self.root / "xcode",
             "#!/bin/bash\n"
             'printf "xcode %s\\n" "$*" >>"$TOOL_LOG"\n'
             'exec mise exec -- tuist generate "$@"\n',
         )
-        self.expected_xcode_version = (self.root / ".xcode-version").read_text().strip()
         (self.root / "Tests").mkdir()
         (self.root / "Tests/Project.swift").write_text(
             'unitTests(name: "ExampleSnapshotTests", sources: .paths(["//Example/SnapshotTests/**"])),\n'
@@ -133,10 +158,18 @@ while True:
         )
         self._write_fake_tools()
 
+    def launcher(self, command: str) -> Path:
+        path = self.root / command
+        if not path.exists():
+            for module in COMMAND_FILES[command]:
+                self._copy(f"Tools/{module}")
+            self._copy(command)
+        return path
+
     def run(self, command: str, *arguments: str, **overrides: str):
         environment = self.environment(overrides)
         return subprocess.run(
-            [str(self.root / command), *arguments],
+            [self.launcher(command), *arguments],
             cwd=self.outside,
             env=environment,
             capture_output=True,
@@ -876,11 +909,6 @@ class XcodeCommandContractTests(unittest.TestCase):
             self.assertNotIn("simulator", fixture.command_log().splitlines())
 
     def recording(self, fixture):
-        fixture._copy("flyover")
-        fixture._copy("Tools/png.py")
-        for path in (REPOSITORY / "Tools/Flyover").glob("*.py"):
-            fixture._copy(str(path.relative_to(REPOSITORY)))
-        (fixture.root / "test").unlink()
         method = "MrReviewUISnapshotTests/Reader/export()"
         registry = fixture.root / ".github/flyover-apps.json"
         registry.parent.mkdir()
@@ -930,7 +958,7 @@ class XcodeCommandContractTests(unittest.TestCase):
         _, args = self.recording(fixture)
         pid = fixture.root / "writer.pid"
         process = subprocess.Popen(
-            [fixture.root / args[0], *args[1:]],
+            [fixture.launcher(args[0]), *args[1:]],
             cwd=fixture.outside,
             env=fixture.environment(
                 {
@@ -1235,7 +1263,7 @@ exec /usr/bin/python3 "$@"
                 )
                 process = subprocess.Popen(
                     [
-                        str(fixture.root / "test"),
+                        fixture.launcher("test"),
                         "--no-generate",
                         "--no-build",
                         "--heartbeat",

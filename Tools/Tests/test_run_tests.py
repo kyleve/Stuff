@@ -91,6 +91,8 @@ class NativeCleanupTests(unittest.TestCase):
             tempfile.TemporaryDirectory() as temporary,
             redirect_stdout(io.StringIO()),
             patch.dict(os.environ, TEST_CONFIRM_SHUTDOWN="1"),
+            patch.object(run_tests.xcode, "snapshots", return_value=[]),
+            patch.object(run_tests.mr_review, "host_command", return_value=None),
             patch.object(
                 run_tests.xcode, "work_directory", return_value=Path(temporary)
             ),
