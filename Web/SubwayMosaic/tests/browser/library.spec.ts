@@ -44,11 +44,28 @@ test('compare networks using a custom name, open a sign and keep the original fa
     await expect(page.locator('.station-meta').getByText('Muni').first()).toBeAttached();
 });
 
+test('Try my text carries one destination from a single exit or a pair', async ({ page }) => {
+    await page.goto('./#v=1&name=FULTON&style=ind&palette=1&wear=0.3&tablet=indHighExitLeft');
+    for (const name of ['Jay St.', 'Pearl St.']) {
+        await page.fill('#name', name);
+        await page.click('#library-button');
+        await page.fill('#library-query', 'High St');
+        await page.check('#library-try');
+        await expect(page.locator('#library-text')).toHaveValue(name);
+        await page.getByRole('button', { name: /Use High St · Street exits in 2019/ }).click();
+        await expect(page.getByLabel('Left caption')).toHaveValue(name.toUpperCase());
+        await expect(page.getByRole('textbox', { name: 'Right caption' })).toHaveValue('ADAMS ST.');
+    }
+});
+
 test('search, preview and cancel leave the original name untouched', async ({ page }) => {
     await page.goto('./');
     const name = page.locator('#name');
     await name.fill('Park');
     await page.locator('#library-button').click();
+    await page.fill('#library-query', 'High St');
+    await expect(page.locator('.station-choice').first()).toHaveText(/^High St ·/);
+    await expect(page.getByRole('button', { name: /Use 42 St · High inlay/ })).toBeAttached();
     await page.fill('#library-query', '72nd Street');
     await expect(page.locator('.station-choice')).toContainText(['72 St · Broadway', '72 St · Local & Express']);
     await page.fill('#library-query', 'Bleecker');
@@ -77,6 +94,10 @@ test('Original 28 follows the route and supports a separate editable shield', as
     await expect(badge).toHaveAttribute('placeholder', '33');
     await badge.fill('ny17');
     await expect(page.locator('#sign')).toHaveAttribute('aria-description', /plaque NY17/);
+    await page.check('[name=background][value=springVandam]');
+    await expect(badge).toHaveValue('');
+    await badge.fill('summer');
+    await expect(page.locator('#sign')).toHaveAttribute('aria-description', /plaque SUMMER/);
     await page.check('[name=background][value=plain]');
     await expect(badge).toBeHidden();
     await page.click('#design-tab');
@@ -139,6 +160,12 @@ test('closed stops, list navigation and returning to the library keep separate s
     await page.locator('#library-button').click();
     await page.fill('#library-query', 'Steinway');
     await page.locator('#archive-toggle').click();
+    // Both searches match 42 St, but only the second names High St.
+    await page.fill('#station-query', 'High inlay');
+    await expect(page.locator('#archive-detail h3')).toContainText('42 St');
+    await page.fill('#station-query', 'High Street');
+    await expect(page.locator('#archive-detail h3')).toHaveText('High St');
+    await page.fill('#station-query', '');
     await page.selectOption('#archive-status', 'Closed');
     await expect(page.locator('#archive-list button')).toHaveCount(5);
     const toggle = page.locator('#archive-list-toggle');

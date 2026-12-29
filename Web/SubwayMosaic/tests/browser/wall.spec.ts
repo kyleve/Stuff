@@ -3,9 +3,9 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { stations } from '../../src/mosaic/stations.ts';
 import { readDesign } from '../../src/mosaic/links.ts';
 import { webGLTimeout, prepareWebGL, requireWebGL } from './webgl.ts';
-import { interactionPreview, waitForPreview } from './preview.ts';
+import { hasPinkTile, interactionPreview, waitForPreview } from './preview.ts';
 
-async function ready(page: Page, timeout = test.info().tags.includes('@finish') ? webGLTimeout() : undefined) {
+async function ready(page: Page, timeout?: number) {
     await waitForPreview(page, timeout);
     await expect(page.locator('#copy-link')).toBeEnabled({ timeout });
 }
@@ -16,10 +16,48 @@ async function panel(page: Page, title: string) {
 
 test.beforeEach(async ({ page }, { tags }) => {
     if (tags.includes('@png')) await requireWebGL(page, 3);
-    if (tags.includes('@finish')) {
-        test.slow();
-        await prepareWebGL(page, 4);
-    } else await interactionPreview(page);
+    // The brush test needs a draft wide enough to shrink on the phone.
+    await interactionPreview(page, { width: tags.includes('@paint') ? 900 : undefined });
+});
+
+test('a saved platform view follows edits and resets with the station wall', async ({ page }) => {
+    await page.goto('./#v=1&name=QUEENS&style=ind&palette=1&wear=0.3&background=springUptown&tablet=indUnderpassRight&platform=1');
+    await panel(page, 'Wall');
+    const platform = page.getByRole('checkbox', { name: 'Full platform view' });
+    await expect(platform).toBeChecked();
+    await page.locator('#plaque').fill('HALE');
+    const sign = page.locator('#sign');
+    await expect(sign).toHaveAttribute('aria-description', /Full platform view.*HALE/);
+    await platform.uncheck();
+    await expect(sign).toHaveAttribute('aria-description', /Station wall.*HALE/);
+    await platform.check();
+    await page.check('[name=background][value=westLower]');
+    await expect(platform).not.toBeChecked();
+    await page.check('[name=background][value=plain]');
+    await expect(page.locator('#full-platform')).toBeHidden();
+});
+
+test('an exit repair follows the strip until the destination changes', async ({ page }) => {
+    await page.goto('./#v=1&name=QUEENS&style=ind&palette=0&wear=0.3&tablet=indQueens&sign=46TH+ST&arrow=right&exit=patch46');
+    await panel(page, 'Directions');
+    const setting = page.getByRole('combobox', { name: 'Exit tiles' });
+    await expect(setting).toHaveValue('patch46');
+    await setting.selectOption('');
+    await ready(page);
+    await expect(page.locator('#sign')).not.toHaveAttribute('aria-label', /Missing/);
+    await setting.selectOption('patch46');
+    await ready(page);
+    await expect(page.locator('#sign')).toHaveAttribute('aria-label', /Missing TH and S/);
+    await page.locator('#direction-0').fill('48th St');
+    await expect(setting).toBeHidden();
+    await page.locator('#direction-0').fill('46th St');
+    await expect(setting).toHaveValue('');
+    await page.locator('#arrow-0').selectOption('left');
+    await setting.selectOption('bench46');
+    await page.locator('#direction-1').fill('Trains');
+    await expect(setting).toBeHidden();
+    await page.locator('#direction-1').clear();
+    await expect(setting).toHaveValue('');
 });
 
 test('customize a station and restore the artwork, signs and finish on a second screen', async ({ page }) => {
@@ -32,11 +70,11 @@ test('customize a station and restore the artwork, signs and finish on a second 
     await expect(library.locator('a')).toHaveCount(stations.filter(station => station.source).length);
     await expect(library.locator('.station-choice')).toHaveCount(stations.length);
     await expect(library.locator('canvas[data-loaded]').first()).toBeVisible();
-    await library.getByRole('button', { name: /Use 81 St/ }).click();
+    await library.getByRole('button', { name: /Use 81 St – Museum of Natural History/ }).click();
     await ready(page);
     await expect(page.locator('#sign')).toHaveAttribute('aria-label', /NATURAL HISTORY.*MUSEUM \(left\).*monarch/);
     await panel(page, 'Wall');
-    await expect(page.getByRole('radio', { name: '81 St · Museum' })).toBeChecked();
+    await expect(page.getByRole('radio', { name: '81 St · Museum', exact: true })).toBeChecked();
     await expect(page.locator('#wall-photo')).toHaveAttribute('href', /81_Street_wall/);
     await page.getByRole('radio', { name: 'Canal St', exact: true }).check();
     await panel(page, 'Design');
@@ -53,6 +91,7 @@ test('customize a station and restore the artwork, signs and finish on a second 
     await page.locator('input[data-color="grout"]').fill('#234567');
     await page.locator('#gloss').fill('77');
     await page.locator('#light').fill('33');
+    await page.getByLabel('Overhead light', { exact: true }).fill('68');
     await ready(page);
     await page.locator('#copy-link').click();
     const url = new URL(await page.locator('#manual-link').inputValue());
@@ -60,7 +99,7 @@ test('customize a station and restore the artwork, signs and finish on a second 
     expect(readDesign(url.hash)).toMatchObject({
         text: 'SEA & SKY', line2: "CHILDREN'S MUSEUM", layout: 'subtitle', style: 'ind', motif: 'whale', background: 'canal',
         directions: [{ text: 'MUSEUM', arrow: 'both' }, { text: 'PLANETARIUM', arrow: 'right' }],
-        colors: { letter: '#edcba9', field: '#221f4b' }, grout: '#234567', light: 0.33, gloss: 0.77,
+        colors: { letter: '#edcba9', field: '#221f4b' }, grout: '#234567', light: 0.33, gloss: 0.77, overhead: 0.68,
     });
     const other = await page.context().newPage();
     await interactionPreview(other);
@@ -73,7 +112,10 @@ test('customize a station and restore the artwork, signs and finish on a second 
     await expect(other.getByRole('radio', { name: 'Canal St', exact: true })).toBeChecked();
     await panel(other, 'Materials');
     await expect(other.locator('#light')).toHaveValue('33');
+    await expect(other.locator('#overhead')).toHaveValue('68');
     await expect(other.locator('input[data-color="grout"]')).toHaveValue('#234567');
+    await other.locator('#restore').click();
+    await expect(other.locator('#overhead')).toHaveValue('10');
     await other.locator('#reset').click();
     await ready(other);
     expect(new URL(other.url()).hash).toBe('');
@@ -121,6 +163,29 @@ test('manual and balanced name layouts reject invalid text on either line or dir
     await page.locator('#direction-0').clear();
     await ready(page);
     await expect(page.locator('#sign')).toHaveAttribute('aria-label', /MUSEUM OF \/ MUSEUM/);
+    await panel(page, 'Design');
+    await page.getByLabel('IND', { exact: true }).check();
+    await page.selectOption('#tablet', 'indBroadwayNassau');
+    await expect(page.getByLabel('Left caption')).toHaveValue('81ST ST.·MUSEUM OF');
+    await expect(page.getByRole('textbox', { name: 'Right caption' })).toHaveValue('Museum');
+    await expect(page.locator('#second-caption')).toContainText('Right caption');
+    await expect(page.locator('#second-length')).toHaveText('6 / 24');
+    await page.getByRole('button', { name: 'Remove right caption' }).click();
+    await expect(page.getByRole('textbox', { name: 'Caption', exact: true })).toHaveValue('81ST ST.·MUSEUM OF');
+    await page.getByRole('button', { name: '+ Add caption' }).click();
+    await page.getByRole('textbox', { name: 'Right caption' }).fill('Museum');
+    await page.selectOption('#tablet', 'indHighExitLeft');
+    await expect(page.getByRole('textbox', { name: 'Right caption' })).toHaveValue('Museum');
+    await expect(page.locator('#layout')).toBeHidden();
+    await page.selectOption('#tablet', 'indCaption');
+    await expect(page.getByRole('textbox', { name: 'Second line' })).toHaveValue('Museum');
+    await expect(page.locator('#second-caption')).toBeHidden();
+    await expect(page.locator('#layout')).toBeHidden();
+    await page.locator('#reset').click();
+    await page.getByRole('button', { name: 'Undo reset' }).click();
+    await expect(page.locator('#second')).toHaveValue('Museum');
+    await page.selectOption('#tablet', 'indName');
+    await expect(page.locator('#layout')).toBeVisible();
 });
 
 test('copy link works from a selected example and after editing without changing the original', async ({ page }) => {
@@ -183,7 +248,38 @@ test('history navigation dismisses an export for the previous wall', { tag: '@pn
     await expect(page.locator('#name')).toHaveValue('UNION SQ');
 });
 
-test('a tap while zoomed paints the actual foreground tile, with undo and a shareable color', { tag: '@finish' }, async ({ page }) => {
+test('Zoom finds the first editable name on a split wall and follows a change of crop', async ({ page }) => {
+    await page.goto('./#v=1&name=BWAY&style=ind&palette=0&wear=0.16&background=nassauReturn&tablet=indBroadwayEnd&line=NASSAU&layout=equal');
+    await ready(page);
+    await panel(page, 'Materials');
+    await page.check('#paint');
+    await page.locator('#zoom').click();
+
+    const canvas = page.locator('#sign');
+    // The middle of the original view is blank tile. With the camera on
+    // BWAY, the brush should land on the W just left of the center.
+    const mark = async () => {
+        await page.evaluate(() => window.scrollTo(0, 0));
+        const box = (await page.locator('#wall').boundingBox())!;
+        const image = (await canvas.boundingBox())!;
+        // The corner puts BWAY just left of the image midpoint and NASSAU far to the right.
+        expect(box.x + box.width / 2).toBeLessThan(image.x + image.width / 2);
+        await page.mouse.click(box.x + box.width * .48, box.y + box.height / 2);
+        await ready(page);
+        await expect(page.locator('#undo')).toBeEnabled();
+        await page.locator('#undo').click();
+        await ready(page);
+    };
+    await mark();
+    const height = await canvas.getAttribute('height');
+    await page.setViewportSize({ width: page.viewportSize()!.width > 700 ? 390 : 1366, height: 844 });
+    await expect(canvas).not.toHaveAttribute('height', height!);
+    await ready(page);
+    await mark();
+});
+
+test('the reduced preview and the zoomed view paint the same tile and share its color', { tag: '@paint' }, async ({ page }) => {
+    await page.setViewportSize({ width: 400, height: 844 });
     await page.addInitScript(() => {
         Object.defineProperty(navigator, 'clipboard', {
             value: { writeText: (s: string) => { document.body.dataset.copy = s; } },
@@ -194,33 +290,45 @@ test('a tap while zoomed paints the actual foreground tile, with undo and a shar
     await panel(page, 'Materials');
     await page.locator('#paint').check();
     await page.locator('#brush').fill('#ff0077');
-    await page.locator('#zoom').click();
     const sign = page.locator('#sign');
-    const sample = () => sign.evaluate((canvas: HTMLCanvasElement) => {
-        // A pointer lands on a CSS pixel. Inspect the pieces near it in the
-        // higher-resolution painting, including either side of a grout joint.
-        const region = canvas.getContext('2d')!.getImageData(canvas.width / 2 - 24, canvas.height / 2 - 24, 48, 48);
-        let pink = 0;
-        for (let i = 0; i < region.data.length; i += 4) {
-            if (region.data[i] > 170 && region.data[i + 1] < 75 && region.data[i + 2] > 50) pink++;
-        }
-        return pink;
-    });
-    const original = await sample();
-    const box = (await page.locator('#wall').boundingBox())!;
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-    await ready(page);
-    await expect(page.locator('#undo')).toBeEnabled();
-    expect(await sample()).toBeGreaterThan(original);
-    await page.locator('#copy-link').click();
-    const link = await page.locator('body').getAttribute('data-copy');
-    expect(readDesign(new URL(link!).hash)?.paint?.[0].color).toBe('#ff0077');
+    const zoom = page.locator('#zoom');
+    // Column 400 is a joint. Aim inside the same piece even when a phone
+    // rounds a pointer event to the nearest screen pixel.
+    const x = 403 / 900;
+    const tap = async () => {
+        const box = (await sign.boundingBox())!;
+        await page.mouse.click(box.x + box.width * x, box.y + box.height / 2);
+        await ready(page);
+        await expect(page.locator('#undo')).toBeEnabled();
+        await page.evaluate(() => document.body.removeAttribute('data-copy'));
+        await page.locator('#copy-link').click();
+        return (await page.locator('body').getAttribute('data-copy'))!;
+    };
+    const displayedWidth = () => sign.evaluate((canvas: HTMLCanvasElement) => canvas.width);
+    const reduced = await displayedWidth();
+    expect(reduced).toBeLessThan(900);
+    expect(await hasPinkTile(page, x)).toBe(false);
+    const link = await tap();
+    expect(await hasPinkTile(page, x)).toBe(true);
+    expect(readDesign(new URL(link).hash)?.paint?.[0].color).toBe('#ff0077');
     await page.locator('#undo').click();
     await ready(page);
-    expect(await sample()).toEqual(original);
-    await page.goto(link!);
+    await expect(page.locator('#undo')).toBeDisabled();
+    expect(await hasPinkTile(page, x)).toBe(false);
+    await zoom.click();
+    await expect(sign).toHaveAttribute('width', '900');
+    expect(await tap()).toBe(link);
+    expect(await hasPinkTile(page, x)).toBe(true);
+    await zoom.click();
+    await expect(sign).toHaveAttribute('width', String(reduced));
+    // A resize within the same crop must also refit the existing preview.
+    await page.setViewportSize({ width: 430, height: 844 });
+    await expect.poll(displayedWidth).toBeGreaterThan(reduced);
+    await page.goto('about:blank');
+    await page.goto(link);
     await ready(page);
-    expect(await sample()).toBeGreaterThan(original);
+    await expect(page.locator('#undo')).toBeEnabled();
+    expect(await hasPinkTile(page, x)).toBe(true);
     await page.locator('#name').fill('New cuts');
     await panel(page, 'Materials');
     await expect(page.locator('#clear-paint')).toBeDisabled();
@@ -261,7 +369,9 @@ test('the 72 St panel can become a named tablet and keep its frame in an editabl
     const url = await page.locator('body').getAttribute('data-copy');
     await page.selectOption('#tablet', 'bleecker');
     await page.getByLabel('Dual Contracts', { exact: true }).check();
-    await expect(page.locator('#tablet')).toBeHidden();
+    await expect(page.locator('#tablet')).toBeVisible();
+    await expect(page.locator('#tablet option[value="bleecker"]')).toHaveCount(0);
+    await expect(page.locator('#tablet option[value="canarsie"]')).toHaveCount(1);
     await expect(page.locator('#tablet')).toHaveValue('');
 
     expect(readDesign(new URL(url!).hash)?.view).toBe('model');
@@ -309,8 +419,21 @@ test('find and apply a second wall at the same station without replacing the nam
     const search = page.getByRole('searchbox', { name: 'Find a wall' });
     await search.fill('nothing here');
     await expect(page.locator('#wall-count')).toHaveText('No matching walls');
+    await search.fill('High St');
+    await search.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+    await expect(page.getByRole('radio', { name: /^High St ·/ }).first()).toBeFocused();
+    await expect(page.getByRole('radio', { name: '42 St · Inlaid band' })).toBeVisible();
     await search.fill('Steinway');
-    await expect(page.getByRole('radio', { name: '46 St · Steinway St' })).toBeVisible();
+    await expect(page.getByRole('radio', { name: 'Steinway St · Broadway', exact: true })).toBeVisible();
+    await search.fill('Jackson Heights');
+    await expect(page.getByRole('radio', { name: 'Roosevelt Av', exact: true })).toBeVisible();
+    await search.fill('5th Avenue lower');
+    await expect(page.locator('[data-wall="fifthLower"]')).toBeVisible();
+    await search.fill('59 St');
+    await expect(page.getByRole('radio', { name: 'Columbus Circle', exact: true })).toBeVisible();
+    await search.fill('14 St');
+    await expect(page.getByRole('radio', { name: '14 St · Mezzanine' })).toBeVisible();
+    await expect(page.getByRole('radio', { name: /145 St/ })).toHaveCount(0);
     await search.fill('137th Street');
     await expect(page.locator('#wall-count')).toHaveText('2 walls');
     await search.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');

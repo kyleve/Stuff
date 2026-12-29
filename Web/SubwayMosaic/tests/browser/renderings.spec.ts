@@ -11,7 +11,13 @@ import type { Lighting } from '../../src/rendering/lighting.ts';
 import { limitPreview } from './preview.ts';
 
 type Mode = '3d' | 'flat';
-type Example = string | { id: string; lighting: Lighting };
+interface Preset {
+    id: string;
+    lighting?: Lighting;
+    fullPlatform?: true;
+}
+
+type Example = string | Preset;
 const renderTimeout = 60_000;
 
 // Catalog links replace the design in place. Keep the editor's WebGL
@@ -26,11 +32,11 @@ const test = base.extend<object, { editor: Page }>({
     }, { scope: 'worker' }],
 });
 
-function exampleLink(id: string, mode: Mode, base: string, lighting?: Lighting) {
+function exampleLink({ id, lighting, fullPlatform }: Preset, mode: Mode, base: string) {
     const entry = catalog.find(item => item.id === id);
     if (!entry) throw new Error('Missing catalog example ' + id);
     const design = renderExample(lighting ? { ...entry.design, lighting } : entry.design, mode);
-    if (!('kind' in design)) return editableLink(design, base);
+    if (!('kind' in design)) return editableLink(fullPlatform ? { ...design, fullPlatform } : design, base);
     if (design.kind === 'street') return streetLink(design, base);
     if (design.kind === 'bay') return bayLink(design, base);
     return signLink(design, base);
@@ -42,27 +48,32 @@ function renderings(title: string, examples: Record<string, Example>, mode: Mode
     test(title, async ({ editor: page, baseURL }) => {
         test.setTimeout(Object.keys(examples).length * renderTimeout + 30_000);
         // The last frame of the previous group may still be visible.
-        let previousLabel = await page.evaluate(() => document.querySelector('#sign')?.ariaLabel ?? null);
+        let previous = await page.evaluate(() => {
+            const sign = document.querySelector('#sign');
+            return { label: sign?.ariaLabel, wall: sign?.ariaDescription };
+        });
         for (const [name, example] of Object.entries(examples)) {
-            const { id, lighting } = typeof example === 'string' ? { id: example } : example;
+            const preset = typeof example === 'string' ? { id: example } : example;
+            const { id, lighting } = preset;
             await test.step(lighting ? id + ' · ' + lighting : id, async () => {
-                await page.goto(exampleLink(id, mode, baseURL!, lighting));
+                await page.goto(exampleLink(preset, mode, baseURL!));
                 // Fragment navigation can finish before the editor sees hashchange.
-                // The canvas label changes only after the new frame is drawn.
-                await page.waitForFunction(previous => {
+                // Several walls at 81 St share the same two number tiles.
+                // Both the name and the wall description update after drawing.
+                await page.waitForFunction(last => {
                     const sign = document.querySelector('#preview[aria-busy="false"] #sign:not([hidden])');
-                    return sign?.ariaLabel && sign.ariaLabel !== previous;
-                }, previousLabel, { timeout: renderTimeout });
+                    return sign?.ariaLabel && (sign.ariaLabel !== last.label || sign.ariaDescription !== last.wall);
+                }, previous, { timeout: renderTimeout });
                 await expect(page.locator('#notice')).toBeEmpty();
                 if (lighting) {
                     const control = id.startsWith('mosaic/') ? '#tile-lighting' : '#sign-lighting';
                     await expect(page.locator(control)).toHaveValue(lighting);
                 }
-                const { label, width, height, png } = await page.locator('#sign').evaluate((canvas: HTMLCanvasElement) => ({
-                    label: canvas.ariaLabel, width: canvas.width, height: canvas.height,
+                const { label, wall, width, height, png } = await page.locator('#sign').evaluate((canvas: HTMLCanvasElement) => ({
+                    label: canvas.ariaLabel, wall: canvas.ariaDescription, width: canvas.width, height: canvas.height,
                     png: canvas.toDataURL('image/png').slice('data:image/png;base64,'.length),
                 }));
-                previousLabel = label;
+                previous = { label, wall };
                 expect([width, height]).toEqual([928, 320]);
                 if (mode === '3d') expect(label).toMatch(/^3D scene,|, 3D close-up,|, LED display, straight on,/);
                 else await expect(page.locator('#wall')).toContainClass('flat');
@@ -74,10 +85,211 @@ function renderings(title: string, examples: Record<string, Example>, mode: Mode
     });
 }
 
+// The wide references read the native canvas. At phone size the last
+// scaling step can lose the raised TH and the joints behind the bench.
+test('46 St lettering and grout at phone size', async ({ page, baseURL }) => {
+    test.setTimeout(renderTimeout + 30_000);
+    await page.setViewportSize({ width: 393, height: 852 });
+    await page.goto(exampleLink({ id: 'mosaic/46 St · 46 St left' }, '3d', baseURL!));
+    const sign = page.locator('#preview[aria-busy="false"] #sign:not([hidden])');
+    await expect(sign).toHaveAccessibleName(/^3D scene,/, { timeout: renderTimeout });
+    expect(await sign.screenshot()).toMatchSnapshot('queensBench-phone.png', { threshold: .1, maxDiffPixels: 0 });
+});
+
+renderings('IND Eighth Avenue', {
+    inwood: 'mosaic/Inwood · 207 after 1999',
+    upper145: 'mosaic/145 St · Upper level',
+    amsterdam: 'mosaic/163 St · Ventilation grilles',
+    cathedral: 'mosaic/Cathedral Pkwy · 110 Street exit',
+    harlem: 'mosaic/135 St · 137 Street left',
+    centralPark: 'mosaic/96 St · 97 Street exit',
+    overlook: 'mosaic/190 St · Arched recess',
+    fortWashington: 'mosaic/181 St · Fort Washington',
+});
+
+renderings('IND Eighth Avenue · Midtown', {
+    columbusCircle: 'mosaic/Columbus Circle · Inlaid 59',
+    portAuthority: 'mosaic/42 St · High inlay',
+    fiftyJunction: 'mosaic/50 St · 52 Street exit',
+    doubleArrow: 'mosaic/50 St · Double arrow',
+    orchid: 'mosaic/42 St · Original orchid',
+    stackedExits: 'mosaic/42 St · Lower platform, stacked exits',
+    miniature23: 'mosaic/23 St · Miniature',
+    mezzanine14: 'mosaic/14 St · Miniature',
+    track14: 'mosaic/14 St · Track wall',
+});
+
+renderings('IND West 4 St', {
+    westUpper: 'mosaic/West 4 St · Upper level',
+    westUpperRecess: 'mosaic/West 4 St · Upper recess',
+    westStep: 'mosaic/West 4 St · Lower step',
+    westLowerRecess: 'mosaic/West 4 St · Lower recess',
+    westPlatform: 'mosaic/West 4 St · Across the platform',
+});
+
+renderings('IND Spring Street', {
+    springSouth: 'mosaic/Spring St · South end · Original',
+    springNorth: 'mosaic/Spring St · North end · Replacement',
+    springCharlton: 'mosaic/Spring St · Downtown in 2018',
+    springVandam: 'mosaic/Spring St · Vandam in 2007',
+    springRight: 'mosaic/Spring St · Right arrow in 1999',
+    springGate: 'mosaic/Spring St · Gate in 2009',
+    springUptown: 'mosaic/Spring St · Uptown trains',
+    springDowntown: 'mosaic/Spring St · Downtown trains',
+    springPairs: 'mosaic/Spring St · Twin lights',
+    springPlatform: 'mosaic/Spring St · Platform underpass',
+});
+
+renderings('IND Canal Street', {
+    canalBlue: 'mosaic/Canal St · Blue frame',
+    canalExpress: 'mosaic/Canal St · Between the tracks',
+    canalUptown: 'mosaic/Canal St · Uptown',
+    canalStep: 'mosaic/Canal St · Step in 1999',
+    canalLayers: 'mosaic/Canal St · Two layers in 2013',
+    canalSeam: 'mosaic/Canal St · Open joint in 2011',
+    canalStriped: 'mosaic/Canal St · Striped board in 2007',
+});
+
+renderings('IND Chambers Street', {
+    chambersLights: 'mosaic/Chambers St · Platform lights',
+    chambersStep: 'mosaic/Chambers St · Red reflection',
+    chambersTen: 'mosaic/Chambers St · Ten cars in 1998',
+});
+
+renderings('IND Hudson Terminal', {
+    hudsonTerminal: 'mosaic/World Trade Center · H and M in 1971',
+    hudsonPrune: 'mosaic/World Trade Center · H and M in 1997',
+    hudsonRetile: 'mosaic/World Trade Center · Retiling in 1998',
+});
+
+renderings('IND Church passage', {
+    churchWire: 'mosaic/World Trade Center · St Pauls Church in 1998',
+    churchEyes: 'mosaic/World Trade Center · St Pauls Church in 1999',
+});
+
+renderings('IND Broadway–Nassau', {
+    nassauAmber: 'mosaic/Broadway–Nassau · Train shadow in 1990',
+    nassauReturn: 'mosaic/Broadway–Nassau · At the corner in 1999',
+    nassauLong: 'mosaic/Broadway–Nassau · Long wall in 2009',
+});
+
+renderings('IND Fulton St retile', {
+    fultonTail: 'mosaic/Fulton St · Tail light in August 2010',
+    fultonReturn: 'mosaic/Fulton St · New tiles in December 2010',
+    fultonRecess: 'mosaic/Fulton St · Striped wall in 2019',
+});
+
+renderings('IND Fulton St porcelain', {
+    fultonHook: 'mosaic/Fulton St · Yellow pipe in 2015',
+    fultonLilac: 'mosaic/Fulton St · Lilac band in 2024',
+    fultonBrace: 'mosaic/Fulton St · Wall bracket in 2025',
+});
+
+renderings('IND High St platform', {
+    highBand: 'mosaic/High St · Purple band in 1999',
+    highTubes: 'mosaic/High St · Lamps in 2007',
+    highBracket: 'mosaic/High St · Track bracket in 2009',
+    highClose: 'mosaic/High St · Close-up in 2021',
+});
+
+renderings('IND High St street exits', {
+    exitsEarly: 'mosaic/High St · Street exits in 2009',
+    exits: 'mosaic/High St · Street exits in 2019',
+    fulton: 'mosaic/High St · Fulton St close-up',
+    adams: 'mosaic/High St · Adams St close-up',
+});
+
+renderings('IND High St landings', {
+    cranberry: 'mosaic/High St · Fulton by Cranberry St',
+    george: 'mosaic/High St · Hotel St. George',
+    adamsBench: { id: 'mosaic/High St · Adams St bench', fullPlatform: true },
+});
+
+renderings('IND High St track markers', {
+    high819: 'mosaic/High St · 819+00 in 2012',
+    high818: 'mosaic/High St · 818+50 in 2024',
+    high820: 'mosaic/High St · 820+00 in 2026',
+});
+
+renderings('IND Jay Street', {
+    jaySelector: 'mosaic/Jay St · Route selector',
+    jayDoor: 'mosaic/Jay St · Money train door',
+    jayStripes: 'mosaic/Jay St · Warning stripes',
+    jayPipes: 'mosaic/Jay St · Exposed pipes',
+    jayColumns: { id: 'mosaic/Jay St · Rebuilt caption', fullPlatform: true },
+});
+
+renderings('IND Penn Station', {
+    penn: 'mosaic/34 St – Penn Station',
+    pennLights: 'mosaic/34 St · Across the tracks',
+    pennEarly: 'mosaic/34 St · Penn in 1999',
+    numbers1999: 'mosaic/34 St · 34 in 1999',
+    numbers2007: 'mosaic/34 St · 34 in 2007',
+    garden: 'mosaic/34 St · Madison Square Garden right',
+    thirtyThird: 'mosaic/34 St · 33 Street exit',
+});
+
+renderings('IND mezzanine arrows', {
+    toManhattan: 'mosaic/65 St · Manhattan and Brooklyn',
+    steinwayStairs: 'mosaic/Steinway St · Manhattan and Brooklyn',
+    steinwayJamaica: 'mosaic/Steinway St · Jamaica',
+    steinwayStairwell: 'mosaic/Steinway St · Jamaica stairwell',
+    toBrooklyn: 'mosaic/Greenpoint Av · Brooklyn',
+    northSide: 'mosaic/Woodhaven Blvd · 60 Av and 92 St',
+    rampRoad: 'mosaic/Court Sq · 45 Road right',
+    courtRamp: 'mosaic/Court Sq · Ramp to the 7',
+    exit21: 'mosaic/21 St · Street exit',
+    toJamaica: 'mosaic/Nassau Av · Long Island City',
+});
+
+renderings('IND Crosstown platforms', {
+    crosstown21: 'mosaic/21 St · Stepped band',
+    greenpoint: 'mosaic/Greenpoint Av · North end',
+    metropolitanTransfer: 'mosaic/Metropolitan Av · Right transfer',
+    broadwayExit: 'mosaic/Broadway · Platform exit',
+    broadwayFrames: 'mosaic/Broadway · Transposed letters',
+    myrtleShadow: 'mosaic/Myrtle–Willoughby · Channel shadow',
+    bedford: 'mosaic/Bedford–Nostrand · Bedford',
+    classonSeat: 'mosaic/Classon Av · Wood bench',
+    clintonDirectory: 'mosaic/Clinton–Washington · Schools in 1999',
+    fultonPanel: 'mosaic/Fulton St · Low exit',
+    fultonCaptions: 'mosaic/Fulton St · Short captions',
+    fultonBench: 'mosaic/Fulton St · Queens-bound',
+});
+
+renderings('81 St Museum of Natural History', {
+    museumStreet: 'mosaic/81 St · Street exit',
+    museumExit: 'mosaic/81 St · Museum exit',
+    lizard: 'mosaic/81 St · Lizard',
+    quail: 'mosaic/81 St · Quail',
+    salamanders: 'mosaic/81 St · Salamanders',
+    coelophysis: 'mosaic/81 St · Coelophysis',
+});
+
 renderings('MTA mosaics and enamel plates', {
     prince: 'mosaic/Prince St',
+    eighth: 'mosaic/8 Av · L',
+    lorimer: 'mosaic/Lorimer St · Crosstown transfer',
+    bushwick: 'mosaic/Bushwick Av · Pillar',
     panel: 'mosaic/72 St · Historic panel',
     bleecker: 'mosaic/Bleecker St',
+    steinway: 'mosaic/Steinway St',
+    conductorBoard: 'mosaic/Steinway St · 34 Av right',
+    steinwayPatch: 'mosaic/Steinway St · 1999 repair',
+    steinwayPlatform: 'mosaic/Steinway St · 2009 platform',
+    fortySix: 'mosaic/46 St',
+    patchedExit: 'mosaic/46 St · Patched exit',
+    queensBench: 'mosaic/46 St · 46 St left',
+    shortReflection: 'mosaic/46 St · 46 St in 2003',
+    mcclellan: 'mosaic/167 St · McClellan St',
+    concourseBench: 'mosaic/167 St · 167 St exit',
+    concourseBrick: 'mosaic/170 St',
+    stairArrow: 'mosaic/170 St · Double arrow',
+    elmhurst: 'mosaic/Elmhurst Av · City Hospital',
+    queensPlaza: 'mosaic/Queens Plaza',
+    monastery: 'mosaic/179 St · Monastery and Retreat House',
+    jamaica: 'mosaic/179 St · Platform ribbons',
+    fifth: 'mosaic/5 Av · 53 St lower platform',
     museum: 'mosaic/81 St – Museum of Natural History',
     woodsideNight: { id: 'mosaic/61 St · Woodside', lighting: 'night' },
     enamel: 'mosaic/50 St · West End',

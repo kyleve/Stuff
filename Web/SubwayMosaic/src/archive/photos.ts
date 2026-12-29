@@ -1,6 +1,8 @@
-// Load a reference only when someone asks to compare. The original source
-// URL is the stable key, so two views of the same station can use different photos.
-export const photos: Record<string, string> = {
+import { commonsPhoto, type CommonsPhoto } from '../mosaic/study.ts';
+
+// Older examples only carried a source URL. New studies supply their own
+// comparison photograph, so two views can cite the same article.
+const photos: Record<string, string> = {
     'https://www.nycsubway.org/perl/show?88712': 'https://images.cf.nycsubway.org/images/i88000/img_88712.jpg',
 };
 
@@ -29,11 +31,9 @@ for (const file of [
 
 // Each Commons file page supplies the two-character directory and preview
 // width. Very long names can have a separate thumbnail filename.
-const commons: [directory: string, file: string, width?: number, thumbnail?: string][] = [
+const commons: CommonsPhoto[] = [
     // Mosaics
     ['2d', 'Pacific_Street_BMT_4th_Avenue_Mosaics_One.jpg'],
-    ['ad', '23rd_Street_Ely_Avenue_Station_Mosaic_Tile.jpg'],
-    ['dc', 'Briarwood-Van_Wyck_Station_Mosaic_Tile.jpg'],
     ['3e', '81_Street_wall_vc.jpg'],
     ['d4', 'Prince_Street_BMT_002.JPG'],
     ['36', '72nd_Street_IRT_Broadway_001.JPG'],
@@ -42,10 +42,7 @@ const commons: [directory: string, file: string, width?: number, thumbnail?: str
     ['5c', 'IND_Eighth_23rd_Street_Mosaic_Name_Tablet.jpg'],
     ['eb', '116th_Street_Columbia_University_Mosaic_Tile.jpg'],
     ['1a', 'Canal_Street_Mosaic_Tile.jpg'],
-    ['00', 'IND_Queens_Boulevard_Grand_Avenue-Newton_Mosaic.jpg'],
     ['1c', 'Wall_Street_Mosaic_Tile.jpg'],
-    ['ee', 'Montrose_Avenue_Mosaic_Tile_005.jpg'],
-    ['a9', 'IND_Queens_Boulevard_46th_Street_Mosaic.jpg'],
     ['ec', 'Christopher_Street_Sheridan_Square_Mosaic_Tile.jpg'],
     ['d2', 'Spring_Street_Station_Mosaic_Tile_007.jpg'],
     ['e0', 'NYCS_IRT_LexAve_AstorPl_WallTiles01.jpg'],
@@ -59,17 +56,11 @@ const commons: [directory: string, file: string, width?: number, thumbnail?: str
     ['8b', '68th_Street_Hunter_College_Mosaic_Tile.jpg'],
     ['84', '137th_Street_City_College_Mosaic_Tile.jpg'],
     ['0d', 'Eastern_Parkway_Brooklyn_Museum_Mosaic_Tile.jpg'],
-    ['f4', 'Bushwick_Avenue_Aberdeen_Street_Station_Mosaic_Tile.jpg'],
-    ['17', 'DeKalb_Avenue_Mosaic_Tile.jpg'],
     ['67', 'Vernon_Jackson_Mosaic_Tile.jpg'],
     ['66', 'Cypress_mosaic_straight_view.jpg'],
-    ['d1', '34th_Street_Penn_Station_Mosaic_Tile.jpg'],
     ['b1', '50th_Street_Station_Mosaic_Tile.jpg'],
-    ['5b', 'IND_Queens_Boulevard_Steinway_Street_Mosaic.jpg'],
-    ['35', 'Woodhaven_Blvd_Mosaic_Tile.jpg'],
     ['06', 'IND_Carroll_Street_Mosaic.jpg'],
     ['eb', 'IND_Fulton_Nostrand_Avenue_Mosaic_Name_Tablet.jpg'],
-    ['71', 'IND_Concourse_182nd-183rd_Streets_Mosaic_Name_Tablet.jpg'],
     ['f3', '125TH_STREET_ELEVATED_TRAIN_PLATFORM_-_NARA_-_548254.jpg'],
     // Station signs
     ['dd', '2024-05-24_18_00_29_Southern_entrance_to_the_81st_Street_%E2%80%93_Museum_of_Natural_History_station_on_the_IND_Eighth_Avenue_Line_in_Manhattan,_New_York_City,_New_York.jpg', 960, 'thumbnail.jpg'],
@@ -109,17 +100,17 @@ const commons: [directory: string, file: string, width?: number, thumbnail?: str
     ['f3', 'Delancey_Essex_transfer_vc.jpg'],
 ];
 
-const base = 'https://thumb.wikimedia.org/wikipedia/commons/thumb/';
-for (const [directory, file, width = 960, thumbnail] of commons) {
-    const name = file.replaceAll('(', '%28').replaceAll(')', '%29').replaceAll(',', '%2C');
-    const path = `${directory[0]}/${directory}/${name}/${width}px-${thumbnail ?? name}`;
-    photos['https://commons.wikimedia.org/wiki/File:' + file] = base + path;
+for (const photo of commons) {
+    const { source, photoUrl } = commonsPhoto(photo);
+    photos[source] = photoUrl;
 }
 
-for (const file of ['vernon.jpg', 'rowan.jpg']) {
-    const photo = 'https://forgotten-ny.com/wp-content/uploads/2012/01/' + file;
-    photos[photo] = photo;
+export function comparisonPhoto({ source, photoUrl }: { source?: string; photoUrl?: string }) {
+    return photoUrl ?? (source ? photos[source] : undefined);
 }
+
+const vernon = 'https://forgotten-ny.com/wp-content/uploads/2012/01/vernon.jpg';
+photos[vernon] = vernon;
 
 photos['https://www.nycsubway.org/perl/show?7911'] =
     'https://images.cf.nycsubway.org/images/i7000/img_7911.jpg';

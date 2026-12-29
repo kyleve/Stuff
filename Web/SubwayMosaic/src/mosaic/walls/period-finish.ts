@@ -2,9 +2,8 @@ import { noise } from '../../rendering/noise.ts';
 import type { Mosaic, Tile } from '../layout.ts';
 import { colorsFor, groutColor, paintFinish } from '../design.ts';
 import type { TileRelief } from '../render.ts';
-import { backgroundFor } from './catalog.ts';
+import { backgroundFor, wallInfo } from './catalog.ts';
 import { westEndGlass, westEndReflection, woodsideBulb, woodsideSky } from './vintage-catalog.ts';
-import { platformDepth } from './platform-depth.ts';
 
 const { abs, exp, max, min, sin } = Math;
 const warm = [1, .89, .7], cool = [.83, .94, 1];
@@ -29,10 +28,6 @@ function blockSeam(blocks: Tile[], width: number, x: number, y: number) {
     );
 }
 
-export function reflectsTube(mosaic: Mosaic) {
-    return !platformDepth(mosaic) && backgroundFor(mosaic.design) !== 'westEnd';
-}
-
 // The same upright polygons that describe ceramic cuts can also describe
 // paint on a steel plate. Keep their IDs for repainting, but light the
 // inscription and the enamel beneath it as one uninterrupted surface.
@@ -43,8 +38,8 @@ export function periodFinish(mosaic: Mosaic, pixels: Uint8ClampedArray, relief: 
     const finish = paintFinish(tablet);
     const plate = finish === 'enamel', painted = finish === 'painted', stencil = finish === 'stencil';
     const screen = background === 'westEnd', outside = background === 'woodside';
-    const depth = platformDepth(mosaic);
-    if (!finish && !screen && !depth) return;
+    const { blur } = wallInfo(design);
+    if (!finish && !screen && !blur) return;
 
     const gloss = (design.gloss ?? .5) * 2;
     const exposure = .6 + (design.light ?? .5) * .8;
@@ -143,11 +138,14 @@ export function periodFinish(mosaic: Mosaic, pixels: Uint8ClampedArray, relief: 
             }
             level = sky ? 40 : elevation < .5 ? 59 : 122 + elevation * 30 - edge * 18;
             matte = elevation < .5 ? 1 : .64 - .1 * gloss;
-        } else if (depth) {
-            const distant = elevation < depth;
+        } else if (blur) {
+            // The tiled face belongs to the same plane as the lettering.
+            // The platform beyond it uses the softer light across the tracks.
+            if (background === 'bushwickPier' && elevation === 1) return false;
+            const distant = elevation < blur.below;
             const column = elevation >= 1;
             const lateral = abs(x - center);
-            const steel = background === 'continental' || background === 'westFourth';
+            const steel = background === 'continental' || background === 'westFourth' || background === 'bushwickPier';
             const along = x - .065 * y;
             const bounce = noise(x * .14, y * .027);
             const glint = exp(-.012 * (mod(along, 63) - 17) ** 2) * (.65 + .35 * bounce);

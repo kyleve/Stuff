@@ -1,5 +1,5 @@
 import type { PlaceTile } from '../rendering/geometry.ts';
-import type { Design, Tablet } from './design.ts';
+import type { Design, HistoricTablet } from './design.ts';
 import { placeLine, typeset } from './lines.ts';
 import { blockWidth, columnFour, paintedBlockCount, paintedDigits } from './pier-numerals.ts';
 import { archiveTablet } from './archive-tablet.ts';
@@ -8,11 +8,11 @@ import { caravel } from './caravel.ts';
 import { bleecker } from './bleecker.ts';
 import { broadway } from './broadway.ts';
 import { enamelBoard } from './walls/viaduct.ts';
-import { stepped, tabletFrame } from './tablets.ts';
+import { stepInset, stepped, tabletFrame } from './tablets.ts';
 
 // Measurements are relative to the same 16-unit capitals as the cut-tile
 // alphabet. Keep the ends intact when the name gets longer than the original.
-function size(tablet: Exclude<Tablet, 'pillar' | 'mott' | 'inlaidSerif' | 'inlaidArrow'>, run: number, extra: number) {
+function size(tablet: Exclude<HistoricTablet, 'pillar' | 'mott' | 'inlaidSerif' | 'inlaidArrow'>, run: number, extra: number) {
     switch (tablet) {
         case 'stepped': return { width: run + 36, height: 40 + extra };
         case 'serifEnamel': case 'enamel': return { width: run + 12, height: 24 + extra };
@@ -32,7 +32,7 @@ function size(tablet: Exclude<Tablet, 'pillar' | 'mott' | 'inlaidSerif' | 'inlai
     }
 }
 
-export function historicTablet(tablet: Tablet, design: Design, tile: PlaceTile) {
+export function historicTablet(tablet: HistoricTablet, design: Design, tile: PlaceTile) {
     if (tablet === 'pillar') return pillarPlate(design, tile);
     if (tablet === 'mott' || tablet === 'inlaidArrow' || tablet === 'inlaidSerif') {
         return archiveTablet(tablet, design, tile);
@@ -80,5 +80,9 @@ export function historicTablet(tablet: Tablet, design: Design, tile: PlaceTile) 
     }
     // A pair of directions can borrow the width of the sign. Resizing
     // a number plate must not add or drop columns of paintable tiles below.
-    return { width, height, inset: 0, directionWidth: measured.width };
+    const beds = tablet === 'stepped' ? [
+        { x: stepInset, y: 0, width: width - 2 * stepInset, height },
+        { x: 0, y: stepInset, width, height: height - 2 * stepInset },
+    ] : undefined;
+    return { width, height, inset: 0, directionWidth: measured.width, beds };
 }

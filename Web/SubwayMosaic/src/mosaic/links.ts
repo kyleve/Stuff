@@ -1,6 +1,7 @@
-import { backgrounds, plaqueText } from './walls/catalog.ts';
+import { exitTilesFor } from './ind/exit-tiles.ts';
+import { backgrounds, hasFullPlatform, plaqueLimit } from './walls/catalog.ts';
 import { readLighting } from '../rendering/lighting.ts';
-import { arrows, lettering, maxLength, maxPaint, motifs, panelName, styles, tablets, tileColors, type Design, type Direction, type TileColor } from './design.ts';
+import { arrows, finishKeys, lettering, maxLength, maxPaint, motifs, panelName, styles, tablets, tabletStyle, tileColors, type Design, type Direction, type TileColor } from './design.ts';
 
 export function editableLink(design: Design, address: string) {
     const url = new URL(address);
@@ -8,6 +9,7 @@ export function editableLink(design: Design, address: string) {
         v: '1', name: design.text, style: design.style, palette: String(design.palette), wear: String(design.wear),
     });
     if (design.background) fields.set('background', design.background);
+    if (design.fullPlatform) fields.set('platform', '1');
     if (design.ordinals) fields.set('ordinals', '1');
     if (design.badge) fields.set('badge', design.badge);
     if (design.tablet) fields.set('tablet', design.tablet);
@@ -18,14 +20,16 @@ export function editableLink(design: Design, address: string) {
         fields.set('layout', design.layout ?? 'equal');
     }
     if (design.motif) fields.set('art', design.motif);
+    if (design.exitTiles) fields.set('exit', design.exitTiles);
     for (const { text, arrow } of design.directions ?? []) {
         fields.append('sign', text);
         fields.append('arrow', arrow);
     }
     for (const [key, value] of Object.entries(design.colors ?? {})) fields.set(key, value);
     if (design.grout) fields.set('grout', design.grout);
-    if (design.light !== undefined) fields.set('light', String(design.light));
-    if (design.gloss !== undefined) fields.set('gloss', String(design.gloss));
+    for (const key of finishKeys) {
+        if (design[key] !== undefined) fields.set(key, String(design[key]));
+    }
     if (design.paint?.length) {
         fields.set('paint', design.paint.map(p => p.tile.toString(36) + p.color.slice(1)).join('.'));
     }
@@ -60,19 +64,24 @@ export function readDesign(hash: string): Design | undefined {
         if (fields.getAll('background').length !== 1 || !member(backgrounds, background)) return;
         design.background = background;
     }
+    if (fields.has('platform')) {
+        if (fields.getAll('platform').length !== 1 || fields.get('platform') !== '1' ||
+            !design.background || !hasFullPlatform(design.background)) return;
+        design.fullPlatform = true;
+    }
     if (fields.has('ordinals')) {
         if (style !== 'irt' || fields.get('ordinals') !== '1' || fields.getAll('ordinals').length !== 1) return;
         design.ordinals = true;
     }
     if (fields.has('badge')) {
         const badge = fields.get('badge');
-        if (!design.background || !plaqueText(design.background) || fields.getAll('badge').length !== 1 ||
-            !badge || !/^[A-Z0-9]{1,4}$/.test(badge)) return;
+        if (!design.background || fields.getAll('badge').length !== 1 || !badge ||
+            badge.length > plaqueLimit(design.background) || !/^[A-Z0-9]+$/.test(badge)) return;
         design.badge = badge;
     }
     if (fields.has('tablet')) {
         const tablet = fields.get('tablet');
-        if (style !== 'irt' || fields.getAll('tablet').length !== 1 || !member(tablets, tablet)) return;
+        if (fields.getAll('tablet').length !== 1 || !member(tablets, tablet) || tabletStyle(tablet) !== style) return;
         if (tablet === 'panel' && (text !== panelName || fields.has('line'))) return;
         design.tablet = tablet;
     }
@@ -99,10 +108,15 @@ export function readDesign(hash: string): Design | undefined {
     const directions: Direction[] = [];
     for (const [i, label] of signs.entries()) {
         const arrow = choices[i];
-        if (!validLine(label, 16) || !member(arrows, arrow)) return;
+        if (!validLine(label) || !member(arrows, arrow)) return;
         directions.push({ text: label, arrow });
     }
     if (directions.length) design.directions = directions;
+    if (fields.has('exit')) {
+        const exit = exitTilesFor(design, fields.get('exit'));
+        if (!exit || fields.getAll('exit').length !== 1) return;
+        design.exitTiles = exit.id;
+    }
     for (const key of [...Object.keys(tileColors) as TileColor[], 'grout'] as const) {
         const color = fields.get(key);
         if (color === null) continue;
@@ -110,9 +124,11 @@ export function readDesign(hash: string): Design | undefined {
         if (key === 'grout') design.grout = color;
         else (design.colors ??= {})[key] = color;
     }
-    for (const key of ['gloss', 'light'] as const) {
+    for (const key of finishKeys) {
         if (!fields.has(key)) continue;
-        const amount = Number(fields.get(key));
+        const value = fields.get(key);
+        if (!value?.trim() || fields.getAll(key).length !== 1) return;
+        const amount = Number(value);
         if (!(amount >= 0 && amount <= 1)) return;
         design[key] = amount;
     }

@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { webGLTimeout, prepareWebGL } from './webgl.ts';
-import { waitForPreview } from './preview.ts';
+import { hasPinkTile, waitForPreview } from './preview.ts';
 
 const boeing = './#v=3&style=boeing&name=Ocean+Beach&line=N&detail=Judah&option=&wear=0.1';
 const stationLink = './#v=2&kind=station&wear=0.1&placement=platform&name=Prospect+Park&detail=&routes=&accessible=0&elevator=';
@@ -100,15 +100,19 @@ test('changing lighting preserves unfinished mosaic fields and the painted tile 
     await page.locator('#direction-1').fill('EXIT');
     await ready(page);
     if (project.name === 'desktop') {
-        // The wall must be opaque on both sides of the WebGL capture boundary.
+        // Zoom restores the native frame. Inspect the WebGL capture
+        // boundary there, before any display filtering can hide a seam.
+        await page.locator('#zoom').click();
         const seam = await page.locator('#sign').evaluate((canvas: HTMLCanvasElement) => {
             const { data } = canvas.getContext('2d')!.getImageData(2047, canvas.height / 2, 2, 1);
             return [data[3], data[7]];
         });
         expect(seam).toEqual([255, 255]);
+        await page.locator('#zoom').click();
     }
     await page.locator('#materials-tab').click();
     await page.locator('#paint').check();
+    await page.locator('#brush').fill('#ff0077');
     await page.locator('#sign').click();
     await ready(page);
     const url = await copyLink(page);
@@ -127,6 +131,7 @@ test('changing lighting preserves unfinished mosaic fields and the painted tile 
     await ready(page);
     await expect(page.locator('#sign')).toHaveAttribute('aria-label', /^3D scene,/);
     await expect(page.locator('#undo')).toBeEnabled();
+    expect(await hasPinkTile(page, 0.5)).toBe(true);
     expect(await copyLink(page)).toBe(url);
 });
 
@@ -171,6 +176,10 @@ test('the strip reflected in the white wall tiles fades when gloss is turned dow
     // occupies the top of the decorated crop in place of these tiles.
     await page.click('#walls-tab');
     await page.getByRole('radio', { name: 'Plain tile' }).check();
+    // Use a bright tube to isolate the effect of gloss from the station
+    // preset, which lights the white wall very gently.
+    await page.locator('#materials-tab').click();
+    await page.locator('#overhead').fill('50');
     await ready(page);
     // Count bright reflections without depending on their exact position.
     const highlights = () => page.locator('#sign').evaluate((canvas: HTMLCanvasElement) => {
@@ -182,7 +191,6 @@ test('the strip reflected in the white wall tiles fades when gloss is turned dow
         return bright / (data.length / 4);
     });
     const glazed = await highlights();
-    await page.locator('#materials-tab').click();
     await page.locator('#gloss').fill('0');
     await ready(page);
     expect(glazed).toBeGreaterThan(await highlights() + .005);

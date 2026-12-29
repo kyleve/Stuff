@@ -61,31 +61,4 @@ export const lostExamples: Station[] = [
             },
         },
     },
-    {
-        name: '65 St · Rowan Street',
-        source: lostWalls.lostRowan.photo,
-        design: {
-            background: 'lostRowan', style: 'ind', palette: 0, wear: 0.32, text: '65TH ST.',
-            directions: [{ text: 'ROWAN ST', arrow: 'right' }],
-            colors: { field: '#16171d', outer: '#6a4f74', letter: '#f8f6ee' },
-        },
-    },
-    {
-        name: '23 St · Ely Avenue',
-        source: lostWalls.lostEly.photo,
-        design: {
-            background: 'lostEly', style: 'ind', palette: 3, wear: 0.46, text: '23RD ST.- ELY AVE.',
-            directions: [{ text: '23RD ST', arrow: 'left' }],
-            colors: { field: '#292832', outer: '#98492b', letter: '#f4f3ee' },
-        },
-    },
-    {
-        name: 'Van Wyck Boulevard',
-        source: lostWalls.lostVan.photo,
-        design: {
-            background: 'lostVan', style: 'ind', palette: 4, wear: 0.24, text: 'VAN WYCK BLVD.',
-            directions: [{ text: 'BRIARWOOD', arrow: 'none' }],
-            colors: { field: '#191a1b', outer: '#dbab49', letter: '#f8f7ee' },
-        },
-    },
 ];

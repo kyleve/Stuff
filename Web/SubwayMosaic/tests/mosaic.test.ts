@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { alphabet, initial, lettering, maxLength, type Style } from '../src/mosaic/design.ts';
 import { compose, framing } from '../src/mosaic/layout.ts';
-import { render } from '../src/mosaic/render.ts';
+import { pixelGrid } from '../src/mosaic/raster.ts';
+import { render, renderProof } from '../src/mosaic/render.ts';
 import { irtFrame, irtInset } from '../src/mosaic/irt-frame.ts';
 import { indGlyph, indPitch } from '../src/mosaic/ind.ts';
+import { cutSquares } from '../src/mosaic/ind/grid.ts';
 import { classicGlyph } from '../src/mosaic/classic.ts';
 
 void test('typing normalizes case and punctuation without silently dropping unsupported characters', () => {
@@ -12,6 +14,39 @@ void test('typing normalizes case and punctuation without silently dropping unsu
     for (const input of [' ', 'NY🗽', 'CAFÉ', 'A'.repeat(maxLength + 1)]) {
         assert.ok(lettering(input).error);
         assert.equal(lettering(input).text, '');
+    }
+});
+
+void test('two strokes that separate inside one square can be painted independently', () => {
+    // A single contour turns around above the joint and crosses it four times.
+    const pieces: number[][] = [];
+    cutSquares([[0, 0], [1, 0], [1, 2], [.75, 2], [.75, .5], [.25, .5], [.25, 2], [0, 2]], tile => {
+        if (tile.every(([, y]) => y >= 1)) {
+            const xs = tile.map(([x]) => x);
+            pieces.push([Math.min(...xs), Math.max(...xs)]);
+        }
+    });
+    assert.deepEqual(pieces.sort(([a], [b]) => a - b), [[0, .25], [.75, 1]]);
+});
+
+void test('the brush reaches every letter piece at platform joins and crossings', () => {
+    // The loops of Penn's 3 and 8 and the waist of Broadway's B
+    // used to hide whole pieces. Check the actual IDs the brush can hit.
+    const examples = [
+        { tablet: 'indPenn', text: '38 STREET', line2: '8 AV & BWAY', layout: 'subtitle' },
+        { tablet: 'indBroadway', text: 'BROADWAY' },
+        { tablet: 'indCanal', text: 'CANAL ST.', line2: 'PARK ROW', layout: 'subtitle' },
+        { tablet: 'indSpringNorth', text: 'SPRING ST.', line2: '2ND & CANAL', layout: 'subtitle' },
+        { tablet: 'indMetropolitan', text: 'GREENPOINT', line2: 'BY 89TH & X', layout: 'subtitle' },
+    ] as const;
+    for (const example of examples) {
+        const sign = compose({ ...initial, style: 'ind', ...example });
+        const view = framing(sign, false);
+        const { ids } = renderProof(sign, pixelGrid(view, Math.ceil(view.width * 6), Math.ceil(view.height * 6)), false);
+        const visible = new Set(ids);
+        for (const [id, tile] of sign.tiles.entries()) {
+            if (tile.material === 'letter') assert.ok(visible.has(id), example.tablet + ' hidden piece ' + id);
+        }
     }
 });
 

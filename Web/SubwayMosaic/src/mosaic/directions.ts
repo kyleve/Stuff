@@ -1,6 +1,10 @@
+import type { View } from './layout.ts';
+import type { Size } from '../rendering/size.ts';
+import { isIndTablet } from './ind/frames.ts';
 import type { Design } from './design.ts';
 import { rectangle, type PlaceTile, type Polygon } from '../rendering/geometry.ts';
 import { placeLine, typeset } from './lines.ts';
+import { captionStrip, type CaptionGrid, type CaptionLine } from './caption.ts';
 import { placeMotif } from './motifs.ts';
 
 export function diamond(cx: number, cy: number, tile: PlaceTile) {
@@ -94,21 +98,88 @@ function strip(design: Design, tabletWidth: number) {
         }
         return { x, y, width, height };
     }
-    return { width, height, draw };
+    return { width, height, draw, offset: 0 };
 }
 
-export function placeExtras(design: Design, cx: number, top: number, tabletWidth: number, tile: PlaceTile) {
-    const band = strip(design, tabletWidth);
-    const size = design.motif === 'beaver' || design.motif === 'stockade' ? 48 : 32;
-    const cy = top + Math.max(design.motif ? size / 2 + 4 : 0, 12 + (band?.height ?? 0) / 2);
+export interface TabletLayout extends Size {
+    inset: number;
+    // The wall shows through the parts outside a shaped sign's grout beds.
+    // Put the primary name first so Zoom can find it on a divided wall.
+    beds?: View[];
+    directionWidth?: number;
+    // Joint widths are measured as a fraction of the glass pitch.
+    glass?: {
+        pitch: number | { field: number; letter: number };
+        variation?: number;
+        joints?: { field: number; letter: number };
+    };
+    // A wall can repeat the marks on a single row of printed squares.
+    caption?: CaptionLine;
+    captionGrid?: CaptionGrid;
+}
+
+function followsJoints(placement: CaptionGrid['placement']) {
+    return placement === 'rightOnTie' || placement === 'towardArrow';
+}
+
+// Return the horizontal offset from the center of the tablet.
+function exitCenter(
+    design: Design, grid: CaptionGrid | undefined, tabletWidth: number, width: number, shift: number,
+) {
+    if (!grid || !isIndTablet(design.tablet)) return -shift;
+    const { width: pitch, placement } = grid;
+    const spare = Math.round((tabletWidth - width) / pitch);
+    if (followsJoints(placement)) {
+        // On the 34 Av exits the arrowhead is eight squares from the
+        // frame and the tail is nine. At 46 St both arrows round right.
+        const margin = spare / 2;
+        const left = placement === 'towardArrow' && design.directions?.[0]?.arrow === 'left';
+        const position = margin - shift / pitch;
+        return ((left ? -Math.round(-position) : Math.round(position)) - margin) * pitch;
+    }
+    if (design.motif || placement === 'center') return -shift;
+    // On the two-line tablets at Cathedral Parkway and Amsterdam
+    // Avenue, the exit sits just right of center.
+    if (placement === 'rightOfCenter' && design.directions?.length === 1 && width + 2 * pitch <= tabletWidth) {
+        return (spare % 2 ? .5 : 1) * pitch;
+    }
+    if (!(spare % 2)) return 0;
+    // Leave the spare column on the side the arrow points to.
+    // At Fulton it stays on the right for both directions.
+    const left = placement === 'leftOnTie' || design.directions?.[0]?.arrow === 'right';
+    return (left ? -.5 : .5) * pitch;
+}
+
+export function placeExtras(design: Design, layout: TabletLayout, tile: PlaceTile) {
+    const { width, height, inset, captionGrid, directionWidth: tabletWidth = width + 2 * inset } = layout;
+    const cx = width / 2, top = height + inset;
+    const band = captionGrid ? captionStrip(design, captionGrid) : strip(design, tabletWidth);
+    const plaque = design.motif === 'beaver' || design.motif === 'stockade';
+    const size = plaque ? 48 : 32;
+    const course = band && captionGrid?.brickCourse;
+    const gap = course ?? captionGrid?.gap ?? captionGrid?.height ?? 12;
+    const below = Math.max(design.motif ? size / 2 + 4 : 0, gap + (band?.height ?? 0) / 2);
+    // An ornament can push the exit down. On a brick wall the
+    // middle of the two-course bed straddles a joint. In Queens
+    // the top and bottom of the square tiles follow the joints.
+    let cy = top + below;
+    if (course) cy = top + Math.ceil(below / course) * course;
+    else if (band && design.motif && captionGrid && followsJoints(captionGrid.placement)) {
+        const rows = Math.ceil((below - band.height / 2) / captionGrid.height);
+        cy = top + rows * captionGrid.height + band.height / 2;
+    }
     // Keep the wayfinding centered on long signs. If the artwork would
     // interfere, center both pieces together and leave a gap between them.
     const offset = band && design.motif ? Math.max(0, (band.width + 2 * size + 16 - tabletWidth) / 2) : 0;
     const shift = Math.min(offset, (size + 8) / 2);
-    const stripBounds = band?.draw(cx - shift, cy, tile);
+    const dx = band ? exitCenter(design, captionGrid, tabletWidth, band.width, shift) + band.offset : 0;
+    const stripBounds = band?.draw(cx + dx, cy, tile);
     if (design.motif) {
-        const right = band ? Math.max(tabletWidth / 2 - size, band.width / 2 - shift + 8 + size / 2) : 0;
-        placeMotif(design.motif, cx + right, cy, size, tile, [design.text, design.line2].join(' '));
+        const right = band ? Math.max(tabletWidth / 2 - size, band.width / 2 + dx + 8 + size / 2) : 0;
+        // The plaque can sit beside an exit of fired squares or glass.
+        // Only the cast panel and its relief get the wide ceramic bevel.
+        const artwork: PlaceTile = plaque ? (shape, color, level) => tile(shape, color, level, { cast: true }) : tile;
+        placeMotif(design.motif, cx + right, cy, size, artwork, [design.text, design.line2].join(' '));
     }
     return stripBounds;
 }

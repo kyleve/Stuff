@@ -65,11 +65,12 @@ export function capture(
     target: CanvasRenderingContext2D, camera: THREE.PerspectiveCamera | THREE.OrthographicCamera,
     reserveClock: boolean,
     build: (scene: THREE.Scene, renderer: THREE.WebGLRenderer) => void,
+    area = { x: 0, y: 0, width: target.canvas.width, height: target.canvas.height },
 ) {
     studio ??= setup();
     if (!studio) return false;
     const { renderer, context, environment, materials } = studio;
-    const { width, height } = target.canvas;
+    const { width, height } = area;
     const scene = new THREE.Scene();
     scene.environment = environment.texture;
     const clock = reserveClock ? .07 * height : 0;
@@ -85,7 +86,7 @@ export function capture(
                 renderer.setSize(w, h, false);
                 renderer.render(scene, camera);
                 if (context.isContextLost() || context.drawingBufferWidth !== w || context.drawingBufferHeight !== h) return false;
-                target.drawImage(renderer.domElement, x, y);
+                target.drawImage(renderer.domElement, area.x + x, area.y + y);
             }
         }
         return true;

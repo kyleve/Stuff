@@ -1,7 +1,6 @@
-import { lostCollections } from '../mosaic/history.ts';
-import { catalog, searchTerms, type Entry } from '../editor/catalog.ts';
+import { catalog, series, type Entry } from '../editor/catalog.ts';
+import { matchesStation, namesFirst, searchTerms, stationAlias, stationTerms, stationWords } from './search.ts';
 import { inventory, type SubwayStation } from './inventory.ts';
-import { exampleStops } from './mappings.ts';
 
 // Separated from MTA stop IDs so a vanished platform cannot inflate today's coverage.
 // The dates mark passenger service, including the loop’s temporary return after Sandy.
@@ -42,9 +41,9 @@ function tradition({ design }: Entry) {
 }
 
 export const works = catalog.flatMap(entry => {
-    const code = exampleStops[entry.family]?.[entry.name];
+    const code = entry.stop;
     if (!code) return [];
-    return [{ entry, code, ...tradition(entry) }];
+    return [{ entry, code, ...(entry.attribution ?? tradition(entry)) }];
 });
 
 export type Work = (typeof works)[number];
@@ -58,22 +57,18 @@ export const covered = new Set(byStop.keys());
 const stationIds = (rows: Stop[]) => new Set(rows.map(s => s.id));
 const modeled = stationIds(inventory.filter(s => covered.has(s.gtfs)));
 export const coverage = { modeled: modeled.size, total: stationIds(inventory).size };
-// The feed mixes abbreviations and full names, even across platforms
-// at one interchange. Normalize both sides before testing word prefixes.
-const abbreviations: Record<string, string> = {
-    square: 'sq', avenue: 'av', ave: 'av', boulevard: 'blvd', heights: 'hts',
-    road: 'rd', parkway: 'pkwy', park: 'pk', place: 'pl', center: 'ctr',
-    junction: 'jct', beach: 'bch',
-};
-function wordsOf(text: string) {
-    return searchTerms(text).split(' ').map(word => Object.hasOwn(abbreviations, word) ? abbreviations[word] : word);
-}
 
 const index = stops.map(stop => {
     const examples = byStop.get(stop.gtfs) ?? [];
-    const terms = wordsOf([stop.name, stop.borough, stop.division, stop.line, ...examples.map(w => w.entry.name)].join(' '));
+    const terms = stationTerms([stop.name, stop.borough, stop.division, stop.line,
+        ...examples.map(w => stationAlias(w.entry))].join(' '));
     return { stop, examples, terms };
-}).sort((a, b) => a.stop.name.localeCompare(b.stop.name, 'en', { numeric: true }));
+}).sort((a, b) => {
+    // A prefix like “Jay St” can match two platforms with the same
+    // name. Open the one with designs even before the whole name is typed.
+    return a.stop.name.localeCompare(b.stop.name, 'en', { numeric: true }) ||
+        Number(b.examples.length > 0) - Number(a.examples.length > 0);
+});
 
 export interface Filters {
     query?: string;
@@ -86,7 +81,7 @@ export interface Filters {
     status?: string;
 }
 
-export const featured = ['Original 28', ...lostCollections.map(group => group.name)];
+export const featured = series.filter(group => group.sequence).map(group => group.name);
 
 export function fits(work: Work, f: Filters) {
     if (f.status && featured.includes(f.status) && !work.entry.topics.includes(searchTerms(f.status))) return false;
@@ -94,8 +89,8 @@ export function fits(work: Work, f: Filters) {
 }
 
 export function findStops(f: Filters) {
-    const words = wordsOf(f.query ?? '');
-    return index.filter(({ stop, terms, examples }) => {
+    const words = stationWords(f.query ?? '');
+    const results = index.filter(({ stop, terms, examples }) => {
         if (f.status === 'Closed' && !stop.closed) return false;
         if (f.status === 'With designs' && !examples.length) return false;
         if (f.status === 'Still to model' && (stop.closed || modeled.has(stop.id))) return false;
@@ -104,8 +99,9 @@ export function findStops(f: Filters) {
         if (f.route && !stop.routes.includes(f.route)) return false;
         if (f.year && stop.year !== Number(f.year)) return false;
         if ((f.era || f.designer || featured.includes(f.status ?? '')) && !examples.some(w => fits(w, f))) return false;
-        return words.every(word => terms.some(term => /^\d+$/.test(word) ? word === term : term.startsWith(word)));
+        return matchesStation(terms, words);
     }).map(({ stop }) => stop);
+    return namesFirst(results, words, stop => covered.has(stop.gtfs));
 }
 
 export function atStop(stop: Stop, filters: Filters) {

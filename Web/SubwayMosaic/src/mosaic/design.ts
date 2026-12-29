@@ -1,11 +1,13 @@
-import type { Background } from './walls/catalog.ts';
+import type { ExitTiles } from './ind/exit-tiles.ts';
+import { indFrame, indTablets, isIndTablet } from './ind/frames.ts';
+import { backgrounds, wallInfo, type Background } from './walls/catalog.ts';
 import type { Lighting } from '../rendering/lighting.ts';
 import type { Material } from '../rendering/geometry.ts';
 
 export type Style = 'irt' | 'dual' | 'ind';
 export type Palette = Record<Material, string> & { name: string };
 export const panelName = '72 ST';
-export const tablets = {
+export const historicTablets = {
     panel: '72 St · Historic panel',
     broadway: '72 St · Lettering adaptation',
     astor: 'Astor Place',
@@ -24,7 +26,56 @@ export const tablets = {
     caravel: 'Columbus Circle · Faience',
     viaduct: '125 St · Enamel board',
 };
+export type HistoricTablet = keyof typeof historicTablets;
+const canarsieTablets = {
+    canarsie: 'Canarsie · Mixed glass',
+    interlocked: 'Canarsie · Close-set AVE',
+    openWords: 'Canarsie · Open spacing',
+    arrowLeft: 'Canarsie · Arrow left',
+    arrowRight: 'Canarsie · Arrow right',
+    mosaicPier: 'Canarsie · Pillar',
+    trackside: 'Canarsie · Trackside panel',
+    lozenges: 'Canarsie · Diamond panel',
+    ribbon: 'Canarsie · Continuous frieze',
+};
+export type CanarsieTablet = keyof typeof canarsieTablets;
+export const tablets = { ...historicTablets, ...canarsieTablets, ...indTablets };
 export type Tablet = keyof typeof tablets;
+
+export function isHistoricTablet(id?: Tablet): id is HistoricTablet {
+    return !!id && Object.hasOwn(historicTablets, id);
+}
+
+export function isCanarsie(id?: Tablet): id is CanarsieTablet {
+    return !!id && Object.hasOwn(canarsieTablets, id);
+}
+
+export function canarsieArrow(id?: Tablet) {
+    return id === 'arrowLeft' || id === 'arrowRight';
+}
+
+export function trackPanelFrame(frame?: Tablet) {
+    return frame === 'trackside' || frame === 'ribbon' || frame === 'lozenges';
+}
+
+export function printed(id?: Tablet) {
+    const form = indFrame(id)?.form;
+    return form === 'squares' || form === 'marker' || form === 'ribbon';
+}
+
+export function borderless(id?: Tablet) {
+    const form = indFrame(id)?.form;
+    return form === 'squares' || form === 'guide' || form === 'stair' || form === 'transfer'
+        || form === 'lower' || form === 'marker' || form === 'ribbon';
+}
+
+export function tabletStyle(id: Tablet): Style {
+    if (isHistoricTablet(id)) return 'irt';
+    if (isCanarsie(id)) return 'dual';
+    if (isIndTablet(id)) return 'ind';
+    return id satisfies never;
+}
+
 // Letters share a finish with the surface beneath them on these signs.
 export function paintFinish(tablet?: Tablet) {
     switch (tablet) {
@@ -64,6 +115,7 @@ export interface Design {
     style: Style;
     tablet?: Tablet;
     background?: Background;
+    fullPlatform?: true;
     badge?: string;
     ordinals?: true;
     palette: number;
@@ -72,17 +124,27 @@ export interface Design {
     line2?: string;
     layout?: 'equal' | 'subtitle';
     directions?: Direction[];
+    exitTiles?: ExitTiles['id'];
     motif?: Motif;
     colors?: Partial<Record<TileColor, string>>;
     grout?: string;
     gloss?: number;
     light?: number;
+    overhead?: number;
     paint?: { tile: number; color: string }[];
+}
+
+export const finishKeys = ['gloss', 'light', 'overhead'] as const;
+
+// A manual level follows the draft between environments. Otherwise a
+// studio or daylight exposure starts without a fluorescent reflection.
+export function overheadLevel({ overhead, lighting = 'station' }: Design) {
+    return overhead ?? (lighting === 'station' ? .10 : lighting === 'night' ? .08 : 0);
 }
 
 const enamel = {
     umber: '#865331', ochre: '#c09257', porcelain: '#edeae2',
-    ink: '#191713', ivory: '#fff1cd', orange: '#ee8321', gold: '#edb33d',
+    ink: '#191713', mortar: '#908473', caption: '#191713', print: '#f3eee1', ivory: '#fff1cd', orange: '#ee8321', gold: '#edb33d',
     ocean: '#2c5982', sky: '#83bbca', leaf: '#42744c', coral: '#cc513c',
 };
 
@@ -153,25 +215,41 @@ export const princeStreet: Design = { ...initial, background: 'prince' };
 export const maxLength = 24;
 export const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,'-&!/·";
 
-// Station glazes belong to the selected wall. Only a custom material
-// should follow the user from cream museum tile to City Hall brick.
-const wallGlazes: Partial<Record<Background, string>> = {
-    lostMott: '#dccdb2',
-    westEnd: '#394034', woodside: '#82b1d7', bergen: '#5c5361', continental: '#39322d',
-    lexington59: '#2c3232', westFourth: '#393933',
-    city: '#b47b56', viaduct: '#d4d9d5', museum: '#efe9d9', bleecker: '#ece9dd',
-};
-
 export function colorsFor(design: Design): Palette {
     const base = styles[design.style].palettes[design.palette];
-    const wall = design.colors?.wall ?? wallGlazes[design.background ?? 'plain'] ?? base.wall;
-    return { ...base, ...design.colors, wall, porcelain: design.colors?.wall ?? base.wall };
+    // Only a custom color follows the user from cream museum tile to City Hall brick.
+    const { glaze } = wallInfo(design);
+    const wall = design.colors?.wall ?? glaze ?? base.wall;
+    const colors = { ...base, ...design.colors, wall, mortar: design.grout ?? base.mortar, porcelain: design.colors?.wall ?? base.wall };
+    // Use the selected band color on borderless designs unless the
+    // design sets the field explicitly.
+    if (borderless(design.tablet)) colors.field = design.colors?.field ?? base.outer;
+    const frame = indFrame(design.tablet);
+    if (frame?.form === 'lower') {
+        // These exits are fired on pale uprights even when the selected
+        // palette pairs a dark name tablet with light lettering.
+        colors.caption = design.colors?.wall ?? backgrounds.lower42.glaze;
+        colors.print = design.colors?.letter ?? colors.ink;
+    } else if (frame?.captionColors) {
+        colors.caption = frame.captionColors.field;
+        colors.print = frame.captionColors.ink;
+    } else if (printed(design.tablet)) {
+        colors.caption = colors.field;
+        colors.print = colors.letter;
+    }
+    return colors;
 }
 
 export function groutColor({ style, wear, grout }: Design) {
     if (grout) return grout;
     const base = Math.round((style === 'ind' ? 123 : 149) - 46 * wear);
     return '#' + [base + 6, base + 2, base - 8].map(n => n.toString(16).padStart(2, '0')).join('');
+}
+
+// A raised suffix occupies a single position in both the measured
+// line and the installed lettering, including when a name wraps.
+export function ordinalKeys(text: string) {
+    return text.match(/(?<=\d)(?:ST|ND|RD|TH)\b|./g) ?? [];
 }
 
 /** Never silently omit characters from someone's sign. */

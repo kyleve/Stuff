@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { atStop, findStops } from '../src/archive/index.ts';
-import { catalog, series, tryText } from '../src/editor/catalog.ts';
+import { catalog, series, previewLettering } from '../src/editor/catalog.ts';
 import { histories, lostCollections } from '../src/mosaic/history.ts';
 import { compose } from '../src/mosaic/layout.ts';
 import { stations } from '../src/mosaic/stations.ts';
@@ -27,8 +27,9 @@ void test('historic names and period signs lead to the same examples in the libr
 
 void test('the period examples preserve relettered plates, arrows and walls in editable links', () => {
     const group = series.find(s => s.name === 'Lost New York')!;
+    const preview = previewLettering('Broad St');
     for (const entry of catalog.filter(group.includes)) {
-        const sample = tryText(entry.design, 'Broad St')!;
+        const sample = preview(entry.design)!;
         assert.ok(!('kind' in sample) && sample.background && entry.source, entry.name);
         const hash = new URL(editableLink(sample, 'https://example.org/Stuff/subway-tile/')).hash;
         const restored = readDesign(hash);

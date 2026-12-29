@@ -15,12 +15,31 @@ const museum: Design = {
 };
 
 void test('balance favors word breaks nearest the measured center and respects both line limits', () => {
-    assert.deepEqual(balanceLines('WW I III IIII IIII', 'ind'), ['WW I', 'III IIII IIII']);
-    assert.deepEqual(balanceLines('81ST ST.·MUSEUM OF NATURAL HISTORY.', 'ind'), [museum.text, museum.line2]);
-    assert.deepEqual(balanceLines('  Coney   Island ', 'irt'), ['Coney', 'Island']);
-    assert.deepEqual(balanceLines('X', 'dual'), ['X', '']);
+    assert.deepEqual(balanceLines('WW I III IIII IIII', museum), ['WW I', 'III IIII IIII']);
+    for (const tablet of ['indCaption', 'indSpaced', 'indFramed'] as const) {
+        assert.deepEqual(balanceLines('WW I III IIII IIII', { style: 'ind', tablet }), ['WW I III', 'IIII IIII']);
+    }
+    assert.deepEqual(balanceLines('BAY RIDGE AVE', { style: 'dual', tablet: 'interlocked' }), ['BAY', 'RIDGE AVE']);
+    assert.deepEqual(balanceLines('BAY RIDGE AVE', { style: 'dual', tablet: 'trackside' }), ['BAY RIDGE', 'AVE']);
+    assert.deepEqual(balanceLines('MADISON SQUARE GARDEN', { style: 'ind', tablet: 'indGardenLeft' }), ['MADISON SQUARE', 'GARDEN']);
+    // An inline arrow takes the room of a short word on the first line.
+    assert.deepEqual(balanceLines('WEST FOURTH STREET', { style: 'ind', tablet: 'indInlineRight' }), ['WEST', 'FOURTH STREET']);
+    for (const layout of ['equal', 'subtitle'] as const) {
+        assert.deepEqual(balanceLines('AVENUE X', { style: 'ind', tablet: 'indInlineRight' }, layout), ['AVENUE', 'X']);
+    }
+    const arrow = { style: 'ind', tablet: 'indTransferLeft' } as const;
+    assert.deepEqual(balanceLines('NEW YORK ROAD', arrow), ['NEW YORK', 'ROAD']);
+    assert.deepEqual(balanceLines('NEW YORK ROAD', arrow, 'subtitle'), ['NEW', 'YORK ROAD']);
+    assert.deepEqual(balanceLines('MT EDEN AVE', { style: 'ind', tablet: 'indMetropolitan' }, 'subtitle'), ['MT EDEN', 'AVE']);
+    const hudson = { style: 'ind', tablet: 'indHudson' } as const;
+    assert.deepEqual(balanceLines('H AND M WTC', hudson), ['H AND M', 'WTC']);
+    assert.deepEqual(balanceLines('AND', hudson), ['AND', '']);
+    assert.deepEqual(balanceLines('WORLD TRADE CENTER', { style: 'ind', tablet: 'indMarker' }), ['WORLD', 'TRADE CENTER']);
+    assert.deepEqual(balanceLines('81ST ST.·MUSEUM OF NATURAL HISTORY.', museum), [museum.text, museum.line2]);
+    assert.deepEqual(balanceLines('  Coney   Island ', coney), ['Coney', 'Island']);
+    assert.deepEqual(balanceLines('X', initial), ['X', '']);
     const full = 'W'.repeat(maxLength) + 'I'.repeat(maxLength);
-    assert.deepEqual(balanceLines(full, 'dual'), ['W'.repeat(maxLength), 'I'.repeat(maxLength)]);
+    assert.deepEqual(balanceLines(full, initial), ['W'.repeat(maxLength), 'I'.repeat(maxLength)]);
 });
 
 void test('both lines can use the full cap height, or shrink only the subtitle', () => {
@@ -98,6 +117,28 @@ void test('the two signs have separate grout beds with transparent space between
     assert.equal(alpha(view.y + view.height - 3), 255);
 });
 
+void test('the second inlaid stripe clears the first line’s descenders', () => {
+    const design: Design = { ...initial, text: 'QUEENS,', style: 'ind', tablet: 'indLow', background: 'portAuthority' };
+    const first = compose(design).tiles.filter(t => t.material === 'letter');
+    const bottom = Math.max(...first.flatMap(t => t.shape.map(([, y]) => y)));
+    const sign = compose({ ...design, line2: 'QUEENS,', layout: 'equal' });
+    assert.ok(bottom < sign.backing[1].y);
+    assert.deepEqual(sign.tiles.filter(t => t.material === 'letter').slice(0, first.length), first);
+});
+
+void test('a transparent inlay keeps the parts of letters outside the stripe and leaves the wall behind', () => {
+    const design: Design = { ...initial, text: '59', style: 'ind', tablet: 'indInlay', background: 'columbusCircle' };
+    const sign = compose(design);
+    const view = framing(sign, false);
+    const { pixels, width } = render(sign, view, 240, false);
+    // At the crown of the 9 the cut extends past the band into open air.
+    const row = pixels.subarray(width * 4 * 8, width * 4 * 9);
+    const alpha = row.filter((_, index) => index % 4 === 3);
+    assert.ok(alpha.includes(255) && alpha.includes(0));
+    const swapped = compose({ ...design, background: 'city' });
+    assert.deepEqual(render(swapped, view, 240, false).pixels, pixels);
+});
+
 function fits(mosaic: Mosaic, view: View) {
     for (const tile of mosaic.tiles) {
         if (tile.material === 'wall') continue;
@@ -143,19 +184,32 @@ void test('all crops include the sign, arrows and artwork even when directions o
     }
 });
 
+void test('an IND subtitle link keeps the original column count at a half-tile boundary', () => {
+    // The top row plus its borders measures exactly 59½ wall squares.
+    const mosaic = compose({
+        ...initial, style: 'ind', tablet: 'indName', text: 'E' + 'M'.repeat(23), line2: 'A', layout: 'subtitle',
+    });
+    assert.equal(mosaic.width + 2 * mosaic.inset, 60 * mosaic.wallTile.width);
+});
+
 void test('the wall margin adds tile heights on every side without recutting the design', () => {
-    for (const design of [initial, coney, museum]) {
+    const samples: [Design, number][] = [
+        [initial, 4.5], [coney, 4.5], [museum, 5.8],
+        [{ ...museum, background: 'jamaicaPassage' }, 13.5],
+        [{ ...museum, background: 'jamaicaPlatform' }, 8.7],
+        [{ ...museum, background: 'grandConcourse', tablet: 'indSoldier' }, .6 * 5.8],
+    ];
+    for (const [design, pitch] of samples) {
         const snug = compose(design, { margin: 0 });
         const roomy = compose(design, { margin: 3.5 });
         const crop = framing(roomy, true);
-        const pitch = design.style === 'ind' ? 5.8 : 4.5;
-        assert.deepEqual(framing(snug, true), snug.bounds);
+        assert.deepEqual(framing(snug, true), snug.wallArea);
         assert.deepEqual(framing(roomy, false), snug.bounds);
         assert.deepEqual(framing(snug, true, 'compact'), framing(roomy, true, 'compact'));
-        assert.equal(crop.x, snug.bounds.x - 3.5 * pitch);
-        assert.equal(crop.y, snug.bounds.y - 3.5 * pitch);
-        assert.equal(crop.width, snug.bounds.width + 7 * pitch);
-        assert.equal(crop.height, snug.bounds.height + 7 * pitch);
+        assert.equal(crop.x, snug.wallArea.x - 3.5 * pitch);
+        assert.equal(crop.y, snug.wallArea.y - 3.5 * pitch);
+        assert.equal(crop.width, snug.wallArea.width + 7 * pitch);
+        assert.equal(crop.height, snug.wallArea.height + 7 * pitch);
         const foreground = (sign: Mosaic) => sign.tiles.filter(t => t.material !== 'wall');
         assert.deepEqual(foreground(snug), foreground(roomy));
     }

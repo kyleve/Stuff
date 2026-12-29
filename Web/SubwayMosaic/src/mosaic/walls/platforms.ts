@@ -1,4 +1,4 @@
-import { random, rectangle, type PlaceTile, type Point } from '../../rendering/geometry.ts';
+import { rectangle, type PlaceTile, type Point } from '../../rendering/geometry.ts';
 import { rosette, scroll } from '../bleecker.ts';
 import type { View } from '../layout.ts';
 import { placeLine, typeset } from '../lines.ts';
@@ -10,7 +10,7 @@ import { platformWalls, type PlatformWall } from './platform-catalog.ts';
 const margins = {
     bridge181: [14, 17, 31], ferry: [91, 47, 18], college137: [12, 40, 13],
     sheridan: [12, 31.5, 14], hunter: [12, 36, 14], eastern: [12, 31.5, 14],
-    bushwick: [18, 40.5, 14], dekalb: [18, 36, 14], vernon: [12, 27, 14],
+    vernon: [12, 27, 14],
     chelsea: [23.2, 23.2, 19], eighth50: [46.4, 17.4, 19],
 };
 
@@ -53,7 +53,7 @@ function diamond(tile: WallTile, x: number, y: number, w: number, h: number, col
 }
 
 export function platformWall(id: PlatformWall, context: WallContext) {
-    const { sign, area, bounds, badge } = context;
+    const { sign, area, bounds } = context;
     const center = sign.x + sign.width / 2;
     const bottom = bounds.y + bounds.height;
     switch (id) {
@@ -65,11 +65,6 @@ export function platformWall(id: PlatformWall, context: WallContext) {
         case 'hunter': repeat(context, center - 54, 108, area.y, hunter, 1.5); break;
         case 'eastern': repeat(context, center - 45, 90, area.y, eastern, 1.5); break;
         case 'vernon': repeat(context, center - 9, 36, area.y, vernon, 1.5); break;
-        case 'dekalb': repeat(context, center - 45, 90, area.y, (t, i) => canarsie(t, i, false), 1.5); break;
-        case 'bushwick':
-            repeat(context, center - 63, 126, area.y, (t, i) =>
-                canarsie(t, i, true, badge || platformWalls.bushwick.badge), 1.5);
-            break;
     }
     const base = sign.y + 9 * Math.ceil(Math.max(sign.height + 45, bottom - sign.y + 18) / 9);
     const curb = id === 'sheridan' ? '#bd8160' : id === 'vernon' ? '#59524a' : '#635146';
@@ -156,66 +151,6 @@ function vernon(tile: WallTile, panel: number) {
     tile(rectangle(13, 4, 11, 4), '#9d723f');
     tile([[16, 4], [21, 8], [16, 8]], '#d8ad74');
     tile([[16, 4], [21, 4], [21, 8]], '#79513b');
-}
-
-// Both Canarsie Line friezes frame larger, irregularly cut pieces with a
-// fine border of glass. Each bay gets a repeatable mix of cuts and colors.
-function canarsie(tile: WallTile, index: number, bushwick: boolean, initial?: string) {
-    const roll = random(1877 + index);
-    const border = bushwick ? ['#785035', '#9f6942', '#af8c63'] : ['#273052', '#283658', '#345353'];
-    const colors = bushwick
-        ? ['#583323', '#856344', '#331e1a', '#bc913b', '#957558', '#e0cc9d', '#c2a77e', '#b9964e', '#506344']
-        : ['#ad9570', '#d9ceb8', '#efe6d9', '#927453', '#bba079', '#fae9d7', '#ecc143', '#b9a981'];
-    const width = bushwick ? 84 : 60;
-    const height = bushwick ? 21 : 18;
-    const step = height - 10;
-    const start = bushwick ? 10 : 6;
-    const dark = bushwick ? '#2c2018' : '#44332b';
-    const gold = bushwick ? '#d1a336' : '#ac9f78';
-    const pick = (palette: string[]) => palette[Math.floor(roll() * palette.length)];
-    for (let x = 0; x < width; x++) {
-        const dx = Math.min(x, width - x - 1);
-        for (let y = 0; y < height; y++) {
-            const dy = Math.min(y, height - y - 1);
-            if (dy >= 5 && dx >= start) continue;
-            let color = pick(border);
-            if (dy === 2 && dx >= start) color = gold;
-            if (dx === start - 3 && dy >= 3) color = gold;
-            if ((dx === start - 1 && dy >= 4) || (dy === 4 && dx >= start)) color = dark;
-            tile(rectangle(x, y, 1, 1), color);
-        }
-    }
-    if (bushwick) {
-        for (const x of [20, 42, 64]) {
-            for (const y of [2, height - 3]) {
-                tile(rectangle(x - 2, y - .5, 4, 2), dark);
-                diamond(tile, x, y + .5, 2, 1, '#936749');
-            }
-        }
-    }
-    // Vary the heights within each column and split a few blocks diagonally.
-    for (let x = start; x < width - start;) {
-        const w = Math.min(width - start - x, 2 + Math.floor(4 * roll()));
-        for (let y = 5; y < 5 + step;) {
-            const h = Math.min(5 + step - y, 2 + Math.floor(3 * roll()));
-            const block = rectangle(x, y, w, h);
-            if (h >= 2 && w >= 2 && roll() < .35) {
-                const [a, b, c, d] = roll() < .5 ? block : [...block.slice(1), block[0]];
-                tile([a, b, c], pick(colors));
-                tile([a, c, d], pick(colors));
-            } else tile(block, pick(colors));
-            y += h;
-        }
-        x += w;
-    }
-    if (initial && index % 2 === 0) {
-        const x = width / 2, y = height / 2;
-        for (const [r, color] of [[11.5, '#88603c'], [10.5, '#d1ae78'], [9.7, '#4a3027']] as const) {
-            tile([[x - r, y - .55 * r], [x, y - .9 * r], [x + r, y - .55 * r],
-                [x + r, y + .55 * r], [x, y + .9 * r], [x - r, y + .55 * r]], color, 1);
-        }
-        inscription(tile, initial, x, y, 16, 13, '#ede1c6');
-    }
 }
 
 // This later name tablet sits immediately above the fretted band on

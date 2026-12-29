@@ -892,7 +892,8 @@ select {
     font-size: 14px;
 }
 
-#ordinal-picker {
+#ordinal-picker,
+#platform-picker {
     display: flex;
     align-items: center;
     gap: 6px;
@@ -900,7 +901,8 @@ select {
     margin-top: 10px;
 }
 
-#tablet-picker:not([hidden]) {
+#exit-picker,
+#tablet-picker {
     display: flex;
     align-items: center;
     gap: 12px;
@@ -908,6 +910,7 @@ select {
     font-weight: bold;
 }
 
+#exit-tiles,
 #tablet {
     flex: 1;
     min-width: 0;
@@ -981,6 +984,13 @@ select {
     max-width: 38ch;
 }
 
+#platform-picker {
+    margin: -4px 0 16px;
+    width: fit-content;
+    min-height: 36px;
+    font-weight: 600;
+}
+
 #plaque-tools {
     display: flex;
     align-items: center;
@@ -996,7 +1006,7 @@ label[for="plaque"] {
 }
 
 #plaque {
-    width: 92px;
+    width: 7em;
     background: white;
     color: var(--ink);
     border: 1px solid var(--quiet);
