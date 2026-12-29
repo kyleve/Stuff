@@ -6,7 +6,7 @@ const sign = byId('sign');
 export const previewLimit = Number(sign.dataset.previewLimit) || 2880;
 export const draftPreview = sign.hasAttribute('data-draft');
 
-export function previews(root: HTMLElement | null) {
+export function previews(root: HTMLElement | null, busy?: () => boolean) {
     const jobs = new WeakMap<Element, Artwork>();
     const queue = new Set<HTMLCanvasElement>();
     let loading = false;
@@ -33,10 +33,13 @@ export function previews(root: HTMLElement | null) {
             for (const canvas of queue) {
                 const design = jobs.get(canvas)!;
                 if (root && design.view) {
-                    // A warm WebGL capture can complete entirely in microtasks.
-                    // Give clicks and scrolling a turn before starting the next
-                    // card, including when they remove it from the queue.
-                    await new Promise(resolve => requestAnimationFrame(resolve));
+                    // A warm capture may finish entirely in microtasks, but
+                    // the first sign shader can block for a full second in
+                    // software. Let scrolling cancel jobs and delay starting
+                    // new ones until the map finishes moving.
+                    do {
+                        await new Promise(resolve => requestAnimationFrame(resolve));
+                    } while (queue.has(canvas) && busy?.());
                     if (!queue.has(canvas)) continue;
                 }
                 unwatch(canvas);

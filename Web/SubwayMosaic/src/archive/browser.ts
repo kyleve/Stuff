@@ -63,7 +63,8 @@ export function setupArchive({ load, render }: LibraryActions) {
     const connections = byId('archive-platforms');
     const transfers = byId('archive-transfers');
     const count = byId('archive-count');
-    const images = previews(detail);
+    let map: ReturnType<typeof stationMap> | undefined;
+    const images = previews(detail, () => !!map?.moving);
     const filterToggle = byId('archive-filters');
     const fields = byId('archive-fields');
     const listToggle = byId('archive-list-toggle');
@@ -81,7 +82,6 @@ export function setupArchive({ load, render }: LibraryActions) {
     let visible: Stop[] = [];
     let displayed: { stop: Stop; examples: Work[] } | undefined;
     const data = network(stops, covered);
-    let map: ReturnType<typeof stationMap>;
     let camera: Camera | undefined;
     let listPosition = 0, detailPosition = 0;
 
@@ -186,7 +186,7 @@ export function setupArchive({ load, render }: LibraryActions) {
             previous.tabIndex = -1;
         }
         selected = stop;
-        map.update(visible, selected, action, filters.route);
+        map?.update(visible, selected, action, filters.route);
         showDetail();
         if (!stop) return;
         const row = list.children[visible.indexOf(stop)] as HTMLButtonElement;
@@ -342,7 +342,8 @@ export function setupArchive({ load, render }: LibraryActions) {
             if (matchMedia('(pointer: fine)').matches) query.focus({ preventScroll: true });
         },
         hide: () => {
-            camera = map.destroy();
+            camera = map?.destroy();
+            map = undefined;
             clearWorks();
             list.replaceChildren();
             root.hidden = true;

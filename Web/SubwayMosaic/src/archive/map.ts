@@ -277,6 +277,7 @@ export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (st
     });
     observer.observe(canvas);
     return {
+        get moving() { return !!frame || pointers.size > 0; },
         update(rows: SubwayStation[], station: SubwayStation | undefined, action: MapAction, train = '') {
             if (action === 'keep' && width && visible.length !== rows.length) pan();
             route = train;
