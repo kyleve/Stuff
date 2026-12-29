@@ -43,9 +43,9 @@ export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (st
     let phase = layout === 'diagram' ? 0 : 1;
     let mix = phase;
     let previousTime = 0;
-    let views = camera?.views;
-    let view = views ? blend(views, mix) : { center: { x: 0, y: 0 }, scale: 1 };
-    let autoFit = !views;
+    let framing = camera?.framing ?? 'results';
+    let fitted: Views;
+    let view = typeof framing === 'string' ? { center: { x: 0, y: 0 }, scale: 1 } : blend(framing, mix);
     let initial = !camera;
     let pending: 'reveal' | 'center' | undefined;
     let city: Views;
@@ -63,11 +63,12 @@ export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (st
         frame = requestAnimationFrame(draw);
     }
 
-    function fit() {
-        autoFit = true;
+    function fit(scope: 'results' | 'city' = 'results') {
+        framing = scope;
         if (!width || !height) return;
-        views = !visible.length || visible.length === dots.length ? city : fitViews(visible, width, height, selected);
-        view = blend(views, mix);
+        fitted = scope === 'city' || !visible.length || visible.length === dots.length
+            ? city : fitViews(visible, width, height, selected);
+        view = blend(fitted, mix);
         refresh();
     }
 
@@ -84,8 +85,7 @@ export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (st
     }
 
     function pan() {
-        autoFit = false;
-        views = follow(view, nearCenter(), mix, city);
+        framing = follow(view, nearCenter(), mix, city);
     }
 
     function selectedInView() {
@@ -103,7 +103,7 @@ export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (st
         if (action === 'center') {
             view = { center: positionAt(selected, mix), scale: Math.max(view.scale, 9 + mix * 19) };
         } else if (!selectedInView()) view.center = positionAt(selected, mix);
-        else if (autoFit && visible.length > 8) return;
+        else if (framing === 'city' || framing === 'results' && visible.length > 8) return;
         pan();
         refresh();
     }
@@ -114,10 +114,12 @@ export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (st
         if (at.x < 0 || at.x > width || at.y < 0 || at.y > height) at = { x: width / 2, y: height / 2 };
         const next = clamp(view.scale * factor, Math.min(view.scale, minimum()), maxScale(mix));
         if (next === view.scale) return;
+        // At the widest zoom fit each layout to its own coast. Pinning a
+        // distant stop like Far Rockaway here would push the Bronx offscreen.
+        if (next === minimum()) return fit('city');
         view.center.x += (at.x - width / 2) * (1 / view.scale - 1 / next);
         view.center.y += (at.y - height / 2) * (1 / view.scale - 1 / next);
         view.scale = next;
-        if (next === minimum()) view = blend(city, mix);
         pan();
         refresh();
     }
@@ -146,7 +148,7 @@ export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (st
             phase = motion.matches ? target : clamp(phase + (target ? 1 : -1) * elapsed / 740, 0, 1);
             previousTime = time;
             mix = phase * phase * (3 - 2 * phase);
-            view = blend(views!, mix);
+            view = blend(typeof framing === 'string' ? fitted : framing, mix);
             if (phase !== target) refresh();
         }
         const bounds = blend(city, mix);
@@ -262,10 +264,11 @@ export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (st
             pan();
         }
         initial = false;
-        if (autoFit) fit();
+        if (typeof framing === 'string') fit(framing);
         else {
             const next = clamp(view.scale, minimum(), maxScale(mix));
-            if (view.scale !== next) {
+            if (next === minimum()) fit('city');
+            else if (view.scale !== next) {
                 view.scale = next;
                 pan();
             }
@@ -279,7 +282,7 @@ export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (st
     return {
         get moving() { return !!frame || pointers.size > 0; },
         update(rows: SubwayStation[], station: SubwayStation | undefined, action: MapAction, train = '') {
-            if (action === 'keep' && width && visible.length !== rows.length) pan();
+            if (action === 'keep' && framing === 'results' && width && visible.length !== rows.length) pan();
             route = train;
             matches = new Set(rows.map(s => s.gtfs));
             visible = dots.filter(p => matches.has(p.station.gtfs));
@@ -297,7 +300,7 @@ export function stationMap(root: HTMLElement, switcher: HTMLElement, select: (st
             canvas.remove();
             switcher.replaceChildren();
             controls.remove();
-            return { layout, views: autoFit ? undefined : views };
+            return { layout, framing };
         },
     };
 }

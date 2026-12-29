@@ -5,7 +5,7 @@ import type { Platform } from './network.ts';
 export type Layout = keyof Position;
 export interface View { center: Point; scale: number }
 export type Views = Record<Layout, View>;
-export interface Camera { layout: Layout; views?: Views }
+export interface Camera { layout: Layout; framing: 'results' | 'city' | Views }
 
 export function toScreen(point: Point, frame: View & { width: number; height: number }) {
     return {
