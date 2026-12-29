@@ -469,9 +469,9 @@ void test('High St exits keep independent glass panels and an open gap in transp
     assert.equal(svg(pair, framing(pair, false), false), svg(full, framing(full, false), false));
 });
 
-void test('a one-row HIGH caption leaves both neighboring signs above the Fulton posters', () => {
+void test('a one-row HIGH caption leaves both neighboring signs above the High St posters', () => {
     const { design } = stations.find(s => s.design.background === 'highClose')!;
-    for (const background of ['highCranberry', 'highGeorge'] as const) {
+    for (const background of ['highCranberry', 'highGeorge', 'highAdamsBench'] as const) {
         const wall = compose({ ...design, background, fullPlatform: true }, { margin: 0 });
         const pitch = wall.wallTile.height;
         const ledges = wall.overhangs.filter(o => o.shadow.kind === 'ledge');

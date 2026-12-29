@@ -1,3 +1,5 @@
+import { passagePitch as pitch } from './geometry.ts';
+
 const commons = 'https://commons.wikimedia.org/wiki/File:High_St_IND_td_(2019-07-04)_';
 // From the F in the wide photograph, fourteen courses of white tile
 // lead down to the granite. Its foot falls just over two courses lower.
@@ -101,6 +103,29 @@ export const highLandings = {
             key: { x: -.6, y: 5.29, spreadX: 5.14, spreadY: 3, color: [.677, .563, .303] },
             fill: { x: 9.81, y: .2, spreadX: 9.29, spreadY: 6.18, color: [.706, .568, .321] },
             bounce: { x: 6.42, y: 15.12, spreadX: 25.63, spreadY: 6.57, color: [1.66, 1.694, 1.738] },
+        },
+    },
+    highAdamsBench: {
+        ...lower, title: 'High St · Adams St bench', above: 4.82, below: 1.91, sides: 2.81,
+        photo: commons + '17.jpg', tubeHeight: 3.33,
+        fixture: {
+            kind: 'tubes', height: 3.26 * pitch, period: 56 * pitch, gap: 36.48 * pitch,
+            radius: .237 * pitch, offset: -20.51 * pitch,
+        },
+        base: {
+            ...lower.base, courses: 15,
+            stone: { height: 1.86, granite: '#695847', sockets: { offset: -9.73, spacing: 63 } },
+            view: { eyeHeight: 12.18, distance: 30.28, across: -7.51, paving: '#836e55' },
+        },
+        reflection: {
+            target: 'platform', tint: [.85, .89, 1.03],
+            main: { course: .17, power: .124, heightScale: 1.41, span: { center: 3.14, radius: 7.4 } },
+        },
+        illumination: {
+            ambient: .134,
+            key: { x: 6.19, y: .64, spreadX: 6.98, spreadY: 2.29, color: [3.39, 3.52, 3.89] },
+            fill: { x: -3.17, y: 7.49, spreadX: 11.24, spreadY: 5.95, color: [1.417, 1.457, 1.33] },
+            bounce: { x: 7.22, y: 18.69, spreadX: 14.04, spreadY: 6.83, color: [1.29, 1.412, 1.361] },
         },
     },
 } as const;

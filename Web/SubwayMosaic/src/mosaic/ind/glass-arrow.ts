@@ -37,7 +37,7 @@ export function glassArrow(
         const shoulder = head && split ? end : end - 1;
         for (const side of [-1, 1]) {
             if (!head && cut === 'clipped') {
-                // At Cranberry Street each of the last two pieces
+                // At High Street each of the last two pieces
                 // has its own clipped corners facing the edge.
                 place([[x(.47), y], [x(1), y], edge(1, side), edge(.47, side), [x(0), y + .5 * side]]);
             } else if (split && !head) {

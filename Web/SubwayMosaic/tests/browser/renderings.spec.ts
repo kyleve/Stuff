@@ -11,7 +11,13 @@ import type { Lighting } from '../../src/rendering/lighting.ts';
 import { limitPreview } from './preview.ts';
 
 type Mode = '3d' | 'flat';
-type Example = string | { id: string; lighting: Lighting };
+interface Preset {
+    id: string;
+    lighting?: Lighting;
+    fullPlatform?: true;
+}
+
+type Example = string | Preset;
 const renderTimeout = 60_000;
 
 // Catalog links replace the design in place. Keep the editor's WebGL
@@ -26,11 +32,11 @@ const test = base.extend<object, { editor: Page }>({
     }, { scope: 'worker' }],
 });
 
-function exampleLink(id: string, mode: Mode, base: string, lighting?: Lighting) {
+function exampleLink({ id, lighting, fullPlatform }: Preset, mode: Mode, base: string) {
     const entry = catalog.find(item => item.id === id);
     if (!entry) throw new Error('Missing catalog example ' + id);
     const design = renderExample(lighting ? { ...entry.design, lighting } : entry.design, mode);
-    if (!('kind' in design)) return editableLink(design, base);
+    if (!('kind' in design)) return editableLink(fullPlatform ? { ...design, fullPlatform } : design, base);
     if (design.kind === 'street') return streetLink(design, base);
     if (design.kind === 'bay') return bayLink(design, base);
     return signLink(design, base);
@@ -47,9 +53,10 @@ function renderings(title: string, examples: Record<string, Example>, mode: Mode
             return { label: sign?.ariaLabel, wall: sign?.ariaDescription };
         });
         for (const [name, example] of Object.entries(examples)) {
-            const { id, lighting } = typeof example === 'string' ? { id: example } : example;
+            const preset = typeof example === 'string' ? { id: example } : example;
+            const { id, lighting } = preset;
             await test.step(lighting ? id + ' · ' + lighting : id, async () => {
-                await page.goto(exampleLink(id, mode, baseURL!, lighting));
+                await page.goto(exampleLink(preset, mode, baseURL!));
                 // Fragment navigation can finish before the editor sees hashchange.
                 // Several walls at 81 St share the same two number tiles.
                 // Both the name and the wall description update after drawing.
@@ -83,7 +90,7 @@ function renderings(title: string, examples: Record<string, Example>, mode: Mode
 test('46 St lettering and grout at phone size', async ({ page, baseURL }) => {
     test.setTimeout(renderTimeout + 30_000);
     await page.setViewportSize({ width: 393, height: 852 });
-    await page.goto(exampleLink('mosaic/46 St · 46 St left', '3d', baseURL!));
+    await page.goto(exampleLink({ id: 'mosaic/46 St · 46 St left' }, '3d', baseURL!));
     const sign = page.locator('#preview[aria-busy="false"] #sign:not([hidden])');
     await expect(sign).toHaveAccessibleName(/^3D scene,/, { timeout: renderTimeout });
     expect(await sign.screenshot()).toMatchSnapshot('queensBench-phone.png', { threshold: .1, maxDiffPixels: 0 });
@@ -192,9 +199,10 @@ renderings('IND High St street exits', {
     adams: 'mosaic/High St · Adams St close-up',
 });
 
-renderings('IND High St Fulton exits', {
+renderings('IND High St landings', {
     cranberry: 'mosaic/High St · Fulton by Cranberry St',
     george: 'mosaic/High St · Hotel St. George',
+    adamsBench: { id: 'mosaic/High St · Adams St bench', fullPlatform: true },
 });
 
 renderings('IND High St track markers', {

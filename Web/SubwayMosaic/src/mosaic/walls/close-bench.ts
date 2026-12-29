@@ -1,5 +1,5 @@
 import type { Bench } from './bench.ts';
-import type { Boards } from './wood.ts';
+import { timberFinish, type Boards } from './wood.ts';
 import type { Polygon } from '../../rendering/geometry.ts';
 import { disc, type Shadow, type WallContext, type WallSurface } from './geometry.ts';
 import type { Projection } from './perspective.ts';
@@ -8,6 +8,7 @@ export const closeBackHeight = 6.95;
 
 type Part = { shape: Polygon; color: string; relief: number } & (
     | { surface: WallSurface }
+    | { tint: true }
     | { shadow: Shadow }
 );
 
@@ -18,6 +19,8 @@ type Part = { shape: Polygon; color: string; relief: number } & (
 // https://commons.wikimedia.org/wiki/File:Reopening_of_167_St_on_the_B,_D_lines_(46701858381).jpg
 export function closeBench({ project, pitch, light }: Projection, offset: number, wood: Boards, timber?: Bench['timber']) {
     const parts: Part[] = [];
+    const finish = timberFinish(wood);
+    const fullBack = timber === 'fullBack';
     const point = (x: number, h: number, distance: number) => project(offset + x, h, distance);
     const material = (shape: Polygon, color: string, relief: number, surface: WallSurface = 'plaster') =>
         parts.push({ shape, color, relief, surface });
@@ -59,8 +62,8 @@ export function closeBench({ project, pitch, light }: Projection, offset: number
             shadow: { kind: 'ledge', reach: .38 * pitch },
         });
         material(side(inner, 0, 4.08, 1.21, 4.38), '#1e170e', 1.14, 'matteWood');
-        material(face(x - .46, 0, .92, 4.08, 4.38), '#382c1f', 1.28, 'uprightWood');
-        material(face(x - .46, 0, .06, 4.08, 4.38), '#544633', 1.31, 'uprightWood');
+        material(face(x - .46, 0, .92, 4.08, 4.38), finish.leg, 1.28, finish.upright);
+        material(face(x - .46, 0, .06, 4.08, 4.38), finish.rim, 1.31, 'uprightWood');
         material(top(left, .05, .94, 1.36, 4.3), '#1c1919', 1.32);
         material(side(inner, .05, .8, 1.36, 4.3), '#201d1e', 1.37);
         material(side(inner, .8, .04, 1.36, 4.3), '#54483c', 1.39);
@@ -75,7 +78,9 @@ export function closeBench({ project, pitch, light }: Projection, offset: number
 
     // The back tilts away at the top. Both long edges cast a
     // continuous shadow across the brick joints behind the bench.
-    const half = 14.06;
+    // The polished wooden arms on High St come right up
+    // against the back. On 46 St they stand outside its ends.
+    const half = fullBack ? 14.52 : 14.06;
     const high = closeBackHeight, low = high - 2.17;
     function plank(a: number, b: number) {
         const edge = (x: number, y: number) => point(x, y, .67 + .25 * (high - y));
@@ -102,7 +107,8 @@ export function closeBench({ project, pitch, light }: Projection, offset: number
     });
     material(top(-14.74, seat, 29.48, 1.19, front), wood.seat, 1.56, wood.seatSurface);
     material(face(-14.74, seat - .63, 29.48, .63, front), wood.lip, 1.73, wood.seatSurface);
-    material(face(-14.74, seat - .12, 29.48, .12, front), wood.rim, 1.78, 'wood');
+    const lip = fullBack ? .063 : .12;
+    material(face(-14.74, seat - lip, 29.48, lip, front), wood.rim, 1.78, 'wood');
     material(face(-14.74, seat - .63, 29.48, .056, front), wood.edge, 1.8, 'wood');
 
     // The black pipe at the right of the 2022 view also appears
@@ -123,20 +129,31 @@ export function closeBench({ project, pitch, light }: Projection, offset: number
         const left = x - w / 2;
         const inner = x + w / 2 - (x + offset > 0 ? w : 0);
         const cap = base + h;
+        // The upper landing tube runs along the bench. Each
+        // divider screens a little light from the adjacent seats.
+        if (fullBack) {
+            for (const spread of [.84, .49, .27]) {
+                const a = Math.max(-14.73, left - spread);
+                const b = Math.min(14.73, left + w + spread);
+                parts.push({
+                    shape: top(a, seat, b - a, 1.21, z), color: '#b4a49f', relief: 0, tint: true,
+                });
+            }
+        }
         material(top(left - .14, seat, w + .31, 1.31, z), '#342618', 1.7, 'wood');
-        material(side(inner, base, h, 1.21, z), '#312417', 1.81, 'matteWood');
+        material(side(inner, base, h, 1.21, z), finish.arm, 1.81, finish.side);
         material(side(inner, cap - .11, .11, 1.21, z), wood.lip, 1.85, 'wood');
         material(top(left, cap, w, 1.21, z), wood.back, 1.88, wood.backSurface);
         material(top(left, cap + .01, .054, 1.21, z), wood.top, 1.89, 'wood');
         if (polished) {
             material(top(left + w - .045, cap, .045, 1.25, z), '#806042', 1.9, 'wood');
-            material(top(left + .093, cap + .006, w - .18, z - .23, z), '#e9ddc7', 1.91, 'varnishedWood');
+            material(top(left + .093, cap + .006, w - .18, z - .23, z), finish.cap, 1.91, 'varnishedWood');
         }
         const edge = .087;
         material([
             point(left, base, z), point(left, cap - edge, z), point(left + edge, cap, z),
             point(left + w - edge, cap, z), point(left + w, cap - edge, z), point(left + w, base, z),
-        ], '#4b3926', 1.92, 'uprightWood');
+        ], finish.end, 1.92, finish.upright);
         material(face(left + edge, cap - .075, w - 2 * edge, .045, z), wood.rim, 1.96, polished ? 'varnishedWood' : 'wood');
         material(face(left + .035, base + .04, .04, h - .16, z), wood.lip, 1.99, 'uprightWood');
     }
@@ -176,10 +193,11 @@ export function closeBench({ project, pitch, light }: Projection, offset: number
     const x = Math.min(...xs);
     return {
         x, width: Math.max(...xs) - x, bottom: Math.max(shadowEnd, ...points.map(([, y]) => y)),
-        draw({ overhang, tile }: WallContext) {
+        draw({ overhang, tile, stencil }: WallContext) {
             for (const piece of parts) {
                 const { shape, color, relief } = piece;
                 if ('shadow' in piece) overhang(shape, color, relief, piece.shadow);
+                else if ('tint' in piece) stencil(shape, color);
                 else tile(shape, color, relief, piece.surface);
             }
         },

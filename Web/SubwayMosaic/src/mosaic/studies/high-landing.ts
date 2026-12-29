@@ -36,4 +36,8 @@ export const highLanding = [
         ...fulton, tablet: 'indHotelExit', background: 'highGeorge', wear: .24, gloss: .32, light: .34, grout: '#433c3e',
         colors: { field: '#352f44', letter: '#d8cbb5' },
     }, 'This FULTON ST. arrow points right under a bent red pipe. Look for the remains of the painted directions to the hotel on the white tile.'),
+    study('A40', 'High St · Adams St bench', ['84', 'High_St_IND_td_(2019-07-04)_17.jpg'], {
+        ...fulton, text: 'ADAMS ST.', tablet: 'indAdamsExit', background: 'highAdamsBench',
+        light: .33, gloss: .45, wear: .19, grout: '#a09397', colors: { field: '#696f93', letter: '#ede7df' },
+    }, 'Upstairs, the first A spans five columns of glass. Choose Full platform view to see the six-seat bench and the curved ironwork beside it.'),
 ];

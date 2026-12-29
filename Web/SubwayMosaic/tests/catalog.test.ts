@@ -54,7 +54,7 @@ void test('Try my text balances the two lettering sizes independently of the equ
 });
 
 void test('Try my text keeps each High Street destination on its own arrow', () => {
-    for (const background of ['highExits', 'highAdamsRight']) {
+    for (const background of ['highExits', 'highAdamsRight', 'highAdamsBench']) {
         const { design } = catalog.find(({ design }) => !('kind' in design) && design.background === background)!;
         assert.ok(!('kind' in design));
         for (const text of ['JAY', 'JAY ST.']) {

@@ -4,6 +4,41 @@ import type { HighExit } from './frames.ts';
 import { gridCapital, type Letter } from './grid-capital.ts';
 import { exitSuffix } from './short-letters.ts';
 
+// On the upper landing, the initial A spans five columns. The
+// second A leaves half a column between its right foot and the M.
+// Cut after the shift so a joint runs through the stem of D.
+// https://commons.wikimedia.org/wiki/File:High_St_IND_td_(2019-07-04)_17.jpg
+// https://commons.wikimedia.org/wiki/File:High_St_IND_td_(2019-07-04)_13.jpg
+function upperCapital(key: string, previous: string, next: string | undefined): Letter | undefined {
+    switch (key) {
+        case 'A': {
+            const width = next === 'M' ? 4.5 : 5;
+            const center = width / 2;
+            // Join the strokes on the horizontal course above
+            // the bar. A vertical split would bisect the cap tile.
+            const foot = (center - .51) / 3;
+            return { width: 5, face: [
+                [[foot, 4], [center - .51, 0], [center + .51, 0], [width - foot, 4],
+                    [width - 1.71, 4], [center, 1.68], [1.71, 4]],
+                [[foot, 4], [width - foot, 4], [width, 6], [width - 1.03, 6],
+                    [width - 1.36, 5], [1.36, 5], [1.03, 6], [0, 6]],
+            ] };
+        }
+        case 'D': {
+            const face: Polygon[] = [rectangle(0, 1, 1, 4), [
+                [0, 0], ...curve(2.47, 0, 3.57, 0, 4, .79, 4, 1.92),
+                ...curve(4, 4.14, 4, 5.24, 3.43, 6, 2.39, 6), [0, 6], [0, 5],
+                ...curve(2.37, 5, 2.78, 5, 3, 4.65, 3, 4.06),
+                ...curve(3, 1.94, 3, 1.3, 2.69, 1, 2.27, 1), [0, 1],
+            ]];
+            const shift = previous === 'A' ? -.5 : 0;
+            return { width: 4, face: face.map(shape => shape.map(([x, y]) => [x + shift, y])) };
+        }
+        case 'M': return { width: 5, face: [[[0, 6], [0, 0], [1.02, 0], [2.5, 4.1],
+            [4, 0], [5, 0], [5, 6], [4, 6], [4, 2.56], [2.71, 6], [2.29, 6], [1, 2.56], [1, 6]]] };
+    }
+}
+
 // On the High Street mezzanine the joints continue straight through
 // the glass letters. The one-piece stem of T straddles a joint, so
 // each piece below the bar is only half a square wide.
@@ -56,7 +91,8 @@ function outline(key: string, variant: HighExit, previous: string): Letter | und
             ...curve(1.1, 1.59, 1.1, .86, 2.27, .74, 3.16, 1.38),
         ]] };
         case 'T': {
-            const tuck = previous === 'S' && variant !== 'paired' || previous === 'L' && variant === 'cranberry';
+            const tuck = previous === 'S' && (variant === 'hotel' || variant === 'cranberry')
+                || previous === 'L' && variant === 'cranberry';
             const x = tuck ? -.5 : 0;
             return { width: 4, face: [rectangle(x, 0, 4, 1), rectangle(x + 1.5, 1, 1, 5)] };
         }
@@ -64,9 +100,10 @@ function outline(key: string, variant: HighExit, previous: string): Letter | und
     }
 }
 
-function letter(key: string, variant: HighExit, previous: string) {
+function letter(key: string, variant: HighExit, previous: string, next: string | undefined) {
     if (key === 'ST' || key === 'ND' || key === 'RD' || key === 'TH') return exitSuffix(key, 'street');
-    return gridCapital(key, outline(key, variant, previous), 6, 6);
+    const upper = variant === 'upper' ? upperCapital(key, previous, next) : undefined;
+    return gridCapital(key, upper ?? outline(key, variant, previous), 6, 6);
 }
 
 // The west end has two more FULTON ST. signs. On the narrower one
@@ -76,7 +113,8 @@ function letter(key: string, variant: HighExit, previous: string) {
 // https://commons.wikimedia.org/wiki/File:High_St_IND_td_(2023-04-17)_05_-_Lower_Mezzanine.jpg
 function spacing(previous: string, key: string, variant: HighExit) {
     if (!previous) return 0;
-    if (key === '.') return previous === 'T' && variant !== 'paired' ? -1 : 0;
+    if (key === '.') return previous === 'T' && (variant === 'cranberry' || variant === 'hotel') ? -1 : 0;
+    if (variant === 'upper' && (previous + key === 'DA' || previous + key === 'AM')) return 0;
     if (variant === 'cranberry' && (previous === 'F' || previous + key === 'TO')) return 0;
     return 1;
 }
@@ -85,6 +123,7 @@ function wordGap(width: number, word: string, variant: HighExit) {
     if (word !== 'ST.' && word !== 'ST') return 3;
     if (variant === 'cranberry') return 3;
     if (variant === 'hotel') return 4;
+    if (variant === 'upper') return 7;
     // Nine columns follow FULTON and eight follow ADAMS on the pair.
     return Math.max(3, Math.min(9, Math.round(.3 * width)));
 }
@@ -98,13 +137,13 @@ export function highExitLine(text: string, variant: HighExit) {
             letters.push({ key: ' ', x: width, glyph: { width: gap, face: [] } });
             width += gap;
         }
-        let previous = '';
-        for (const key of ordinalKeys(word)) {
-            const glyph = letter(key, variant, previous);
+        const keys = ordinalKeys(word);
+        for (const [i, key] of keys.entries()) {
+            const previous = keys[i - 1] ?? '';
+            const glyph = letter(key, variant, previous, keys[i + 1]);
             width += spacing(previous, key, variant);
             letters.push({ key, x: width, glyph });
             width += glyph.width;
-            previous = key;
         }
     }
     return { width, letters };

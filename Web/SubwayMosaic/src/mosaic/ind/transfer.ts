@@ -101,13 +101,14 @@ function underpass(
     return { ...bounds, glass: { pitch: bounds.glass.pitch, joints } };
 }
 
-function highArrow(variant: HighExit, direction: 'left' | 'right', cols: number) {
+function highArrow(variant: HighExit, direction: 'left' | 'right') {
     switch (variant) {
-        case 'cranberry': return { left: 2, right: cols - 1, tail: 6, cut: 'clipped' as const };
-        case 'hotel': return { left: 3, right: cols - 2, tail: 6, cut: 'split' as const };
+        case 'cranberry': return { left: 2, inset: 1, point: 7, tail: 6, cut: 'clipped' as const };
+        case 'upper': return { left: 2, inset: 4, point: 8, tail: 8, cut: 'clipped' as const };
+        case 'hotel': return { left: 3, inset: 2, point: 7, tail: 6, cut: 'split' as const };
         case 'paired': return {
-            left: 3, right: cols - (direction === 'left' ? 3 : 4),
-            tail: direction === 'left' ? 8 : 7, cut: 'split' as const,
+            left: 3, inset: direction === 'left' ? 3 : 4,
+            point: 7, tail: direction === 'left' ? 8 : 7, cut: 'split' as const,
         };
     }
 }
@@ -122,8 +123,14 @@ function highExits(
 ) {
     function exit(line: typeof upper, direction: 'left' | 'right', place: PlaceTile) {
         const margin = variant === 'cranberry' ? 5 : 6;
-        const across = Math.max(4, Math.round((line.width + margin) / 5.4));
-        const cols = Math.round(across * 5.4);
+        // Reserve a shaft between the two ends, even for a single
+        // initial. The glass count rounds to the nearest whole piece.
+        const { inset, ...ends } = highArrow(variant, direction);
+        const occupied = ends.left + ends.point + ends.tail + inset;
+        const columns = (squares: number) => Math.round(squares * 5.4);
+        let across = Math.max(4, Math.round((line.width + margin) / 5.4));
+        while (columns(across) <= occupied) across++;
+        const cols = columns(across);
         const { cut, bounds } = field({ across, courses: 2, cols, rows: 11 }, pitch, place);
         // The name at Cranberry starts three pieces in, but its
         // period sits just one piece from the right edge.
@@ -132,7 +139,7 @@ function highExits(
             return variant === 'hotel' ? Math.floor(x) : Math.round(x);
         };
         inlay(cols, 1, cut, align)(line, 1);
-        glassArrow({ ...highArrow(variant, direction, cols), y: 9, point: 7 }, direction, cut);
+        glassArrow({ ...ends, right: cols - inset, y: 9 }, direction, cut);
         return { x: 0, y: 0, width: bounds.width, height: bounds.height };
     }
     const first = exit(upper, arrow, tile);

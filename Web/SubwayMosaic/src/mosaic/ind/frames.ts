@@ -5,7 +5,7 @@ import type { DowntownSetting } from './downtown.ts';
 export type NameFace = 'tablet' | 'queens' | 'steinway' | 'eighth' | 'harlem' | 'midtown' | 'fourteenth' | 'concourse' | 'brick' | 'tightBrick' | 'unruled';
 export type Spacing = NameFace | 'soldier' | 'lower';
 export type PassageSetting = 'garden' | 'street' | 'church';
-export type HighExit = 'paired' | 'cranberry' | 'hotel';
+export type HighExit = 'paired' | 'cranberry' | 'hotel' | 'upper';
 export type StairArrow = 'left' | 'right' | 'both' | 'compact';
 
 export interface GlassField {
@@ -173,6 +173,7 @@ const frames = {
     indHighExitLeft: { ...highExit, title: 'High St · Left exit first', arrow: 'left' },
     indHighExitRight: { ...highExit, title: 'High St · Right exit first', arrow: 'right' },
     indCranberryExit: { ...highExit, title: 'Fulton St · Narrow left arrow', variant: 'cranberry', arrow: 'left' },
+    indAdamsExit: { ...highExit, title: 'Adams St · Upper landing', variant: 'upper', arrow: 'right' },
     indHotelExit: { ...highExit, title: 'Fulton St · Notched right arrow', variant: 'hotel', arrow: 'right' },
     indUnderpassLeft: { title: 'Underpass arrow left', form: 'transfer', setting: 'underpass', arrow: 'left', finish: 'fine' },
     indUnderpassRight: { title: 'Underpass arrow right', form: 'transfer', setting: 'underpass', arrow: 'right', finish: 'fine' },

@@ -7,7 +7,7 @@ import type { WallContext } from './geometry.ts';
 export interface Bench {
     offset: number;
     finish: keyof typeof boards;
-    timber?: 'divided' | 'open';
+    timber?: 'divided' | 'open' | 'fullBack';
 }
 
 const backHeight = 6.5;

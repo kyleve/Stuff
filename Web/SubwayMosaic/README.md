@@ -385,6 +385,20 @@ At the [escalator landing](https://commons.wikimedia.org/wiki/File:High_St_IND_t
 
 Both west-end walls have fifteen rows below the glass, visible in the [view from the stairs](https://commons.wikimedia.org/wiki/File:High_St_IND_td_%282023-04-17%29_04_-_Lower_Mezzanine.jpg) and the wider Cranberry Street photograph. The posters are simplified illustrations. Pipe depth and reflections are estimates.
 
+### Spot the two Adams Street arrows
+
+Choose **Adams St close-up**, then **Adams St bench**. Both signs occupy nine wall tiles. Zoom in on the first A. It spans four pieces of glass in the [lower passage](https://commons.wikimedia.org/wiki/File:High_St_IND_td_%282019-07-04%29_04.jpg) and five [above the bench](https://commons.wikimedia.org/wiki/File:High_St_IND_td_%282019-07-04%29_17.jpg). The lower arrow has a deep V at the tail. Upstairs the mason clipped each of the two end pieces separately.
+
+<img src="docs/screenshots/adams-library-bottom.jpg" width="410" alt="Two Adams St and two Fulton St panels in the High St library"> <img src="docs/screenshots/adams-archive.jpg" width="410" alt="High St in the NYC archive with a photo comparison for the upper Adams St panel">
+
+In **Adams St bench**, select **Wall → Full platform view** to see the six seats, floor drain and curved gate. The [view past the blue columns](https://commons.wikimedia.org/wiki/File:High_St_IND_td_%282019-07-04%29_13.jpg) shows the rest of the wall to the left. The editor leaves the columns out of the way. The posters are simplified illustrations, and the depth of the gate is an estimate.
+
+![Adams St above the wooden bench, with the gate projecting out from the wall](docs/screenshots/adams-depth.jpg)
+
+Try **CLINTON ST.** in **Caption**. Under **Export**, turn off the wall to keep just the glass panel and arrow.
+
+![Illustrative edit of the upper Adams St panel reading CLINTON ST.](docs/screenshots/adams-edit.jpg)
+
 ## Compare Penn Station across the years
 
 Choose **Station library → Collections → 34 St · Penn Station**. The [1999 tablet](https://www.nycsubway.org/perl/show?692) has a single red border. On the [later tablet](https://commons.wikimedia.org/wiki/File:34th_Street_Penn_Station_Mosaic_Tile.jpg) a second black frame wraps around the red. Use **NYC archive → Eighth Avenue → 34 St-Penn Station** to compare each design with its photo.

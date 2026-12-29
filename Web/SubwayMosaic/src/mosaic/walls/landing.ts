@@ -5,6 +5,7 @@ import { courtPassage, courtRamp } from './court.ts';
 import { grilleBounds, jamaicaStairs, manhattanStairs } from './steinway-landing.ts';
 import { platformView, type Projection } from './perspective.ts';
 import { curbHeight, stoneBase, stoneTop } from './stone.ts';
+import { adamsLanding } from './adams-landing.ts';
 import { cranberryLanding, hotelLanding } from './fulton-landing.ts';
 import { highPassage } from './high-passage.ts';
 import { tubeBays } from './tubes.ts';
@@ -125,7 +126,7 @@ interface Fittings {
     // The last complete course occupied by the artwork and its neighbors.
     foot?: number;
     platform?: (floor: number, projection: Projection) => {
-        left: number; right: number; draw?: (context: WallContext) => void;
+        left: number; right: number; bottom?: number; draw?: (context: WallContext) => void;
     };
     draw?: (context: WallContext) => void;
     left?: number;
@@ -146,6 +147,7 @@ function fittings(id: LandingWall, subject: WallSubject): Fittings {
         case 'nassauLanding': return { draw: nassau };
         case 'highExitsEarly': case 'highExits': case 'highFultonLeft': case 'highAdamsRight':
             return { flush: true, draw: context => highPassage(context, id === 'highAdamsRight' ? 'adams' : 'fulton') };
+        case 'highAdamsBench': return adamsLanding(subject);
         case 'highCranberry': return cranberryLanding(subject);
         case 'highGeorge': return hotelLanding(subject);
         case 'sixtyFifthLanding': return {};
@@ -195,7 +197,8 @@ export function landingWall(id: LandingWall, subject: WallSubject): Wall {
         grid: 'grid' in wall ? wall.grid : 'square', pitch,
         area, upperBrick: room.upperBrick, horizon: base?.projection.horizon,
         platform: base && {
-            x: farLeft, y, width: farRight - farLeft, height: Math.max(base.floor, bottom) + 2.4 * pitch - y,
+            x: farLeft, y, width: farRight - farLeft,
+            height: Math.max(Math.max(base.floor, bottom) + 2.4 * pitch, platform?.bottom ?? bottom) - y,
         },
         draw(context) {
             if (base) stoneBase(context, pitch, base.curb, base.stone, base.projection);

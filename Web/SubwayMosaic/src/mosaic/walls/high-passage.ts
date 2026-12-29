@@ -1,6 +1,22 @@
 import { random, rectangle, type Point, type Polygon } from '../../rendering/geometry.ts';
-import { disc, paintedWall, passagePitch as pitch, type WallContext } from './geometry.ts';
+import { disc, paintedWall, passagePitch as pitch, type WallContext, type WallSubject } from './geometry.ts';
 import { barrel } from './passage-pipes.ts';
+
+// Each neighboring sign needs two courses, even beside a short
+// caption. Anchor the posters and curb below the last occupied row.
+// Uneven glass cuts can stray a fraction past their mortar joint.
+export function lastCourse({ sign, bounds }: WallSubject) {
+    const end = Math.max(sign.y + sign.height, bounds.y + bounds.height);
+    return sign.y + Math.max(2, Math.ceil((end - sign.y) / pitch - .05)) * pitch;
+}
+
+export function flake(roll: () => number, x: number, y: number, w: number, h: number) {
+    return Array.from({ length: 22 }, (_, i): Point => {
+        const a = i * Math.PI / 11;
+        const r = .22 + .42 * roll();
+        return [x + r * w * Math.cos(a), y + r * h * Math.sin(a)];
+    });
+}
 
 const conduit = ['#403732', '#62534a', '#907e6c', '#b5a394', '#cdc2b1', '#d9d1c8',
     '#e2dcd3', '#dad1c7', '#c8b9ab', '#aa9a85', '#826f57', '#594d3f'];

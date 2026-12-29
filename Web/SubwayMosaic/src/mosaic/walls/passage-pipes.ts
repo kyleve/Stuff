@@ -25,7 +25,7 @@ const shade = ['#140f0e', '#281d18', '#4b382b', '#76583c', '#4c392a', '#211613']
 // Follow the bends with a single strip of enamel between each
 // pair of outlines. Offsetting vertically would pinch the pipe
 // on a diagonal and leave a step at a coupling.
-export function tubeSection(path: Polygon, x: number, y: number, ends: 'level' | 'free') {
+export function tubeSection(path: Polygon, x: number, y: number, ends: 'level' | 'free', scale = pitch) {
     const normal = path.map((_, i): Point => {
         if (ends === 'level' && (i === 0 || i === path.length - 1)) return [0, 1];
         const [a, b] = path[Math.max(0, i - 1)];
@@ -34,8 +34,8 @@ export function tubeSection(path: Polygon, x: number, y: number, ends: 'level' |
         return [(b - v) / length, (u - a) / length];
     });
     const edge = (distance: number) => path.map(([u, v], i): Point => [
-        x + (u + distance * normal[i][0]) * pitch,
-        y + (v + distance * normal[i][1]) * pitch,
+        x + (u + distance * normal[i][0]) * scale,
+        y + (v + distance * normal[i][1]) * scale,
     ]);
     return (top: number, bottom: number) => [...edge(top), ...edge(bottom).reverse()];
 }

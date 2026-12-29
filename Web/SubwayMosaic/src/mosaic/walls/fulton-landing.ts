@@ -2,6 +2,7 @@ import { curve, random, rectangle, type Point, type Polygon } from '../../render
 import { fittedMarker } from '../ind-marker.ts';
 import { cutSquares } from '../ind/grid.ts';
 import { disc, passagePitch as p, type WallContext, type WallSubject } from './geometry.ts';
+import { flake, lastCourse } from './high-passage.ts';
 import { cranberryPipes, hotelPipes, tubeSection } from './passage-pipes.ts';
 import { cranberrySign, exhibition, summerPosters } from './passage-posters.ts';
 
@@ -42,14 +43,6 @@ function barrier({ tile, crop }: WallContext, x: number, y: number) {
         const end = u < 1 ? -.55 : 19.98;
         for (const v of [1.11, 7.08]) tube([[u, v], [end, v], [end, v + .69]], .078, 1.68);
     }
-}
-
-function flake(roll: () => number, x: number, y: number, w: number, h: number) {
-    return Array.from({ length: 22 }, (_, i): Point => {
-        const a = i * Math.PI / 11;
-        const r = .22 + .42 * roll();
-        return [x + r * w * Math.cos(a), y + r * h * Math.sin(a)];
-    });
 }
 
 // The word shapes are pale tile left behind in an older painted
@@ -142,14 +135,6 @@ function scars({ sign, stencil }: WallContext) {
     const edge = (x: number, y: number): Point => [sign.x + x * p, sign.y + y * p];
     stencil([[3.06, -.71], [3.94, -.64], [4.4, -.48], [4.7, -.41], [5.21, -.47], [5.07, -.29],
         [4.26, -.35], [3.92, -.49], [3.55, -.58]].map(([x, y]) => edge(x, y)), '#73533a');
-}
-
-// Each neighboring sign needs two courses, even beside a short
-// caption. Anchor the posters and curb below the last occupied row.
-// Uneven glass cuts can stray a fraction past their mortar joint.
-function lastCourse({ sign, bounds }: WallSubject) {
-    const end = Math.max(sign.y + sign.height, bounds.y + bounds.height);
-    return sign.y + Math.max(2, Math.ceil((end - sign.y) / p - .05)) * p;
 }
 
 export function cranberryLanding(subject: WallSubject) {

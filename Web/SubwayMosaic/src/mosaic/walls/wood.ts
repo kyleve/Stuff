@@ -23,6 +23,14 @@ export const boards = {
         backSurface: 'varnishedWood', seatSurface: 'varnishedWood',
         back: '#5e4026', top: '#cfb082', edge: '#392317', seat: '#69452c', lip: '#543520', rim: '#c8b597',
     },
+    mahogany: {
+        backSurface: 'varnishedWood', seatSurface: 'varnishedWood',
+        supports: {
+            leg: '#301911', rim: '#432619', end: '#381b11', arm: '#542715', cap: '#bda587',
+            upright: 'matteWood', side: 'varnishedWood',
+        },
+        back: '#975c33', top: '#d69b62', edge: '#381b11', seat: '#6b4226', lip: '#773816', rim: '#ddb490',
+    },
     walnut: {
         backSurface: 'matteWood', seatSurface: 'matteWood',
         back: '#695d4a', top: '#8e785b', edge: '#302013', seat: '#302517', lip: '#392611', rim: '#805332',
@@ -38,6 +46,13 @@ export const boards = {
 } as const;
 
 export type Boards = (typeof boards)[keyof typeof boards];
+
+export function timberFinish(wood: Boards) {
+    return 'supports' in wood ? wood.supports : {
+        leg: '#382c1f', rim: '#544633', end: '#4b3926', arm: '#312417', cap: '#e9ddc7',
+        upright: 'uprightWood', side: 'matteWood',
+    } as const;
+}
 
 // The worn patches in the back line up with the dividers.
 export const seatWidth = 4.65;

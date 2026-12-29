@@ -184,3 +184,44 @@ function gallery(context: WallContext, x: number, y: number) {
     for (let i = 0; i < 11; i++) ink('#ba937c', rectangle(6.46, 7.9 + .177 * i, 5.12 - roll() * .93, .06));
     finish();
 }
+
+// The two July views look past opposite ends of the bench. Keep
+// the date-specific posters to the visible masses of ink and type.
+// https://commons.wikimedia.org/wiki/File:High_St_IND_td_(2019-07-04)_13.jpg
+// https://commons.wikimedia.org/wiki/File:High_St_IND_td_(2019-07-04)_17.jpg
+export function benchPosters(context: WallContext, center: number, top: number) {
+    const { crop, overhang } = context;
+    const left = center - 25.14 * p, right = center + 34.1 * p;
+    if (left + 7.37 * p > crop.x && left - p < crop.x + crop.width) {
+        overhang(rectangle(left - .12 * p, top - .11 * p, 7.49 * p, 10.85 * p),
+            '#b0a18a', .33, { kind: 'ledge', reach: .17 * p });
+        const { ink, title, finish } = sheet(context, left, top, 6.96, 10.54, '#f8ac55');
+        ink('#ffebc9', rectangle(.57, 4.16, 2.71, 4.1));
+        ink('#302633', rectangle(0, 8, 6.96, 2.54), disc(4.93, 5.33, .65));
+        ink('#888682', [[3.42, 8], [3.7, 6.49], [4.66, 6.1], [5.36, 6.1], [6.43, 6.82], [6.7, 8]]);
+        ink('#dbc9b2', disc(4.96, 5.61, .46), rectangle(4.76, 5.78, .48, .61));
+        ink('#42353b', rectangle(4.42, 5.32, 1.07, .14));
+        title('#fff4df', 'BESTSELLER', 1.37, .64, 4.22, .23);
+        title('#29212b', 'JOHN GREEN', .78, 2.74, 5.41, .62);
+        title('#312636', 'TURTLES', .74, 4.35, 2.27, .52);
+        title('#40303a', 'ALL THE WAY', .84, 5.44, 2.11, .41);
+        title('#30222c', 'DOWN', 1.1, 6.44, 1.59, .57);
+        for (let i = 0; i < 4; i++) ink('#e5c7a0', rectangle(.69, 8.44 + .36 * i, 5.58, .075));
+        finish();
+    }
+    if (right - p > crop.x + crop.width || right + 7.37 * p < crop.x) return;
+    overhang(rectangle(right - .12 * p, top - .11 * p, 7.21 * p, 10.85 * p),
+        '#151323', .33, { kind: 'ledge', reach: .17 * p });
+    const { ink, title, finish } = sheet(context, right, top, 6.96, 10.54, '#fff4ca');
+    ink('#253d54', rectangle(0, 0, 6.96, 7.85));
+    ink('#b89e62', [[.68, 7.82], [2.18, 0], [2.4, 0], [1.55, 7.82]], disc(5.1, 4.1, .34));
+    ink('#597b73', [[0, 7.81], [6.96, 4.83], [6.96, 7.81]]);
+    const roll = random(26);
+    for (let i = 0; i < 55; i++) ink(i % 3 ? '#dbbf78' : '#d5744e',
+        disc(.23 + 6.51 * roll(), .22 + 6.39 * roll(), .029 + .089 * roll()));
+    for (let i = 0; i < 9; i++) ink(i % 2 ? '#fbce74' : '#d99d49',
+        [[3.71, 6.27], [i * .78, 7.85], [i * .78 + .48, 7.85]]);
+    title('#332932', 'MOONLIGHT MOMENT', .77, 8.75, 5.42, .39);
+    ink('#65596c', disc(.61, 9.94, .22));
+    finish();
+}
