@@ -35,6 +35,14 @@ export const boards = {
         backSurface: 'scuffedWood', seatSurface: 'matteWood',
         back: '#635746', top: '#8e785b', edge: '#302013', seat: '#302517', lip: '#392611', rim: '#805332',
     },
+    flaked: {
+        backSurface: 'flakedWood', seatSurface: 'scuffedWood',
+        supports: {
+            leg: '#513625', rim: '#734e35', end: '#683d26', arm: '#532d1b', cap: '#bc8659',
+            upright: 'uprightWood', side: 'wood',
+        },
+        back: '#875931', top: '#cf9c66', edge: '#421e0b', seat: '#956439', lip: '#ab7640', rim: '#d6ab6c',
+    },
     stripped: {
         backSurface: 'scuffedWood', seatSurface: 'scuffedWood',
         back: '#906b42', top: '#b38e61', edge: '#352416', seat: '#5f452a', lip: '#916737', rim: '#bd8e60',
@@ -56,6 +64,7 @@ export function timberFinish(wood: Boards) {
 
 // The worn patches in the back line up with the dividers.
 export const seatWidth = 4.65;
+export const fourSeatScale = { width: 1.17, height: 1.4, depth: 1.3, spacing: 7.02 };
 
 // Bend the grain around darker knots and let wear expose
 // pale streaks of wood under the varnish.
@@ -75,20 +84,28 @@ export function grain(along: number, across: number, wear: number, edge: number)
 }
 
 // Where the varnish has worn through, the lighter wood underneath
-// catches the light. The rubbed spots follow the six seats when an
+// catches the light. The worn spots follow the seats when an
 // edited inscription moves the bench.
 // https://commons.wikimedia.org/wiki/File:Fulton_Street_-_Crosstown_Queens_Bound_Platform.jpg
-const contact = [.237, .071, .309, .083, .022, -.035];
+const backs = {
+    rubbedWood: { contact: [.237, .071, .309, .083, .022, -.035], spacing: seatWidth * indSquare, contrast: 71 },
+    // Four broader seats at Prince. The two central patches have
+    // flaked back to bare wood, with dark varnish on the ends.
+    // https://commons.wikimedia.org/wiki/File:NYC_Subway_-_Prince_Street_Station_-_Sign_2.jpg
+    flakedWood: { contact: [-.146, .073, .209, -.033], spacing: fourSeatScale.spacing * fourSeatScale.width * 4.5, contrast: 74 },
+};
 
-export function rubbedVarnish(x: number, y: number, wear: number) {
-    const u = x / (seatWidth * indSquare);
+export function rubbedVarnish(x: number, y: number, wear: number, surface: keyof typeof backs) {
+    const { contact, spacing, contrast } = backs[surface];
+    const u = x / spacing;
     const chair = Math.floor(u);
     const across = u - chair - .5 + .34 * noise(6 * chair, 9);
     const vertical = y / indSquare;
-    const pressure = contact[Math.max(0, Math.min(5, chair + 3))] - 2.35 * across ** 2 - .083 * vertical ** 2;
+    const index = Math.max(0, Math.min(contact.length - 1, chair + contact.length / 2));
+    const pressure = contact[index] - 2.35 * across ** 2 - .083 * vertical ** 2;
     const flecks = noise(x * .46, y * 1.08) + noise(x * 1.72, y * 6);
     const bare = pressure + .52 * flecks + .33 * noise(x * .09, y * .12);
-    return 71 * Math.min(1, 3 * wear) * Math.max(0, Math.min(1, 9 * (bare + .69 * wear - .236)));
+    return contrast * Math.min(1, 3 * wear) * Math.max(0, Math.min(1, 9 * (bare + .69 * wear - .236)));
 }
 
 // At 46 St, wear spreads along the length of the boards. Sample

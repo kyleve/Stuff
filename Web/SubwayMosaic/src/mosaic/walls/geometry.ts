@@ -4,7 +4,10 @@ import type { Tile, View } from '../layout.ts';
 
 // All cuts share the tablet's coordinate system. The wall can extend beyond
 // the visible crop, but moving that crop must never shift the tile courses.
-export type WallSurface = 'faience' | 'smalti' | 'granite' | 'paving' | 'curb' | 'bronze' | 'cement' | 'steel' | 'plaster' | 'vault' | 'ink' | 'glazed' | 'track' | 'satin' | 'streaked' | 'wood' | 'matteWood' | 'scuffedWood' | 'varnishedWood' | 'uprightWood' | 'rubbedWood' | 'oak';
+export type WallSurface =
+    | 'faience' | 'smalti' | 'granite' | 'paving' | 'curb' | 'bronze' | 'cement' | 'steel'
+    | 'plaster' | 'limewash' | 'ink' | 'glazed' | 'track' | 'satin' | 'streaked'
+    | 'wood' | 'matteWood' | 'scuffedWood' | 'varnishedWood' | 'uprightWood' | 'rubbedWood' | 'flakedWood' | 'oak';
 
 // Maximum distance, in drawing units, that the ceramic shader
 // samples the relief map on either side of the current pixel.
@@ -26,11 +29,12 @@ export function continuousFinish(tile: Tile) {
 }
 
 export function plastered(surface: WallSurface | undefined) {
-    return surface === 'plaster' || surface === 'vault';
+    return surface === 'plaster' || surface === 'limewash';
 }
 
 export function wooden(surface: WallSurface | undefined) {
-    return surface === 'wood' || surface === 'matteWood' || surface === 'scuffedWood' || surface === 'varnishedWood' || surface === 'uprightWood' || surface === 'rubbedWood' || surface === 'oak';
+    return surface === 'wood' || surface === 'matteWood' || surface === 'scuffedWood' || surface === 'varnishedWood'
+        || surface === 'uprightWood' || surface === 'rubbedWood' || surface === 'flakedWood' || surface === 'oak';
 }
 
 // Replacement tile can have fresh mortar next to the original,
@@ -45,9 +49,9 @@ export type WallFinish<T extends WallSurface = WallSurface> = T | {
 // The joins between these broad, flat sections are construction
 // cuts in a single coat of paint. Narrow trim and curved reveals
 // still have distinct edges.
-export type PaintCoat = { surface: 'plaster' | 'vault'; edge: 'panel' | 'curve' };
+export type PaintCoat = { surface: 'plaster' | 'limewash'; edge: 'panel' | 'curve' };
 export const paintedWall = { surface: 'plaster', edge: 'panel' } as const;
-export const paintedVault = { surface: 'vault', edge: 'panel' } as const;
+export const limewashed = { surface: 'limewash', edge: 'panel' } as const;
 
 export type WallTile = (
     shape: Polygon, color: string, elevation?: number,
@@ -327,6 +331,10 @@ export function friezePanels(crop: View, start: number, width: number, opening =
 // the small irregular pieces at the end of the neighboring panel.
 export function glassBed({ tile, mortar }: WallContext, left: number, top: number, width: number, height: number) {
     tile(rectangle(left, top + jointOverlap, width, height - 2 * jointOverlap), mortar, -.1, 'cement');
+}
+
+export function diamond(tile: WallTile, x: number, y: number, r: number, color: string) {
+    tile([[x, y - r], [x + r, y], [x, y + r], [x - r, y]], color);
 }
 
 export function disc(x: number, y: number, r: number) {

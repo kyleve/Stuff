@@ -2,7 +2,7 @@ import { rectangle, type Point, type Polygon } from '../../rendering/geometry.ts
 import { noise } from '../../rendering/noise.ts';
 import type { Mosaic } from '../layout.ts';
 import { eye } from './perspective.ts';
-import { disc, indSquare as pitch, paintedVault, type WallContext } from './geometry.ts';
+import { disc, indSquare as pitch, limewashed, type WallContext } from './geometry.ts';
 
 // Distances are in wall squares. Height is the clearance above
 // the name and offset places the center of the nearest arch.
@@ -77,7 +77,7 @@ export function vault(context: WallContext, roof: Vault, sightLine?: number) {
         }
         overhang(underside(0), paint.wall, .2, { kind: 'soffit', reach: 2.63 * pitch });
         plaster(underside(.105), paint.reveal, .28);
-        tile(underside(.21), paint.ceiling, .34, { surface: 'vault', edge: 'curve' });
+        tile(underside(.21), paint.ceiling, .34, { surface: 'limewash', edge: 'curve' });
     }
     // Intersect both edges of the rib with each transverse girder.
     // Their vanishing point stays at eye level when a portrait
@@ -87,7 +87,7 @@ export function vault(context: WallContext, roof: Vault, sightLine?: number) {
     }
     // Place the transverse members a bay at a time. Extending
     // one continuous cut would move its highlights across the frame.
-    function across(y: number, height: number, color: string, depth: number, surface: typeof paintedVault | 'plaster' = 'plaster') {
+    function across(y: number, height: number, color: string, depth: number, surface: typeof limewashed | 'plaster' = 'plaster') {
         for (let i = first; i <= last; i++) {
             tile(rectangle(center + (i - .5) * width, y, width, height), color, depth, surface);
         }
@@ -95,7 +95,7 @@ export function vault(context: WallContext, roof: Vault, sightLine?: number) {
     let start = foot, end = beam;
     do {
         const lower = start === foot;
-        if (!lower) across(end, start - end, paint.ceiling, .34, paintedVault);
+        if (!lower) across(end, start - end, paint.ceiling, .34, limewashed);
         for (let i = first; i <= last; i++) {
             const x = center + (i - .5) * width;
             const a = x - radius, b = x + radius;
@@ -125,22 +125,27 @@ export function vault(context: WallContext, roof: Vault, sightLine?: number) {
     return { atBeam: (x: number): Point => [at(x, beam), beam] };
 }
 
-// Whitewash darkens into the crown's joint and flakes in irregular
-// patches. The same curve drives both the joint and contact shadow.
-export function limewash(roof: Vault, mosaic: Pick<Mosaic, 'width' | 'inset' | 'horizon'>, wear: number) {
+// The same curve drives both the crown's joint and its shadow.
+export function vaultShade(roof: Vault, mosaic: Pick<Mosaic, 'width' | 'inset' | 'horizon'>) {
     const middle = mosaic.width / 2;
     const { width, center, jointAt, depth: ribDepth, foot, horizon } = section(roof, middle, -mosaic.inset, mosaic.horizon);
     const side = horizon - foot + ribDepth * pitch;
-    return (x: number, y: number, cloud: number, rough: number) => {
+    return (x: number, y: number) => {
         const depth = Math.max(0, (jointAt(x) - y) / pitch);
         // Project back onto the wall to find the ribs on either side.
         // The arc catches less light near the spring of the arch.
         const v = (middle - center + (x - middle) * Math.min(1, side / (horizon - y))) / width;
         const t = 2 * (v - Math.round(v));
-        const stain = noise(.194 * x, .42 * y) + .48 * noise(.11 * x, .064 * y);
-        const flake = Math.max(0, 1.25 * stain + cloud + .39 * rough - .56);
-        return 12 - 56 * t ** 4 - 70 / (1 + 3 * depth) + wear * (52 * stain - 540 * flake);
+        return 12 - 56 * t ** 4 - 70 / (1 + 3 * depth);
     };
+}
+
+// The flat ceiling above the Prince Street frieze carries the same
+// pitted paint as the curved soffits, without their arch shadows.
+export function limewash(x: number, y: number, cloud: number, rough: number, wear: number) {
+    const stain = noise(.194 * x, .42 * y) + .48 * noise(.11 * x, .064 * y);
+    const flake = Math.max(0, 1.25 * stain + cloud + .39 * rough - .56);
+    return wear * (52 * stain - 540 * flake);
 }
 
 // A narrow channel hangs on rods below the ribs. Its shadow crosses

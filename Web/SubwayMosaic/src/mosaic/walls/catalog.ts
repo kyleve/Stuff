@@ -78,7 +78,12 @@ export const backgrounds = {
     city: { title: 'Old City Hall', glaze: '#b47b56', photo: commons + 'City_Hall_subway_NYC_3109146936_a4c41446bc.jpg' },
     prince: {
         title: 'Prince St', photo: commons + 'NYC_Subway_-_Prince_Street_Station_-_Sign.jpg',
-        defaultLook: 'illustration',
+        defaultLook: 'illustration', badge: 'P',
+        base: {
+            kind: 'platform', frame: 'caption',
+            view: { distance: 57, paving: '#807963', eyeHeight: 18.4, light: 'diffuse' },
+            bench: { offset: 2.6, finish: 'flaked', timber: 'fourSeats' },
+        },
         // The tubes break up on the white course between the pendants,
         // above the miter. A warmer bounce reaches the lettering below.
         // https://commons.wikimedia.org/wiki/File:Prince_Street_BMT_002.JPG

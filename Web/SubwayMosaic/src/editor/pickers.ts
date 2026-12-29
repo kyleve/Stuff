@@ -122,6 +122,7 @@ export function setupPickers(getDesign: () => Design, change: (wall: Background)
         byId<HTMLInputElement>('full-platform').checked = !!design.fullPlatform;
         const badge = plaqueText(key);
         byId('plaque-tools').hidden = !badge;
+        byId('plaque-platform').hidden = key !== 'prince' || !!design.fullPlatform;
         const field = byId<HTMLInputElement>('plaque');
         field.maxLength = plaqueLimit(key);
         byId('plaque-limit').textContent = String(field.maxLength);

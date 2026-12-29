@@ -616,6 +616,8 @@ Open **MTA → Mosaic → Wall**. Search by station or plaque, then select a thu
 
 ![Prince Street with a hanging diamond frieze and filtered choices under Wall](docs/screenshots/walls.jpg)
 
+At **Prince St**, turn on **Full platform view** to see the [four-seat bench and paired plaques](https://commons.wikimedia.org/wiki/File:NYC_Subway_-_Prince_Street_Station_-_Sign_2.jpg). **Plaque lettering** changes both initials while leaving the name alone. Clear it to restore the [P with curved courses of glass](https://commons.wikimedia.org/wiki/File:Prince_Street_BMT_001.JPG). The [lower stripe](https://commons.wikimedia.org/wiki/File:Prince_Street_Station_Mosaic_Tile_001.jpg) has two small blue squares for every green one.
+
 Each photo-based mosaic starts on its station wall. For **South Ferry (loop)** the [ship relief](https://commons.wikimedia.org/wiki/File:South_Ferry_ship_relief_2_vc.jpg) sits above the tablet. Change **Plaque lettering** to put your initials under both boats.
 
 ![South Ferry with russet panels, a pair of sailing vessels and editable initials](docs/screenshots/south-ferry.jpg)

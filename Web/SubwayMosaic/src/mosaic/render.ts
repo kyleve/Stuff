@@ -9,7 +9,7 @@ import { isTrackWall } from './walls/canarsie-catalog.ts';
 import { backgroundFor, isExpressWall, wallInfo, type WallInfo } from './walls/catalog.ts';
 import { overheadShade, softenDistance, wallLighting } from './walls/platform-depth.ts';
 import { clearPigment, continuousFinish, indSquare, smaltiPitch, stencilWear } from './walls/geometry.ts';
-import { limewash } from './walls/vault.ts';
+import { limewash, vaultShade } from './walls/vault.ts';
 import { grain, oakGrain, rubbedVarnish, scuffedTimber, varnish } from './walls/wood.ts';
 import { platformGlint, reflectionMap } from './walls/platform-light.ts';
 import { bandLight, reflectedStrip } from './walls/band-light.ts';
@@ -117,7 +117,7 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
     const fineGlass = profile?.finish === 'fine';
     const polished = fineGlass || profile?.finish === 'polished';
     const ceramicRim = hasRim(profile);
-    const ceiling = backdrop?.vault && limewash(backdrop.vault, mosaic, wear);
+    const ceiling = backdrop?.vault && vaultShade(backdrop.vault, mosaic);
     const realistic = relief?.look === 'realistic';
     const source = relief?.source;
     const rail = source?.target === 'rail' ? source : undefined;
@@ -612,7 +612,7 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
                 face = 12 * dust + 9 * rough + 11 * cloud + 13 * noise(.13 * x, .13 * y)
                     - wear * 136 * max(0, rough + cloud - .34)
                     - wear * 115 * max(0, noise(x * 1.4, y * 15) + noise(x * .29, y * .81) - .5);
-                if (ceiling && tile.wallSurface === 'vault') face += ceiling(x, y, cloud, rough);
+                if (tile.wallSurface === 'limewash') face += (ceiling?.(x, y) ?? 0) + limewash(x, y, cloud, rough, wear);
                 return coat(face, 0);
             }
             case 'wood': {
@@ -621,7 +621,9 @@ function paintTiles(mosaic: Mosaic, view: PixelGrid, backdrop: WallInfo | null, 
                 if (tile.wallSurface === 'matteWood') face = .47 * face + 14 * fleck + 18 * dust;
                 if (tile.wallSurface === 'scuffedWood') face = scuffedTimber(x, y, wear, face, fleck);
                 if (tile.wallSurface === 'oak') face += oakGrain(x - tile.x, y - tile.y, pitch);
-                if (tile.wallSurface === 'rubbedWood') face += rubbedVarnish(x - tile.x, y - tile.y, wear);
+                if (tile.wallSurface === 'rubbedWood' || tile.wallSurface === 'flakedWood') {
+                    face += rubbedVarnish(x - tile.x, y - tile.y, wear, tile.wallSurface);
+                }
                 bevel *= .4;
                 if (tile.wallSurface === 'varnishedWood') {
                     face *= .46;

@@ -132,7 +132,10 @@ const tabs = [
             <label for="plaque">Plaque lettering</label>
             <input id="plaque" autocomplete="off" autocapitalize="characters" spellcheck="false"
                 aria-describedby="plaque-help" />
-            <span id="plaque-help">Up to <span id="plaque-limit"></span> letters or numbers. Clear to restore the station plaque.</span>
+            <span id="plaque-help">
+                <span id="plaque-platform" hidden>Choose Full platform view to see both plaques. </span>
+                Up to <span id="plaque-limit"></span> letters or numbers. Clear to restore the station plaque.
+            </span>
         </div>
         <div class="wall-search">
             <input id="wall-search" type="search" aria-label="Find a wall" placeholder="Find a station wall" autocomplete="off" />

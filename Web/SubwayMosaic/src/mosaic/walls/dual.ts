@@ -1,6 +1,14 @@
-import { glassTile, random, rectangle } from '../../rendering/geometry.ts';
-import type { View } from '../layout.ts';
-import { friezePanels, glassBed, paintedWall, type WallContext, type WallSubject, type WallTile } from './geometry.ts';
+import { glassTile, rectangle } from '../../rendering/geometry.ts';
+import { brickwork } from './brickwork.ts';
+import { backgrounds } from './catalog.ts';
+import { closeBench } from './close-bench.ts';
+import { platformView, type Projection } from './perspective.ts';
+import { prince } from './prince-frieze.ts';
+import { stoneBase, stoneTop } from './stone.ts';
+import { boards } from './wood.ts';
+import {
+    diamond, friezePanels, glassBed, jointOverlap, limewashed, paintedWall, type Wall, type WallContext, type WallSubject, type WallTile,
+} from './geometry.ts';
 
 // Each repeat is measured in that station's own frieze tesserae. Leave
 // enough white courses below the frieze for any pendant to clear the name.
@@ -9,48 +17,72 @@ const bands = {
     cypress: { unit: 2.25, columns: 36, rows: 10, gap: 9, draw: cypress },
 };
 type DualWall = keyof typeof bands;
+const pitch = 4.5;
 
-export function dualArea(id: DualWall, { sign, bounds }: WallSubject): View {
+export function dualWall(id: DualWall, subject: WallSubject): Wall {
+    const { sign, bounds } = subject;
     const { unit, rows, gap } = bands[id];
     const y = sign.y - gap - rows * unit;
     const bottom = bounds.y + bounds.height + (id === 'prince' ? 10 : 4.5);
-    return { x: bounds.x - gap, y, width: bounds.width + 2 * gap, height: bottom - y };
+    const area = { x: bounds.x - gap, y, width: bounds.width + 2 * gap, height: bottom - y };
+    if (id === 'cypress') return { area, grid: 'square', pitch: 9, draw: context => frieze(id, context) };
+
+    // Below the white surround, twelve brick courses reach the blue
+    // stripe. Two more sit between the stripe and the stone base.
+    // https://commons.wikimedia.org/wiki/File:Prince_Street_Station_Mosaic_Tile_001.jpg
+    const band = stoneTop(subject, pitch, 12, 6);
+    const base = band + 6 + 2 * pitch;
+    const stone = { height: 2, granite: '#887d6a' };
+    const { view, bench } = backgrounds.prince.base;
+    const floor = base + stone.height * pitch;
+    const projection = platformView(subject, floor, pitch, view);
+    const seat = closeBench(projection, bench.offset, boards[bench.finish], bench.timber);
+    const span = bands.prince.columns * unit;
+    const center = sign.x + sign.width / 2;
+    // Leave the paired initial plaques, one and a half repeats
+    // from the center, inside the narrowest full platform crop.
+    const left = Math.min(area.x, center - span * 1.78);
+    const right = Math.max(area.x + area.width, center + span * 1.78);
+    const top = y - 4.55 * pitch;
+    return {
+        area, grid: 'brick', pitch, horizon: projection.horizon,
+        platform: { x: left, y: top, width: right - left, height: seat.bottom + 1.5 * pitch - top },
+        draw(context) {
+            // The diamond pendants interrupt the white mitered frame.
+            princeFrame(context);
+            princeCeiling(context, span, projection, floor);
+            frieze(id, context);
+            princeBand(context, band);
+            stoneBase(context, pitch, base, stone, projection);
+            if (context.crop.y + context.crop.height >= seat.top - jointOverlap) seat.draw(context);
+        },
+    };
 }
 
-export function dualWall(id: DualWall, context: WallContext) {
+function frieze(id: DualWall, context: WallContext) {
     const { crop, area, sign, tile } = context;
     const { unit, columns, draw } = bands[id];
     const span = unit * columns;
-    const frieze = id === 'prince' ? { surface: 'smalti', glass: glassTile(unit, .132) } as const : undefined;
+    const glass = id === 'prince' ? { surface: 'smalti', glass: glassTile(unit, .132) } as const : undefined;
     const start = sign.x + sign.width / 2;
-    // The Prince Street pendants cross the white mitered frame.
-    if (id === 'prince') princeFrame(context);
     const panels = friezePanels(crop, start, span);
     if (id === 'prince') {
-        for (const { left } of panels) {
-            if (crop.y < area.y) princeCeiling(tile, left, area.y, span, crop.y);
-            glassBed(context, left, area.y, span, bands.prince.rows * unit);
-        }
+        for (const { left } of panels) glassBed(context, left, area.y, span, bands.prince.rows * unit);
     }
     for (const { left, index: i } of panels) {
         draw((shape, color, level, finish) => {
             if (shape.every(([x]) => left + x * unit < crop.x) ||
                 shape.every(([x]) => left + x * unit > crop.x + crop.width)) return;
-            tile(shape.map(([x, y]) => [left + x * unit, area.y + y * unit]), color, level, finish ?? frieze);
-        }, i);
+            tile(shape.map(([x, y]) => [left + x * unit, area.y + y * unit]), color, level, finish ?? glass);
+        }, i, context.badge);
     }
-    if (id === 'prince') princeBase(context);
-}
-
-function diamond(tile: WallTile, x: number, y: number, r: number, color: string) {
-    tile([[x, y - r], [x + r, y], [x, y + r], [x - r, y]], color);
 }
 
 // Prince St, nycsubway.org/perl/show?127025. White corner joints run at
 // 45 degrees into the tablet. The checked line is a separate inlay below.
 function princeFrame({ tile, crop, sign, bounds, white }: WallContext) {
     const { x, y, width, height } = sign;
-    const h = 4.5;
+    const h = pitch;
     const across = Math.round(width / (2 * h)), down = Math.round(height / (2 * h));
     for (const side of [-1, 1]) {
         const row = side < 0 ? y : y + height;
@@ -71,71 +103,41 @@ function princeFrame({ tile, crop, sign, bounds, white }: WallContext) {
     }
 }
 
-// On a taller wall the ends of the beams sit over the pendants.
-// Keep each plaster bay fixed to its panel, even on portrait wallpaper.
-function princeCeiling(tile: WallTile, left: number, bottom: number, span: number, top: number) {
-    const x = left + span / 2;
-    for (let edge = bottom; edge > top; edge -= 50) {
-        const y = edge - 50;
-        const end = Math.min(edge + .25, bottom - 10);
-        tile(rectangle(left - .15, y, span + .3, 50.25), '#bbb5a3', .02, paintedWall);
-        tile(rectangle(x - 7.5, y, 14, end - y), '#6b6656', .11, paintedWall);
-        tile(rectangle(x - 6.4, y, 12, end - y - .2), '#98907a', .55, paintedWall);
-        tile(rectangle(x + 5.6, y, .37, end - y - .2), '#bfb59c', .55, paintedWall);
-    }
-    tile(rectangle(left - .15, bottom - .43, span + .3, .56), '#d9ccac', .06, paintedWall);
-}
-
-// The staggered cream and slate courses stop at a square grid around
-// the pendant. The six-by-six inset is turned 45 degrees in that grid.
+// The beam ends line up with the pendants. Their undersides
+// converge on the same horizon as the bench and paving.
 // https://commons.wikimedia.org/wiki/File:Prince_Street_BMT_002.JPG
-function prince(tile: WallTile, panel: number) {
-    const roll = random(302 + panel);
-    const pick = (colors: string[]) => colors[Math.floor(roll() * colors.length)];
-    const slate = ['#354159', '#343c4b', '#545c66', '#3d4757', '#4c5262', '#343d52', '#60656b'];
-    const amber = ['#bd9245', '#c29749', '#c09a51', '#ab8139', '#cc9e57'];
-    const green = ['#879368', '#8b9a70', '#819467', '#89945e', '#788c5a'];
-    const cream = ['#d8c5a8', '#deceb5', '#dfd7c6', '#cebf98', '#b2a784', '#e8d8c8', '#e2d9be', '#c0b59e', '#b8b598', '#ccc59f'];
-    const olive = ['#50633c', '#545d3c', '#535d33', '#5b633d', '#606738'];
-    const center = 55.5;
-    for (let row = 0; row < 24; row++) {
-        const y = Math.abs(row + .5 - 12);
-        const stagger = y < 6 || y > 9;
-        if (stagger) {
-            const count = 39 + Math.floor(5 * roll());
-            for (const left of [0, 65]) {
-                let x = left;
-                for (let i = 1; i <= count; i++) {
-                    const end = left + (i === count ? 46 : i * 46 / count + .45 * (roll() - .5));
-                    tile(rectangle(x, row, end - x, 1), pick(y < 6 ? cream : slate));
-                    x = end;
-                }
-            }
+function princeCeiling({ tile, overhang, area, crop }: WallContext, span: number, projection: Projection, floor: number) {
+    const bottom = area.y;
+    const end = bottom - 2.3 * pitch;
+    const reach = 1.7 * pitch;
+    // The beam can still shade the glass below a tight crop.
+    if (crop.y >= end + 3 * reach) return;
+    const { middle, distance, project } = projection;
+    const bays = friezePanels(crop, middle, span);
+    for (const { left } of bays) {
+        for (let y = bottom; y > crop.y; y -= 50) {
+            tile(rectangle(left - .15, y - 50, span + .3, 50.25), '#c0bbac', .02, limewashed);
         }
-        for (let column = stagger ? 46 : 0; column < (stagger ? 65 : 111); column++) {
-            const x = Math.abs(column + .5 - center);
-            if (x + y < 4.5) continue;
-            let color = pick(y > 9 ? slate : y > 8 ? amber : y > 6 ? green : cream);
-            if (x <= 9 && y < 7) color = x >= 7 || y >= 6 ? pick(green) : x === 6 || y >= 5 ? '#1a2f55' : pick(cream);
-            if (x <= 2) color = pick(x === 2 ? amber : slate);
-            // The field pieces touching the inset are triangles.
-            // The center column meets its tip.
-            const square = rectangle(column, row, 1, 1);
-            const cut = x && x + y === 4.5 ? square.filter(([u, v]) => Math.abs(u - center) + Math.abs(v - 12) >= 4.5) : square;
-            tile(cut, color);
-        }
+        tile(rectangle(left - .15, bottom - .43, span + .3, .56), '#d9ccac', .06, paintedWall);
     }
-    for (let i = 0; i < 6; i++) {
-        for (let j = 0; j < 6; j++) {
-            const border = i === 0 || i === 5 || j === 0 || j === 5;
-            diamond(tile, center + (i - j) * .75, 12 + (i + j - 5) * .75, .75, pick(border ? amber : olive));
-        }
+
+    const height = (floor - end) / pitch;
+    // Like the paving, stop just short of the eye plane, far outside
+    // the tallest crop. A moving endpoint would change the texture.
+    const depth = distance * 127 / 128;
+    for (const { index } of bays) {
+        const x = (index + .5) * span / pitch;
+        const inner = x - Math.sign(x) * 1.34;
+        const soffit = (a: number, b: number) => [
+            project(x + a, height, 0), project(x + b, height, 0),
+            project(x + b, height, depth), project(x + a, height, depth),
+        ];
+        tile([project(inner, height, 0), project(inner, height + 1.85, 0),
+            project(inner, height + 1.85, depth), project(inner, height, depth)], '#aea994', .32, limewashed);
+        overhang(soffit(-1.34, 1.34), '#89836f', .47, { kind: 'soffit', reach });
+        tile(soffit(-1.26, 1.26), '#a59e89', .53, limewashed);
+        tile(soffit(1.22, 1.3), '#bdb6a0', .56, paintedWall);
     }
-    for (let y = 24; y < 30; y++) {
-        for (let x = 54; x <= 56; x++) tile(rectangle(x, y, 1, 1), pick(slate));
-    }
-    diamond(tile, center, 30, 2.14, '#111f3f');
-    diamond(tile, center, 30, 1.9, '#233b62');
 }
 
 // Cypress Ave, nycsubway.org/perl/show?88867. Blue diamonds form a chain
@@ -170,15 +172,19 @@ function cypress(tile: WallTile) {
     diamond(tile, 18, 10, 1.2, leaf);
 }
 
-function princeBase({ sign, bounds, tile, crop }: WallContext) {
-    const pitch = 4.5;
-    // Round down the wall to a full course, clear of any arrows or artwork.
-    const minimum = Math.max(sign.y + sign.height + 45, bounds.y + bounds.height + 18);
-    const bottom = sign.y + Math.ceil((minimum - sign.y) / pitch) * pitch;
-    if (bottom > crop.y + crop.height) return;
-    for (let i = Math.floor(crop.x); i < crop.x + crop.width; i++) {
-        for (let row = 0; row < 4; row++) {
-            tile(rectangle(i, bottom + row, 1, 1), row === 0 || row === 3 ? '#293662' : '#7d905f');
+function princeBand(context: WallContext, top: number) {
+    const { crop, sign, tile, white } = context;
+    if (top > crop.y + crop.height) return;
+    const unit = 1.5;
+    const step = 2 * unit;
+    brickwork(context, { x: sign.x, y: top + 4 * unit, width: 2 * pitch, height: pitch },
+        { color: white, elevation: 0, rows: 2 });
+    for (let i = Math.floor(crop.x / step); step * i < crop.x + crop.width; i++) {
+        const start = step * i;
+        tile(rectangle(start, top + unit - jointOverlap, step, 2 * unit + 2 * jointOverlap), '#687553');
+        for (let j = 0; j < 2; j++) {
+            const x = start + j * unit;
+            for (const y of [top, top + 3 * unit]) tile(rectangle(x, y, unit, unit), '#22345b');
         }
     }
 }

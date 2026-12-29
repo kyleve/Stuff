@@ -172,7 +172,7 @@ The mosaic editor has 395 examples. The modern sign editors have 20 station sign
 | **Lexington Av/63 St** · M Q<br>`B08` · IND 63rd St | No design yet |
 | **Marble Hill-225 St** · 1<br>`106` · IRT Broadway - 7Av | No design yet |
 | **Park Place** · 2 3<br>`228` · IRT Clark St | No design yet |
-| **Prince St** · R W<br>`R22` · BMT Broadway - Brighton | [Prince St](<https://commons.wikimedia.org/wiki/File:Prince_Street_BMT_002.JPG>) · Dual Contracts<br>[Prince St](<https://commons.wikimedia.org/wiki/File:Prince_Street_Station_Sign_001.jpg>) · **Station** · Entrance |
+| **Prince St** · R W<br>`R22` · BMT Broadway - Brighton | [Prince St](<https://commons.wikimedia.org/wiki/File:Prince_Street_BMT_002.JPG>) · Dual Contracts · Diamond pendants, [editable P plaques](<https://commons.wikimedia.org/wiki/File:Prince_Street_BMT_001.JPG>) and [four-seat bench](<https://commons.wikimedia.org/wiki/File:NYC_Subway_-_Prince_Street_Station_-_Sign_2.jpg>)<br>[Prince St](<https://commons.wikimedia.org/wiki/File:Prince_Street_Station_Sign_001.jpg>) · **Station** · Entrance |
 | **Rector St** · R W<br>`R26` · BMT Broadway | No design yet |
 | **Rector St** · 1<br>`139` · IRT Broadway - 7Av | No design yet |
 | **Roosevelt Island** · M<br>`B06` · IND 63rd St | No design yet |

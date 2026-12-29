@@ -352,6 +352,7 @@ renderings('MTA mosaics and enamel plates', {
 
 renderings('Alternate mosaic looks', {
     princeRealistic: { id: 'mosaic/Prince St', look: 'realistic' },
+    princePlatform: { id: 'mosaic/Prince St', look: 'realistic', fullPlatform: true },
     steinwayIllustration: { id: 'mosaic/Steinway St', look: 'illustration' },
     woodsideIllustration: { id: 'mosaic/61 St · Woodside', look: 'illustration' },
 });

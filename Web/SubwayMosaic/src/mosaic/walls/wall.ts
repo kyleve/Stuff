@@ -13,7 +13,7 @@ import { columbusWall } from './columbus.ts';
 import { circlePier } from './circle-pier.ts';
 import { canalWall } from './canal.ts';
 import { pierWall } from './bushwick.ts';
-import { dualArea, dualWall } from './dual.ts';
+import { dualWall } from './dual.ts';
 import { concourseBrick, indSquare, passagePitch, columnOrigin, wallTile, type Wall, type WallContext, type WallSubject } from './geometry.ts';
 import { isMidtownWall } from './midtown-catalog.ts';
 import { midtownWall } from './midtown.ts';
@@ -113,11 +113,7 @@ export function stationWall(design: Design, subject: WallSubject): Wall {
         case 'sheridan': return sheridanWall(subject);
         case 'canal': case 'canalBridge': return canalWall(id, subject);
         case 'prince': case 'cypress':
-            return {
-                area: dualArea(id, subject), grid: id === 'prince' ? 'brick' : 'square',
-                pitch: id === 'prince' ? 4.5 : 9,
-                draw: context => dualWall(id, context),
-            };
+            return dualWall(id, subject);
         default:
             return indWall(id, subject);
     }
