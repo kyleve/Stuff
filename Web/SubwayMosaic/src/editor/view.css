@@ -128,17 +128,6 @@
     color: var(--selected);
 }
 
-@media (width <= 700px) {
-    #reset[data-recover] svg { display: none; }
-
-    #reset[data-recover] span {
-        display: block;
-        font-size: 12px;
-        width: 42px;
-        line-height: 1.1;
-    }
-}
-
 @media (width <= 820px) {
     .view-bar {
         gap: 8px;

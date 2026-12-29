@@ -205,6 +205,7 @@ undo.onclick = () => edit({ paint: design.paint?.slice(0, -1) });
 clear.onclick = () => edit({ paint: undefined });
 
 const compact = matchMedia('(max-width: 700px)');
+const sideBySide = matchMedia('(min-width: 1100px)');
 // A flat sign can finish while a mosaic is still downloading the 3D
 // camera. Let each path run once and keep only the latest pending edit.
 const inFlight = new Set<'flat' | 'model'>();
@@ -247,7 +248,8 @@ async function refresh() {
         const rendered = await display.show({
             design: current, width, frame: fullscreenFrame(width),
             wall: true, vectorProof: draftPreview,
-            preview: compact.matches ? 'compact' : 'wide', pickTiles: true,
+            preview: compact.matches ? 'compact' : sideBySide.matches && !('kind' in current) ? 'studio' : 'wide',
+            pickTiles: true,
         }, obsolete);
         if (obsolete()) return;
         if (!rendered) return showRenderError();
@@ -650,6 +652,9 @@ function reframe() {
     void refresh();
 }
 compact.onchange = reframe;
+sideBySide.onchange = () => {
+    if (!('kind' in active) && !document.documentElement.classList.contains('immersive')) reframe();
+};
 setupFullscreen(reframe);
 
 for (const input of eras) input.onchange = () => recut({

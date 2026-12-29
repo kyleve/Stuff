@@ -56,6 +56,7 @@ function setupWalls(change: (wall: Background) => void) {
         // focused wall is hidden. Keep only the matching labels in the
         // group, in reading order, and reuse their canvases.
         container.replaceChildren(...results.map(wall => wall.label));
+        container.scrollTop = 0;
         const matches = results.length;
         byId('wall-count').textContent = matches === 0 ? 'No matching walls' : matches === 1 ? '1 wall' : matches + ' walls';
     };
@@ -63,7 +64,16 @@ function setupWalls(change: (wall: Background) => void) {
     filter();
 
     let selectedWall: HTMLInputElement | undefined;
-    return selectWall;
+    return { selectWall, revealWall };
+
+    function revealWall() {
+        // Scope the scroll to the gallery. Scrolling the page as well
+        // would move the preview or the user's active tool out of reach.
+        const label = selectedWall?.parentElement;
+        if (!label || !label.isConnected) return;
+        const first = container.firstElementChild as HTMLElement;
+        container.scrollTop = label.offsetTop - first.offsetTop;
+    }
 
     function selectWall(key: Background) {
         // A search can detach the previous choice from its radio group.
@@ -76,7 +86,7 @@ function setupWalls(change: (wall: Background) => void) {
 }
 
 export function setupPickers(getDesign: () => Design, change: (wall: Background) => void) {
-    let selectWall: ReturnType<typeof setupWalls> | undefined;
+    let walls: ReturnType<typeof setupWalls> | undefined;
     const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
     tabs.forEach((tab, i) => {
         tab.onclick = () => selectPanel(tab.getAttribute('aria-controls')!);
@@ -94,10 +104,6 @@ export function setupPickers(getDesign: () => Design, change: (wall: Background)
     return { selectPanel, updateWall };
 
     function selectPanel(id: string) {
-        if (id === 'walls' && !selectWall) {
-            selectWall = setupWalls(change);
-            selectWall(backgroundFor(getDesign()));
-        }
         byId('fields').scrollTop = 0;
         for (const tab of tabs) {
             const panel = byId(tab.getAttribute('aria-controls')!);
@@ -107,6 +113,11 @@ export function setupPickers(getDesign: () => Design, change: (wall: Background)
             panel.hidden = !selected;
         }
         const search = byId<HTMLInputElement>('wall-search');
+        if (id === 'walls') {
+            walls ??= setupWalls(change);
+            walls.selectWall(backgroundFor(getDesign()));
+            walls.revealWall();
+        }
         if (id !== 'walls' && search.value) {
             search.value = '';
             search.dispatchEvent(new Event('input'));
@@ -129,7 +140,7 @@ export function setupPickers(getDesign: () => Design, change: (wall: Background)
         byId('plaque-limit').textContent = String(field.maxLength);
         field.placeholder = badge ?? '';
         if (field.value !== (design.badge ?? '')) field.value = design.badge ?? '';
-        selectWall?.(key);
+        walls?.selectWall(key);
         const link = byId<HTMLAnchorElement>('wall-photo');
         link.hidden = !photo;
         link.href = photo;
