@@ -75,6 +75,19 @@ class SigningProjectTests(unittest.TestCase):
             self.assertEqual(signing.main(args), 1)
             self.assertIn("MrReview: expected an explicit", errors.getvalue())
 
+    def test_absent_source_does_not_hide_invalid_signing_settings(self):
+        app = load_app("mrreview")
+        descriptors = json.loads(SIGNING_REGISTRY.read_text())
+        descriptors[app.id]["scheme"] = ""
+        registry = self.source / "signing.json"
+        registry.write_text(json.dumps(descriptors))
+        with (
+            patch.object(signing, "SIGNING_REGISTRY", registry),
+            patch.object(signing, "load_apps", return_value={app.id: app}),
+            self.assertRaisesRegex(ValueError, "mrreview: expected a scheme"),
+        ):
+            signing.check(self.source)
+
     def test_links_and_files_are_not_absent_apps(self):
         app = load_app("mrreview")
         component = self.source / "Apple"

@@ -6,11 +6,11 @@ import unittest
 
 from Tools.InstallerKit.catalog_project import installed_python
 from Tools.InstallerKit.installer_site_data import prepared_sites
+from Tools.InstallerKit.Tests.Support.release_catalogs import swift_feed_catalog
 from Tools.repository import repository_root
 from Tools.Web.astro_site import build_environment
 from Tools.Web.site_files import read_tree
 from Tools.InstallerKit.Examples.installer_update_fixtures import (
-    catalog,
     site_scenarios,
     FEED_URL,
     REPO,
@@ -21,7 +21,7 @@ class InstallerSiteDataTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         examples = site_scenarios()
-        names = ("full", "preparing", "failed", "rebuilding", "unpublished", "retired")
+        names = ("preparing", "failed", "rebuilding", "unpublished", "retired")
         catalogs = [examples[name] for name in names]
         with prepared_sites(catalogs, REPO, FEED_URL, install=True) as sites:
             cls.outputs = {
@@ -39,14 +39,6 @@ class InstallerSiteDataTests(unittest.TestCase):
             channel for channel in where["channels"] if channel["name"] == "pr-42"
         )
         return channel, install
-
-    def test_public_feed_matches_the_reviewed_example_bundled_with_swift_tests(self):
-        fixture = (
-            repository_root(__file__)
-            / "Apple/Shared/InstallerKit/Tests/Fixtures/installer-catalog-v3.json"
-        )
-        _, install = self.outputs["full"]
-        self.assertEqual(install["updates.json"], fixture.read_bytes())
 
     def test_channels_without_an_install_offer_show_the_reason(self):
         for state in ("preparing", "failed", "unpublished", "retired"):
@@ -69,9 +61,21 @@ class InstallerSiteDataTests(unittest.TestCase):
         self.assertIn("manifests/where/pr-42/2-1.plist", install)
 
 
-class InvalidBatchTests(unittest.TestCase):
+class FeedCompatibilityTests(unittest.TestCase):
+    def test_public_feed_matches_the_reviewed_example_bundled_with_swift_tests(self):
+        fixture = (
+            repository_root(__file__)
+            / "Apple/Shared/InstallerKit/Tests/Fixtures/installer-catalog-v3.json"
+        )
+        with prepared_sites(
+            [swift_feed_catalog()], REPO, FEED_URL, registry=None, install=True
+        ) as (site,):
+            self.assertEqual(
+                (site.install / "updates.json").read_bytes(), fixture.read_bytes()
+            )
+
     def test_a_duplicate_commit_in_an_older_release_prevents_both_outputs(self):
-        value = site_scenarios()["full"]
+        value = swift_feed_catalog()
         example = next(app for app in value["apps"] if app["id"] == "example")
         main = next(
             channel for channel in example["channels"] if channel["name"] == "main"
@@ -83,7 +87,7 @@ class InvalidBatchTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary, installed_python() as python:
             root = Path(temporary)
             catalogs = root / "catalogs.json"
-            catalogs.write_text(json.dumps([catalog(), value]))
+            catalogs.write_text(json.dumps([swift_feed_catalog(), value]))
             command = [
                 python,
                 "-I",

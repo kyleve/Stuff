@@ -2,16 +2,58 @@ from copy import deepcopy
 import json
 from pathlib import Path
 import plistlib
+import struct
 import tempfile
 import unittest
 import zipfile
 
-from Tools.InstallerKit.installer_apps import load_app, REGISTRY, validate_app_id
+from Tools.InstallerKit.installer_apps import (
+    load_app,
+    load_apps,
+    REGISTRY,
+    validate_app_id,
+)
 from Tools.InstallerKit.distribution_policy import Publication
+from Tools.InstallerKit.installer_site_data import prepared_sites
 from Tools.InstallerKit.ipa import open_for_run
+from Tools.InstallerKit.Examples.installer_update_fixtures import FEED_URL, REPO
+from Tools.png import validate_png
+from Tools.repository import repository_root
 
 
 class InstallerAppsTests(unittest.TestCase):
+    def test_every_registration_can_supply_its_artwork_before_its_first_release(self):
+        # The renderer only opens images for apps in the supplied catalog.
+        apps = load_apps()
+        catalog = {
+            "schemaVersion": 3,
+            "apps": [{**app.metadata, "channels": []} for app in apps.values()],
+        }
+        with prepared_sites([catalog], REPO, FEED_URL) as (site,):
+            data = json.loads((site.web / "site.json").read_bytes())
+            self.assertCountEqual([row["id"] for row in data["apps"]], apps)
+            for row in data["apps"]:
+                expected = apps[row["id"]].presentation
+                actual = row["presentation"]
+                self.assertEqual(actual["subtitle"], expected.subtitle)
+                for key, path in (
+                    ("icon", expected.icon),
+                    ("darkIcon", expected.dark_icon),
+                ):
+                    with self.subTest(app=row["id"], field=key):
+                        if path is None:
+                            self.assertIsNone(actual[key])
+                            continue
+                        source = repository_root(__file__) / path
+                        contents = source.read_bytes()
+                        # The IHDR supplies each product's own dimensions. Even a
+                        # byte-perfect copy may have incomplete image data.
+                        validate_png(source, *struct.unpack_from(">II", contents, 16))
+                        url = actual[key]
+                        self.assertTrue(url.startswith(data["basePath"]))
+                        asset = site.web / "public" / url.removeprefix(data["basePath"])
+                        self.assertEqual(asset.read_bytes(), contents)
+
     def test_signed_bundle_paths_are_derived_from_one_app_path(self):
         self.assertEqual(
             load_app("where").signed_bundles,

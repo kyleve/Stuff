@@ -1,6 +1,7 @@
 """Public catalog fixtures shared by site validation and local visual previews."""
 
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -19,7 +20,11 @@ FEED_URL = "https://fixture.github.io/Stuff/updates.json"
 
 
 def catalog(
-    app_id="where", name="Where Dev", bundle_identifier="com.stuff.where.development"
+    app_id="where",
+    name="Where Dev",
+    bundle_identifier="com.stuff.where.development",
+    *,
+    latest_subjects=(),
 ):
     channels = []
     for channel in ("main", "pr-42"):
@@ -49,6 +54,12 @@ def catalog(
                     ],
                 }
             )
+        if latest_subjects:
+            # Synthetic commits need stable identities without a checkout.
+            releases[0]["commits"] = [
+                {"sha": hashlib.sha1(subject.encode()).hexdigest(), "subject": subject}
+                for subject in latest_subjects
+            ]
         channels.append({"name": channel, "active": True, "releases": releases})
     return {
         "schemaVersion": 3,
@@ -63,8 +74,8 @@ def catalog(
     }
 
 
-def multiple_apps():
-    result = catalog()
+def multiple_apps(*, latest_subjects=()):
+    result = catalog(latest_subjects=latest_subjects)
     result["apps"] += catalog("example", "Example Dev", "com.example.development")[
         "apps"
     ]
@@ -74,25 +85,20 @@ def multiple_apps():
 def site_scenarios():
     """The same deterministic catalogs drive local previews and WebKit snapshots."""
     from copy import deepcopy
-    import hashlib
 
-    # Long release notes exercise wrapping and scrolling. Hashes give these
-    # synthetic commits stable identities; they do not name repository commits.
-    full = multiple_apps()
-    for channel in full["apps"][0]["channels"]:
-        channel["releases"][0]["commits"] = [
-            {"sha": hashlib.sha1(subject.encode()).hexdigest(), "subject": subject}
-            for subject in [
-                "Install development updates directly from Settings",
-                "Keep the update badge visible until the newer build is installed",
-                "Show every incoming commit, including changes from skipped builds",
-                "Improve long region names on narrow screens and large displays",
-                "Preserve the last successful update check while offline",
-                "Keep main and pull request builds available from the install site",
-                "Clarify installation confirmation and preserve existing Where Dev data",
-                "Retain complete release notes when several builds arrive between checks",
-            ]
-        ]
+    # Long release notes exercise wrapping and scrolling.
+    full = multiple_apps(
+        latest_subjects=(
+            "Install development updates directly from Settings",
+            "Keep the update badge visible until the newer build is installed",
+            "Show every incoming commit, including changes from skipped builds",
+            "Improve long region names on narrow screens and large displays",
+            "Preserve the last successful update check while offline",
+            "Keep main and pull request builds available from the install site",
+            "Clarify installation confirmation and preserve existing Where Dev data",
+            "Retain complete release notes when several builds arrive between checks",
+        )
+    )
     # Copy each state so one preview cannot change another fixture.
     unavailable = deepcopy(full)
     unavailable["apps"][0]["channels"][1]["releases"][0]["historyChanged"] = True

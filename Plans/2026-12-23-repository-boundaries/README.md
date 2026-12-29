@@ -11,13 +11,15 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-**December 28, 2026.** At the owner’s request, [08.2](08.2-installer-configuration.md) is ready in [#862](https://github.com/kyleve/Stuff/pull/862) with a [short enrollment list](#q-92) and per-product settings. The [disposable trials](#can-the-installer-examples-stand-alone) and [reviews](#reviewing-the-installerkit-configuration-plan) are complete. Wait for an implementation request before [step 1](08.2-installer-configuration.md#1-check-the-real-products-and-pin-the-historical-feed). [08.3](08.3-repository-structure.md) and [08](08-affected-checks.md) remain outlines. Full validation continues.
+**December 28, 2026.** The owner requested execution of [08.2](08.2-installer-configuration.md) in [#862](https://github.com/kyleve/Stuff/pull/862). Step 1 passed. Next, separate the examples and review the WebKit images. [08.3](08.3-repository-structure.md) and [08](08-affected-checks.md) remain outlines. Full validation continues.
 
 The [reviewed results](#reviewing-the-savings-results) leave the time for a smaller run unknown. The owner will decide whether to [time WebKit and feed tests together versus all four InstallerKit bundles](08.1-estimate-savings.md#3-stop-for-discussion) and whether to try predicting checks.
 
 The [rollout checklist](#post-merge-cleanup-and-verification) still needs a real stack promotion and the first scheduled Where capture.
 
 ### Earlier checkpoints
+
+**December 28, 2026.** At the owner’s request, [08.2](08.2-installer-configuration.md) is ready in [#862](https://github.com/kyleve/Stuff/pull/862) with a [short enrollment list](#q-92) and per-product settings. The [disposable trials](#can-the-installer-examples-stand-alone) and [reviews](#reviewing-the-installerkit-configuration-plan) are complete. Wait for an implementation request before [step 1](08.2-installer-configuration.md#1-check-the-real-products-and-pin-the-historical-feed). [08.3](08.3-repository-structure.md) and [08](08-affected-checks.md) remain outlines. Full validation continues.
 
 **December 28, 2026.** The owner requested two outlines before [08](08-affected-checks.md) in [#862](https://github.com/kyleve/Stuff/pull/862). [08.2](08.2-installer-configuration.md) separates app configuration from InstallerKit and gives the web examples their own apps. [08.3](08.3-repository-structure.md) reviews the repository for similar dependencies. The [input comparison](#which-icons-do-the-installer-examples-check) and [outline reviews](#reviewing-installerkit-and-repository-ownership) are complete. The outlines left [registration discovery](#q-92) for refinement.
 
@@ -1323,7 +1325,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 | [07 · Owner decision](07-circleci-macos.md) | Use [Fast on CircleCI](07-circleci-macos.md#where-does-each-required-check-go) with [bottom-up merging](07-circleci-macos.md#why-does-promotion-need-a-rehearsal). |
 | [07a · Migrate CI](07a-ci-migration.md) | [Verify the first real promotion](#post-merge-cleanup-and-verification) after the switch. Other PRs update before merging. |
 | [08.1 · Estimate savings](08.1-estimate-savings.md) | [The estimates](08.1-estimate-savings.md#3-stop-for-discussion) leave the benefit of a smaller run unresolved. |
-| [08.2 · InstallerKit configuration and examples](08.2-installer-configuration.md) | Ready. Check every real registration, isolate the web examples, then move the settings and readers together. |
+| [08.2 · InstallerKit configuration and examples](08.2-installer-configuration.md) | Executing. Check every real registration, isolate the web examples, then move the settings and readers together. |
 | [08.3 · Repository structure](08.3-repository-structure.md) | Outline. Apply the same ownership questions across the repository. Review findings before selecting further work. |
 | [08 · Affected checks](08-affected-checks.md) | Outline. If requested, compare predictions with forced results for one family and measure [the cost of root command changes](08-affected-checks.md#what-if-a-root-command-changes). Keep all required checks running. |
 

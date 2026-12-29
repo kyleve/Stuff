@@ -409,7 +409,8 @@ Run `python3 -B -m Tools.InstallerKit.catalog_project test` for the [private Pyt
 After `mise install` it builds an offline, non-editable installation in a fresh temporary environment and runs the package tests from outside the checkout. The root `uv.lock` pins the workspace. Run `mise exec -- uv lock` after changing package requirements.
 Run `./test InstallerKitTests InstallerKitUITests` for the Swift engine and native styling.
 Run `./test InstallerKitUISnapshotTests ToolsSnapshotTests --review` for native and site images.
-The retained suite compares the public feed for the `full` scenario with the [reviewed Swift fixture](../../Apple/Shared/InstallerKit/Tests/Fixtures/installer-catalog-v3.json) byte for byte. The Swift tests load that file directly. Review any change with both readers and keep setup and test runs from regenerating it.
+The retained suite builds a public feed from [fixed releases](Tests/Support/release_catalogs.py) without app registrations or artwork and compares it with the [reviewed Swift fixture](../../Apple/Shared/InstallerKit/Tests/Fixtures/installer-catalog-v3.json) byte for byte. The Swift tests load that file directly. Review any change with both readers and keep setup and test runs from regenerating it.
+The [registration tests](Tests/test_installer_apps.py) check each enrolled app’s declared images even before its first release. Unsigned project checks validate its signing settings even before optional source arrives.
 The site fixtures include two apps, matching PR numbers, main-only browsing, retirement, and empty states.
 They also cover long names, missing artwork, and older builds without display metadata.
 The second app is synthetic. Real signing, installation, and update confirmation require a registered device.

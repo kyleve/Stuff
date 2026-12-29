@@ -170,11 +170,13 @@ def inspect_project(source, project, *, env=None, team=None, profiles=None):
 
 def check(source):
     descriptors = json.loads(SIGNING_REGISTRY.read_text())
-    return {
-        app.id: inspect_project(source, registered_project(app, descriptors[app.id]))
-        for app in load_apps().values()
-        if source_present(source, app)
-    }
+    identifiers = {}
+    for app in load_apps().values():
+        # Settings can land before the app. Only target inspection needs source.
+        project = registered_project(app, descriptors[app.id])
+        if source_present(source, app):
+            identifiers[app.id] = inspect_project(source, project)
+    return identifiers
 
 
 def generate(source, project, team, profiles=None):
