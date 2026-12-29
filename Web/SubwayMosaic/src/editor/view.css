@@ -1,37 +1,31 @@
 .view-bar {
-    --highlight: var(--soft);
-    --focus: var(--ink);
+    --highlight: #37393d;
 
     container: bar / inline-size;
     display: flex;
     align-items: center;
-    min-height: 46px;
+    min-height: 48px;
     gap: 12px;
-    font-size: 14px;
-    font-weight: 600;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--preview-label);
+    letter-spacing: -0.01em;
 }
 
-:where(:root:not(.immersive)) .view-bar:where(:has(#mosaic-look[hidden])) {
-    box-shadow: inset 0 -1px var(--line);
-}
+:where(:root:not(.immersive)) .view-bar { margin-top: 5px; }
 
 .view-bar svg {
-    width: 17px;
-    height: 17px;
+    width: 16px;
+    height: 16px;
 }
 
-/* The floating bar also appears on its own over the artwork. */
 .immersive .view-bar {
-    --highlight: #fff2;
-    --focus: white;
-
     padding-inline: 10px;
-    background: var(--ink);
-    color: white;
+    background: var(--surround);
 }
 
 .view-bar :focus-visible, .view-bar label:where(:has(:focus-visible)) {
-    outline: 2px solid var(--focus);
+    outline: 2px solid white;
     outline-offset: 1px;
 }
 
@@ -41,15 +35,22 @@
 
 .view-bar fieldset .sign-placements {
     background: var(--highlight);
+    border-radius: 7px;
     padding: 2px;
-    gap: 1px;
+    gap: 0;
 }
 
 .view-bar fieldset label {
     min-width: 48px;
-    padding: 6px 11px;
-    line-height: 20px;
+    padding: 4px 12px;
+    border-radius: 5px;
+    line-height: 18px;
     text-align: center;
+}
+
+.view-bar fieldset input {
+    inset-block: -9px;
+    height: 44px;
 }
 
 .view-bar fieldset label:hover {
@@ -57,8 +58,10 @@
 }
 
 .view-bar fieldset label:has(:checked) {
-    background: var(--accent);
-    color: var(--selected);
+    background: #fbfbfc;
+    color: #17191d;
+    font-weight: 600;
+    box-shadow: 0 1px 4px #0002;
 }
 
 .environment {
@@ -111,8 +114,8 @@
     min-height: 44px;
     min-width: 44px;
     font-size: inherit;
-    gap: 6px;
-    padding-inline: 9px;
+    gap: 5px;
+    padding-inline: 7px;
     font-weight: inherit;
 }
 
@@ -124,8 +127,8 @@
 
 #reset[data-recover],
 #copy-link[data-copied] {
-    color: var(--selected);
-    background: var(--accent);
+    color: #17191d;
+    background: white;
 }
 
 #copy-link[data-copied] svg:first-child,
@@ -155,25 +158,27 @@
     }
 
     .view-bar fieldset label {
-        padding-inline: 7px;
+        padding-inline: 9px;
         min-width: 40px;
     }
 }
 
 @container bar (width < 400px) {
     .view-actions { gap: 0; }
-    .view-actions button { min-width: 41px; }
-    .view-bar fieldset label { padding-inline: 6px; }
 }
 
 @container bar (width < 338px) {
-    .view-actions button { min-width: 36px; }
+    .view-actions button { min-width: 40px; }
 
     .view-bar fieldset label {
         min-width: 36px;
         padding-inline: 4px;
-        font-size: 13px;
+        font-size: 12px;
     }
+}
+
+@container bar (width < 300px) {
+    .view-actions button { min-width: 36px; }
 }
 
 /* Preserve the native menu and its accessible value. Give up the sun

@@ -31,19 +31,45 @@ body {
     margin: 0;
 }
 
-.signboard,
-main {
+.signboard {
     width: 100%;
     margin-inline: auto;
     max-width: 1264px;
     padding-inline: var(--gutter);
 }
 
+:root[data-network='mta'] :is(header, main) {
+    --ink: #101113;
+    --paper: #fff;
+    --quiet: #565c65;
+    --line: #e0e3e7;
+    --soft: #f2f3f5;
+    --yellow: #ffce18;
+
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+
 main {
+    --edge: calc(var(--gutter) + max(0px, (100vw - 1264px) / 2));
+    --surround: #212326;
+    --preview-label: #dadddf;
+
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 1fr;
-    padding-block: 12px 8px;
+    color: var(--ink);
+}
+
+:where(:root:not(.immersive)) .stage {
+    padding: 12px var(--edge) 9px;
+    background: var(--surround);
+    color: var(--preview-label);
+}
+
+:where(:root:not(.immersive)) #editor-panel {
+    padding: 0 var(--edge) 8px;
+    background: var(--paper);
 }
 
 h1,
@@ -151,12 +177,18 @@ button.primary:enabled:hover {
 
 /* The active design is already visible in the header. Keep the heading
    for people navigating the editor by section. */
-#sign-heading {
+#sign-heading,
+:where(.stage) .map-label span {
     position: absolute;
     clip-path: inset(50%);
     width: 1px;
     height: 1px;
     overflow: hidden;
+}
+
+.map-label svg {
+    width: 15px;
+    height: 15px;
 }
 
 #preview { position: relative; }
@@ -169,10 +201,10 @@ button.primary:enabled:hover {
 #wall {
     position: relative;
     overflow: hidden;
-    border-radius: 4px;
+    border-radius: 6px;
     aspect-ratio: 2.9;
     background: #e8e6de;
-    box-shadow: 0 2px 4px #34250817;
+    box-shadow: 0 2px 3px #0003, 0 7px 18px #0003;
 }
 
 #wall::after {
@@ -569,7 +601,7 @@ a {
     #wall { aspect-ratio: 1.8; }
 
     main {
-        padding-inline: 20px;
+        --edge: 20px;
     }
 
     .progress {
@@ -584,7 +616,7 @@ a {
 }
 
 @media (width <= 370px) {
-    main { padding-inline: 14px; }
+    main { --edge: 14px; }
 }
 
 #editor-panel {
@@ -790,6 +822,7 @@ select {
 #wall-map {
     flex: 1;
     min-width: 0;
+    min-height: 44px;
     padding-inline: 0;
     font-weight: bold;
     justify-content: start;
@@ -801,30 +834,71 @@ select {
     text-overflow: ellipsis;
     overflow: hidden;
     white-space: nowrap;
-    font-size: 17px;
-    letter-spacing: -0.02em;
+    font-size: 19px;
+    font-weight: 600;
+    letter-spacing: -0.03em;
 }
 
 .map-label {
     display: flex;
     align-items: center;
-    gap: 6px;
-    font-size: 14px;
-    color: #174b80;
+    gap: 5px;
+    font-size: 13px;
+    font-weight: 500;
+    color: #1654a3;
     white-space: nowrap;
     margin-left: auto;
 }
 
+.stage .map-label {
+    color: var(--preview-label);
+    text-transform: capitalize;
+}
+
+.stage #wall-map { color: white; }
+.stage #wall-map:hover { background: #fff1; }
+.stage #wall-map:focus-visible { outline-color: white; }
+
 #platform-picker {
     margin: 0;
     min-height: 44px;
-    font-weight: 600;
+    font-weight: 500;
+    font-size: 13px;
 }
 
 #full-platform {
+    appearance: none;
     margin: 0;
-    width: 17px;
+    width: 29px;
     height: 17px;
+    border-radius: 10px;
+    background: #63666b;
+    box-shadow: inset 0 0 0 1px #0001;
+}
+
+#full-platform::before {
+    content: '';
+    display: block;
+    margin: 2px;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: white;
+    box-shadow: 0 1px 3px #0004;
+}
+
+#full-platform:checked { background: var(--yellow); }
+
+#full-platform:checked::before {
+    transform: translateX(12px);
+    background: var(--ink);
+}
+
+#full-platform:focus-visible { outline-color: currentcolor; }
+
+@media (forced-colors: active) {
+    #full-platform { appearance: auto; }
+    #full-platform::before { display: none; }
 }
 
 #plaque-tools {
@@ -984,23 +1058,22 @@ label[for="plaque"] {
     [role='tab'] svg { display: none; }
 }
 
-:root:not(.immersive) main:has(#wall-context:not([hidden])) { padding-top: 4px; }
+:root:not(.immersive) .stage:has(#wall-context:not([hidden])) { padding-top: 4px; }
 
 @container location (width < 470px) {
     #wall-map {
         --disc: 14px;
 
-        gap: 6px;
-        font-size: 14px;
+        gap: 7px;
     }
 
-    #wall-station { font-size: 16px; }
-    #platform-picker { font-size: 14px; }
-    .map-label svg { display: none; }
+    #wall-station { font-size: 16.5px; }
+    .map-label, #platform-picker { font-size: 12.5px; }
     #wall-map:has(+ #platform-picker:not([hidden])) .route-bullets:has(:nth-child(4)) { display: none; }
 }
 
 @container location (width < 322px) {
+    .map-label svg { display: none; }
     #wall-map:has(+ #platform-picker:not([hidden])) .route-bullets { display: none; }
 }
 
@@ -1016,12 +1089,10 @@ label[for="plaque"] {
 }
 
 @media (width < 960px) and (orientation: portrait) {
-    .stage {
+    :root:not(.immersive) .stage {
         position: sticky;
         top: 0;
         z-index: 2;
-        background: var(--paper);
-        box-shadow: 0 6px var(--paper);
     }
 
     :root:not(.immersive) { --pinned-preview: var(--stage-height); }
@@ -1137,22 +1208,39 @@ main:has(#editor-panel:not([hidden]) #mosaic-controls:not([hidden]) #materials:n
 }
 
 @media (width >= 960px), (width >= 800px) and (orientation: landscape) {
-    .signboard,
-    :root:not(.immersive) main:has(#mosaic-controls:not([hidden])) {
+    .signboard {
         max-width: 1740px;
+        padding-inline: 1.5vw;
     }
 
     :root:not(.immersive) main:has(#mosaic-controls:not([hidden])) {
-        grid-template-columns: minmax(0, 1fr) clamp(328px, 27vw, 386px);
+        /* The two columns each get an inset on both sides. Cap the
+           workspace width without cutting off the charcoal background. */
+        --gutter: clamp(12px, 1.5vw, 27px);
+        --edge: calc(var(--gutter) + max(0px, (100vw - 1740px) / 2));
+
+        grid-template-columns: minmax(0, 1fr) calc(clamp(328px, 27vw, 386px) + var(--gutter) + var(--edge));
         grid-template-rows: 1fr;
-        gap: var(--gutter);
+        background: var(--surround);
 
         .stage {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            align-content: center;
             align-self: start;
+            min-height: calc(100svh - var(--header-height));
+            padding-right: var(--gutter);
             position: sticky;
-            top: 12px;
+            top: 0;
         }
 
+        #editor-panel {
+            padding-left: var(--gutter);
+            padding-top: 4px;
+        }
+
+        #wall-context { min-height: 58px; }
+        .view-bar { margin-top: 9px; }
         #wall { aspect-ratio: 2.1; }
     }
 }

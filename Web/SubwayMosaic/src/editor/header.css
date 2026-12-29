@@ -1,5 +1,6 @@
+:root { --header-height: 56px; }
+
 header {
-    --header-height: 56px;
     --nav-ink: white;
     --nav-active: var(--yellow);
 
@@ -35,7 +36,7 @@ header {
 }
 
 .signboard h1 {
-    font-size: 22px;
+    font-size: 21px;
     line-height: 1;
     gap: 10px;
     letter-spacing: -0.035em;
@@ -79,18 +80,33 @@ header {
 [data-network='sf'] .street-mark { display: block; }
 
 .signboard button {
-    gap: 7px;
-    padding-inline: 10px;
+    gap: 5px;
+    padding-inline: 8px;
     min-height: 36px;
     font-size: 14px;
     letter-spacing: -0.01em;
-    font-weight: 700;
+    font-weight: 500;
+}
+
+/* Keep the signboard compact without narrowing the tap area around
+   the visible button. The open menu has its own row sizing. */
+#switch-design, .actions button {
+    position: relative;
+    min-height: 30px;
+    min-width: 44px;
+    font-size: 13px;
+    border-radius: 6px;
+}
+
+#switch-design::after, .actions button::after {
+    content: '';
+    position: absolute;
+    inset: -7px 0;
 }
 
 .actions svg {
-    stroke-width: 2.2;
-    width: 17px;
-    height: 17px;
+    width: 15px;
+    height: 15px;
 }
 
 .signboard :focus-visible {
@@ -101,6 +117,7 @@ header {
 #switch-design {
     min-width: 0;
     background: var(--switch);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nav-ink) 14%, transparent);
     anchor-name: --design-switch;
 }
 
@@ -110,8 +127,8 @@ header {
 }
 
 #switch-design svg, #design-menu svg {
-    width: 15px;
-    height: 15px;
+    width: 13px;
+    height: 13px;
     flex: none;
     stroke-width: 2;
 }
@@ -137,7 +154,7 @@ header {
 #shortcuts button {
     padding: 0;
     border-radius: 0;
-    font-size: 15px;
+    font-size: 13.5px;
     letter-spacing: -0.02em;
     color: color-mix(in srgb, var(--nav-ink) 76%, transparent);
     outline-offset: -2px;
@@ -149,6 +166,8 @@ header {
     box-shadow: inset 0 -3px var(--nav-active);
 }
 
+#shortcuts [aria-pressed='true'] { font-weight: 600; }
+
 .actions {
     margin-left: auto;
     gap: 6px;
@@ -159,7 +178,8 @@ header {
 #export-button {
     background: var(--accent);
     color: var(--selected);
-    padding-inline: 14px;
+    padding-inline: 11px;
+    font-weight: 600;
 }
 
 #export-button:enabled:hover { background: color-mix(in srgb, var(--accent) 90%, var(--selected)); }
@@ -260,8 +280,6 @@ header {
 
     .immersive #exit-fullscreen {
         padding: 0;
-        min-width: 44px;
-        min-height: 44px;
     }
 }
 
@@ -271,7 +289,7 @@ header {
 }
 
 @media (width < 760px) {
-    header {
+    :root {
         --header-height: 53px;
     }
 
@@ -281,20 +299,7 @@ header {
     .routes { font-size: 13px; }
     .actions { gap: 4px; }
 
-    .actions button {
-        padding-inline: 6px;
-        min-width: 40px;
-        min-height: 40px;
-    }
-
-    #switch-design {
-        flex-shrink: 1;
-        gap: 5px;
-        padding-inline: 8px;
-        min-height: 38px;
-    }
-
-    #export-button { padding-inline: 10px; }
+    .actions button { padding-inline: 4px; }
 
     #design-menu {
         left: 50%;
@@ -318,17 +323,10 @@ header {
     }
 }
 
-@media (width < 430px) {
-    #library-button svg { display: none; }
-}
-
-@media (width < 390px) {
+@media (width < 374px) {
     :root:not([data-network='sf'], .immersive) #system-name,
     :root:not(.immersive) #type-name::before { display: none; }
-}
 
-@media (width < 374px) {
-    #library-button svg { display: block; }
     #library-button span { display: none; }
     #design-menu { padding-inline: 8px; }
     .routes { font-size: 12px; }

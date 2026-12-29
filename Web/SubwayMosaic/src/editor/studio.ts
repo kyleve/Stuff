@@ -223,8 +223,8 @@ function previewCrop(current: Artwork): Preview {
 // Sticky controls and keyboard focus scrolling need the same offset.
 // Measure the actual stage so it follows wrapping, zoom and type size.
 new ResizeObserver(([entry]) => {
-    document.documentElement.style.setProperty('--stage-height', entry.contentRect.height + 'px');
-}).observe(stage.parentElement!);
+    document.documentElement.style.setProperty('--stage-height', entry.borderBoxSize[0].blockSize + 'px');
+}).observe(stage.parentElement!, { box: 'border-box' });
 // A flat sign can finish while a mosaic is still downloading the 3D
 // camera. Let each path run once and keep only the latest pending edit.
 const inFlight = new Set<'flat' | 'model'>();

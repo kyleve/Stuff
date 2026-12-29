@@ -1,7 +1,7 @@
 :root {
     --accent: var(--yellow);
     --selected: var(--ink);
-    --switch: #343434;
+    --switch: #27282a;
 }
 
 :root[data-network='muni'] {
