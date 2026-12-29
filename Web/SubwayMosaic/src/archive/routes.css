@@ -11,7 +11,7 @@
     color: #fff;
     width: 1.36em;
     height: 1.36em;
-    font: bold var(--disc, 16px)/1 Helvetica, Arial, sans-serif;
+    font: bold var(--disc, 16px)/1 Helvetica, 'Helvetica Neue', Arial, sans-serif;
     border-radius: 50%;
     letter-spacing: -0.02em;
 }

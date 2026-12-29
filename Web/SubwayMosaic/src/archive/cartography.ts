@@ -8,7 +8,7 @@ import type { Opacity } from './history/transition.ts';
 // Sampled from the print map rather than the colors on enamel signs.
 // https://www.mta.info/map/5256
 export const ink = '#1c1b1a';
-export const font = '"Helvetica Neue", Helvetica, Arial, sans-serif';
+export const font = 'Helvetica, "Helvetica Neue", Arial, sans-serif';
 const colors: Record<string, string> = {
     '123': '#e70b41', '456': '#009963', '7': '#af378b', ACE: '#007ec6',
     BDFM: '#f18402', G: '#73b030', JZ: '#a7752a', NQRW: '#ffd200', LS: '#969798',
