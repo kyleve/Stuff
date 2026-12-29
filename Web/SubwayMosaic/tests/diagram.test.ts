@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { corners, diagram, type Point } from '../src/archive/diagram.ts';
+import { covered, stops } from '../src/archive/index.ts';
+import { coast, positionAt } from '../src/archive/landscape.ts';
+import { network } from '../src/archive/network.ts';
+import { lines } from '../src/archive/paths.ts';
+import { traces } from '../src/archive/traces.ts';
+
+const { platforms, tracks, groups } = network(stops, covered);
+
+void test('each service stays on its own ribbon through both projections, including express skips', () => {
+    const edges = new Set<string>();
+    assert.deepEqual(new Set(diagram.keys()), new Set(stops.map(s => s.gtfs)));
+    for (const { routes, stops } of lines) {
+        for (let i = 1; i < stops.length; i++) {
+            const from = stops[i - 1], to = stops[i];
+            edges.add(from + '-' + to);
+            for (const route of routes) {
+                const a = diagram.get(from)![route], b = diagram.get(to)![route];
+                const points = [a, ...corners(from, to, route), b];
+                for (let j = 1; j < points.length; j++) {
+                    const dx = Math.abs(points[j].x - points[j - 1].x), dy = Math.abs(points[j].y - points[j - 1].y);
+                    assert.ok(Math.min(dx, dy, Math.abs(dx - dy)) < .001, from + ' to ' + to);
+                }
+            }
+        }
+    }
+    for (const id of Object.keys(traces)) assert.ok(edges.has(id), id);
+    for (const { path, route } of tracks) {
+        for (const { diagram, geographic } of path) {
+            assert.ok([diagram.x, diagram.y, geographic.x, geographic.y].every(Number.isFinite), route);
+        }
+    }
+    const canal = groups.find(({ group }) => group.includes(platforms.get('639')!))!;
+    const symbols = new Set(canal.links.flatMap(({ a, b }) => [a, b]));
+    const lexington = platforms.get('639')!.tracks;
+    assert.ok(tracks.some(t => t.route === '4' && t.path.includes(lexington['4'])));
+    assert.ok(symbols.has(lexington['6']) && !symbols.has(lexington['4']) && !symbols.has(lexington['5']));
+    assert.ok(symbols.has(platforms.get('Q01')!.tracks.N));
+    assert.ok(!symbols.has(platforms.get('A34')!.tracks.A));
+});
+
+function inside(p: Point, ring: Point[]) {
+    let crosses = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const a = ring[i], b = ring[j];
+        if ((a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) {
+            crosses = !crosses;
+        }
+    }
+    return crosses;
+}
+
+void test('the paired shorelines keep stations on land as the boroughs change shape', () => {
+    for (const mix of [0, .25, .5, .75, 1]) {
+        const islands = coast.map(ring => ring.map(p => positionAt(p, mix)));
+        for (const stop of platforms.values()) {
+            const p = positionAt(stop, mix);
+            assert.equal(islands.filter(r => inside(p, r)).length % 2, 1, stop.station.gtfs + ' at ' + mix);
+        }
+    }
+});
