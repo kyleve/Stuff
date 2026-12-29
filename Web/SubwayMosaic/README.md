@@ -130,6 +130,24 @@ Use **All stations** to choose a collection, find stations **With designs** or s
 
 The **NYC map** shortcut above a mosaic goes straight to its original platform, even after you rename it. It clears map filters to show the surrounding stations. If the wall has no known platform, the shortcut opens the map where you left it.
 
+### Ride the subway through time
+
+Select **History** below the map to start with the [28 stops of October 27, 1904](https://www.nytransitmuseum.org/subway-day/). Press **Play**, drag the car in either direction or tap a date on the track. Use the arrows beside Play or the keyboard arrow keys to move one step. The next step after opening day is December 1904. Each following year shows the network at year end. **Today** restores the service map. With the slider focused, Home and End jump to either end of the trip.
+
+![Opening day on the diagram with 72 St selected, the original line through Midtown and a Gibbs Hi-V on the slider](docs/screenshots/history-opening.jpg)
+
+Try **Grand Central** in 1917. Choose **Explore nearby**, zoom out once and step forward to 1918. The original route across Midtown gives way to [two north–south lines and the 42 St shuttle](https://www.nycsubway.org/wiki/IRT_H_System_Opens_(1918)). Switch between **Diagram** and **Geographic** at any point. **Fit** follows the changing network again after you pan or zoom.
+
+<img src="docs/screenshots/history-1917.jpg" width="410" alt="1917 in Midtown with the original line turning across 42 St and the Penn Station shuttle"> <img src="docs/screenshots/history-1918.jpg" width="410" alt="The same view in 1918 with the two trunks joined by the gray crosstown shuttle">
+
+Search for **World’s Fair** on today’s map. When no station matches on the selected date, the search offers the closest year with a match. Choose **View 1939 map** to find the [IND branch to the fairgrounds](https://www.nycsubway.org/wiki/IND_1939_Worlds_Fair_Line). Step to 1940 to watch it disappear, then back to 1939 to restore the selection. **Closed today** finds former stops that were open in the year you’re viewing.
+
+<img src="docs/screenshots/history-search.jpg" width="255" alt="A World’s Fair search on today’s map offers the 1939 map"> <img src="docs/screenshots/history-fair.jpg" width="255" alt="The World’s Fair station and blue branch in 1939"> <img src="docs/screenshots/history-last.jpg" width="255" alt="The same area in December 1940 after the branch closed">
+
+Turn a phone sideways to run the track beneath the map and station details. Expand the map to hide the panels. On short screens, open **Filters** to see the train choices.
+
+<img src="docs/screenshots/history-slant.jpg" width="410" alt="1969 diagram on a landscape phone with the station panel open and an R40 Slant on the track"> <img src="docs/screenshots/history-steel.jpg" width="410" alt="1995 in the expanded geographic layout with an unstriped R46">
+
 ### Map sources and limits
 
 The diagram draws on the [MTA system map](https://www.mta.info/map/5256). The geographic view combines [subway route shapes](https://www.mta.info/developers), a simplified [Census shoreline](src/archive/shore.ts) and [NYC park boundaries](https://data.cityofnewyork.us/City-Government/Parks-Properties/enfh-gkve). Parallel services run side by side so you can follow each train. Some platforms are offset to keep them individually selectable. Station Type uses a local copy of the data for browsing artwork. Check the MTA for [current service](https://www.mta.info/) and [elevator status](https://www.mta.info/elevator-escalator-status).
@@ -137,6 +155,12 @@ The diagram draws on the [MTA system map](https://www.mta.info/map/5256). The ge
 The [inventory](src/archive/inventory.ts) combines the [MTA station list](https://data.ny.gov/Transportation/MTA-Subway-Stations/39hk-dx4f) with opening dates from the four borough lists cited there. The December 2026 data covers 472 active stations with 475 platform groups in 424 complexes. West 4 St, 145 St on the IND and Queensboro Plaza each have two stop codes under one station ID. Coverage counts each active station once. Closed stops are separate. Route filters count weekday daytime stops, so an express passing through a local station does not count.
 
 The [Transit Museum](https://www.nytransitmuseum.org/old-city-hall/) documents the first terminal. The former platform locations and years follow the station histories for [City Hall](https://en.wikipedia.org/wiki/City_Hall_station_(IRT_Lexington_Avenue_Line)), [Worth St](https://en.wikipedia.org/wiki/Worth_Street_station), [18 St](https://en.wikipedia.org/wiki/18th_Street_station_(IRT_Lexington_Avenue_Line)), [91 St](https://en.wikipedia.org/wiki/91st_Street_station_(IRT_Broadway–Seventh_Avenue_Line)) and [South Ferry](https://en.wikipedia.org/wiki/South_Ferry_loops). The outer loop reopened after Sandy. Its closing year is the end of that second period of passenger service.
+
+**History** traces passenger lines using the [IRT](https://www.nycsubway.org/wiki/IRT_Division_Timeline), [BMT](https://nycsubway.org/wiki/BMT_Division_Timeline) and [IND](https://www.nycsubway.org/wiki/IND_Division_Timeline) chronologies and [period maps](https://www.nycsubway.org/wiki/Historical_Maps). Aboveground sections appear when they join the subway. Earlier independent elevated service is outside the timeline. The [dated sections](src/archive/history/sections.ts) include selected closures and reroutes, such as [the rebuilding of Stillwell Avenue](https://erausa.org/pdf/bulletin/2000s/2005/2005-06-bulletin.pdf#page=1). Former station locations and connecting curves are approximate. A year can miss a change that began and ended between December maps.
+
+Historical maps use current names, colors and route filters for orientation. A dot means the platform was open. The designs can show later work. Station totals count distinct IDs in that reconstruction, so opening dates, transfers and service patterns can differ from contemporary timetables.
+
+The car on the slider represents one design of the era. Several fleets ran together. References include the [Gibbs side elevation](https://commons.wikimedia.org/wiki/File:NYCS_IRT_Gibbbs_side_drawing.jpg), [BMT Standard](https://commons.wikimedia.org/wiki/File:NYTM_AB_Standard_Car_2204.jpg), [Arnines](https://www.nytransitmuseum.org/meet-the-arnines/), [R10](https://nycsubway.org/wiki/R-10_%28ACF%2C_1948%29) and [World’s Fair and Redbird paint schemes](https://www.nytransitmuseum.org/meet-the-birds/). Compare [the original handholds](https://www.nycsubway.org/perl/show?5193) with [the taller ones](https://www.nycsubway.org/perl/show?87197) on the R40 Slant. Later drawings use [R46 car 6244](https://www.nycsubway.org/perl/show?133068), the [R142](https://images.cf.nycsubway.org/images/cars/sheet-r142.jpg) and [R160](https://images.cf.nycsubway.org/images/cars/sheet-r160.jpg) diagrams, and the [MTA’s R211 photos](https://www.flickr.com/photos/mtaphotos/52738384132).
 
 ## Explore Lost New York
 
@@ -829,6 +853,8 @@ The [Astro page](src/pages/index.astro) loads the [editor](src/editor/), where t
 The [library](src/editor/library.ts) loads the [design gallery](src/editor/gallery.ts) and [station browser](src/archive/browser.ts) on demand. Both draw from the [catalog](src/editor/catalog.ts). Astro builds a small [index of walls and platforms](src/archive/walls.ts) so station shortcuts work before either view loads. An editable link needs a stop code only when several stops share a wall.
 
 The [map network](src/archive/network.ts) joins each platform and train to a position on the [diagram](src/archive/diagram.ts) and a [geographic path](src/archive/traces.ts). Match stops by GTFS code. Two platforms with the same name can be in different boroughs. The [landscape](src/archive/landscape.ts) pairs shoreline and park vertices for the same transition. [Map drawing](src/archive/cartography.ts) and [type placement](src/archive/labels.ts) supply the touch targets for each frame. Check both layouts at city and street scale when moving a line or a label.
+
+For [History](#ride-the-subway-through-time), keep a corridor’s service periods together in [sections.ts](src/archive/history/sections.ts). An end year is the first December without service. The [railway](src/archive/history/railway.ts) can keep the track open past a closed platform and reuses the same geometry when service resumes. Add locations without editable designs to [places.ts](src/archive/history/places.ts). The [slider cars](src/archive/history/fleet.ts) are drawn locally in SVG. Check them at both 24 and 32 pixels high.
 
 For tile lettering and borders, start in [mosaic](src/mosaic/). For modern signs, start in [signs](src/signs/). The [MTA](src/signs/mta/), [Muni](src/signs/muni/) and [BART](src/signs/bart/) folders contain agency-specific artwork. Muni and BART share [station and vehicle models](src/signs/bay/).
 
