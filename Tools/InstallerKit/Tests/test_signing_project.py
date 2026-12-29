@@ -2,6 +2,7 @@
 
 from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timezone
+from functools import cached_property
 from io import StringIO
 import json
 import os
@@ -24,6 +25,7 @@ from Tools.InstallerKit.signing_profiles import validate_profiles
 from Tools.InstallerKit.Tests.Support.where_distribution_fixtures import (
     TARGET_NAMES,
     BUNDLE_IDS,
+    WHERE_APP,
     profile,
 )
 
@@ -50,11 +52,16 @@ class SigningProjectTests(unittest.TestCase):
         self.workspace.mkdir()
         self.project = self.source / "Apps/Stuff.xcodeproj"
         self.project.mkdir(parents=True)
-        self.where = load_app("where")
-        self.descriptor = json.loads(
+
+    @cached_property
+    def descriptor(self):
+        return json.loads(
             (ROOT / product_settings("Where") / "signing.json").read_text()
         )
-        self.registration = signing.registered_project(self.where, self.descriptor)
+
+    @cached_property
+    def registration(self):
+        return signing.registered_project(WHERE_APP, self.descriptor)
 
     def test_unsigned_check_uses_only_present_apps_and_their_own_settings(self):
         copy_settings(self.source, "Where", "MrReview")
@@ -125,7 +132,7 @@ class SigningProjectTests(unittest.TestCase):
         ):
             with self.subTest(targets=targets), self.assertRaises(ValueError):
                 signing.registered_project(
-                    self.where, {**self.descriptor, "targets": targets}
+                    WHERE_APP, {**self.descriptor, "targets": targets}
                 )
 
     def test_requirements_cannot_mask_signing_rules_or_match_an_absent_value(self):
@@ -138,7 +145,7 @@ class SigningProjectTests(unittest.TestCase):
         ):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 signing.registered_project(
-                    self.where,
+                    WHERE_APP,
                     {
                         **self.descriptor,
                         "required_settings": {

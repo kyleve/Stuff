@@ -17,37 +17,39 @@ from Tools.InstallerKit.Tests.Support.registrations import (
     write_json,
 )
 
-PRODUCTS = ("Where", "Throw", "MrReview")
+PRODUCTS = ("Where", "Throw")
 SHA = "a" * 40
 NEXT_SHA = "c" * 40
 
 
-class InstallerSetupTests(unittest.TestCase):
+class SigningCommandFixture(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name).resolve() / "checkout with spaces ü"
-        for name in ("signing", "Tools/repository.py", "Tools/json_objects.py"):
+        # The controller runs from source before any package install.
+        for name in (
+            "signing",
+            "Tools/repository.py",
+            "Tools/json_objects.py",
+            "Tools/InstallerKit/signing-python.sh",
+            "Tools/InstallerKit/signing_command.py",
+            "Tools/InstallerKit/signing_lane.py",
+            "Tools/InstallerKit/signing_profiles.py",
+            "Tools/InstallerKit/signing_project.py",
+            "Tools/InstallerKit/installer_setup.py",
+            "Tools/InstallerKit/installer_setup_credentials.py",
+            "Tools/InstallerKit/installer_setup_pr.py",
+            "Tools/InstallerKit/distribution_checks.py",
+            "Tools/InstallerKit/distribution_policy.py",
+            "Tools/InstallerKit/workspace.py",
+            "Tools/InstallerKit/installer_apps.py",
+            "Tools/InstallerKit/Catalog/src/installer_catalog/__init__.py",
+            "Tools/InstallerKit/Catalog/src/installer_catalog/registration.py",
+        ):
             destination = self.root / name
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / name, destination)
-        # The trusted command runs from a checkout, before any package install.
-        shutil.copytree(
-            ROOT / "Tools/InstallerKit",
-            self.root / "Tools/InstallerKit",
-            ignore=shutil.ignore_patterns(
-                "Tests",
-                "Fastlane",
-                "tests",
-                "__pycache__",
-                "installer_distribution.py",
-                "installer_update_feed.py",
-            ),
-        )
-        self.main = self.root / "main" / SHA
-        self.updated_main = self.root / "main" / NEXT_SHA
-        for directory in (self.root, self.main, self.updated_main):
-            copy_settings(directory, *PRODUCTS)
         (self.root / ".git").mkdir()
         (self.root / "xcode").touch(mode=0o755)
         self.source = self.root / "source checkout ü"
@@ -222,12 +224,27 @@ if sys.argv[1:4] != ['exec', '--', 'bundle']:
             )
         )
 
+
+class SigningHelpTests(SigningCommandFixture):
     def test_setup_help_needs_only_the_interpreter(self):
-        result = self.command("setup", "--help")
+        result = self.command(
+            "setup",
+            "--help",
+            overrides={"MATCH_PASSWORD": "", "INSTALLER_API_KEY_PATH": "/missing"},
+        )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("--dry-run", result.stdout)
         self.assertEqual(result.stderr, "")
         self.assertEqual(self.calls(), [])
+
+
+class InstallerSetupTests(SigningCommandFixture):
+    def setUp(self):
+        super().setUp()
+        self.main = self.root / "main" / SHA
+        self.updated_main = self.root / "main" / NEXT_SHA
+        for directory in (self.root, self.main, self.updated_main):
+            copy_settings(directory, *PRODUCTS)
 
     def test_invalid_arguments_and_ci_precede_github_and_fastlane(self):
         cases = [
@@ -299,7 +316,7 @@ if sys.argv[1:4] != ['exec', '--', 'bundle']:
         (self.main / settings("Throw").parent).rename(
             self.main / settings("Moved").parent
         )
-        write_json(self.main / ENROLLMENT, ["Where", "Moved", "MrReview"])
+        write_json(self.main / ENROLLMENT, ["Where", "Moved"])
         result = self.command("setup", "--app", "throw")
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertIn("Merge this app", result.stderr)
