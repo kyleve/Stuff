@@ -825,6 +825,32 @@ select {
 @media (forced-colors: active) {
     #full-platform { appearance: auto; }
     #full-platform::before { display: none; }
+
+    #editor-panel select {
+        appearance: auto;
+        background-image: none;
+    }
+
+    .input-wrap:has(input:focus-visible) {
+        outline: 2px solid Highlight;
+        outline-offset: 2px;
+    }
+
+    /* The swatches show actual sign colors. Keep their fills and the
+       checkmark artwork, but draw selection outlines in system colors. */
+    .swatch, #era .sample::after, .rail-stripes button::after {
+        forced-color-adjust: none;
+    }
+
+    #design input:checked + .swatch { outline-color: CanvasText; }
+    .rail-stripes button[aria-pressed='true'] { border: 2px solid ButtonText; }
+
+    .sign-placements label:has(:checked),
+    [role='tab'][aria-selected='true'],
+    .signboard [aria-pressed='true'] {
+        text-decoration: underline 2px;
+        text-underline-offset: 3px;
+    }
 }
 
 #plaque-tools {
