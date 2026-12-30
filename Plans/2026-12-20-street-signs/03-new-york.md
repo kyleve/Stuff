@@ -40,4 +40,4 @@ Follow [editor check commands](../../Web/SubwayMosaic/README.md#check-the-editor
 
 ## Execution
 
-The baseline SF editor retained 1400 across the blue era in both browsers. The plan is reviewed and authorized. Start with the two city drafts, plate artwork and link validation. [04](04-intersections.md) needs the new plate dimensions and fields.
+The baseline SF editor retained 1400 across the blue era in both browsers. 2026-12-30, on the reviewed plan in `e9a5c3983`. The first step isolates lettering and blank sizes so the controls and the 3D surface can use identical paths. Inspected four Cornelia designs at 21 pixels per inch plus all five borough examples and two-line names. The printable alphabet test, focused ESLint and the editor type check passed. Next connect the drafts, visible fields and physical rendering. [04](04-intersections.md) needs the new plate dimensions and fields.
