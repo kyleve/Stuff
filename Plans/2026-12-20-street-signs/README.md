@@ -10,7 +10,9 @@ Initial outline revision `b48a56d6-bde4-408c-aa60-2c5a737b0f38` covers 03, 04 an
 
 On 2026-12-30 the owner approved the Cornelia St study and a stack of three PRs, one for each step. Start from `c843774d5`. [STU-420](https://linear.app/kve/issue/STU-420) covers the New York plates, [STU-421](https://linear.app/kve/issue/STU-421) the intersections and [STU-422](https://linear.app/kve/issue/STU-422) the street archive. The owner handles merging.
 
-[03](03-new-york.md#execution) is complete at `2e41cfc9a` in [#892](https://github.com/kyleve/Stuff/pull/892), revision `3320285e-18e2-4a0e-916c-6d9c84f3eab4`. [04](04-intersections.md#execution) is complete at `043e00295` in [#893](https://github.com/kyleve/Stuff/pull/893), revision `1707049f-9cfa-4473-927a-bf9588ff4ea5`. The editable corner now supports the [05 archive](05-archive.md#execution), revision `ab7508ee-396b-44f6-aab8-8a69d3c2b51a`. Build and verify the reviewed catalog, map and copy workflow.
+[03](03-new-york.md#execution) is complete at `2e41cfc9a` in [#892](https://github.com/kyleve/Stuff/pull/892), revision `3320285e-18e2-4a0e-916c-6d9c84f3eab4`. [04](04-intersections.md#execution) is complete at `043e00295` in [#893](https://github.com/kyleve/Stuff/pull/893), revision `1707049f-9cfa-4473-927a-bf9588ff4ea5`. [05](05-archive.md#execution) is complete at `a8643cadc` in [#895](https://github.com/kyleve/Stuff/pull/895), revision `ab7508ee-396b-44f6-aab8-8a69d3c2b51a`.
+
+All three steps are ready for owner review in [stack #894](https://github.com/kyleve/Stuff/stack/894). Review in order from New York signs to intersections to the photographic archive. The issues stay In Review until the corresponding changes merge and acceptance is verified.
 
 ## Order and scope
 

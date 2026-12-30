@@ -1,6 +1,6 @@
 # 05 — Street archive
 
-Status is **executing**. Depends on the two-city corner editor in [04](04-intersections.md#execution), published in [#893](https://github.com/kyleve/Stuff/pull/893). [US-05, R-05 and shared scope](README.md#order-and-scope) · [STU-422](https://linear.app/kve/issue/STU-422)
+Status is **complete** in [#895](https://github.com/kyleve/Stuff/pull/895) at `a8643cadc`, which proposed and implemented revision `ab7508ee-396b-44f6-aab8-8a69d3c2b51a`. Depends on the two-city corner editor in [04](04-intersections.md#execution), published in [#893](https://github.com/kyleve/Stuff/pull/893). [US-05, R-05 and shared scope](README.md#order-and-scope) · [STU-422](https://linear.app/kve/issue/STU-422)
 
 ## Summary
 
@@ -91,4 +91,4 @@ Summing gzip sizes of distinct initial resources gives 427,552 → 437,477 bytes
 
 At `6856e7586`, the app check had no diagnostics in 463 files, repository lint passed and all 261 unit tests and 240 production browser and rendering checks passed. An earlier full run showed the Muni test waiting for the last canvas in the library, now a hidden map. Scoping it to the gallery preserved its sign, sharing and export coverage. A development run was interrupted by Astro reloads. Rechecked on the isolated production build and verified the live links after the build finished.
 
-Independent architecture, simplicity, lifecycle, performance and correctness reviews covered the catalog, library, maps, drafts and callers. Rechecked the final photo viewer after the resize correction. The [illustrated guide](../../Web/SubwayMosaic/README.md#browse-the-street-map) records the interactions, limitations, credits and geography sources. Publish as the third PR above [#893](https://github.com/kyleve/Stuff/pull/893).
+Independent architecture, simplicity, lifecycle, performance and correctness reviews covered the catalog, library, maps, drafts and callers. Rechecked the final photo viewer after the resize correction. The [illustrated guide](../../Web/SubwayMosaic/README.md#browse-the-street-map) records the interactions, limitations, credits and geography sources. Published as [#895](https://github.com/kyleve/Stuff/pull/895) above [#893](https://github.com/kyleve/Stuff/pull/893) on 2026-12-30. The owner handles merging.
