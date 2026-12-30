@@ -7,19 +7,27 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from uuid import uuid4
 
-from Tools.CI import ios, ios_handoff, ios_plan, ios_provider, ios_request, validation
+from Tools.CI import (
+    ios,
+    ios_handoff,
+    ios_plan,
+    ios_provider,
+    ios_request,
+    main_validation,
+    validation,
+)
 
 
 def key():
     return str(uuid4())
 
 
-class MainProofTests(unittest.TestCase):
+class MainValidationTests(unittest.TestCase):
     def setUp(self):
         self.revision, workflow, pipeline = "b" * 40, key(), key()
         self.check = {
             "id": 101,
-            "name": "Main validation - 5f599fdc",
+            "name": "Full main validation - 5f599fdc",
             "app": {"id": 18001},
             "head_sha": self.revision,
             "conclusion": "success",
@@ -28,9 +36,21 @@ class MainProofTests(unittest.TestCase):
             "external_id": json.dumps({"workflow-id": workflow}),
             "details_url": f"https://app.circleci.com/workflow/{workflow}?tracking",
         }
-        self.trigger = {
-            "circleci": {"event_type": "push"},
-            "git": {"branch": "main", "checkout_sha": self.revision},
+        self.values = {
+            "pipeline.id": pipeline,
+            "pipeline.project.slug": ios_provider.PROJECT,
+            "pipeline.event.name": "push",
+            "pipeline.event.github.ref": "refs/heads/main",
+            "pipeline.event.github.after": self.revision,
+            "pipeline.trigger.received_at": "2026-01-01T01:00:04Z",
+            "pipeline.git.revision": self.revision,
+            "pipeline.git.branch": "main",
+            "pipeline.git.repo_url": "https://github.com/kyleve/Stuff",
+            "pipeline.config.repository.name": "kyleve/Stuff",
+            "pipeline.config.file_path": ".circleci/config.yml",
+            "pipeline.config.ref": "refs/heads/main",
+            "pipeline.config.sha": self.revision,
+            "pipeline.trigger_parameters.github_app.forced": "false",
         }
         owner = {
             "pipeline_id": pipeline,
@@ -38,8 +58,8 @@ class MainProofTests(unittest.TestCase):
             "project_slug": ios_provider.PROJECT,
         }
         self.workflows = [
-            dict(owner, id=key(), name="Prepare workflow"),
-            dict(owner, id=workflow, name="Main validation"),
+            dict(owner, id=key(), name="Plan iOS"),
+            dict(owner, id=workflow, name="Full main validation"),
         ]
         self.jobs = [
             dict(name=f"{role} (push)", job_number=index, id=key(), status="success")
@@ -48,16 +68,56 @@ class MainProofTests(unittest.TestCase):
         api = ios_provider.API
         self.records = {
             f"{api}/workflow/{workflow}": self.workflows[1],
-            f"{api}/pipeline/{pipeline}": dict(
-                id=pipeline,
-                trigger_parameters=self.trigger,
-                project_slug=ios_provider.PROJECT,
-            ),
+            f"{api}/pipeline/{pipeline}/values": self.values,
             f"{api}/pipeline/{pipeline}/workflow": {"items": self.workflows},
             f"{api}/workflow/{workflow}/job": {"items": self.jobs},
         }
 
-    def baseline(self):
+    def test_push_pins_the_whole_update_even_if_main_has_advanced(self):
+        before, newer = "a" * 40, "c" * 40
+        update = dict(
+            activity_type="pr_merge",
+            timestamp="2026-01-01T01:00:00Z",
+            ref="refs/heads/main",
+            before=before,
+            after=self.revision,
+        )
+        rows = [dict(update, before=self.revision, after=newer), update]
+        self.records[
+            "https://api.github.com/repos/kyleve/Stuff/activity?ref=refs%2Fheads%2Fmain&per_page=100"
+        ] = rows
+
+        def previous():
+            return main_validation.previous_tip(
+                self.values["pipeline.id"], self.revision, self.records.__getitem__
+            )
+
+        self.assertEqual(previous(), before)
+        update["activity_type"] = "push"
+        self.assertEqual(previous(), before)
+        for obj, field, value in (
+            (self.values, "pipeline.trigger_parameters.github_app.forced", "true"),
+            (self.values, "pipeline.event.name", "schedule"),
+            (self.values, "pipeline.event.github.after", newer),
+            (update, "timestamp", "2026-01-01T00:50:00Z"),
+            (rows[0], "activity_type", "force_push"),
+            (rows[0], "before", before),
+            (update, "activity_type", "force_push"),
+            (update, "before", "0" * 40),
+            (update, "ref", "refs/heads/other"),
+            (update, "after", newer),
+        ):
+            with (
+                self.subTest(field=field),
+                patch.dict(obj, {field: value}),
+                self.assertRaises(ValueError),
+            ):
+                previous()
+        rows.append(dict(update, before=newer))
+        with self.assertRaises(ValueError):
+            previous()
+
+    def covered_by(self):
         def read(url):
             if url.startswith(
                 f"https://api.github.com/repos/kyleve/Stuff/commits/{self.revision}/check-runs?"
@@ -65,16 +125,38 @@ class MainProofTests(unittest.TestCase):
                 return {"check_runs": [self.check], "total_count": 1}
             return self.records[url]
 
-        return ios_provider.baseline(self.revision, read)
+        return main_validation.covered_by(self.revision, read)
 
-    def test_only_a_verified_full_main_push_can_supply_timings(self):
-        self.assertEqual(self.baseline()["jobs"].keys(), validation.JOBS)
+    def test_selected_pushes_require_the_selected_workflow(self):
+        setup, current = self.workflows
+
+        def lookup(mode):
+            return ios_provider.workflows(
+                current["pipeline_id"],
+                "push",
+                current["id"],
+                self.records.__getitem__,
+                mode=mode,
+            )
+
+        for mode in ("focused", "empty"):
+            with self.assertRaises(ValueError):
+                lookup(mode)
+            with patch.dict(current, name="Selected main validation"):
+                self.assertEqual(lookup(mode), (setup, current))
+
+    def test_only_full_success_at_the_exact_commit_can_cover_a_day(self):
+        self.assertEqual(self.covered_by(), self.workflows[1]["id"])
         for obj, field, value in (
             (self.check, "app", {"id": 1}),
             (self.check, "conclusion", "failure"),
             (self.check, "details_url", None),
-            (self.trigger["circleci"], "event_type", "api"),
-            (self.trigger["git"], "checkout_sha", "old"),
+            (self.check, "name", "Selected main validation - 5f599fdc"),
+            (self.values, "pipeline.event.name", "api"),
+            (self.values, "pipeline.config.sha", "d" * 40),
+            (self.values, "pipeline.git.branch", "feature"),
+            (self.workflows[1], "name", "Selected main validation"),
+            (self.workflows[1], "project_slug", "other"),
             (self.workflows[0], "status", "running"),
             (self.workflows[0], "id", self.workflows[1]["id"]),
             (self.jobs[0], "status", "canceled"),
@@ -84,10 +166,34 @@ class MainProofTests(unittest.TestCase):
                 patch.dict(obj, {field: value}),
                 self.assertRaises(ValueError),
             ):
-                self.baseline()
+                self.covered_by()
+        self.values["pipeline.git.revision"] = self.values["pipeline.config.sha"] = (
+            "e" * 40
+        )
+        with self.assertRaisesRegex(ValueError, "different revision"):
+            self.covered_by()
+
+    def test_a_daily_result_is_independent_of_the_audience_builds(self):
+        self.values["pipeline.event.name"] = "schedule"
+        del self.values["pipeline.trigger_parameters.github_app.forced"]
+        self.workflows[0]["name"] = "Prepare workflow"
+        sibling = dict(
+            self.workflows[0], id=key(), name="Daily Where Audiences", status="failed"
+        )
+        self.workflows.append(sibling)
+        for job in self.jobs:
+            job["name"] = job["name"].replace("(push)", "(schedule)")
+        self.assertEqual(self.covered_by(), self.workflows[1]["id"])
+        self.workflows.append(dict(sibling, id=key(), status="success"))
+        self.assertEqual(self.covered_by(), self.workflows[1]["id"])
+        with (
+            patch.dict(sibling, name="Other"),
+            self.assertRaisesRegex(ValueError, "ambiguous"),
+        ):
+            self.covered_by()
         self.jobs.pop()
         with self.assertRaisesRegex(ValueError, "Missing CircleCI jobs"):
-            self.baseline()
+            self.covered_by()
 
     def test_partial_history_cannot_hide_a_newer_failure(self):
         rows = [{"name": "other", "id": i} for i in range(100)]
@@ -119,7 +225,7 @@ class MainProofTests(unittest.TestCase):
     def test_ambiguous_attempts_never_qualify(self):
         self.workflows.append(dict(self.workflows[1], id=key()))
         with self.assertRaisesRegex(ValueError, "one setup"):
-            self.baseline()
+            self.covered_by()
 
     def test_manifest_changes_require_full_before_any_project_code_runs(self):
         with (
@@ -154,6 +260,7 @@ class HandoffTests(unittest.TestCase):
         )
         self.env = dict(
             VALIDATION_EVENT="pull_request",
+            IOS_MODE="empty",
             CI_PR_NUMBER="3",
             CI_HEAD_SHA="head",
             CI_BASE_REF="main",
@@ -219,6 +326,7 @@ class HandoffTests(unittest.TestCase):
         for edit in (
             dict(IOS_REQUEST_DIGEST=ios_request.digest(rewritten)),
             dict(CI_HEAD_SHA="other"),
+            dict(IOS_MODE="full"),
             dict(IOS_LAYOUT="serial", IOS_EXECUTOR="m4-pro-medium"),
             dict(IOS_SETUP=key()),
         ):
@@ -236,6 +344,49 @@ class HandoffTests(unittest.TestCase):
                     {"layout": "none"},
                     self.job,
                 )
+
+    def test_push_reductions_need_ancestry_but_no_daily_or_manual_run_can_narrow(self):
+        before, after = "b" * 40, "c" * 40
+
+        def validate(event, base, mode, ancestor=before):
+            request = dict(
+                self.request,
+                event=event,
+                pr=0,
+                base=base,
+                head=after,
+                merge=after,
+                config=after,
+                work={"mode": mode},
+            )
+            layout = "none" if mode == "empty" else "sharded"
+            env = dict(
+                self.env,
+                VALIDATION_EVENT=event,
+                IOS_MODE=mode,
+                IOS_LAYOUT=layout,
+                CI_BRANCH="main",
+                CI_CHECKOUT_SHA=after,
+                VALIDATION_CONFIG_SHA=after,
+                IOS_MERGE=after,
+                IOS_REQUEST_DIGEST=ios_request.digest(request),
+            )
+            with patch.object(ios_request, "git", side_effect=[after, ancestor]):
+                ios_handoff.validate(
+                    ios_request.ROOT, env, request, {"layout": layout}, self.job
+                )
+
+        validate("push", before, "empty")
+        validate("push", before, "focused")
+        validate("push", None, "full")
+        with self.assertRaisesRegex(ValueError, "previous"):
+            validate("push", before, "focused", ancestor="d" * 40)
+        with self.assertRaisesRegex(ValueError, "previous"):
+            validate("push", None, "empty")
+        for event in ("api", "schedule"):
+            validate(event, None, "full")
+            with self.assertRaisesRegex(ValueError, "in full"):
+                validate(event, None, "focused")
 
     def test_a_handoff_needs_the_same_parents_and_merge(self):
         current = (

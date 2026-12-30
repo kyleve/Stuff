@@ -37,7 +37,7 @@ def child_environment():
     }
 
 
-def git(*args):
+def git(*args, timeout=None):
     return subprocess.check_output(
         [
             "git",
@@ -50,6 +50,7 @@ def git(*args):
         cwd=REPO,
         env=child_environment(),
         text=True,
+        timeout=timeout,
     )
 
 
@@ -59,18 +60,23 @@ def revision(value):
     return value
 
 
-def pins(env):
+def validates(env):
     event = env["CI_EVENT"]
-    if not (
+    return (
         (event == "pull_request" and env["CI_BASE_REF"] == "main")
-        or event == "push"
+        or (event in ("push", "schedule") and env["CI_BRANCH"] == "main")
         or (
             event == "api"
             and env["CI_MANUAL"] == "true"
             and env["CI_ARCHIVE"] == env["CI_EXPORT"] == "false"
         )
-    ):
+    )
+
+
+def pins(env):
+    if not validates(env):
         return None
+    event = env["CI_EVENT"]
     config = revision(env["CI_CONFIG_SHA"])
     head = revision(env["CI_CHECKOUT_SHA"])
     if config != head:
@@ -118,16 +124,60 @@ def pins(env):
         "pipeline": str(UUID(env["CI_PIPELINE"])),
         "setupWorkflow": str(UUID(env["CIRCLE_WORKFLOW_ID"])),
         "setupJob": str(UUID(env["CIRCLE_WORKFLOW_JOB_ID"])),
-        "createdAt": datetime.now(timezone.utc).isoformat(),
     }
 
 
+def main_evidence(request):
+    # Only a pinned main checkout can supply this helper. The process has no
+    # continuation key and a single deadline across all provider requests.
+    try:
+        # In a filtered clone, path checkout can fetch each file separately.
+        # Add this subtree to the empty index in one batch before reading it.
+        git(
+            "read-tree", "--prefix=Tools/", "-u", request["head"] + ":Tools", timeout=30
+        )
+        evidence = subprocess.check_output(
+            [
+                sys.executable,
+                "-B",
+                "-m",
+                "Tools.CI.main_validation",
+                request["event"],
+                request["pipeline"],
+                request["head"],
+            ],
+            cwd=REPO,
+            env=child_environment(),
+            text=True,
+            timeout=20,
+        ).strip()
+        if not evidence:
+            return None
+        if request["event"] == "schedule":
+            return str(UUID(evidence))
+        base = revision(evidence)
+        if (
+            base != request["head"]
+            and git("merge-base", base, request["head"]).strip() == base
+        ):
+            return base
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired, ValueError):
+        print("Could not establish main evidence. Running in full.")
+    return None
+
+
 def full_reason(request):
-    if request["event"] != "pull_request":
-        return "Full validation is required for this event"
     if FULL_OVERRIDE:
         return "The full iOS override is on"
+    if request["event"] == "schedule":
+        return (
+            "Daily validation unless submission confirms full coverage at this commit"
+        )
+    if request["event"] == "api":
+        return "Manual validation always runs in full"
     base = request["base"]
+    if not base:
+        return "Could not verify the previous main tip for this push"
     planner = "Tools/CI/ios_plan.py"
     if not git("ls-tree", base, "--", planner):
         return "No planner on the target yet"
@@ -151,7 +201,10 @@ def planner(action, output, timeout):
 def plan():
     if not (request := pins(os.environ)):
         return
+    request["createdAt"] = datetime.now(timezone.utc).isoformat()
     REQUEST.parent.mkdir()
+    if request["event"] == "push" and not FULL_OVERRIDE:
+        request["base"] = main_evidence(request)
     if reason := full_reason(request):
         paths = (
             git(
@@ -178,9 +231,13 @@ def plan():
             + "\n"
         )
     else:
-        git("checkout", "-q", "--detach", request["base"])
+        # This disposable clone can have just the pushed Tools staged on top
+        # of a newer main. Replace the partial index before running base code.
+        git("checkout", "-q", "--detach", "--force", request["base"])
         REQUEST.write_bytes(canonical(request))
         planner("plan", EXPLANATION, 720)
+    if request["base"]:
+        print(f"Compare {request['base']} to {request['merge']}")
     print(f"Test {request['merge']} with configuration {request['config']}")
     print(EXPLANATION.read_text(), end="")
 
@@ -204,16 +261,37 @@ def place():
 
 def parameters():
     if not REQUEST.exists():
+        if validates(os.environ):
+            raise ValueError("Missing validation decision")
         return {}
+    original = REQUEST.read_bytes()
+    request = json.loads(original)
+    mode = request["work"]["mode"]
     layout = json.loads(SCHEDULE.read_bytes())["layout"]
+    if os.environ["CI_EVENT"] == "schedule":
+        # A skip has no downstream verifier. Never accept one from the files.
+        # Only a fresh lookup for this pipeline's pinned tip can avoid the run.
+        if not (
+            mode == "full"
+            and layout == "sharded"
+            and (expected := pins(os.environ))
+            and all(request[k] == value for k, value in expected.items())
+        ):
+            raise ValueError("Invalid daily coverage evidence")
+        if workflow := main_evidence(expected):
+            print(
+                f"Full main validation already passed at {expected['head']} in {workflow}."
+            )
+            return {"ios_mode": "covered"}
     if layout not in ("none", "serial", "sharded"):
         raise ValueError("Unknown iOS placement")
     return {
+        "ios_mode": mode,
         "ios_layout": layout,
         "ios_executor": "m4-pro-medium" if layout == "serial" else "m4-pro-large",
         "ios_setup": str(UUID(os.environ["CIRCLE_WORKFLOW_ID"])),
-        "ios_digest": hashlib.sha256(REQUEST.read_bytes()).hexdigest(),
-        "ios_merge": revision(json.loads(REQUEST.read_bytes())["merge"]),
+        "ios_digest": hashlib.sha256(original).hexdigest(),
+        "ios_merge": revision(request["merge"]),
     }
 
 

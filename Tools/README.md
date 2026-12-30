@@ -330,7 +330,15 @@ For files under the top-level `Plans/` directory, **Plan revision history** coun
 
 ## Continuous integration
 
-[CircleCI setup](../.circleci/config.yml) starts one [continued workflow](../.circleci/continue.yml). For a PR targeting `main`, **Plan iOS** determines which native products and test bundles the proposed merge needs. **PR validation** runs that request and all seven other checks. Only this workflow qualifies a PR to merge. **Main validation** runs the full suite on every main push. **Manual validation** runs it at the requested commit. Individual job suffixes distinguish `pull_request`, `push`, `api` and `upper` at the same commit.
+[CircleCI setup](../.circleci/config.yml) pins the revision before starting the [continued workflows](../.circleci/continue.yml). **Plan iOS** runs on a Mac for bottom PRs and main pushes. Both run all seven non-iOS checks and verify the original request. Only the iOS products and tests can narrow.
+
+| Trigger | Validation |
+| --- | --- |
+| PR targeting `main` | **PR validation** tests the proposed merge. Only this result qualifies the PR for merge. |
+| Push to `main` | **Selected main validation** tests the selected work. A full request runs as **Full main validation**. |
+| [Daily schedule](#daily-where-audience-builds) | **Full main validation** runs unless that commit already has verified full coverage. |
+| [Manual request](#manual-full-validation) | **Manual validation** runs everything at the requested commit. |
+| [Upper PR](#stacked-pull-requests) | **Upper lint** runs guidance and lint. |
 
 The case-insensitive `NO-CI` title marker suppresses both types of PR validation. It gives no passing result. Push a commit after removing it. Editing the title alone is insufficient. It has no effect on main, manual requests or the separate `installable` label.
 
@@ -356,25 +364,27 @@ If a job fails, inspect its output and artifacts. For a complete retry, start a 
 
 Read `ios/explanation.txt` in **Plan iOS** for the decision and changed paths. When both graphs are available, the report traces each edit to its consumers and separates the products CI builds from the bundles it runs. A policy or missing proof can require full iOS before CI evaluates either project. The report then names that reason. The job uploads `ios/request.json` before it chooses workers.
 
-To replay the input analysis on a prepared Mac with both commits available locally, use the target and **merge** SHAs from the job. These are the first parent and the tested commit. For a bottom PR, the first parent must match the freshly cloned `origin/main`. GitHub’s PR base SHA can still name an earlier commit.
+To replay an analysis on a prepared Mac, use the `base` and `merge` SHAs in `ios/request.json`. For a PR these are the proposed merge’s first parent and the merge itself. The first parent must match the freshly cloned `origin/main`. GitHub’s PR base SHA can still name an earlier commit.
+
+For a push, `base` is the **previous main tip** and `merge` is the **pushed commit**. A push can contain several commits. Comparing only the last one could miss an earlier edit to a test. The [range check](CI/main_validation.py) matches CircleCI’s push to one ordinary update in the latest 100 GitHub activities on main. The update must precede pipeline receipt by at most 60 seconds. A newer push can already be present. A missing, forced, ambiguous or disconnected range runs full iOS. If `base` is missing there is no range to replay.
 
 ```sh
 mise exec -- python3 -B -m Tools.CI.ios plan --base "$base" --merge "$merge" --out /tmp/ios-request.json
 ```
 
-This local prediction reads committed trees in temporary checkouts. It leaves `./test` defaults intact. CI checks the current PR, ordered parents and configuration. It can select work even while the target’s tests are pending. A root command change or an unaccounted input requires full iOS. A stale checkout or missing results fail the attempt.
+This local prediction reads committed trees in temporary checkouts. It leaves `./test` defaults intact. CI checks the configuration and range, including the ordered parents and current refs on a PR. Selection can start while earlier tests are pending. An existing failure outside the selected work may go unnoticed until the next full run. A root command change or an unaccounted input requires full iOS. A stale checkout or missing results fail the attempt.
 
 The [reader](Apple/ios_inputs.py) follows each revision’s Tuist and SwiftPM consumers separately. Editing a shared test helper can require every library compiled into `GroupedLibraryTests`. An isolated change to an expectation can run just that library’s suites from the same binary. A product without tests still needs to compile. Some plan and Station Type edits can leave all native inputs unchanged.
 
 Declare runtime fixtures as [bundle resources](../.agents/references/targets.md). A test that navigates from `#filePath` can read a file owned by another app. The planner widens to full iOS for unreviewed source paths, even when the reader predates the edit. For snapshots, the audit follows the file path from the assertion through [the reader](../Apple/Shared/SnapshotKitTesting/Sources/AssertSnapshotReference.swift) and [the resolver](../Apple/Shared/SnapshotKitTesting/Sources/SnapshotReferenceURL.swift) to the suite’s `__Snapshots__` directory. When changing a reviewed reader, check what it can reach on both trees before updating its digest in `ios_inputs.py`.
 
-To suspend reductions, set `FULL_OVERRIDE = True` in [setup.py](../.circleci/setup.py) and validate the recovery PR in full. Update affected branches and start fresh pipelines before merging them.
+To suspend reductions, set `FULL_OVERRIDE = True` in [setup.py](../.circleci/setup.py) and validate the recovery PR in full. Update affected branches and start fresh pipelines before merging them. This policy assumes main blocks force pushes and deletion. Suspend reductions before changing those protections.
 
 ### Native handoff on CircleCI
 
-The [scheduler](CI/ios_schedule.py) records the layout in `ios/schedule.json`. A focused build without images uses one Mac. For a focused request with images, it can use the three latest compatible full main reports to [compare one Mac with six](../Plans/2026-12-23-repository-boundaries/08.6-ios-selection.md#which-workers-should-run). Keep the cheaper run if it can finish within 15 minutes and two minutes of the fastest. With too few reports, multiple apps or work outside the measured range, keep six. Every layout runs the same requested tests.
+The [scheduler](CI/ios_schedule.py) records the layout in `ios/schedule.json`. A focused build without images uses one Mac. For a focused request with images, it can use the three latest compatible full main reports from distinct revisions on the base’s first-parent history to [compare one Mac with six](../Plans/2026-12-23-repository-boundaries/08.6-ios-selection.md#which-workers-should-run). The planner checks up to six successful full pushes or daily runs from CircleCI Insights. Missing timing data cannot change test selection. Keep the cheaper run if it can finish within 15 minutes and two minutes of the fastest. With too few reports, multiple apps or work outside the measured range, keep six. Every layout runs the same requested tests.
 
-Count six more Mac allocations on a bottom PR. The planner runs first. Five Macs run lint, architecture, tool, host and web checks. Even a proven empty iOS request still needs those checks.
+Count six more Mac allocations on a bottom PR or a main push. The planner runs first. Five Macs run lint, architecture, tool, host and web checks. Even a proven empty iOS request still needs those checks. Daily and manual validation use Linux setup instead of the planning Mac.
 
 For a Mac-only target in an app project, declare `destinations: [.mac]` directly after its name. The verifier can read that declaration on Linux. An app that also runs on iPhone or iPad, including one with Mac Catalyst, needs its usual iOS build action.
 
@@ -431,7 +441,13 @@ The **Weekly CI cost audit** runs Tuesday at 07:00 New York time. [CircleCI Insi
 
 ### Daily Where audience builds
 
-CircleCI's native **Daily Where audience builds** trigger checks `main` at 06:00 UTC each day. The `build-and-test` pipeline reads both configuration and source from `main`. Its scheduled workflow owns the **Where Beta** and **Where App Store** compile checks.
+CircleCI's native **Daily Where audience builds** trigger checks `main` at 06:00 UTC each day. The `build-and-test` pipeline pins both configuration and source to that commit. **Prepare workflow** runs on Linux.
+
+- If the latest **Full main validation** check for that exact commit passed, [verify its CircleCI workflow and jobs](CI/ios_provider.py) before skipping validation. Setup prepares a full request first. Look in **Continue once with the pinned configuration** for the prior workflow ID that justified a skip. A full push and a prior daily run both count.
+- Otherwise start **Full main validation**. A green selected run can use all six iOS workers and still omit tests. PRs, manual runs and audience builds never qualify. A newer failed or pending full run, missing evidence or a lookup timeout requires another full run. A failure can therefore retry the next day on unchanged main.
+- This daily check covers the scheduled tip. It cannot certify intervening commits or detect a temporary failure that has already disappeared.
+
+**Daily Where Audiences** runs independently in the same pipeline. Its result never determines test coverage.
 
 Both schemes compile every scheduled day, even on an unchanged main. Each uses its own `m4pro.medium` worker with the pinned Xcode. Neither worker signs or publishes.
 

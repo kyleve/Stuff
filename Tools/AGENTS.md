@@ -62,8 +62,8 @@ These rules also apply when changing a root command or installer that calls this
 
 ## CI validation
 
-- Only bottom [PR validation](README.md#continuous-integration) can narrow iOS or qualify for merge. Main and manual run in full. Upper PRs lint. `NO-CI` is PR-only. Only main signs and publishes.
-- Check ordered parents before checkout. Follow both trees separately. Unknown readers require full iOS. Keep Swift and [web checks](CI/Tests/test_web_worker.py). Timing only places work.
+- Only bottom [PR validation](README.md#continuous-integration) counts for merge. Bottom PRs and main select iOS. Daily needs full proof at that SHA. Manual runs full. Upper PRs lint. `NO-CI` is PR-only. Only main signs and publishes.
+- Check PR parents or the whole push. Trace both trees. Unknown readers need full iOS. Keep Swift and [web checks](CI/Tests/test_web_worker.py). Timing only places work.
 - Guard [routing](CI/Tests/test_ci_workflows.py), [actual jobs](CI/Tests/test_validation.py) and [native results](CI/Tests/test_ios_coverage.py) against the [original request](CI/Tests/test_ios_handoff.py), including empty workers. Retry in a fresh pipeline.
 
 ## Agent skills

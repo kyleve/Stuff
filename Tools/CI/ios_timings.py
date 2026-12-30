@@ -110,7 +110,8 @@ def compatible(sample, *, proof, inventory_id, scope, tool, assigned, now):
     at = datetime.fromisoformat(source["createdAt"].replace("Z", "+00:00"))
     if not (
         timedelta(0) <= now - at <= timedelta(days=30)
-        and source["event"] == "push"
+        and source["event"] == proof["event"]
+        and source["event"] in ("push", "schedule")
         and source["merge"] == source["config"] == proof["revision"]
         and source["pipeline"] == proof["pipeline"]
         and source["setupWorkflow"] == proof["setupWorkflow"]

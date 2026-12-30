@@ -17,11 +17,13 @@ PLANNER = "Plan iOS"
 PREPARE = "Prepare workflow"
 UPPER = "Upper lint"
 VALIDATION_EVENTS = {
-    FULL: "pull_request",
-    PLANNER: "pull_request",
-    UPPER: "pull_request",
-    "Main validation": "push",
-    "Manual validation": "api",
+    FULL: {"pull_request"},
+    PLANNER: {"pull_request", "push"},
+    UPPER: {"pull_request"},
+    "Main validation": {"push"},  # Full validation before the daily policy.
+    "Selected main validation": {"push"},
+    "Full main validation": {"push", "schedule"},
+    "Manual validation": {"api"},
 }
 # A single reporting window can include all three layouts and a rollback.
 HISTORICAL = {NATIVE, "Select workflows", "Web CI"}
@@ -281,6 +283,21 @@ def _check(started, number, charges):
     )
 
 
+def _previous_trigger(start, key, name):
+    # A continuation or retry can cross the weekly cutoff. A missing pipeline
+    # from this window is a reporting error, even for a renamed workflow.
+    pipeline = uuid(_api(f"api/v2/workflow/{key}")["pipeline_id"])
+    owner = _api(f"api/v2/pipeline/{pipeline}")
+    if owner["id"] != pipeline or _time(owner["created_at"]).date() >= start:
+        raise ValueError(f"Missing pipeline attempt for {name} charge {key}")
+    if name not in VALIDATION_EVENTS and name != PREPARE:
+        return None
+    values = _api(f"api/v2/pipeline/{pipeline}/values")
+    if values["pipeline.id"] != pipeline:
+        raise ValueError(f"Wrong pipeline for {name} charge {key}")
+    return values["pipeline.event.name"]
+
+
 def collect(start, end, project):
     """Read one pipeline inventory for both total charges and PR attribution."""
     if start >= end:
@@ -293,10 +310,29 @@ def collect(start, end, project):
     }
     pipelines = list(_runs(scope))
     workflows = list(_workflows(start, end, project, pipelines))
-    return workflows, list(_pr_checks(start, pipelines, workflows))
+    # Reconcile the original names first. The same planner can belong to a PR
+    # or a push, and full main runs can belong to a push or the daily schedule.
+    checks = list(_pr_checks(pipelines, workflows))
+    triggers = {
+        uuid(item["id"]): run.event["type"]
+        for run in pipelines
+        for item in run.attempts
+    }
+    named = []
+    for day, name, cost, status, key in workflows:
+        event = (
+            triggers[key] if key in triggers else _previous_trigger(start, key, name)
+        )
+        allowed = VALIDATION_EVENTS.get(name)
+        if allowed and event not in allowed:
+            raise ValueError(f"{name} reported for {event}")
+        if name == PREPARE or (allowed and len(allowed) > 1):
+            name = f"{name} ({event})"
+        named.append((day, name, cost, status, key))
+    return named, checks
 
 
-def _pr_checks(start, pipelines, workflows):
+def _pr_checks(pipelines, workflows):
     prices = {}
     for _, name, amount, status, key in workflows:
         if key in prices:
@@ -309,9 +345,6 @@ def _pr_checks(start, pipelines, workflows):
         event, started = run.event, run.started
         charges = list(_charges(run.attempts, prices))
         names = {item["name"] for item, _, _ in charges}
-        for name in names & VALIDATION_EVENTS.keys():
-            if VALIDATION_EVENTS[name] != event["type"]:
-                raise ValueError(f"{name} reported for {event['type']}")
         if event["type"] != "pull_request":
             continue
         [pr] = event["vcs"]["pull_requests"]
@@ -342,11 +375,3 @@ def _pr_checks(start, pipelines, workflows):
             elif FULL in names and names - {PLANNER, FULL}:
                 raise ValueError(f"Missing comparison control for {run.id}")
             yield _check(started, number, charges)
-
-    # A retry may belong to a pipeline from before the reporting window.
-    # Check every leftover ID. A missing attempt may also have changed names.
-    for key, (name, _, _) in prices.items():
-        pipeline = uuid(_api(f"api/v2/workflow/{key}")["pipeline_id"])
-        owner = _api(f"api/v2/pipeline/{pipeline}")
-        if owner["id"] != pipeline or _time(owner["created_at"]).date() >= start:
-            raise ValueError(f"Missing pipeline attempt for {name} charge {key}")

@@ -137,9 +137,104 @@ class SetupTests(unittest.TestCase):
                 setup.place()
         self.assertEqual(self.schedule.read_bytes(), marker)
 
+    def test_push_plans_the_range_and_freezes_the_pushed_commit(self):
+        before = "b" * 40
+        after = self.event["CI_CHECKOUT_SHA"]
+        path = self.request.parent / "ios" / "request.json"
+
+        def plan_range(action, explanation, timeout):
+            request = json.loads(path.read_bytes())
+            self.assertEqual((request["base"], request["merge"]), (before, after))
+            request["work"] = {"mode": "focused", "images": []}
+            path.write_bytes(setup.canonical(request))
+            explanation.write_text("Run selected units")
+
+        with (
+            patch.dict(os.environ, self.event, CI_EVENT="push", CI_BRANCH="main"),
+            patch.object(setup, "REQUEST", path),
+            patch.object(setup, "git", side_effect=["", before, "planner", "", ""]),
+            patch.object(subprocess, "check_output", return_value=before),
+            patch.object(setup, "planner", side_effect=plan_range),
+        ):
+            setup.plan()
+            setup.place()
+            params = setup.parameters()
+            self.assertEqual(
+                (params["ios_mode"], params["ios_layout"]), ("focused", "serial")
+            )
+            self.assertEqual(params["ios_merge"], after)
+
+    def test_unchanged_schedule_needs_an_explicit_matching_success(self):
+        event = dict(
+            self.event, CI_EVENT="schedule", CI_BRANCH="main", CI_PR_NUMBER="<nil>"
+        )
+        workflow = str(uuid4())
+        with (
+            patch.dict(os.environ, event),
+            patch.object(
+                setup, "REQUEST", self.request.parent / "ios" / "request.json"
+            ),
+            patch.object(setup, "git"),
+            patch.object(subprocess, "check_output", return_value=workflow) as lookup,
+        ):
+            setup.plan()
+            setup.place()
+            self.assertEqual(setup.parameters(), {"ios_mode": "covered"})
+            self.assertEqual(
+                lookup.call_args.args[0][-3:],
+                ["schedule", event["CI_PIPELINE"], event["CI_CHECKOUT_SHA"]],
+            )
+            with (
+                patch.dict(os.environ, CIRCLE_WORKFLOW_JOB_ID=str(uuid4())),
+                self.assertRaisesRegex(ValueError, "coverage"),
+            ):
+                setup.parameters()
+            # A replacement file with all the right pins cannot authorize a skip.
+            request = json.loads(setup.REQUEST.read_bytes())
+            request["work"] = {"mode": "covered", "workflow": str(uuid4())}
+            setup.REQUEST.write_bytes(setup.canonical(request))
+            with self.assertRaisesRegex(ValueError, "coverage"):
+                setup.parameters()
+            setup.REQUEST.unlink()
+            with self.assertRaisesRegex(ValueError, "Missing validation decision"):
+                setup.parameters()
+
+    def test_main_runs_in_full_on_missing_or_inconsistent_evidence(self):
+        for index, (event, reply) in enumerate(
+            (
+                ("schedule", ""),
+                ("schedule", subprocess.TimeoutExpired("lookup", 20)),
+                ("push", "b" * 40),
+                ("push", ""),
+            )
+        ):
+            path = self.request.parent / str(index) / "request.json"
+            with (
+                self.subTest(event=event, reply=reply),
+                patch.dict(os.environ, self.event, CI_EVENT=event, CI_BRANCH="main"),
+                patch.object(setup, "REQUEST", path),
+                patch.object(setup, "git", return_value="c" * 40),
+                patch.object(subprocess, "check_output", side_effect=[reply]),
+            ):
+                setup.plan()
+                setup.place()
+                params = setup.parameters()
+                self.assertEqual(
+                    (params["ios_mode"], params["ios_layout"]), ("full", "sharded")
+                )
+                self.assertEqual(params["ios_merge"], self.event["CI_CHECKOUT_SHA"])
+                self.assertIsNone(json.loads(path.read_bytes())["base"])
+
+    def test_a_failed_evidence_checkout_cannot_suppress_daily_validation(self):
+        request = setup.pins(dict(self.event, CI_EVENT="schedule", CI_BRANCH="main"))
+        with patch.object(
+            setup, "git", side_effect=subprocess.CalledProcessError(1, "git")
+        ):
+            self.assertIsNone(setup.main_evidence(request))
+
     def test_lost_continuation_response_never_resubmits(self):
         with (
-            patch.dict(os.environ, self.event),
+            patch.dict(os.environ, self.event, CI_BASE_REF="parent"),
             patch.object(setup, "git", return_value="pinned config") as git,
             patch.object(setup, "build_opener") as opener,
         ):

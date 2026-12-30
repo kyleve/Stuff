@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from functools import partial
 from pathlib import Path
 import json
 import os
@@ -35,62 +36,75 @@ def plan(request):
 
 
 def prepare(request):
+    # Materialize both trees before the local clones share the filtered
+    # object store. Only the trusted base runs as the planner.
     base, merge = request["base"], request["merge"]
-    # Materialize the filtered clone's new blobs before the two local clones
-    # use its object store. Only the trusted base ever runs as the planner.
     git(ROOT, "-c", "core.hooksPath=/dev/null", "checkout", "-q", "--detach", merge)
     git(ROOT, "-c", "core.hooksPath=/dev/null", "checkout", "-q", "--detach", base)
     install()
 
 
-def history(root, source, base):
-    """Bound discovery to five first parents. The setup process also bounds time."""
+def compatible_with(root, source):
     assigned = source.assignments(root, "sharded")
-    inventory = ios_timings.inventory(root, source, assigned)
-    tool = ios_timings.toolchain(artifacts.environment_metadata())
-    now = datetime.now(timezone.utc)
+    return partial(
+        ios_timings.compatible,
+        scope=source,
+        inventory_id=ios_timings.inventory(root, source, assigned),
+        tool=ios_timings.toolchain(artifacts.environment_metadata()),
+        assigned=assigned,
+        now=datetime.now(timezone.utc),
+    )
 
-    def sample(revision):
+
+def history(candidates, ancestors, compatible):
+    """Read the newest compatible run for each distinct main revision."""
+
+    def sample(workflow):
         try:
-            baseline = ios_provider.baseline(revision)
+            baseline = ios_provider.full_run(workflow)
+            if baseline["revision"] not in ancestors:
+                return None
             [value] = ios_provider.artifacts(baseline["verifier"], "ios-timings.json")
-            if value and ios_timings.compatible(
-                value,
-                proof=baseline,
-                scope=source,
-                inventory_id=inventory,
-                tool=tool,
-                assigned=assigned,
-                now=now,
-            ):
+            if value and compatible(value, proof=baseline):
                 return value
         except ios_provider.UNAVAILABLE as error:
-            print(f"Skipping timings at {revision} ({type(error).__name__})")
+            print(f"Skipping timings from {workflow} ({type(error).__name__})")
         return None
 
-    commits = git(
-        root, "rev-list", "--first-parent", "--max-count=5", base
-    ).splitlines()
-    # Avoid waiting for a fourth or fifth slow response when the three most
-    # recent reports are complete. Keep the order of main's first parents.
-    samples = []
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        while len(samples) < 3 <= len(samples) + len(commits):
-            count = 3 - len(samples)
-            samples.extend(filter(None, pool.map(sample, commits[:count])))
-            commits = commits[count:]
-    return samples
+    goal = ios_schedule.HISTORY_SIZE
+    samples = {}
+    with ThreadPoolExecutor(max_workers=goal) as pool:
+        while len(samples) < goal <= len(samples) + len(candidates):
+            count = goal - len(samples)
+            for value in pool.map(sample, candidates[:count]):
+                if value:
+                    samples.setdefault(value["source"]["merge"], value)
+            candidates = candidates[count:]
+    return list(samples.values())
 
 
 def place(request):
     work = request["work"]
     if placement := ios_schedule.fixed_for_apps(work["apps"]):
         return placement
+    try:
+        candidates = ios_provider.recent_full_runs()
+    except ios_provider.UNAVAILABLE:
+        return {"layout": "sharded", "reason": "Timing lookup unavailable"}
+    if len(candidates) < ios_schedule.HISTORY_SIZE:
+        return ios_schedule.insufficient_history()
     with ios.checkout(ROOT, request["merge"]) as root:
         source = ios_scope.inventory(root)
         scope = ios_scope.resolve(source, work, "sharded")
         try:
-            samples = history(root, source, request["base"])
+            # A burst of selected pushes can hide the latest full runs. Use Git
+            # to check ancestry, not to limit discovery to the last few commits.
+            revisions = git(root, "rev-list", "--first-parent", request["base"])
+            samples = history(
+                candidates, set(revisions.splitlines()), compatible_with(root, source)
+            )
+            if len(samples) < ios_schedule.HISTORY_SIZE:
+                return ios_schedule.insufficient_history()
             started, queue = ios_provider.planner_start(request)
         except (*ios_provider.UNAVAILABLE, subprocess.CalledProcessError):
             return {"layout": "sharded", "reason": "Timing lookup unavailable"}
