@@ -7,7 +7,13 @@ import './key.css';
         <h3 id="key-title">Map key</h3>
         <button popovertarget="map-key" popovertargetaction="hide" aria-label="Close map key">×</button>
     </div>
-    <ul>
+    <div class="history-info">
+        <p>Drag the car or use the arrow keys. Start on October 27, 1904, then see each year at its end. Today brings back the service map.</p>
+        <p>Dots mark open stops. Gray stops fall outside your filters. Zoom in for names or choose a platform in the list.</p>
+        <p>The map traces subway lines, including aboveground sections once they joined the subway. Some former stops and long closures are shown.</p>
+        <p>Names, colors and route filters use today’s map for orientation. The car shows one design from the era.</p>
+    </div>
+    <ul class="service-info">
         <li><span aria-hidden="true"><b>1</b></span>Trains that stop here</li>
         <li><span aria-hidden="true"><b class="terminal">1</b></span>End of a line</li>
         <li><span aria-hidden="true"><b class="transfer">A C</b></span>Transfer between trains</li>
@@ -26,6 +32,6 @@ import './key.css';
             Accessible service where marked
         </li>
     </ul>
-    <p>Zoom in for names and access symbols. Tap a station or choose it in the list to see its designs. Gray stops fall outside your filters.</p>
-    <p>Station data from December 2026. Check the MTA for <a href="https://www.mta.info/accessibility/stations" target="_blank" rel="noreferrer">access details</a> and <a href="https://www.mta.info/elevator-escalator-status" target="_blank" rel="noreferrer">live elevator status</a>.</p>
+    <p class="service-info">Zoom in for names and access symbols. Tap a station or choose it in the list to see its designs. Gray stops fall outside your filters.</p>
+    <p class="service-info">Station data from December 2026. Check the MTA for <a href="https://www.mta.info/accessibility/stations" target="_blank" rel="noreferrer">access details</a> and <a href="https://www.mta.info/elevator-escalator-status" target="_blank" rel="noreferrer">live elevator status</a>.</p>
 </section>

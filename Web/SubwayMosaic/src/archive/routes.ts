@@ -8,6 +8,7 @@ const routes = routeGroups.flatMap(([group]) => [...group]).filter(key => served
 export function routePicker(root: HTMLElement, change: (route: string) => void) {
     const choices = new Map<string, HTMLInputElement>();
     const strip = document.createElement('div');
+    const all = document.createTextNode('All routes');
     strip.className = 'route-strip';
     for (const key of ['', ...routes]) {
         const label = document.createElement('label');
@@ -22,7 +23,7 @@ export function routePicker(root: HTMLElement, change: (route: string) => void) 
             change(key);
         };
         choices.set(key, radio);
-        label.append(radio, key ? disc(key) : 'All routes');
+        label.append(radio, key ? disc(key) : all);
         strip.append(label);
     }
     root.replaceChildren(strip);
@@ -38,6 +39,11 @@ export function routePicker(root: HTMLElement, change: (route: string) => void) 
     }
 
     return {
+        set historical(past: boolean) {
+            const label = past ? 'Today’s routes' : 'All routes';
+            all.data = label;
+            choices.get('')!.ariaLabel = label;
+        },
         showRoutes(available: Set<string>) {
             root.hidden = available.size === 0;
             for (const [key, input] of choices) input.parentElement!.hidden = !!key && !available.has(key);

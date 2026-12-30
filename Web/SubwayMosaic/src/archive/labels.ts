@@ -101,6 +101,7 @@ const placeColor = { borough: '#1c1b1a48', water: '#fff', park: '#a4ab76', beach
 
 function landmarksInView(ctx: CanvasRenderingContext2D, frame: Frame, pitch: number, reserve: (box: Box) => boolean) {
     for (const { text, type, position, angle, bearing } of places) {
+        if (frame.network.historical && type === 'rail') continue;
         if (type !== 'borough' && pitch < 7) continue;
         const p = toScreen(positionAt(position, frame.mix), frame);
         if (outside(p, frame)) continue;
@@ -196,29 +197,30 @@ function grid(frame: Frame, network: Network, pitch: number, screen: (p: Positio
     };
 }
 
-export function captions(ctx: CanvasRenderingContext2D, network: Network) {
-    const terminals = new Set(network.bullets.map(bullet => bullet.stop));
+export function captions(ctx: CanvasRenderingContext2D) {
     const widths = new Map<string, number>();
     function measure(text: string) {
         if (!widths.has(text)) widths.set(text, ctx.measureText(text).width);
         return widths.get(text)!;
     }
-    return (frame: Frame, { pitch, rows, hits, reserved, marks, highlightDiameter }: Symbols) => {
-        const { mix, width, height, selected, hover, matches } = frame;
+    return (frame: Frame, { pitch, rows, hits, reserved, marks, highlightDiameter }: Symbols, corner: number) => {
+        const { mix, width, height, selected, hover, matches, network } = frame;
+        const terminals = new Set(network.bullets.map(bullet => bullet.stop));
         const screen = (p: Position) => toScreen(positionAt(p, mix), frame);
         const opacity = annotationOpacity(mix);
         if (!opacity) return hits;
         ctx.save();
         ctx.globalAlpha = opacity;
         ctx.textBaseline = 'alphabetic';
-        const occupied: Box[] = [...reserved, { x: 30, y: 93, w: 60, h: 186 }, { x: width - 30, y: 30, w: 60, h: 60 }];
+        const buttons = { x: width - corner / 2, y: 30, w: corner, h: 60 };
+        const occupied: Box[] = [...reserved, { x: 30, y: 93, w: 60, h: 186 }, buttons];
         // Keep the selected name in the same place when the pointer
         // enlarges a neighboring train. Place the hover label last.
         const highlight = (stop: Platform) => marks.filter(m => m.stop === stop)
             .map(m => ({ x: m.x, y: m.y, w: highlightDiameter, h: highlightDiameter }));
         const selection = selected ? highlight(selected) : [];
         occupied.push(...selection);
-        const card = pitch < 6.5 || mix > .5 && matches.size < 20 ? selected : undefined;
+        const card = pitch < 6.5 || (mix > .5 || network.historical) && matches.size < 20 ? selected : undefined;
         function callout(stop: Platform) {
             const point = screen(stop);
             if (outside(point, frame)) return false;
@@ -227,7 +229,7 @@ export function captions(ctx: CanvasRenderingContext2D, network: Network) {
             const row = stop === selected ? selection : highlight(stop);
             const options = calloutBoxes(frame, point, row, ctx.measureText(name).width + 22);
             const clear = options.find(b => !marks.some(m => intersects(b, m)) && !occupied.some(o => intersects(b, o)));
-            const box = clear ?? (pitch < 6.5 ? options[0] : undefined);
+            const box = clear ?? (pitch < 6.5 ? options.find(b => !intersects(b, buttons)) : undefined);
             if (!box) return false;
             const { x, y, w } = box;
             occupied.push(box);
@@ -277,13 +279,13 @@ export function captions(ctx: CanvasRenderingContext2D, network: Network) {
             const label = (pitch < 7 && landmarks[gtfs]) || names[gtfs] || name.replace(/-(?=[A-Z])/, '|');
             const parts = label.split('|');
             const note = callouts[gtfs];
-            const fixed = note && mix === 0 && pitch >= 10;
+            const fixed = note && !network.historical && mix === 0 && pitch >= 10;
             const stretch = fixed ? note[3] ?? 1 : 1;
             const w = Math.max(...parts.map(measure)) * size * stretch / 100 + 2;
             const h = parts.length * line + (overview ? 1.5 : 0);
-            const points = Object.values(p.tracks).map(screen);
-            const x = points.map(q => q.x), y = points.map(q => q.y);
             const a = screen(p);
+            const points = network.historical ? [a] : Object.values(p.tracks).map(screen);
+            const x = points.map(q => q.x), y = points.map(q => q.y);
             const pad = pitch / 2 + (p === selected ? pitch * .4 + 3 : 3);
             const west = { x: Math.min(...x) - pad - w / 2, y: a.y, align: 'right' },
                 east = { x: Math.max(...x) + pad + w / 2, y: a.y, align: 'left' };
@@ -314,9 +316,10 @@ export function captions(ctx: CanvasRenderingContext2D, network: Network) {
                 named.add(identifier(p));
                 occupied.push(overview ? { ...box, w: w + 10, h: h + 1 } : box);
                 if (active) hits.push({ ...box, stop: p });
-                const mark = pitch >= 9 ? accessMark(gtfs) : undefined;
+                const mark = !network.historical && pitch >= 9 ? accessMark(gtfs) : undefined;
                 if (mark) access.push({ box, align: pos.align, note: mark.note, stop: network.platforms.get(mark.platform)! });
                 ctx.save();
+                ctx.globalAlpha *= frame.opacity?.platforms.get(p) ?? 1;
                 ctx.translate(pos.x, pos.y);
                 ctx.scale(size * stretch / 100, size / 100);
                 ctx.textAlign = pos.align as CanvasTextAlign;

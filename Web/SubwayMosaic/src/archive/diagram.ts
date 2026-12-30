@@ -294,7 +294,12 @@ export function lane<T>(lanes: Record<string, T>, route: string): T {
 
 export function corners(from: string, to: string, route: string): Point[] {
     const a = lane(diagram.get(from)!, route), b = lane(diagram.get(to)!, route);
-    const edge = from + '-' + to;
+    return turns(from + '-' + to, a, b, route);
+}
+
+// The service map offsets parallel trains. A historical corridor uses
+// the same turns with a single track through the middle of each station.
+export function turns(edge: string, a: Point, b: Point, route?: string): Point[] {
     if (edge === '120-227' || edge === 'A31-A32' || edge === '230-231') {
         const y = edge === '120-227' ? 202 + a.x - 66 : edge === 'A31-A32' ? 378 - (a.x - 78) : 488 - (a.x - 228);
         return [{ x: a.x, y }, { x: b.x, y }];
