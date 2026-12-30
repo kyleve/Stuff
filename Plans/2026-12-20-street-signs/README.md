@@ -10,7 +10,7 @@ Initial outline revision `b48a56d6-bde4-408c-aa60-2c5a737b0f38` covers 03, 04 an
 
 On 2026-12-30 the owner approved the Cornelia St study and a stack of three PRs, one for each step. Start from `c843774d5`. [STU-420](https://linear.app/kve/issue/STU-420) covers the New York plates, [STU-421](https://linear.app/kve/issue/STU-421) the intersections and [STU-422](https://linear.app/kve/issue/STU-422) the street archive. The owner handles merging.
 
-The current horizon is 03, revision `3320285e-18e2-4a0e-916c-6d9c84f3eab4`. Scott opens in Chromium and phone-sized WebKit. Visiting the blue plate and returning restores 1400. The photographic comparison is complete. The two reviews cleared 03. [Continue the implementation](03-new-york.md#execution).
+The current horizon is 03, revision `3320285e-18e2-4a0e-916c-6d9c84f3eab4`. Scott opens in Chromium and phone-sized WebKit. Visiting the blue plate and returning restores 1400. The photographic comparison is complete. The two plan reviews and the implementation checks for 03 are complete. [Publish 03](03-new-york.md#execution), then use its dimensions to refine 04.
 
 ## Order and scope
 

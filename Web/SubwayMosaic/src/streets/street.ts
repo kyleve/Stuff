@@ -1,4 +1,5 @@
-import { readLighting, type Lighting } from '../rendering/lighting.ts';
+import type { Lighting } from '../rendering/lighting.ts';
+import { boroughs, newYorkEras, type Borough, type NewYorkPlate } from './new-york/styles.ts';
 
 export const streetEras = {
     blue: '1921 · Blue enamel',
@@ -8,85 +9,99 @@ export const streetEras = {
     modern: '2012 · Mixed case',
 };
 export type Era = keyof typeof streetEras;
+export const cities = { sf: 'San Francisco', nyc: 'New York' };
 
-export interface StreetSign {
+interface Street {
     kind: 'street';
-    era: Era;
     name: string;
-    block: string;
-    arrow: 'left' | 'right';
     wear: number;
     lighting?: Lighting;
     flat?: true;
     view?: 'model';
 }
 
-const corner = 'https://opensfhistory.org/Display/wnp28.2826.jpg';
-const guide = 'https://www.fogcitytype.com/stories/sf-street-sign-field-guide';
-
-export const scott: StreetSign = {
-    kind: 'street', era: 'embossed', name: 'Scott', block: '1400', arrow: 'right', wear: .28,
-};
-
-function example(name: string, era: Era, block: string, arrow: StreetSign['arrow'], source = guide) {
-    return { name, source, design: { ...scott, name, era, block, arrow } };
+export interface SanFranciscoSign extends Street {
+    city: 'sf';
+    era: Era;
+    block: string;
+    arrow: 'left' | 'right';
 }
 
-export const streets = [
-    { name: 'Scott', source: corner, design: scott },
-    example('O’Farrell', 'embossed', '2000', 'right', corner),
-    example('Parker', 'embossed', '100', 'right'),
-    example('Euclid', 'embossed', '500', 'right'),
-    example('Coso Ave', 'blue', '', 'right', 'https://opensfhistory.org/Display/wnp27.1201.jpg'),
-    example('Octavia', 'highway', '3200', 'left'),
-    example('Castro', 'aluminum', '500', 'right'),
-    example('Hickory', 'modern', '500', 'left'),
-];
+export type NewYorkSign = Street & { city: 'nyc' } & NewYorkPlate;
+export type StreetSign = SanFranciscoSign | NewYorkSign;
+
+// A blank district name can be an unfinished edit. Switching to green
+// should let the user share a valid plate, then return to that exact edit.
+export interface NewYorkDraft extends Street {
+    city: 'nyc';
+    era: NewYorkPlate['era'];
+    treatment: 'green' | 'district';
+    district: string;
+    borough: Borough;
+    cross: string;
+}
+
+export type StreetDraft = SanFranciscoSign | NewYorkDraft;
+
+export const scott: SanFranciscoSign = {
+    kind: 'street', city: 'sf', era: 'embossed', name: 'Scott', block: '1400', arrow: 'right', wear: .28,
+};
+export const cornelia = {
+    kind: 'street', city: 'nyc', era: 'modern', name: 'Cornelia St', district: 'Greenwich Village Historic District', wear: .23,
+} satisfies NewYorkSign;
+
+export function streetDraft(sign: StreetSign | StreetDraft): StreetDraft {
+    if (sign.city === 'sf' || 'treatment' in sign) return sign;
+    return {
+        cross: sign.name === 'Bleecker St' ? cornelia.name : 'Bleecker St',
+        borough: 'manhattan', district: cornelia.district,
+        treatment: sign.era === 'modern' && sign.district === undefined ? 'green' : 'district',
+        ...sign,
+    };
+}
+
+export function visibleStreet(sign: StreetDraft | StreetSign): StreetSign {
+    if (sign.city === 'sf') return sign.era === 'blue' ? { ...sign, block: '', arrow: 'right' } : sign;
+    if (!('treatment' in sign)) return sign;
+    const { era, treatment, district, borough, cross, ...base } = sign;
+    switch (era) {
+        case 'humpback': return { ...base, era, cross };
+        case 'borough': return { ...base, era, borough };
+        case 'modern': return treatment === 'green' ? { ...base, era } : { ...base, era, district };
+    }
+}
+
+const invalid = /[^a-zA-Z0-9 .’'&-]/;
 
 export function validateStreet(sign: StreetSign) {
     if (!sign.name.trim()) return 'Enter a street name.';
-    if (sign.name.length > 24 || /[^a-zA-Z0-9 .’'&-]/.test(sign.name)) return 'Use up to 24 letters, numbers, spaces or . ’ & -';
-    if (sign.era !== 'blue' && (sign.block.length > 5 || /[^0-9]/.test(sign.block))) {
-        return 'Use up to five digits for the block or leave it blank.';
+    if (sign.name.length > 24 || invalid.test(sign.name)) return 'Use up to 24 letters, numbers, spaces or . ’ & -';
+    if (sign.city === 'sf') {
+        if (sign.era !== 'blue' && (sign.block.length > 5 || /[^0-9]/.test(sign.block))) {
+            return 'Use up to five digits for the block or leave it blank.';
+        }
+    } else if (sign.era === 'humpback') {
+        if (!sign.cross.trim()) return 'Enter the cross street for the crest.';
+        if (sign.cross.length > 24 || invalid.test(sign.cross)) return 'Use up to 24 letters, numbers, spaces or . ’ & - for the cross street.';
+    } else if (sign.era === 'modern' && sign.district !== undefined) {
+        if (!sign.district.trim()) return 'Enter a district heading or choose standard green.';
+        if (sign.district.length > 56 || invalid.test(sign.district)) return 'Use up to 56 letters, numbers, spaces or . ’ & - for the district.';
     }
     if (sign.wear < 0 || sign.wear > 1 || !Number.isFinite(sign.wear)) return 'Use a wear value between 0 and 100%.';
 }
 
-// Keep later block details in the draft when visiting the blue era, but
-// never include an invisible house number in a shared design.
-export function visibleStreet(sign: StreetSign): StreetSign {
-    return sign.era === 'blue' ? { ...sign, block: '', arrow: 'right' } : sign;
+export function streetStyle(sign: StreetSign) {
+    if (sign.city === 'sf') return streetEras[sign.era];
+    if (sign.era === 'borough') return '1960s · ' + boroughs[sign.borough];
+    if (sign.era === 'modern') return sign.district !== undefined ? 'Historic district' : 'Standard green';
+    return newYorkEras[sign.era];
 }
 
-export function streetLink(sign: StreetSign, base: string) {
-    const url = new URL(base);
-    const { era, name, block, arrow, wear, lighting } = visibleStreet(sign);
-    const fields = new URLSearchParams({ v: '4', city: 'sf', era, name, block, arrow, wear: String(wear) });
-    if (sign.flat || sign.view) fields.set('view', sign.flat ? 'flat' : 'model');
-    if (lighting) fields.set('env', lighting);
-    url.hash = fields.toString();
-    return url.href;
-}
-
-export function readStreet(hash: string): StreetSign | undefined {
-    const fields = new URLSearchParams(hash.replace(/^#/, ''));
-    const keys = ['v', 'city', 'era', 'name', 'block', 'arrow', 'view', 'wear', 'env'];
-    for (const key of fields.keys()) {
-        if (!keys.includes(key) || fields.getAll(key).length !== 1) return;
+export function streetWords(sign: StreetSign) {
+    if (sign.city === 'sf') return [sign.name, sign.block && sign.block + ' ' + sign.arrow];
+    switch (sign.era) {
+        case 'humpback': return [sign.name, sign.cross];
+        case 'borough': return [sign.name];
+        case 'modern': return [sign.name, sign.district];
     }
-    const era = fields.get('era') as Era | null;
-    if (fields.get('v') !== '4' || fields.get('city') !== 'sf' || !era || !Object.hasOwn(streetEras, era)) return;
-    const name = fields.get('name'), block = fields.get('block'), arrow = fields.get('arrow');
-    if (!name || block === null || (arrow !== 'left' && arrow !== 'right')) return;
-    if (era === 'blue' && (block || arrow !== 'right')) return;
-    const view = fields.get('view'), lighting = readLighting(fields);
-    if ((view !== null && view !== 'flat' && view !== 'model') || lighting === null) return;
-    // The first flat Scott links predate weathering.
-    const wear = fields.get('wear') ?? String(scott.wear);
-    if (!/^(?:0(?:\.\d{1,2})?|1)$/.test(wear)) return;
-    const sign: StreetSign = { kind: 'street', era, name, block, arrow, wear: Number(wear) };
-    if (lighting) sign.lighting = lighting;
-    if (view === 'flat') sign.flat = true;
-    if (view === 'model') sign.view = view;
-    return validateStreet(sign) ? undefined : sign;
 }

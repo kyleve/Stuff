@@ -1,7 +1,8 @@
 import { modelSurface } from '../rendering/context.ts';
 import { setupStreetControls } from '../streets/controls.ts';
-import { readStreet, streetEras, streetLink, validateStreet, visibleStreet, type StreetSign } from '../streets/street.ts';
-import { systems, systemFor, allFamilies, bayExample, bayStyle, examplesFor, familyFor, isBay, modelView, renderExample, type Agency, type DesignFamily, type Rendering } from '../signs/agencies.ts';
+import { readStreet, streetLink } from '../streets/links.ts';
+import { streetStyle, streetWords, validateStreet, visibleStreet, type StreetDraft } from '../streets/street.ts';
+import { systems, systemFor, allFamilies, bayExample, bayStyle, examplesFor, familyFor, isBay, isCity, isStreetFamily, modelView, renderExample, type Agency, type DesignFamily, type Rendering } from '../signs/agencies.ts';
 import type { BaySign } from '../signs/bay/bay-art.ts';
 import { setupBayControls, visibleBay } from './bay-controls.ts';
 import { bayLink, readBay, validateBay } from '../signs/bay/bay-links.ts';
@@ -75,7 +76,7 @@ let mosaicStop: string | undefined;
 
 let active: Artwork = design;
 const previewProgress = progressIndicator(byId('progress'), () => 'kind' in active ? 'Updating sign…' : 'Updating mosaic…');
-const drafts = new Map<DesignFamily, TransitSign | BaySign | StreetSign>();
+const drafts = new Map<DesignFamily, TransitSign | BaySign | StreetDraft>();
 let lastTransit: DesignFamily = 'mosaic';
 const lastFamily: Record<Agency, DesignFamily> = { mta: 'mosaic', muni: 'metro', bart: 'stripe' };
 const changed = new Set<DesignFamily>();
@@ -101,8 +102,7 @@ function describe(current: Artwork) {
         return [description, arrow, ...signs, exit?.title, current.motif].filter(Boolean).join(', ');
     }
     if (current.kind === 'street') {
-        return ['San Francisco', streetEras[current.era], current.name, current.block && current.block + ' ' + current.arrow]
-            .filter(Boolean).join(', ');
+        return [systems[current.city], streetStyle(current), ...streetWords(current)].filter(Boolean).join(', ');
     }
     if (current.kind === 'bay') {
         const style = bayStyle(current.style);
@@ -448,14 +448,15 @@ function editBay(sign: BaySign) {
 
 const populateBay = setupBayControls(editBay);
 
-function editStreet(sign: StreetSign) {
-    const draft: StreetSign = {
+function editStreet(sign: StreetDraft) {
+    const draft: StreetDraft = {
         ...sign, lighting: signLighting(),
         view: rendering() === '3d' ? 'model' : undefined, flat: flatMode.checked ? true : undefined,
     };
     byId('sign-environment').hidden = byId('street-weathering').hidden = isFlat(draft);
-    drafts.set('street', draft);
-    queue(visibleStreet(draft), validateStreet(draft));
+    const next = visibleStreet(draft);
+    drafts.set(familyFor(next), draft);
+    queue(next, validateStreet(next));
 }
 
 const populateStreet = setupStreetControls(editStreet);
@@ -491,22 +492,22 @@ const headings = {
 function show(next: Artwork) {
     const family = familyFor(next);
     byId('fields').scrollTop = 0;
-    const street = family === 'street';
+    const street = isStreetFamily(family);
     const mtaSign = !street && family !== 'mosaic' && !isBay(family);
-    signLight.querySelector('option[value="station"]')!.textContent = street ? 'Fog' : 'Station';
+    signLight.querySelector('option[value="station"]')!.textContent = street ? family === 'street' ? 'Fog' : 'Overcast' : 'Station';
     mode.hidden = mode.disabled = !mtaSign && !street;
     if (isFlat(next)) flatMode.checked = true;
     else modelMode.checked = true;
     const agency = systemFor(family);
-    if (agency !== 'sf') {
+    if (!isCity(agency)) {
         lastFamily[agency] = family;
         lastTransit = family;
     }
     byId('transit').hidden = !street;
     shortcuts.hidden = street;
-    byId('system-name').textContent = street ? 'Streets' : systems[agency];
-    byId('type-name').textContent = allFamilies[family];
-    switcher.ariaLabel = (street ? 'Streets, San Francisco' : systems[agency] + ' ' + allFamilies[family]) + ', change design';
+    byId('system-name').textContent = systems[agency];
+    byId('type-name').textContent = street ? 'Streets' : allFamilies[family];
+    switcher.ariaLabel = (street ? 'Streets, ' + systems[agency] : systems[agency] + ' ' + allFamilies[family]) + ', change design';
     byId('street-controls').hidden = !street;
     const library = street ? 'Street library' : 'Station library';
     byId('library-button').title = library;
@@ -560,7 +561,7 @@ menu.onclick = event => {
 for (const button of familyButtons) button.onclick = () => {
     const family = button.dataset.family as DesignFamily;
     const system = systemFor(family);
-    if (system === 'sf') selectFamily(family);
+    if (isCity(system)) selectFamily(family);
     else switchAgency(system, family);
 };
 for (const id of ['mosaic-controls', 'sign-controls', 'bay-controls', 'street-controls']) {
@@ -599,7 +600,7 @@ function switchAgency(agency: Agency, choice?: DesignFamily) {
     const target = choice ?? lastFamily[agency];
     // Street names never seed transit destinations. Only the general MTA
     // shortcut can use a platform sign for an incoming transit name.
-    if (from === 'street' || agency === systemFor(from) || choice === 'mosaic') {
+    if (isStreetFamily(from) || agency === systemFor(from) || choice === 'mosaic') {
         selectFamily(target);
         return;
     }
@@ -635,14 +636,16 @@ function switchAgency(agency: Agency, choice?: DesignFamily) {
 
 for (const button of agencyButtons) button.onclick = () => switchAgency(button.dataset.agency as Agency);
 
-function load(next: Artwork, stop?: string) {
+function load(next: Artwork | StreetDraft, stop?: string) {
+    if ('kind' in next && next.kind === 'street') {
+        show(visibleStreet(next));
+        signLight.value = next.lighting ?? 'station';
+        populateStreet(next);
+        return;
+    }
     show(next);
     if ('kind' in next) {
         signLight.value = next.lighting ?? 'station';
-        if (next.kind === 'street') {
-            populateStreet(next);
-            return;
-        }
         if (next.kind === 'bay') {
             populateBay.start(next);
             return;
@@ -822,7 +825,7 @@ reset.onclick = () => {
     history.replaceState(null, '', location.pathname + location.search);
     changed.delete(currentFamily());
     const example = !('kind' in active) ? princeStreet : active.kind === 'bay'
-        ? bayExample(bayStyle(active.style)) : examplesFor(active.kind)[0].design;
+        ? bayExample(bayStyle(active.style)) : examplesFor(currentFamily())[0].design;
     load(renderExample(example, rendering()));
     offerUndo({ kind: 'reset', restore });
 };

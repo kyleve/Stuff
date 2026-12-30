@@ -113,7 +113,7 @@ export async function request(canvas: HTMLCanvasElement, job: StudioRequest, obs
             if (job.design.kind === 'street') {
                 const { paintStreet } = await import('../streets/render.ts');
                 if (obsolete?.()) return null;
-                return await paintStreet(canvas, { ...job, design: job.design }, obsolete);
+                return await paintStreet(canvas, { ...job, design: job.design }, surface?.textureLimit, obsolete);
             }
             return await paintSign(canvas, { ...job, design: job.design, obsolete });
         }

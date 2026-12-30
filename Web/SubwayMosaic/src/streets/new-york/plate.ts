@@ -89,11 +89,12 @@ function modern(text: string, district?: string) {
     } else {
         words = roadLine(name, width, descender ? 1.55 : 1.5, descender ? 5.5 : 6, 'road', { suffix });
     }
+    const header = district ? 1.5 : 0;
     if (district) {
-        words += `<rect width="${width}" height="1.5" fill="#141722"/>` +
+        words += `<rect width="${width}" height="${header}" fill="#141722"/>` +
             `<g fill-rule="evenodd">${districtHeading(district, width)}</g>`;
     }
-    return blade(width, district ? '#8b402f' : '#006745', white, words);
+    return { ...blade(width, district ? '#8b402f' : '#006745', white, words), nonReflectiveHeader: header };
 }
 
 export function newYorkPlate(sign: NewYorkPlate): Plate {

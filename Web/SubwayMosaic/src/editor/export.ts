@@ -19,7 +19,7 @@ async function createFile(job: StudioRequest, proof: HTMLCanvasElement | undefin
         : design.tablet === 'panel' ? '72 St panel' : [design.text, design.line2].join(' ');
     const slug = title.toLowerCase()
         .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'station';
-    const style = 'kind' in design && design.kind === 'street' ? 'sf-' + design.era
+    const style = 'kind' in design && design.kind === 'street' ? design.city + '-' + design.era
         : 'kind' in design && design.kind !== 'bay' ? design.kind : design.style;
     const name = slug + '-' + style + (isFlat(design) ? '-flat' : '');
     if (job.format === 'raster' && job.width === proofEdge && proof) {

@@ -1,5 +1,7 @@
 import type { View } from '../mosaic/layout.ts';
 import { random } from '../rendering/geometry.ts';
+import { village } from './new-york/block.ts';
+import type { StreetSign } from './street.ts';
 import type { Lighting } from '../rendering/lighting.ts';
 
 const skies = {
@@ -10,14 +12,11 @@ const skies = {
     studio: ['#a09991', '#cbc8c1', '#efece6', '', ''],
 };
 
-export function streetSky(ctx: CanvasRenderingContext2D, view: View, lighting: Lighting = 'station'): void {
-    const roll = random(1946);
-    const night = lighting === 'night';
-    const warm = lighting === 'sunset';
-    const [zenith, sky, haze, far, near] = skies[lighting];
+export function streetSky(ctx: CanvasRenderingContext2D, view: View, { city, lighting = 'station' }: StreetSign): void {
+    const [zenith, sky, haze] = skies[lighting];
     // Keep the aperture in sign inches. A few spare pixels around the frame
     // let the lens sample beyond every edge without fading to transparent.
-    const scale = 8;
+    const scale = Math.min(8, 768 / Math.max(view.width, view.height));
     const scene = document.createElement('canvas');
     scene.width = Math.round(view.width * scale) + 8;
     scene.height = Math.round(view.height * scale) + 8;
@@ -34,6 +33,17 @@ export function streetSky(ctx: CanvasRenderingContext2D, view: View, lighting: L
         ctx.drawImage(scene, 0, 0, ctx.canvas.width, ctx.canvas.height);
         return;
     }
+
+    if (city === 'nyc') village(c, lighting, view);
+    else sanFrancisco(c, lighting, view);
+    blur(ctx, scene);
+}
+
+function sanFrancisco(c: CanvasRenderingContext2D, lighting: Lighting, view: View) {
+    const roll = random(1946);
+    const night = lighting === 'night';
+    const warm = lighting === 'sunset';
+    const [, , haze, far, near] = skies[lighting];
 
     function disc(x: number, y: number, radius: number, color: string) {
         c.fillStyle = color;
@@ -151,7 +161,10 @@ export function streetSky(ctx: CanvasRenderingContext2D, view: View, lighting: L
         glow(6, 2, 24, warm ? '#ec904b55' : lighting === 'station' ? '#d7e3e979' : '#bce2ff35');
         glow(-11.5, -3.5, 5, warm ? '#ffedb9fb' : '#fff8da7a');
     }
+}
 
+function blur(ctx: CanvasRenderingContext2D, scene: HTMLCanvasElement) {
+    const { width: w, height: h } = scene;
     // A circular aperture also works on WebKit versions without canvas filters.
     const lens = document.createElement('canvas');
     lens.width = w - 8;

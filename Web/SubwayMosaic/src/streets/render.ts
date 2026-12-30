@@ -21,9 +21,12 @@ export function streetImage(job: Request) {
     const crop = wall ? frame : { exact: frame.exact };
     // The old finial rises 2.62 inches. A single short blade gets less
     // padding from fit() than a pair. Tight crops still hug the plates.
-    const finial = design.era !== 'modern' && design.era !== 'aluminum';
+    const finial = design.city === 'sf' && design.era !== 'modern' && design.era !== 'aluminum';
     const headroom = wall && finial ? (plates.length > 1 ? .96 : 1.8) : 0;
-    const stage = { ...box, y: box.y - headroom, height: box.height + headroom };
+    // New York blades project to the right of the pole. Allow for the
+    // strap and column on the left only in views that include hardware.
+    const room = wall && design.city === 'nyc' ? 2.75 : 0;
+    const stage = { x: box.x - room, width: box.width + room, y: box.y - headroom, height: box.height + headroom };
     const view = preview ? fit(stage, ratio) : exportFrame(crop.margin === 0 ? box : stage, wall, crop, 2);
     const aspect = frame.exact ?? view;
     // Only shade the screen preview at this cap. PNG proofs and
@@ -39,18 +42,23 @@ export function streetImage(job: Request) {
     return { ...size, aspect, view, plates, toSvg };
 }
 
-export async function paintStreet(canvas: HTMLCanvasElement, job: Request, obsolete?: () => boolean) {
+export async function paintStreet(canvas: HTMLCanvasElement, job: Request, textureLimit: number | undefined, obsolete?: () => boolean) {
     const image = streetImage(job);
     if (!image) return null;
     if (job.format === 'svg') return image.toSvg();
     const { design, wall } = job;
     if (design.flat || job.vectorProof) return paintProof(canvas, image, image.toSvg(), obsolete);
+    if (!textureLimit) return null;
     const { width, height, aspect, plates, view } = image;
     const textures: PlateTexture[] = [];
     try {
         // Bound GPU textures independently from the tiled export size.
-        const scale = Math.min(112, Math.max(width / view.width, 36));
+        const density = width / view.width;
         for (const plate of plates) {
+            // Small cards can still resolve thin strokes with two texture
+            // samples per output pixel. Larger views keep the die detail.
+            const scale = Math.min(112, textureLimit / Math.max(plate.width, plate.height),
+                Math.max(14, density, Math.min(36, 2 * density)));
             const texture = await coat(plate, design, scale, obsolete);
             if (!texture) return null;
             textures.push(texture);
@@ -60,7 +68,7 @@ export async function paintStreet(canvas: HTMLCanvasElement, job: Request, obsol
         canvas.width = width;
         canvas.height = height;
         const target = canvas.getContext('2d')!;
-        if (wall) streetSky(target, view, design.lighting);
+        if (wall) streetSky(target, view, design);
         return photographStreet(target, design, textures, view, wall) ? { aspect } : null;
     } finally {
         for (const plate of textures) plate.color.width = plate.relief.width = 0;

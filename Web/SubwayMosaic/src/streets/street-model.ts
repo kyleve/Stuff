@@ -3,10 +3,11 @@ import type { View } from '../mosaic/layout.ts';
 import { capture } from '../rendering/capture.ts';
 import type { Lighting } from '../rendering/lighting.ts';
 import { box, place, texture } from '../rendering/scene-parts.ts';
+import type { Plate } from './plates.ts';
 import type { StreetSign } from './street.ts';
+import { clamp, newYorkBlank, post } from './new-york/hardware.ts';
 
-export interface PlateTexture extends View {
-    radius: number;
+export interface PlateTexture extends Plate {
     color: HTMLCanvasElement;
     relief: HTMLCanvasElement;
 }
@@ -67,7 +68,7 @@ const pressedSteel = `
     }
     // A slight bow in the steel bends the sky reflection across the lettering.
     slope += .017 * sin(xy * vec2(.86, 1.12) + .23 * xy.yx);
-    normal = normalize(vec3(-slope, 1.));
+    normal = normalize(normal - vec3(slope, 0.));
 `;
 
 const enamel = `
@@ -79,11 +80,30 @@ const enamel = `
     reflectedLight.indirectSpecular += skyTint * (.65 * sky + .58 * reflection) * glaze;
     float falloff = .78 + .22 * smoothstep(-.48, .48, xy.y / plateSize.y);
     reflectedLight.directDiffuse *= falloff;
-    vec2 bolt = vec2((xy.x < 0. ? -1. : 1.) * (plateSize.x * .5 - inset), 0.);
-    vec2 contact = xy - bolt;
-    vec2 shadow = contact + .105 * lamp.xy / lamp.z;
-    float washer = 1. - smoothstep(inset * .53, inset * .85, length(shadow));
-    occlusion += .56 * (1. - smoothstep(inset * .6, inset, length(contact)));
+    // The lower rolled edge catches the sky along a very narrow strip.
+    if (inset == 0. && plateSize.y == 9.) {
+        float ridge = smoothstep(.07, .25, normal.y);
+        reflectedLight.indirectSpecular += skyTint * 1.78 * ridge;
+    }
+    float washer = 0.;
+    if (inset > 0.) {
+        vec2 bolt = vec2((xy.x < 0. ? -1. : 1.) * (plateSize.x * .5 - inset), 0.);
+        vec2 contact = xy - bolt;
+        vec2 shadow = contact + .105 * lamp.xy / lamp.z;
+        washer = 1. - smoothstep(inset * .53, inset * .85, length(shadow));
+        occlusion += .56 * (1. - smoothstep(inset * .6, inset, length(contact)));
+    } else if (bracket > 0.) {
+        float edge = xy.x + .5 * plateSize.x;
+        occlusion += .52 * (1. - smoothstep(.8, 1.42, edge));
+        washer = 1. - smoothstep(.85, 1.14, edge + .37 * lamp.x / lamp.z);
+        // Soft patches from the tree canopy. Only the direct component
+        // falls in shade, leaving the plate lit by the surrounding sky.
+        vec2 p = xy + vec2(1.58 * sin(xy.y), .72 * sin(xy.x * .95));
+        float canopy = sin(p.y * 1.7 + p.x * .83) + sin(p.x * 1.56) + .5 * cos(p.y * 4.1);
+        float side = abs(vMapUv.x * 2. - 1.);
+        float shadeMask = smoothstep(-.53, 1.32, canopy) * smoothstep(.05, .87, side);
+        reflectedLight.directDiffuse *= 1. - canopyStrength * shadeMask;
+    }
     float blocked = max(shade, washer);
     reflectedLight.directDiffuse *= 1. - blocked;
     reflectedLight.directSpecular *= 1. - blocked;
@@ -94,7 +114,8 @@ const enamel = `
         // Ink, bolts and the rolled metal edge stay dark.
         float white = smoothstep(.09, .63, diffuseColor.g);
         float beam = exp(-3.6 * pow(abs(xy.x / plateSize.x + .15), 2.));
-        float sheet = retro * white * (.46 + .54 * beam) * (1. - washer);
+        float vinyl = step(nonReflectiveHeader, .5 * plateSize.y - xy.y);
+        float sheet = retro * vinyl * white * (.46 + .54 * beam) * (1. - washer);
         reflectedLight.directDiffuse += vec3(1., .97, .85) * sheet * diffuseColor.rgb;
         // Earlier enamel carries a stretched reflection of the sodium
         // streetlights. The stamped shoulders bend it around each letter.
@@ -104,9 +125,9 @@ const enamel = `
     }
 `;
 
-function finish(plate: PlateTexture, design: StreetSign, depth: number, inset: number, lamp: THREE.Vector3) {
+function finish(plate: PlateTexture, design: StreetSign, depth: number, inset: number, lamp: THREE.Vector3, wall: boolean) {
     const relief = new THREE.CanvasTexture(plate.relief);
-    const porcelain = design.era === 'blue' || depth > 0;
+    const porcelain = design.era === 'blue' || design.era === 'humpback' || depth > 0;
     const material = new THREE.MeshStandardMaterial({
         map: texture(plate.color), roughness: (porcelain ? .24 : .47) + design.wear * .18,
         displacementMap: relief, displacementScale: depth, bumpMap: relief, bumpScale: depth,
@@ -115,7 +136,10 @@ function finish(plate: PlateTexture, design: StreetSign, depth: number, inset: n
     material.onBeforeCompile = shader => {
         shader.uniforms.bevelLevel = { value: Math.max(0, Math.log2(.059 * plate.relief.width / plate.width)) };
         shader.uniforms.plateSize = { value: new THREE.Vector2(plate.width, plate.height) };
+        shader.uniforms.nonReflectiveHeader = { value: plate.nonReflectiveHeader ?? 0 };
         shader.uniforms.inset = { value: inset };
+        shader.uniforms.bracket = { value: wall && design.city === 'nyc' ? 1 : 0 };
+        shader.uniforms.canopyStrength = { value: design.lighting === 'daylight' ? .56 : design.lighting === 'sunset' ? .39 : !design.lighting ? .33 : 0 };
         shader.uniforms.lamp = { value: lamp };
         shader.uniforms.night = { value: design.lighting === 'night' ? 1 : 0 };
         const sheeting = design.era === 'modern' ? .7 : design.era === 'aluminum' ? .28 : 0;
@@ -127,7 +151,7 @@ function finish(plate: PlateTexture, design: StreetSign, depth: number, inset: n
             'transformed.z += displacementScale * textureLod(displacementMap, vDisplacementMapUv, bevelLevel).r;',
         );
         shader.fragmentShader = `
-            uniform float bevelLevel, inset, night, retro;
+            uniform float bevelLevel, inset, night, retro, bracket, canopyStrength, nonReflectiveHeader;
             uniform vec2 plateSize;
             uniform vec3 lamp, skyTint;
         ` + shader.fragmentShader.replace('#include <normal_fragment_maps>', pressedSteel)
@@ -229,12 +253,23 @@ export function photographStreet(
     camera.position.set(view.x + view.width / 2, -view.y - view.height / 2, distance);
     return capture(target, camera, false, scene => {
         const lamp = illuminate(scene, design.lighting);
+        if (design.city === 'nyc') {
+            const plate = plates[0];
+            if (wall) {
+                post(scene, view.height * 3 + plate.height, design.wear, -plate.height / 2);
+                clamp(scene, design, plate);
+            }
+            const face = newYorkBlank(scene, plate, design);
+            const material = finish(plate, design, 0, 0, lamp, wall);
+            place(scene, face, material, [plate.width / 2, -plate.height / 2, 0]);
+            return;
+        }
         if (wall) support(scene, plates, view, design.era === 'modern' || design.era === 'aluminum');
         const depth = design.era === 'embossed' || design.era === 'highway' ? .108 : 0;
         for (const plate of plates) {
             const inset = plate === plates[0] ? .32 : .26;
             const face = blank(scene, plate, depth > 0);
-            const material = finish(plate, design, depth, inset, lamp);
+            const material = finish(plate, design, depth, inset, lamp, wall);
             place(scene, face, material, [plate.x + plate.width / 2, -plate.y - plate.height / 2, 0]);
             fasteners(scene, plate, depth, inset);
         }

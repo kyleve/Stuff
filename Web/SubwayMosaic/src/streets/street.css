@@ -1,3 +1,16 @@
+:root[data-network='nyc'] {
+    --ink: #11231c;
+    --accent: #006746;
+    --switch: #e1efe8;
+    --top: linear-gradient(#006746 48%, #fff 48% 68%, #006746 68%);
+    --mast: #fff;
+}
+
+.station-meta b[data-network='nyc'] {
+    background: #006746;
+    color: #fff;
+}
+
 :root[data-network='sf'] {
     --ink: #171b1c;
     --accent: #171b1c;
@@ -6,7 +19,7 @@
     --mast: #fff;
 }
 
-[data-network='sf'] .station-meta b {
+.station-meta b[data-network='sf'] {
     background: #171b1c;
     color: #fff;
 }
@@ -33,9 +46,15 @@
     font-weight: 700;
 }
 
-.street-fields:has(#street-block:disabled) { grid-template-columns: 1fr 2fr; }
+.street-fields:has(#street-block:disabled) {
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+}
 
 @container tools (width <= 800px) {
     .street-fields, .street-fields:has(#street-block:disabled) { grid-template-columns: 1fr 1fr; }
-    .street-fields label:nth-child(-n+2) { grid-column: 1/-1; }
+
+    .street-fields label:nth-child(-n+2),
+    .street-fields label:has(#street-district, #street-treatment, #street-borough, #street-cross) {
+        grid-column: 1/-1;
+    }
 }

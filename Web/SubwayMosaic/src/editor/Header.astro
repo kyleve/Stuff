@@ -1,5 +1,5 @@
 ---
-import { agencies, systems, systemFor, allFamilies, familyKeys } from '../signs/agencies.ts';
+import { agencies, isStreetFamily, systemFor, allFamilies, familyKeys } from '../signs/agencies.ts';
 import { bartPath, wormPath } from '../signs/bay/bay-art.ts';
 import './header.css';
 ---
@@ -38,13 +38,16 @@ import './header.css';
                     </div>
                 </div>
             ))}
-            <button id="streets" data-family="street" aria-pressed="false">
-                Streets <span>{systems.sf}</span>
-                <svg aria-hidden="true" viewBox="0 0 16 16"><path d="M2 8h12M9 3l5 5-5 5"/></svg>
-            </button>
+            <div class="street-row" role="group" aria-label="Streets">
+                <strong>Streets</strong>
+                {(['nyStreet', 'street'] as const).map(key => (
+                    <button id={key === 'street' ? 'streets' : 'ny-streets'} data-family={key} aria-pressed="false"
+                        aria-label={'Streets ' + allFamilies[key]}>{allFamilies[key]}</button>
+                ))}
+            </div>
         </nav>
         <nav id="shortcuts" aria-label="Design type">
-            {familyKeys.filter(key => systemFor(key) !== 'sf').map(key => (
+            {familyKeys.filter(key => !isStreetFamily(key)).map(key => (
                 <button data-family={key} hidden={systemFor(key) !== 'mta'} aria-pressed={key === 'mosaic' ? 'true' : 'false'}>{allFamilies[key]}</button>
             ))}
         </nav>

@@ -1,4 +1,4 @@
-import { readStreet, streetLink } from '../src/streets/street.ts';
+import { readStreet, streetLink } from '../src/streets/links.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { searchTerms } from '../src/archive/search.ts';
@@ -28,8 +28,8 @@ void test('full and partially typed street names keep the abbreviated library ti
     assert.ok(!results('Avenue M').some(item => item.name === 'Cypress Av'));
 });
 
-void test('the Broadway and museum collections follow the station across sign families and alternative names', () => {
-    for (const [name, stop] of [['72 St · Broadway', '123'], ['81 St · Natural History', 'A21']]) {
+void test('station collections follow stops across sign families and exclude street namesakes', () => {
+    for (const [name, stop] of [['72 St · Broadway', '123'], ['81 St · Natural History', 'A21'], ['Bleecker Street', '637']]) {
         const group = collections.find(c => c.name === name)!;
         const members = catalog.filter(group.includes);
         assert.deepEqual(members, catalog.filter(entry => entry.stop === stop));
@@ -38,7 +38,7 @@ void test('the Broadway and museum collections follow the station across sign fa
             assert.ok(!group.includes(park));
             assert.ok(matches(park, searchTerms('72nd Street').split(' ')));
         }
-        assert.deepEqual(new Set(members.map(entry => entry.family)), new Set(['mosaic', 'wayfinding', 'station']));
+        assert.deepEqual(new Set(members.map(entry => entry.family)), new Set(stop === '637' ? ['mosaic', 'station'] : ['mosaic', 'wayfinding', 'station']));
     }
 });
 
