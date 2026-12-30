@@ -350,7 +350,7 @@ If a job fails, inspect its output and artifacts. For a complete retry, start a 
 
 Read `ios/explanation.txt` in **Plan iOS** for the decision and changed paths. When both graphs are available, the report traces each edit to its consumers and separates the products CI builds from the bundles it runs. A policy or missing proof can require full iOS before CI evaluates either project. The report then names that reason. The job uploads `ios/request.json` before it chooses workers.
 
-To replay the input analysis on a prepared Mac with both commits available locally, use the target and **merge** SHAs from the job. These are the first parent and the tested commit.
+To replay the input analysis on a prepared Mac with both commits available locally, use the target and **merge** SHAs from the job. These are the first parent and the tested commit. For a bottom PR, the first parent must match the freshly cloned `origin/main`. GitHub’s PR base SHA can still name an earlier commit.
 
 ```sh
 mise exec -- python3 -B -m Tools.CI.ios plan --base "$base" --merge "$merge" --out /tmp/ios-request.json
@@ -392,7 +392,7 @@ On macOS with mise and Git LFS installed, run `python3 -m Tools.CI.web_worker` a
 
 **Upper lint** runs the two basic lint jobs. [The stack checker](../.circleci/verify_stack.py) reads the open stack from GitHub and verifies each merge from main through this layer before checkout. Linux compares its checkout with the Mac’s record. A moved stack or an unavailable public response requires a fresh run.
 
-Merge bottom-up. After promotion, require a fresh **PR validation**. Immediately before merging, use `gh pr view NUMBER --json baseRefName,baseRefOid,headRefOid,potentialMergeCommit` and `gh api repos/kyleve/Stuff/git/commits/MERGE_SHA`. Confirm the PR now targets main. Match the PR number, event time, merge and ordered parents to the new pipeline and checkout log. An older success can still be visible on an unchanged head. If no fresh result arrives, push a new commit and wait for **PR validation**. Stop if an obsolete result satisfies the requirement.
+Merge bottom-up. After promotion, require a fresh **PR validation**. Immediately before merging, check `gh pr view NUMBER --json baseRefName,headRefOid,potentialMergeCommit`, `gh api repos/kyleve/Stuff/git/ref/heads/main --jq .object.sha` and `gh api repos/kyleve/Stuff/git/commits/MERGE_SHA`. Confirm the PR now targets main. Match the PR number, event time, merge and ordered parents to the new pipeline and checkout log. An older success can still be visible on an unchanged head. If no fresh result arrives, push a new commit and wait for **PR validation**. Stop if an obsolete result satisfies the requirement.
 
 ### Manual full validation
 

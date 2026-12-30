@@ -37,7 +37,6 @@ class SetupTests(unittest.TestCase):
             CI_CONFIG_SHA="a" * 40,
             CI_CHECKOUT_SHA="a" * 40,
             CI_HEAD_SHA="a" * 40,
-            CI_BASE_SHA="b" * 40,
             CI_PIPELINE=str(uuid4()),
             CIRCLE_WORKFLOW_ID=str(uuid4()),
             CIRCLE_WORKFLOW_JOB_ID=str(uuid4()),
@@ -46,7 +45,7 @@ class SetupTests(unittest.TestCase):
     def test_bootstrap_without_a_planner_and_override_both_require_full(self):
         merge = "c" * 40
         for override, reason in ((False, "No planner"), (True, "override")):
-            replies = ["", f"{merge} {'b' * 40} {'a' * 40}", ""]
+            replies = ["b" * 40, "", f"{merge} {'b' * 40} {'a' * 40}", ""]
             if not override:
                 replies.append("")
             replies.append("Plans/new.md\0")
@@ -62,7 +61,9 @@ class SetupTests(unittest.TestCase):
                 ):
                     setup.plan()
                     setup.place()
-                    work = json.loads(setup.REQUEST.read_bytes())["work"]
+                    request = json.loads(setup.REQUEST.read_bytes())
+                    self.assertEqual(request["base"], "b" * 40)
+                    work = request["work"]
                     self.assertEqual(work["mode"], "full")
                     self.assertIn(reason, work["reason"])
                     self.assertEqual(setup.parameters()["ios_layout"], "sharded")
@@ -71,13 +72,15 @@ class SetupTests(unittest.TestCase):
 
     def test_changed_merge_or_configuration_cannot_run(self):
         for parents, delta in (
-            ("b a", ""),
+            (f"{'d' * 40} {'a' * 40}", ""),
             (f"{'a' * 40} {'b' * 40}", ""),
             (f"{'b' * 40} {'a' * 40}", ".circleci/config.yml"),
         ):
             with (
                 patch.object(
-                    setup, "git", side_effect=["", f"{'c' * 40} {parents}", delta]
+                    setup,
+                    "git",
+                    side_effect=["b" * 40, "", f"{'c' * 40} {parents}", delta],
                 ),
                 self.assertRaises(ValueError),
             ):

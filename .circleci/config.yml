@@ -63,7 +63,6 @@ jobs:
       CI_CHECKOUT_SHA: << pipeline.git.revision >>
       CI_EVENT: << pipeline.event.name >>
       CI_BASE_REF: << pipeline.event.github.pull_request.base.ref >>
-      CI_BASE_SHA: << pipeline.event.github.pull_request.base.sha >>
       CI_HEAD_SHA: << pipeline.event.github.pull_request.head.sha >>
       CI_PR_NUMBER: "<< pipeline.event.github.pull_request.number >>"
       CI_MANUAL: << pipeline.parameters.manual_full_gate >>

@@ -93,6 +93,7 @@ commands:
             CI_BASE_REF: << pipeline.event.github.pull_request.base.ref >>
             CI_MANUAL: << pipeline.parameters.manual_full_gate >>
             IOS_MERGE: << pipeline.parameters.ios_merge >>
+            # Only the upper-stack checker uses GitHub's reported base SHA.
             CI_BASE_SHA: << pipeline.event.github.pull_request.base.sha >>
             CI_HEAD_SHA: << pipeline.event.github.pull_request.head.sha >>
             CI_PR_NUMBER: "<< pipeline.event.github.pull_request.number >>"
@@ -107,9 +108,10 @@ commands:
               fi
               git fetch --no-tags --filter=blob:none origin "refs/pull/$CI_PR_NUMBER/merge"
               if [[ "$CI_BASE_REF" == main ]]; then
+                main="$(git --no-replace-objects rev-parse refs/remotes/origin/main)"
                 actual="$(git --no-replace-objects show -s --format='%H %P' FETCH_HEAD --)"
-                if [[ "$actual" != "$IOS_MERGE $CI_BASE_SHA $CI_HEAD_SHA" ]]; then
-                  echo "PR merge moved. Expected $IOS_MERGE $CI_BASE_SHA $CI_HEAD_SHA, found $actual" >&2
+                if [[ "$actual" != "$IOS_MERGE $main $CI_HEAD_SHA" ]]; then
+                  echo "PR merge moved. Expected $IOS_MERGE $main $CI_HEAD_SHA, found $actual" >&2
                   exit 1
                 fi
               else
@@ -610,7 +612,6 @@ jobs:
         CI_PIPELINE: << pipeline.id >>
         CI_CHECKOUT_SHA: << pipeline.git.revision >>
         CI_BASE_REF: << pipeline.event.github.pull_request.base.ref >>
-        CI_BASE_SHA: << pipeline.event.github.pull_request.base.sha >>
         CI_HEAD_SHA: << pipeline.event.github.pull_request.head.sha >>
         CI_PR_NUMBER: "<< pipeline.event.github.pull_request.number >>"
         IOS_MERGE: << pipeline.parameters.ios_merge >>

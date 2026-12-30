@@ -28,7 +28,7 @@ Evaluate the rules on [both the target and the proposed merge](#what-has-to-be-t
 
 ### Could a documentation-only PR avoid starting a Mac?
 
-Today, `./sync-agents --check` is the [first check](../../Tools/lint.py#L15-L23) in [CircleCI’s `lint-mac` job](../../.circleci/continue.yml#L413-L421). It took 0.27 seconds locally after setup. The [guidance checker](../../Tools/Agents/guidance.py#L106-L144) follows links. Hiding [`stage.py`](../../Tools/Pages/stage.py) from it in memory broke a link in [InstallerKit’s instructions](../../Web/InstallerKit/AGENTS.md) without changing any Markdown. Keep the check on every validation run.
+Today, `./sync-agents --check` is the [first check](../../Tools/lint.py#L15-L23) in [CircleCI’s `lint-mac` job](../../.circleci/continue.yml#L415-L423). It took 0.27 seconds locally after setup. The [guidance checker](../../Tools/Agents/guidance.py#L106-L144) follows links. Hiding [`stage.py`](../../Tools/Pages/stage.py) from it in memory broke a link in [InstallerKit’s instructions](../../Web/InstallerKit/AGENTS.md) without changing any Markdown. Keep the check on every validation run.
 
 A `.md` suffix alone cannot rule out other checks either. For example, the [TLA+ model inventory](../../Tools/TLA/model_inventory.py#L60-L80) accepts an ordinary `README.md` but rejects a symlink at the same path.
 
@@ -77,7 +77,7 @@ Flyover always runs in this comparison. Predict whether the change also requires
 | Only Flyover, with isolation verified | Flyover | Both tool suites, global guards and the Pages assembly checks | Full validation |
 | An installer test on the target branch now reads it too | Flyover and InstallerKit, or reject the undeclared read | Same coverage | Full validation, including the failing installer test |
 
-[Select a check on its own](README.md#what-can-a-selector-request) only if it runs and reports separately. Before [06a](06a-command-ownership.md#what-could-a-macro-decision-accidentally-skip), omitting the macro command would also have dropped attribution and backup tests. [All three now run separately](../../.circleci/continue.yml#L538-L549). Skipping macros would still require proof that they are unaffected. Running the other two in that job still starts the Mac.
+[Select a check on its own](README.md#what-can-a-selector-request) only if it runs and reports separately. Before [06a](06a-command-ownership.md#what-could-a-macro-decision-accidentally-skip), omitting the macro command would also have dropped attribution and backup tests. [All three now run separately](../../.circleci/continue.yml#L540-L551). Skipping macros would still require proof that they are unaffected. Running the other two in that job still starts the Mac.
 
 When updating predictions after [the tool migrations](06a.5-ruby-scope.md), include the separate Fastlane gem suite and the [two unsigned probes](06a.1-fastlane-gem.md#can-one-controller-hide-a-broken-one). For example, changing the Python settings check can affect the Ruby archive without a Python import from the gem. Group those consumers together until the handoff is verified. Keep release authority out of validation.
 

@@ -78,9 +78,11 @@ def pins(env):
     pr, base, merge = 0, None, head
     if event == "pull_request":
         pr = int(env["CI_PR_NUMBER"])
-        base = revision(env["CI_BASE_SHA"])
         if pr < 1 or env["CI_HEAD_SHA"] != head:
             raise ValueError("Invalid PR number or checkout revision")
+        # GitHub can report the base from when the PR opened. Only the
+        # freshly cloned main can authorize the proposed merge's first parent.
+        base = revision(git("rev-parse", "refs/remotes/origin/main").strip())
         git(
             "fetch",
             "--no-tags",
@@ -90,7 +92,10 @@ def pins(env):
         )
         merge, left, right = git("rev-list", "--parents", "-1", "FETCH_HEAD").split()
         if (left, right) != (base, head):
-            raise ValueError("PR merge moved. Start a fresh pipeline")
+            raise ValueError(
+                f"PR merge moved. Expected parents {base} {head}, found {left} {right}. "
+                "Start a fresh pipeline"
+            )
         if git(
             "diff",
             "--name-only",

@@ -163,7 +163,6 @@ class HandoffTests(unittest.TestCase):
         self.env = dict(
             VALIDATION_EVENT="pull_request",
             CI_PR_NUMBER="3",
-            CI_BASE_SHA="base",
             CI_HEAD_SHA="head",
             CI_BASE_REF="main",
             VALIDATION_CONFIG_SHA="head",
@@ -206,7 +205,9 @@ class HandoffTests(unittest.TestCase):
                     [self.request, {"layout": "none"}],
                 ],
             ),
-            patch.object(ios_request, "git", side_effect=["merge", "base head"]),
+            patch.object(
+                ios_request, "git", side_effect=["merge", "base", "base head"]
+            ),
         ):
             self.assertEqual(
                 ios_handoff.load(ios_request.ROOT, self.env), (self.request, self.job)
@@ -231,7 +232,9 @@ class HandoffTests(unittest.TestCase):
         ):
             with (
                 self.subTest(edit=edit),
-                patch.object(ios_request, "git", side_effect=["merge", "base head"]),
+                patch.object(
+                    ios_request, "git", side_effect=["merge", "base", "base head"]
+                ),
                 self.assertRaises(ValueError),
             ):
                 ios_handoff.validate(

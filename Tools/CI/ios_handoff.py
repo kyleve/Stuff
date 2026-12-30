@@ -67,7 +67,9 @@ def validate(root, env, request, schedule, job):
         "version": 1,
         "event": event,
         "pr": int(env["CI_PR_NUMBER"]) if pr else 0,
-        "base": env["CI_BASE_SHA"] if pr else None,
+        "base": ios_request.git(root, "rev-parse", "refs/remotes/origin/main").strip()
+        if pr
+        else None,
         "head": head,
         "merge": merge,
         "config": env["VALIDATION_CONFIG_SHA"],

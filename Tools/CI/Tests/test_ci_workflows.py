@@ -745,8 +745,10 @@ class CIWorkflowTests(unittest.TestCase):
             checker.write_text('raise SystemExit("rejected by main")\n')
             git("add", ".circleci")
             git("commit", "-qm", "base")
-            base = git("rev-parse", "HEAD")
-            git("branch", "main", base)
+            # Main advanced since the PR opened. GitHub can still report the
+            # old base in the event while serving the current merge ref.
+            reported = git("rev-parse", "HEAD")
+            base = git("commit-tree", "HEAD^{tree}", "-p", reported, "-m", "new main")
             checker.write_text("pass\n")
             xcode = source / "xcode"
             xcode.write_text(
@@ -782,6 +784,7 @@ class CIWorkflowTests(unittest.TestCase):
                     pinned=pinned,
                 ):
                     work = tempfile.mkdtemp(dir=root)
+                    git("update-ref", "refs/heads/main", target or base)
                     # Resolve the actual bindings. Injecting CI_EVENT directly
                     # would miss a config that always executes the push path.
                     values = {
@@ -797,7 +800,7 @@ class CIWorkflowTests(unittest.TestCase):
                         "<< pipeline.event.github.pull_request.base.ref >>": "parent"
                         if event == "upper"
                         else "main",
-                        "<< pipeline.event.github.pull_request.base.sha >>": target,
+                        "<< pipeline.event.github.pull_request.base.sha >>": reported,
                         "<< pipeline.event.github.pull_request.head.sha >>": proposed,
                         "<< pipeline.git.revision >>": revision,
                         "<< pipeline.event.github.pull_request.number >>": "7",
