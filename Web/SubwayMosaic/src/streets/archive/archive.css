@@ -1,0 +1,758 @@
+#street-archive {
+    --field: #fbfaf6;
+    --frame: #181c1c;
+    --street-color: #006343;
+    --gutter: clamp(16px, 1.8vw, 28px);
+    --edge: 1px solid #d6d5ce;
+
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(365px, 32vw, 490px);
+    background: var(--field);
+    color: var(--frame);
+}
+
+#street-archive[data-city='sf'] { --street-color: #202424; }
+#street-archive:has(#street-details[hidden]) { grid-template-columns: minmax(0, 1fr); }
+
+.street-atlas {
+    display: flex;
+    min-height: 0;
+    min-width: 0;
+    flex-direction: column;
+}
+
+.street-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px var(--gutter);
+    border-bottom: var(--edge);
+}
+
+.street-cities, #corner-dates, .corner-step {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.street-cities {
+    background: #e9e9e4;
+    padding: 3px;
+    border-radius: 6px;
+}
+
+.street-cities button {
+    font-weight: 650;
+    white-space: nowrap;
+    min-height: 36px;
+    padding: 0 14px;
+}
+
+.street-bar .street-cities button[aria-pressed='true'], #corner-dates button[aria-pressed='true'] {
+    color: white;
+    background: var(--street-color);
+}
+
+.street-cities abbr { display: none; }
+.street-bar .finder { flex: 1; }
+
+#street-list-toggle, #street-details-toggle {
+    padding: 0 10px;
+    font-weight: bold;
+    gap: 6px;
+}
+
+#street-list-toggle b {
+    border-radius: 16px;
+    padding: 2px 6px;
+    font-size: 13px;
+    background: #e7e7df;
+    color: #191a16;
+}
+
+#street-list-toggle[aria-expanded='true'] {
+    background: #181c1c;
+    color: white;
+}
+
+.street-bar :where(#street-details-toggle) svg {
+    width: 22px;
+    height: 22px;
+}
+.street-bar :where(#street-details-toggle[aria-expanded='false']) svg { transform: scaleX(-1); }
+
+.street-canvas {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+    isolation: isolate;
+    background: #e6e3d8;
+}
+
+#street-plot, #street-geography {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    width: 100%;
+}
+
+#street-plot {
+    overflow: clip;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    outline-offset: -3px;
+}
+
+#street-plot:active { cursor: grabbing; }
+
+#street-map-status:not(:empty) {
+    position: absolute;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%);
+    margin: 0;
+    padding: 6px 12px;
+    width: max-content;
+    max-width: 82%;
+    background: #fffffff2;
+    border-radius: 4px;
+    font-size: 13px;
+    pointer-events: none;
+}
+
+.street-legend {
+    position: absolute;
+    inset: auto 0 0;
+    pointer-events: none;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 4px;
+}
+
+#street-scale {
+    color: #394340;
+    text-shadow: 0 0 4px white;
+    font-size: 11px;
+    font-weight: bold;
+    text-align: center;
+    line-height: 1.1;
+    padding-bottom: 2px;
+    border-bottom: 2px solid;
+    margin: 0 0 8px 12px;
+}
+
+.street-legend a {
+    pointer-events: auto;
+    background: #fafaf2dc;
+    border-radius: 4px 0 0;
+    padding: 3px 7px;
+    color: #4f5b59;
+    font-size: 11px;
+    text-decoration: none;
+}
+
+.street-legend a:where(:hover) { text-decoration: underline; }
+
+.street-zoom {
+    position: absolute;
+    z-index: 2;
+    top: 14px;
+    left: 14px;
+    display: grid;
+    border-radius: 5px;
+    box-shadow: 0 1px 4px #30271e33;
+    background: white;
+    border: 1px solid #1b211f40;
+}
+
+.corner-step button {
+    width: 36px;
+    min-height: 38px;
+    padding: 0;
+    border: var(--edge);
+    background: white;
+}
+
+.street-zoom button {
+    width: 40px;
+    min-height: 39px;
+    font-weight: bold;
+    font-size: 14px;
+}
+
+.street-zoom :where(button) + button {
+    border-top: var(--edge);
+    border-radius: 0;
+}
+
+.street-zoom svg { flex-shrink: 0; }
+
+#corner-list {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 3;
+    background: var(--field);
+    width: min(100%, 404px);
+    max-height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin: 0 auto;
+    box-shadow: 0 8px 22px #2c291f33;
+    border-radius: 0 0 8px 8px;
+}
+
+.corner-heading {
+    position: sticky;
+    top: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 42px;
+    background: #eeeee9;
+    padding: 0 var(--gutter);
+    font-size: 14px;
+}
+
+#corner-clear {
+    color: #285a74;
+    font-weight: bold;
+    font-size: 14px;
+    padding: 0;
+}
+
+#corner-results {
+    font-size: 15px;
+    color: var(--quiet);
+    padding: 12px var(--gutter);
+}
+
+#corner-results:has(button) { padding: 0; }
+
+.street-atlas :where(#corner-results) button {
+    display: grid;
+    width: 100%;
+    gap: 2px;
+    justify-content: normal;
+    padding: 12px var(--gutter);
+    border-radius: 0;
+    border-top: var(--edge);
+    outline-offset: -3px;
+    text-align: left;
+    color: var(--frame);
+    font-size: 16px;
+}
+
+#corner-results span { font-size: 13px; }
+
+#corner-results [aria-current='true'] {
+    background: var(--street-color);
+    color: white;
+}
+
+/* The post is anchored on the actual intersection. Named blades move
+   to either side when two streets would share a label. */
+#street-pins .street-pin {
+    --plate: var(--street-color);
+    --letters: white;
+
+    position: absolute;
+    width: 36px;
+    height: 36px;
+    min-height: 0;
+    margin: -18px;
+    padding: 0;
+    border-radius: 50%;
+    color: var(--letters);
+    background: none;
+    transform: none;
+}
+
+#street-pins [data-blade='district'] { --plate: #853b2b; }
+#street-pins [data-blade='navy'] { --plate: #202644; }
+#street-pins [data-blade='green'] { --plate: #006344; }
+
+#street-pins [data-blade='manhattan'] {
+    --plate: #ffbe20;
+    --letters: #231e16;
+}
+
+#street-pins [data-blade='queens'] {
+    --plate: #fff;
+    --letters: #13498b;
+}
+
+#street-pins [data-blade='enamel'] {
+    --plate: #fffef9;
+    --letters: #161a19;
+}
+
+#street-pins b {
+    position: relative;
+    display: grid;
+    place-items: center;
+    font-size: 13px;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    color: white;
+    background: var(--street-color);
+    border: 2px solid white;
+    box-shadow: 0 1px 4px #21201466;
+}
+
+#street-pins b:empty {
+    width: 15px;
+    height: 15px;
+    background: var(--plate);
+}
+#street-pins :where([data-blade='enamel']) b:empty { background: var(--letters); }
+#street-pins :where([data-blade='queens'], [data-blade='manhattan']) b:empty { border-color: var(--letters); }
+
+#street-pins span {
+    position: absolute;
+    white-space: nowrap;
+    background: var(--plate);
+    border-radius: 3px;
+    color: var(--letters);
+    padding: 5px 10px;
+    font-size: 13px;
+    line-height: 1.2;
+    font-weight: bold;
+    border: 1px solid #101815a1;
+    box-shadow: 0 2px 5px #16100033, inset 0 0 0 1px #ffffffb3;
+}
+
+#street-pins :is([data-blade='queens'], [data-blade='enamel']) span {
+    box-shadow: 0 2px 5px #16100033, inset 0 0 0 2px var(--plate), inset 0 0 0 3px;
+}
+
+.street-pin [data-side='above'] { bottom: 39px; }
+.street-pin [data-side='below'] { top: 39px; }
+.street-pin [data-side='right'] { left: 40px; }
+.street-pin [data-side='left'] { right: 40px; }
+
+.street-pin span::before {
+    content: '';
+    display: block;
+    position: absolute;
+    width: 2px;
+    background: #414741;
+    top: 100%;
+    left: calc(50% - 1px);
+    height: 20px;
+}
+
+.street-pin [data-side='below']::before {
+    bottom: 100%;
+    top: auto;
+}
+
+.street-pin :is([data-side='left'], [data-side='right'])::before {
+    height: 2px;
+    width: 21px;
+    top: calc(50% - 1px);
+    left: 100%;
+}
+
+.street-pin [data-side='right']::before {
+    left: auto;
+    right: 100%;
+}
+
+#street-pins button[aria-pressed='true'] { z-index: 1; }
+
+#street-pins button:is([aria-pressed='true'], :hover, :focus-visible) b {
+    background: var(--yellow);
+    color: #181c1c;
+    border-color: #181c1c;
+    box-shadow: 0 0 0 5px #ffdb31a3, 0 2px 8px #2722096b;
+}
+
+#street-pins button[aria-pressed='true'] span {
+    outline: 3px solid var(--yellow);
+    box-shadow: 0 2px 9px #16100066;
+}
+
+#street-details {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    gap: 14px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: var(--gutter);
+    border-left: var(--edge);
+}
+
+.corner-title, .corner-dates, .photo-credit, #photo-viewer > div:first-child {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.corner-title {
+    border-top: 4px solid var(--street-color);
+    padding-top: 12px;
+    align-items: flex-start;
+}
+
+.corner-photo p, #street-details p, .corner-photo, #photo-viewer h2, #photo-viewer h3 { margin: 0; }
+
+#corner-area, #corner-former {
+    font-size: 14px;
+    color: #545b57;
+    line-height: 1.4;
+}
+
+#corner-area { font-weight: 600; }
+#corner-former { margin-top: 4px; }
+
+#corner-name {
+    margin: 4px 0 0;
+    font-size: clamp(25px, 2.25vw, 36px);
+    letter-spacing: -.04em;
+    line-height: 1.04;
+}
+
+.corner-dates {
+    min-height: 30px;
+    color: var(--street-color);
+}
+
+#corner-dates button, #corner-compare {
+    min-height: 36px;
+    font-weight: 700;
+}
+
+#corner-dates button { background: #eaeae6; }
+
+#corner-compare {
+    padding: 0 4px;
+    gap: 6px;
+}
+.corner-dates svg { width: 17px; }
+
+#current-photo, #current-photo .corner-photo {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+.corner-image {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    flex: 1;
+    min-height: 185px;
+    overflow: hidden;
+    background: #ebeae4;
+    color: #5a5b56;
+    border-radius: 3px;
+    font-size: 14px;
+    text-align: center;
+}
+
+.corner-image:not(.loaded, .unavailable)::after { content: 'Loading photograph…'; }
+.corner-image.unavailable { padding: 24px; }
+
+.corner-image img {
+    position: absolute;
+    height: 100%;
+    width: 100%;
+    object-fit: contain;
+    inset: 0;
+}
+
+.corner-expand {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    align-items: end;
+    justify-content: end;
+    color: white;
+    cursor: zoom-in;
+    padding: 9px;
+    outline-offset: -4px;
+}
+
+.corner-expand:enabled:hover { background: #14140e0f; }
+
+.corner-expand svg {
+    width: 34px;
+    height: 34px;
+    padding: 7px;
+    border-radius: 4px;
+    background: #14140ed9;
+}
+
+.photo-credit {
+    padding: 8px 0 12px;
+    align-items: baseline;
+    gap: 10px;
+    color: #505650;
+    font-size: 12px;
+}
+
+.photo-credit a {
+    font-size: inherit;
+    font-weight: 600;
+    color: inherit;
+    white-space: nowrap;
+}
+
+.photo-license { margin-left: 4px; }
+
+.corner-photo .photo-caption {
+    color: #1b201f;
+    font-size: 16px;
+    line-height: 1.4;
+}
+
+.corner-photo .photo-note {
+    padding-top: 9px;
+    font-size: 14px;
+    line-height: 1.4;
+}
+
+.photo-note strong { color: var(--frame); }
+
+#edit-photo {
+    min-height: 46px;
+    background: var(--street-color);
+}
+#edit-photo:hover { filter: brightness(1.2); }
+
+#photo-viewer {
+    width: min(96vw, 1400px);
+    padding: var(--gutter);
+    max-height: 96dvh;
+    overflow: auto;
+    overscroll-behavior: contain;
+    background: #151918;
+    color: white;
+}
+
+#photo-viewer::backdrop { background: #0a0f0edf; }
+
+#photo-viewer h2 {
+    font-size: clamp(20px, 3.2vw, 29px);
+    letter-spacing: -.03em;
+}
+#photo-viewer button:enabled:hover { background: #383b39; }
+#photo-viewer h3 { font-size: 18px; }
+
+#viewer-photos {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: var(--gutter);
+    margin-top: 12px;
+}
+
+#viewer-photos section {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+#viewer-photos .corner-image {
+    height: clamp(240px, 56dvh, 1000px);
+    background: #090c0b;
+}
+#viewer-photos :is(p, strong, .photo-credit, .unavailable) { color: #f3f2ed; }
+
+#viewer-photos .primary {
+    background: white;
+    color: #151918;
+    align-self: flex-start;
+    margin-top: auto;
+}
+#viewer-photos .primary:hover { background: var(--yellow); }
+
+@media (width <= 1120px) {
+    .street-bar {
+        gap: 6px;
+        padding: 10px 12px;
+    }
+    .street-cities button { padding-inline: 9px; }
+    #street-list-toggle, #street-details-toggle { padding: 0 6px; }
+    .street-cities span { display: none; }
+    .street-cities abbr { display: inline; }
+}
+
+@media (width <= 860px) {
+    #street-archive { grid-template-columns: minmax(0, 1fr) 328px; }
+    #corner-count { display: none; }
+    #street-details { gap: 10px; }
+    .corner-photo .photo-caption { font-size: 15px; }
+    #corner-name { font-size: 23px; }
+    .corner-step button { width: 33px; }
+
+    #street-list-toggle span {
+        position: absolute;
+        clip-path: inset(50%);
+    }
+    #street-list-toggle { width: 36px; }
+}
+
+@media (width <= 740px) and (height > 540px), (width < 615px) {
+    #street-archive {
+        display: flex;
+        flex-direction: column;
+        overflow: auto;
+    }
+
+    .street-atlas {
+        flex: 1;
+        min-height: 219px;
+    }
+
+    .street-bar {
+        padding: 6px 10px;
+        gap: 4px;
+    }
+    .street-bar .finder input { padding-right: 4px; }
+    #street-details-toggle { padding-inline: 4px; }
+
+    .street-cities button {
+        padding-inline: 8px;
+        font-size: 14px;
+    }
+    #street-details-toggle svg { transform: rotate(90deg); }
+    #street-details-toggle[aria-expanded='false'] svg { transform: rotate(-90deg); }
+
+    .street-zoom {
+        left: 9px;
+        top: 9px;
+    }
+
+    #street-details {
+        flex: 0 0 auto;
+        max-height: min(52dvh, 470px, max(232px, 100dvh - 284px));
+        padding: 12px 14px max(12px, env(safe-area-inset-bottom));
+        gap: 8px;
+        border-top: 3px solid var(--street-color);
+        border-left: 0;
+    }
+
+    .corner-title {
+        padding-top: 0;
+        border-top: 0;
+        align-items: center;
+    }
+    #corner-name { margin-top: 2px; }
+
+    .corner-step button {
+        width: 40px;
+        min-height: 40px;
+    }
+
+    .corner-dates {
+        min-height: 0;
+        flex-shrink: 0;
+    }
+    #corner-area, #corner-former { font-size: 13px; }
+    #current-photo { display: block; }
+
+    #current-photo .corner-photo {
+        display: grid;
+        grid-template-columns: 41% 1fr;
+        gap: 12px;
+    }
+
+    #current-photo .corner-image { min-height: 145px; }
+
+    #current-photo .photo-credit {
+        padding-top: 0;
+        padding-bottom: 8px;
+        flex-wrap: wrap;
+        gap: 3px;
+    }
+
+    #current-photo .photo-caption, #current-photo .photo-note {
+        font-size: 13px;
+        line-height: 1.32;
+    }
+    #current-photo .photo-note { padding-top: 6px; }
+
+    #edit-photo {
+        position: sticky;
+        bottom: 0;
+        min-height: 42px;
+        box-shadow: 0 6px 0 6px var(--field);
+    }
+    #viewer-photos { grid-auto-flow: row; }
+
+    #viewer-photos:where(:has(section + section)) section {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 6px;
+    }
+
+    #viewer-photos:has(section + section) .primary {
+        grid-area: 1 / 2;
+        min-height: 34px;
+        font-size: 14px;
+    }
+
+    #viewer-photos:has(section + section) .corner-photo { grid-column: 1 / -1; }
+
+    #viewer-photos:has(section + section) .corner-image {
+        min-height: 134px;
+        height: min(380px, 47dvh - 181px);
+    }
+
+    #viewer-photos:has(section + section) .photo-caption {
+        font-size: 13px;
+        line-height: 1.32;
+    }
+
+    #viewer-photos:has(section + section) .photo-credit { padding-block: 5px; }
+
+    #viewer-photos:has(section + section) .photo-note { display: none; }
+
+    #viewer-photos section + section {
+        border-top: 1px solid #ffffff60;
+        padding-top: 12px;
+    }
+
+    #photo-viewer > div:first-child {
+        position: sticky;
+        top: -16px;
+        z-index: 1;
+        padding: 6px 0;
+        background: #151918;
+    }
+}
+
+@media (width <= 380px) {
+    .street-bar { padding-inline: 5px; }
+    .street-bar .finder svg { display: none; }
+    .street-bar .finder input { padding-left: 8px; }
+    .street-cities button { padding-inline: 6px; }
+    #corner-name { font-size: 20px; }
+}
+
+@media (height <= 690px) and (width >= 615px) {
+    #street-details {
+        padding: 10px 14px;
+        gap: 8px;
+    }
+
+    #edit-photo {
+        position: sticky;
+        bottom: 0;
+        min-height: 39px;
+        box-shadow: 0 8px 0 6px var(--field);
+    }
+
+    #current-photo .corner-image { min-height: 140px; }
+    .corner-title { padding-top: 6px; }
+}

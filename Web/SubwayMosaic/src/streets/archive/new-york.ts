@@ -10,7 +10,7 @@ export const newYork: Place[] = [
         name: 'E 61 St & 2 Av', neighborhood: 'Upper East Side · Manhattan', aliases: 'East 61st Street Second Avenue',
         longitude: -73.963424, latitude: 40.761859,
         photos: [{
-            id: 'evans-1938', date: 'Summer 1938', credit: 'Walker Evans · Library of Congress, Prints & Photographs Division, FSA/OWI', license: 'Public domain',
+            id: 'evans-1938', date: 'Summer 1938', credit: 'Walker Evans · Library of Congress', license: 'Public domain',
             source: 'https://www.loc.gov/item/2017732867/',
             description: 'Above the one-way arrow, the crest of East 61st Street carries the name of Second Avenue.',
             reconstruction: 'The second blade is nearly edge-on. Its face is inferred from the first.',
@@ -26,7 +26,7 @@ export const newYork: Place[] = [
         photos: [{
             id: 'cornelia', date: 'Undated', credit: 'Urban Hiker Guide',
             source: 'https://www.urbanhikerguide.com/destinations/cornelia-street',
-            external: 'https://static.wixstatic.com/media/8cfac7_e62c656c56014617ad67f2d3d02b71d5~mv2.jpg',
+            external: 'https://static.wixstatic.com/media/8cfac7_e62c656c56014617ad67f2d3d02b71d5~mv2.jpg/v1/fill/w_900,h_1200,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/Cornelia%202_edited.jpg',
             description: 'Brown blades stand out against a brick wall and fire escape. Cornelia projects to the right.',
             reconstruction: 'Both streets use the Greenwich Village district heading. The one-way sign is omitted.',
             design: villageCorner,

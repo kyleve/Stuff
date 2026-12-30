@@ -579,7 +579,7 @@ for (const id of ['mosaic-controls', 'sign-controls', 'bay-controls', 'street-co
     // Shuffle, route rows and vehicle choices can change a design without
     // firing input. Keep those drafts when carrying text between agencies.
     controls.addEventListener('click', event => {
-        if (event.target instanceof Element && event.target.closest('button:not(#guide-button, #wall-map, #undo-switch)')) {
+        if (event.target instanceof Element && event.target.closest('button:not(#guide-button, #wall-map, #street-map, #undo-switch)')) {
             changed.add(currentFamily());
         }
     });

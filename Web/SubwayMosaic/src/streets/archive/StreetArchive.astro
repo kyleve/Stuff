@@ -1,0 +1,105 @@
+---
+import { cities } from '../street.ts';
+import './archive.css';
+
+const left = 'M15 5l-7 7 7 7', right = 'M9 5l7 7-7 7';
+---
+<div id="street-archive" hidden>
+    <div class="street-atlas">
+        <div class="street-bar">
+            <div class="street-cities" role="group" aria-label="Map city">
+                {(['nyc', 'sf'] as const).map(city => (
+                    <button data-map-city={city} title={cities[city]} aria-pressed="false">
+                        <span>{cities[city]}</span>
+                        <abbr>{city === 'nyc' ? 'NYC' : 'SF'}</abbr>
+                    </button>
+                ))}
+            </div>
+            <label class="finder">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>
+                <input type="search" id="street-query" aria-label="Find a street, former name or neighborhood" placeholder="Find a street" autocomplete="off" />
+            </label>
+            <button id="street-list-toggle" aria-expanded="false" aria-controls="corner-list">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5"/></svg>
+                <span>List</span><b id="corner-count"></b>
+            </button>
+            <button id="street-details-toggle" aria-expanded="true" aria-controls="street-details" title="Toggle photograph" aria-label="Photograph details">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="1.5"/><path d="M15 3v18M6 12h6m-3-3 3 3-3 3"/></svg>
+            </button>
+        </div>
+        <div class="street-canvas">
+            <section id="corner-list" aria-label="Matching locations" hidden>
+                <div class="corner-heading">
+                    <strong id="corner-count-label" role="status"></strong>
+                    <button id="corner-clear">Clear search</button>
+                </div>
+                <div id="corner-results"></div>
+            </section>
+            <div id="street-plot" tabindex="0" role="group" aria-label="Street locations. Arrow keys move the map, plus and minus zoom, Home fits results.">
+                <canvas id="street-geography" aria-hidden="true"></canvas>
+                <div id="street-pins"></div>
+            </div>
+            <div class="street-zoom">
+                <button id="street-closer" aria-label="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M12 4v16"/></svg></button>
+                <button id="street-wider" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16"/></svg></button>
+                <button id="street-fit" aria-label="Fit matching locations">Fit</button>
+            </div>
+            <p id="street-map-status" role="status"></p>
+            <div class="street-legend">
+                <span id="street-scale"></span>
+                <a href="https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html" target="_blank" rel="noreferrer">U.S. Census · TIGER/Line 2024</a>
+            </div>
+        </div>
+    </div>
+    <section id="street-details" aria-labelledby="corner-name">
+        <div class="corner-title">
+            <div>
+                <p id="corner-area"></p>
+                <h3 id="corner-name" aria-live="polite"></h3>
+                <p id="corner-former" hidden></p>
+            </div>
+            <div class="corner-step">
+                <button id="corner-prev" aria-label="Previous location"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={left}/></svg></button>
+                <button id="corner-next" aria-label="Next location"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={right}/></svg></button>
+            </div>
+        </div>
+        <div class="corner-dates">
+            <div id="corner-dates" role="group" aria-label="Photograph date"></div>
+            <button id="corner-compare">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H3v14h6M15 5h6v14h-6M12 2v20"/></svg>
+                Compare
+            </button>
+        </div>
+        <div id="current-photo"></div>
+        <button id="edit-photo" class="primary">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20l1-5L17 3l4 4L9 19zM14 6l4 4"/></svg>
+            Edit a copy
+        </button>
+    </section>
+    <dialog id="photo-viewer" aria-labelledby="viewer-title">
+        <div>
+            <h2 id="viewer-title"></h2>
+            <form method="dialog">
+                <button autofocus aria-label="Close photographs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
+            </form>
+        </div>
+        <div id="viewer-photos"></div>
+    </dialog>
+    <template id="street-photo">
+        <figure class="corner-photo">
+            <div class="corner-image">
+                <button class="corner-expand" aria-label="Enlarge photograph">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/></svg>
+                </button>
+            </div>
+            <figcaption>
+                <div class="photo-credit">
+                    <span><span class="photographer"></span> <a class="photo-license" target="_blank" rel="noreferrer"></a></span>
+                    <a class="photo-source" target="_blank" rel="noreferrer">Source ↗</a>
+                </div>
+                <p class="photo-caption"></p>
+                <p class="photo-note"><strong>Reconstruction</strong> <span></span></p>
+            </figcaption>
+        </figure>
+    </template>
+</div>
