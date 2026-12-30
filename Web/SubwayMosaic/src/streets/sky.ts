@@ -1,6 +1,7 @@
 import type { View } from '../mosaic/layout.ts';
 import { random } from '../rendering/geometry.ts';
 import { village } from './new-york/block.ts';
+import type { Projection } from './projection.ts';
 import type { StreetSign } from './street.ts';
 import type { Lighting } from '../rendering/lighting.ts';
 
@@ -12,7 +13,7 @@ const skies = {
     studio: ['#a09991', '#cbc8c1', '#efece6', '', ''],
 };
 
-export function streetSky(ctx: CanvasRenderingContext2D, view: View, { city, lighting = 'station' }: StreetSign): void {
+export function streetSky(ctx: CanvasRenderingContext2D, view: View, { city, lighting = 'station' }: StreetSign, corner?: Projection): void {
     const [zenith, sky, haze] = skies[lighting];
     // Keep the aperture in sign inches. A few spare pixels around the frame
     // let the lens sample beyond every edge without fading to transparent.
@@ -35,7 +36,15 @@ export function streetSky(ctx: CanvasRenderingContext2D, view: View, { city, lig
     }
 
     if (city === 'nyc') village(c, lighting, view);
-    else sanFrancisco(c, lighting, view);
+    else {
+        if (corner) {
+            // Raise the eye toward the finial. Keep the roadway below the
+            // distant houses, even when exporting a wide phone crop.
+            c.translate(-view.x - view.width / 2, corner.distance * Math.tan(corner.pitch) - 7 - view.y - view.height / 2);
+        }
+        sanFrancisco(c, lighting, view);
+        if (corner) wires(c, lighting);
+    }
     blur(ctx, scene);
 }
 
@@ -161,6 +170,42 @@ function sanFrancisco(c: CanvasRenderingContext2D, lighting: Lighting, view: Vie
         glow(6, 2, 24, warm ? '#ec904b55' : lighting === 'station' ? '#d7e3e979' : '#bce2ff35');
         glow(-11.5, -3.5, 5, warm ? '#ffedb9fb' : '#fff8da7a');
     }
+}
+
+// A timber crossarm and its ceramic insulators sit well behind the sign.
+// The lines sag between poles, just visible through the defocused sky.
+function wires(c: CanvasRenderingContext2D, lighting: Lighting) {
+    c.save();
+    c.translate(9.4, -21.2);
+    c.rotate(-.027);
+    c.fillStyle = lighting === 'night' ? '#141a2a' : '#544639';
+    c.fillRect(-.49, -.36, .98, 31);
+    c.fillRect(-.67, 2.6, 1.37, 1.7);
+    for (const [y, length] of [[.1, 8.7], [4.26, 10.75]]) {
+        c.fillRect(-length / 2, y, length, .47);
+        for (const side of [-1, 1]) {
+            c.strokeStyle = '#443c35';
+            c.lineWidth = .22;
+            c.beginPath();
+            c.moveTo(0, y + 2.7);
+            c.lineTo(2.99 * side, y + .2);
+            c.stroke();
+            for (const factor of [.47, .28]) {
+                const x = length * factor * side;
+                c.fillRect(x - .135, y - .68, .27, .9);
+                c.fillRect(x - .3, y - .52, .6, .29);
+                const slope = .26 + .3 * side * factor;
+                c.lineWidth = .089;
+                c.strokeStyle = '#252731';
+                c.beginPath();
+                c.moveTo(x - 78, y - .45 - 78 * slope);
+                c.quadraticCurveTo(x - 39, y + 1.53 - 39 * slope, x, y - .45);
+                c.lineTo(x + 70, y - 12);
+                c.stroke();
+            }
+        }
+    }
+    c.restore();
 }
 
 function blur(ctx: CanvasRenderingContext2D, scene: HTMLCanvasElement) {

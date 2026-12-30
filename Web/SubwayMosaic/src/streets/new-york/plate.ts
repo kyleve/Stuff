@@ -10,19 +10,26 @@ const colors: Record<Borough, readonly [ground: string, ink: string]> = {
 
 // The bracket side is square. The two free corners and the shoulders of
 // the raised crest are part of the steel outline as well as the artwork.
-export const crest: ([number, number] | [number, number, number, number, number, number])[] = [
+const crest: ([number, number] | [number, number, number, number, number, number])[] = [
     [0, 5.7], [2.8, 5.7], [4.5, 5.7, 5.33, 4.9, 5.9, 3.05],
     [6.53, .99, 7.77, 0, 12, 0], [16.23, 0, 17.47, .99, 18.1, 3.05],
     [18.67, 4.9, 19.5, 5.7, 21.2, 5.7], [22.22, 5.7], [23.51, 5.7, 24, 6.32, 24, 7.43],
     [24, 11], [24, 12.08, 23.5, 12.75, 22.22, 12.75], [0, 12.75],
 ];
 
-function humpback(name: string, cross: string): Plate {
-    const path = crest.map((p, i) => (!i ? 'M' : p.length === 2 ? 'L' : 'C') + p.join(' ')).join('') + 'Z';
+// The square end slots into the bracket. Reflect only the silhouette
+// when the post is on the right, leaving the names readable.
+export function crestProfile(left: boolean): typeof crest {
+    if (!left) return crest;
+    return crest.map(p => p.length === 2 ? [24 - p[0], p[1]] : [24 - p[0], p[1], 24 - p[2], p[3], 24 - p[4], p[5]]);
+}
+
+function humpback(name: string, cross: string, left: boolean): Plate {
+    const path = crestProfile(left).map((p, i) => (!i ? 'M' : p.length === 2 ? 'L' : 'C') + p.join(' ')).join('') + 'Z';
     return {
         x: 0, y: 0, width: 24, height: 12.75, radius: 0, bracketTop: 5.7,
         face: `<path d="${path}" fill="#101333"/><g fill="#fff9e9" fill-rule="evenodd">` +
-            enamelLine(cross, 12, 1.92, 10.88, 2.09) + enamelLine(name, 12.24, 7.36, 21.22, 3.72) + '</g>',
+            enamelLine(cross, 12, 1.92, 10.88, 2.09) + enamelLine(name, left ? 11.76 : 12.24, 7.36, 21.22, 3.72) + '</g>',
     };
 }
 
@@ -97,10 +104,10 @@ function modern(text: string, district?: string) {
     return { ...blade(width, district ? '#8b402f' : '#006745', white, words), nonReflectiveHeader: header };
 }
 
-export function newYorkPlate(sign: NewYorkPlate): Plate {
+export function newYorkPlate(sign: NewYorkPlate, left = false): Plate {
     const text = sign.name.trim().replace(/ +/g, ' ');
     switch (sign.era) {
-        case 'humpback': return humpback(text, sign.cross.trim());
+        case 'humpback': return humpback(text, sign.cross.trim(), left);
         case 'borough': return coded(text, sign.borough);
         case 'modern': return modern(text, sign.district?.trim());
     }

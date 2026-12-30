@@ -5,14 +5,16 @@ import type { Lighting } from '../rendering/lighting.ts';
 import { box, place, texture } from '../rendering/scene-parts.ts';
 import type { Plate } from './plates.ts';
 import type { StreetSign } from './street.ts';
-import { clamp, newYorkBlank, post } from './new-york/hardware.ts';
+import { newYorkBlank } from './new-york/hardware.ts';
+import { clamp, post, support, cappedPost, rack } from './supports.ts';
+import type { Placement, Projection } from './projection.ts';
 
 export interface PlateTexture extends Plate {
     color: HTMLCanvasElement;
     relief: HTMLCanvasElement;
 }
 
-function illuminate(scene: THREE.Scene, lighting: Lighting = 'station') {
+function illuminate(scene: THREE.Scene, corner: boolean, lighting: Lighting = 'station') {
     const night = lighting === 'night', sunset = lighting === 'sunset';
     const day = lighting === 'daylight', studio = lighting === 'studio';
     scene.environmentIntensity = night ? .08 : .15;
@@ -26,14 +28,23 @@ function illuminate(scene: THREE.Scene, lighting: Lighting = 'station') {
         night ? 1.16 : sunset ? 4.36 : studio ? .99 : day ? 3.02 : 2.65,
     );
     sun.position.set(sunset ? 1.6 : -.8, sunset ? .5 : 1.1, studio ? 1.6 : day || sunset ? .68 : .8);
+    // Overcast light fills both perpendicular faces. A weaker, broader
+    // key keeps the enamel from clipping to white on the sunward side.
+    if (corner && lighting === 'station') {
+        sky.intensity = 1.24;
+        sun.intensity = 1.84;
+        sun.position.x = -.55;
+    }
     scene.add(sky, sun);
     return sun.position;
 }
 
 // Take the slope across a fixed width of the die, independent of zoom.
-// The plate faces the camera, so the two texture axes are also the view axes.
+// Trace shadows in plate coordinates and return the slope to the camera.
 const pressedSteel = `
     vec2 xy = (vMapUv - .5) * plateSize;
+    // At a 45° turn a grazing light can be exactly parallel to the plate.
+    vec2 shadowSlope = lamp.z > .025 ? lamp.xy / max(lamp.z, .34 * length(lamp.xy)) : vec2(0.);
     vec2 slope = vec2(0.);
     float occlusion = 0., shade = 0.;
     if (bumpScale > 0.) {
@@ -59,8 +70,8 @@ const pressedSteel = `
 
         // Trace from the surface toward the lamp. Above one stamp height
         // the ray has cleared every letter and the rolled border.
-        vec2 reach = lamp.xy / lamp.z * bumpScale / plateSize;
-        for (int i = 0; i < 4; ++i) {
+        vec2 reach = shadowSlope * bumpScale / plateSize;
+        if (lamp.z > .025) for (int i = 0; i < 4; ++i) {
             float rise = .12 + .25 * float(i);
             float blocker = textureLod(bumpMap, uv + rise * reach, bevelLevel).r;
             shade = max(shade, smoothstep(-.04, .18, blocker - h - rise));
@@ -68,7 +79,7 @@ const pressedSteel = `
     }
     // A slight bow in the steel bends the sky reflection across the lettering.
     slope += .017 * sin(xy * vec2(.86, 1.12) + .23 * xy.yx);
-    normal = normalize(normal - vec3(slope, 0.));
+    normal = normalize(normal - plateFrame * vec3(slope, 0.));
 `;
 
 const enamel = `
@@ -89,13 +100,14 @@ const enamel = `
     if (inset > 0.) {
         vec2 bolt = vec2((xy.x < 0. ? -1. : 1.) * (plateSize.x * .5 - inset), 0.);
         vec2 contact = xy - bolt;
-        vec2 shadow = contact + .105 * lamp.xy / lamp.z;
+        vec2 shadow = contact + .105 * shadowSlope;
         washer = 1. - smoothstep(inset * .53, inset * .85, length(shadow));
         occlusion += .56 * (1. - smoothstep(inset * .6, inset, length(contact)));
-    } else if (bracket > 0.) {
-        float edge = xy.x + .5 * plateSize.x;
+    }
+    if (bracket != 0.) {
+        float edge = bracket * xy.x + .5 * plateSize.x;
         occlusion += .52 * (1. - smoothstep(.8, 1.42, edge));
-        washer = 1. - smoothstep(.85, 1.14, edge + .37 * lamp.x / lamp.z);
+        washer = max(washer, 1. - smoothstep(.85, 1.14, edge + .37 * bracket * shadowSlope.x));
         // Soft patches from the tree canopy. Only the direct component
         // falls in shade, leaving the plate lit by the surrounding sky.
         vec2 p = xy + vec2(1.58 * sin(xy.y), .72 * sin(xy.x * .95));
@@ -125,7 +137,10 @@ const enamel = `
     }
 `;
 
-function finish(plate: PlateTexture, design: StreetSign, depth: number, inset: number, lamp: THREE.Vector3, wall: boolean) {
+function finish(
+    plate: PlateTexture, design: StreetSign, depth: number, inset: number,
+    lamp: THREE.Vector3, plateFrame: THREE.Matrix3, bracket: number,
+) {
     const relief = new THREE.CanvasTexture(plate.relief);
     const porcelain = design.era === 'blue' || design.era === 'humpback' || depth > 0;
     const material = new THREE.MeshStandardMaterial({
@@ -138,7 +153,8 @@ function finish(plate: PlateTexture, design: StreetSign, depth: number, inset: n
         shader.uniforms.plateSize = { value: new THREE.Vector2(plate.width, plate.height) };
         shader.uniforms.nonReflectiveHeader = { value: plate.nonReflectiveHeader ?? 0 };
         shader.uniforms.inset = { value: inset };
-        shader.uniforms.bracket = { value: wall && design.city === 'nyc' ? 1 : 0 };
+        shader.uniforms.bracket = { value: bracket };
+        shader.uniforms.plateFrame = { value: plateFrame };
         shader.uniforms.canopyStrength = { value: design.lighting === 'daylight' ? .56 : design.lighting === 'sunset' ? .39 : !design.lighting ? .33 : 0 };
         shader.uniforms.lamp = { value: lamp };
         shader.uniforms.night = { value: design.lighting === 'night' ? 1 : 0 };
@@ -154,13 +170,14 @@ function finish(plate: PlateTexture, design: StreetSign, depth: number, inset: n
             uniform float bevelLevel, inset, night, retro, bracket, canopyStrength, nonReflectiveHeader;
             uniform vec2 plateSize;
             uniform vec3 lamp, skyTint;
+            uniform mat3 plateFrame;
         ` + shader.fragmentShader.replace('#include <normal_fragment_maps>', pressedSteel)
             .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + enamel);
     };
     return material;
 }
 
-function blank(scene: THREE.Scene, plate: PlateTexture, embossed: boolean) {
+function blank(scene: THREE.Object3D, plate: PlateTexture, embossed: boolean) {
     const { width, height } = plate;
     // Let the enamel overlap the steel slightly. The bevel and the face
     // sample their arcs at different positions around a rounded corner.
@@ -202,7 +219,7 @@ function blank(scene: THREE.Scene, plate: PlateTexture, embossed: boolean) {
     return face;
 }
 
-function fasteners(scene: THREE.Scene, plate: PlateTexture, depth: number, inset: number) {
+function fasteners(scene: THREE.Object3D, plate: PlateTexture, depth: number, inset: number) {
     const radius = inset * .67;
     const metal = new THREE.MeshStandardMaterial({ color: 0xa3a096, roughness: .38, metalness: .76 });
     const recess = new THREE.MeshStandardMaterial({ color: 0x312e26 });
@@ -217,61 +234,93 @@ function fasteners(scene: THREE.Scene, plate: PlateTexture, depth: number, inset
     }
 }
 
-function support(scene: THREE.Scene, plates: PlateTexture[], view: View, modern: boolean) {
-    const [blade, number] = plates;
-    const x = blade.x + blade.width / 2;
-    const top = -(number ?? blade).y, base = -blade.y - blade.height;
-    const bottom = -view.y - view.height * 1.1 - 2;
-    const iron = new THREE.MeshStandardMaterial({ color: modern ? 0x898a86 : 0x353b39, roughness: .49, metalness: .58 });
-    const pole = new THREE.CylinderGeometry(1.35, 1.35, top - bottom, 48);
-    place(scene, pole, iron, [x, (top + bottom) / 2, -2]);
-    function turning(y: number, profile: [number, number][]) {
-        const points = profile.map(([radius, rise]) => new THREE.Vector2(radius, rise));
-        place(scene, new THREE.LatheGeometry(points, 48), iron, [x, y, -2]);
+interface CoatedSign {
+    sign: StreetSign;
+    plates: PlateTexture[];
+}
+
+function install(parent: THREE.Object3D, pose: Placement) {
+    // The post is the pivot, so the entire bracket travels with its face.
+    const hinge = new THREE.Group();
+    hinge.rotation.y = pose.yaw;
+    parent.add(hinge);
+    const group = new THREE.Group();
+    group.position.set(pose.x, pose.y, pose.z);
+    hinge.add(group);
+    group.updateWorldMatrix(true, false);
+    return group;
+}
+
+function buildSign(
+    group: THREE.Object3D, { sign, plates }: CoatedSign, sun: THREE.Vector3, view: View,
+    wall: boolean, pose?: Placement,
+) {
+    const plateFrame = new THREE.Matrix3().setFromMatrix4(group.matrixWorld);
+    const lamp = sun.clone().applyMatrix3(plateFrame.clone().transpose());
+    const [blade] = plates;
+    const left = pose?.side === 'left';
+    const clamped = pose ? pose.side !== 'center' : sign.city === 'nyc';
+    const bracket = wall && clamped ? left ? -1 : 1 : 0;
+    if (wall) {
+        if (!pose) {
+            if (sign.city === 'nyc') post(group, view.height * 3 + blade.height, sign.wear, -blade.height / 2);
+            else support(group, plates, view, sign.era === 'modern' || sign.era === 'aluminum');
+        } else if (sign.city === 'sf') rack(group, plates, !clamped);
+        if (clamped) {
+            const metal = new THREE.Group();
+            if (left) {
+                metal.position.x = blade.width;
+                metal.scale.x = -1;
+            }
+            group.add(metal);
+            clamp(metal, sign, blade);
+        }
     }
-    turning(base, [[1.34, -1.1], [1.62, -.96], [1.68, -.83], [1.68, -.54], [1.45, -.47], [1.45, .5]]);
-    turning(top, modern ? [[1.4, -.2], [1.44, .12], [1.37, .25], [0, .32]] : [
-        [1.36, -.3], [1.39, .12], [1.45, .17], [1.45, .3], [.68, .42], [.61, .82],
-        [.87, 1.01], [.87, 1.14], [.31, 1.38], [.2, 2.53], [0, 2.62],
-    ]);
+    if (sign.city === 'nyc') {
+        const face = newYorkBlank(group, blade, sign, left);
+        const material = finish(blade, sign, 0, 0, lamp, plateFrame, bracket);
+        place(group, face, material, [blade.width / 2, -blade.height / 2, 0]);
+        return;
+    }
+    const depth = sign.era === 'embossed' || sign.era === 'highway' ? .108 : 0;
     for (const plate of plates) {
-        box(scene, iron, [plate.width - .4, .72, .55], [x, -plate.y - plate.height / 2, -.41], .075);
-    }
-    if (number) {
-        for (const side of [-1, 1]) box(scene, iron, [.66, 2.3, .45], [x + side * 3.3, -blade.y, -.41], .055);
+        const inset = plate === blade ? .32 : .26;
+        const face = blank(group, plate, depth > 0);
+        const material = finish(plate, sign, depth, inset, lamp, plateFrame, plate === blade ? bracket : 0);
+        place(group, face, material, [plate.x + plate.width / 2, -plate.y - plate.height / 2, 0]);
+        fasteners(group, plate, depth, inset);
     }
 }
 
 export function photographStreet(
-    target: CanvasRenderingContext2D, design: StreetSign, plates: PlateTexture[], view: View, wall: boolean,
+    target: CanvasRenderingContext2D, groups: CoatedSign[], view: View, wall: boolean, corner?: Projection,
 ): boolean {
-    // The painted plane is z = 0. Use its exact framing, including any
-    // wallpaper offset already applied to the street behind the sign.
-    const distance = 76;
+    const distance = corner?.distance ?? 76;
     const fov = THREE.MathUtils.radToDeg(2 * Math.atan(view.height / (2 * distance)));
-    const camera = new THREE.PerspectiveCamera(fov, view.width / view.height, 38, 150);
-    camera.position.set(view.x + view.width / 2, -view.y - view.height / 2, distance);
+    const camera = new THREE.PerspectiveCamera(fov, view.width / view.height, 38, corner ? 320 : 150);
+    const x = view.x + view.width / 2, y = view.y + view.height / 2;
+    if (corner) {
+        // Moving the eye to center a long sign would change its perspective.
+        // Crop the same view of the post even on a portrait wallpaper.
+        const { width, height } = target.canvas;
+        camera.position.z = distance;
+        camera.setViewOffset(width, height, width * x / view.width, height * y / view.height, width, height);
+    } else camera.position.set(x, -y, distance);
     return capture(target, camera, false, scene => {
-        const lamp = illuminate(scene, design.lighting);
-        if (design.city === 'nyc') {
-            const plate = plates[0];
-            if (wall) {
-                post(scene, view.height * 3 + plate.height, design.wear, -plate.height / 2);
-                clamp(scene, design, plate);
-            }
-            const face = newYorkBlank(scene, plate, design);
-            const material = finish(plate, design, 0, 0, lamp, wall);
-            place(scene, face, material, [plate.width / 2, -plate.height / 2, 0]);
-            return;
+        const { sign } = groups[0];
+        const lamp = illuminate(scene, !!corner, sign.lighting);
+        if (!corner) return buildSign(scene, groups[0], lamp, view, wall);
+        const root = new THREE.Group();
+        root.rotation.x = -corner.pitch;
+        scene.add(root);
+        if (wall) {
+            const height = view.height * 3 + 32;
+            if (corner.mount === 'cap') cappedPost(root, corner, height);
+            else post(root, height, sign.wear, 0, corner);
         }
-        if (wall) support(scene, plates, view, design.era === 'modern' || design.era === 'aluminum');
-        const depth = design.era === 'embossed' || design.era === 'highway' ? .108 : 0;
-        for (const plate of plates) {
-            const inset = plate === plates[0] ? .32 : .26;
-            const face = blank(scene, plate, depth > 0);
-            const material = finish(plate, design, depth, inset, lamp, wall);
-            place(scene, face, material, [plate.x + plate.width / 2, -plate.y - plate.height / 2, 0]);
-            fasteners(scene, plate, depth, inset);
+        for (const [index, face] of groups.entries()) {
+            const pose = corner.poses[index];
+            buildSign(install(root, pose), face, lamp, view, wall, pose);
         }
     });
 }

@@ -16,15 +16,19 @@ export interface Placement {
 
 export function projection({ mount, angle }: Intersection, first: Plate[], second: Plate[]) {
     const stacked = mount === 'cap';
-    const distance = 100, pitch = (stacked ? 12 : 15) * radians;
+    // With no small number above the lower name, the full width of two
+    // blades passes in front of the eye at once. Leave the ends clear.
+    const wideBelow = stacked && second.length === 1;
+    const separation = wideBelow ? 2.35 : .89;
+    const distance = 100, pitch = (stacked ? wideBelow ? 8 : 12 : 15) * radians;
     const turn = (angle === 'first' ? 35 : angle === 'second' ? 55 : 45) * radians;
-    const top = first[0].y + first[0].height + .65;
-    const bottom = -second[0].y - second[0].height - .65;
+    const top = first[0].y + first[0].height + separation;
+    const bottom = -second[0].y - second[0].height - separation;
     // A humpback's mounting slot runs alongside only its lower rectangle.
     const center = (p: Plate) => p.y + (p.height + (p.bracketTop ?? 0)) / 2;
     const poses: [Placement, Placement] = stacked ? [
         { x: -first[0].width / 2, y: top, z: 1.5, yaw: -turn, side: 'center' },
-        { x: -second[0].width / 2, y: -.65, z: 1.5, yaw: Math.PI / 2 - turn, side: 'center' },
+        { x: -second[0].width / 2, y: -separation, z: 1.5, yaw: Math.PI / 2 - turn, side: 'center' },
     ] : [
         { x: socket.end, y: center(first[0]) - 1.6, z: socket.front, yaw: turn, side: 'right' },
         { x: -socket.end - second[0].width, y: center(second[0]) + 1.6, z: socket.front, yaw: turn - Math.PI / 2, side: 'left' },
