@@ -10,6 +10,7 @@ import { exitChoices, exitTilesFor } from '../mosaic/ind/exit-tiles.ts';
 import { hasRim, independentExits, indFrame, pairedCaptions } from '../mosaic/ind/frames.ts';
 import { borderless, canarsieArrow, colorsFor, finishKeys, groutColor, overheadLevel, printed, isHistoricTablet, princeStreet, lettering, maxLength, maxPaint, mosaicLook, panelName, styles, tablets, tabletStyle, type Design, type Direction, type MosaicLook, type Motif, type Style, type Tablet, type TileColor } from '../mosaic/design.ts';
 import { mosaicDisplay } from './mosaic-display.ts';
+import { showPercentage } from './percentage.ts';
 import { fullscreenFrame, setupFullscreen, shadePanel } from './fullscreen.ts';
 import { setupExport } from './export.ts';
 import { isLighting } from '../rendering/lighting.ts';
@@ -142,8 +143,8 @@ function updatePalette(look: MosaicLook) {
     tablet.value = design.tablet ?? '';
     ordinals.checked = !!design.ordinals;
     byId('ordinal-picker').hidden = design.style !== 'irt' || design.tablet === 'panel';
-    byId('lettering').hidden = byId('name-label').hidden = design.tablet === 'panel';
-    byId('panel-note').hidden = byId('panel-label').hidden = design.tablet !== 'panel';
+    byId('lettering').hidden = design.tablet === 'panel';
+    byId('panel-note').hidden = design.tablet !== 'panel';
     const palettes = styles[design.style].palettes;
     // Spring St's extension has a solid ceramic border. Only the
     // optional exit strip has an extra rim of glass.
@@ -175,7 +176,7 @@ function updatePalette(look: MosaicLook) {
         if (key === 'overhead') range.parentElement!.hidden = !reflectsTube(design);
         const value = key === 'overhead' ? overheadLevel(design) : design[key] ?? .5;
         range.value = String(Math.round(100 * value));
-        byId('materials').querySelector('output[for="' + key + '"]')!.textContent = range.value + '%';
+        showPercentage(range);
     }
 }
 
@@ -314,7 +315,7 @@ function captionLabels(paired: boolean) {
         const remove = byId('remove-line');
         remove.title = paired ? 'Remove right caption' : 'Remove second line';
         remove.setAttribute('aria-label', remove.title);
-        byId('add-line').textContent = paired ? '+ Add caption' : '+ Add a line';
+        byId('add-line').textContent = paired ? '+ Add caption' : '+ Add line';
         const balance = byId('balance');
         balance.textContent = paired ? 'Split text' : 'Balance lines';
         balance.title = paired ? 'Split text between captions' : 'Balance lines by letter width';
@@ -365,8 +366,9 @@ function edit(changes: Partial<Design> = {}) {
     // carry missing squares over to the new lettering or a shared link.
     design.exitTiles = exitTilesFor(design, next.exitTiles)?.id;
     exitTiles.value = design.exitTiles ?? '';
+    byId('lettering').classList.toggle('auto', auto);
     byId('length').textContent = auto ? paired ? 'Auto · 2 captions' : 'Auto · 2 lines' : name.value.length + ' / ' + name.maxLength;
-    byId('wear-value').textContent = slider.value + '%';
+    showPercentage(slider);
     name.setAttribute('aria-invalid', String(!!error && !!name.value.trim() || auto && !!extra?.error));
     second.setAttribute('aria-invalid', String(!auto && !!extra?.error));
     byId<HTMLButtonElement>('balance').disabled = !!error || !!extra?.error || (name.value + second.value).trim().length < 2;

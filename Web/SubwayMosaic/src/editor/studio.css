@@ -54,6 +54,7 @@ main {
     --edge: calc(var(--gutter) + max(0px, (100vw - 1264px) / 2));
     --surround: #212326;
     --preview-label: #dadddf;
+    --control-border: #ced1d6;
 
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -134,14 +135,12 @@ button {
     font-weight: 500;
 }
 
-#guide-button,
-#restore,
-.line-options button {
+#restore {
+    color: #1654a3;
+    font-size: 13px;
+    font-weight: 500;
     padding-inline: 3px;
     min-height: 34px;
-    color: #174b80;
-    font-size: 14px;
-    font-weight: 600;
 }
 
 button:enabled:hover {
@@ -313,12 +312,6 @@ button.primary:enabled:hover {
     to { transform: rotate(360deg); }
 }
 
-.controls {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(328px, 1.2fr) minmax(0, 1fr);
-    gap: clamp(16px, 2.2cqw, 28px);
-}
-
 legend,
 .caption {
     font-size: 18px;
@@ -327,11 +320,12 @@ legend,
     margin-bottom: 13px;
 }
 
-#mosaic-controls legend,
-#mosaic-controls .caption {
+:where(#mosaic-controls) :is(legend, .caption, h3) {
     width: 100%;
-    font-size: 15px;
-    letter-spacing: -0.02em;
+    font-size: 13.5px;
+    line-height: 18px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
     margin-bottom: 7px;
 }
 
@@ -345,34 +339,18 @@ small {
     letter-spacing: 0;
 }
 
-#undo-switch {
-    background: var(--soft);
-    color: #174b80;
-    font-weight: 600;
-    font-size: 14px;
-    gap: 5px;
-    padding-inline: 8px;
-    min-height: 32px;
-    margin-block: -5px;
-}
-
-#undo-switch:hover { background: var(--yellow); }
-
-#undo-switch:not([hidden]) ~ #length,
-#panel-label:not([hidden]) ~ #length { display: none; }
-
 .input-wrap {
     display: flex;
     align-items: center;
-    border: 1px solid #b3b3b0;
+    border: 1px solid var(--control-border, #b3b3b0);
     padding: 0 2px;
     background: white;
-    border-radius: 4px;
+    border-radius: 6px;
 }
 
 .input-wrap:focus-within {
-    border-color: var(--ink);
-    box-shadow: 0 0 0 1px var(--ink);
+    border-color: #1654a3;
+    box-shadow: 0 0 0 3px #1654a31c;
 }
 
 .input-wrap:has([aria-invalid='true']) {
@@ -398,13 +376,6 @@ small {
     font-weight: 400;
 }
 
-#shuffle, #remove-line {
-    flex: none;
-    min-width: 42px;
-    min-height: 40px;
-    padding: 0;
-}
-
 [role='alert']:not(:empty) {
     font-size: 14px;
     color: #972f1e;
@@ -413,21 +384,24 @@ small {
 
 .adjustment {
     display: grid;
-    grid-template-columns: 104px minmax(0, 1fr) 36px;
+    grid-template-columns: var(--field-label, 96px) minmax(0, 1fr) 40px;
     align-items: center;
     gap: 10px;
-    font-size: 14px;
+    font-size: 13.5px;
     font-weight: 600;
     letter-spacing: -0.01em;
 }
 
-.adjustment output {
-    text-align: right;
-}
-
-#glazes .adjustment {
-    grid-template-columns: auto minmax(0, 1fr) 36px;
-    margin-top: 7px;
+.adjustment output, .sign-wear output {
+    border-radius: 4px;
+    padding-inline: 3px;
+    background: var(--soft);
+    line-height: 22px;
+    font-size: 12px;
+    color: var(--ink);
+    font-weight: 500;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
 }
 
 input[type='range'] {
@@ -437,9 +411,35 @@ input[type='range'] {
     height: 28px;
 }
 
-.adjustment input[type='range'] {
+#editor-panel input[type='range'] {
     min-width: 0;
-    height: 36px;
+    height: 44px;
+}
+
+@supports selector(input::-webkit-slider-thumb) {
+    @media (forced-colors: none) {
+        #editor-panel input[type='range'] {
+            appearance: none;
+            background: transparent;
+
+            &::-webkit-slider-runnable-track {
+                height: 4px;
+                background: linear-gradient(to right, var(--ink) var(--level), var(--line) var(--level));
+                border-radius: 4px;
+            }
+
+            &::-webkit-slider-thumb {
+                appearance: none;
+                width: 16px;
+                height: 16px;
+                margin-top: -6px;
+                background: white;
+                border: 1px solid #0002;
+                box-shadow: 0 1px 3px #18182930;
+                border-radius: 50%;
+            }
+        }
+    }
 }
 
 .choices {
@@ -503,35 +503,17 @@ input[type='range'] {
 
 .choices input:checked ~ span {
     color: var(--ink);
-    font-weight: 700;
+    font-weight: 600;
 }
 
 .choices label input:checked + span {
     outline-color: var(--ink);
 }
 
-.swatch {
-    height: 36px;
-    background: linear-gradient(135deg, var(--base) 0 50%, var(--stripe) 50% 75%, var(--end) 75%);
-    box-shadow: inset 0 0 0 1px #1417131a;
-}
-
-#palette-name {
-    font-size: 14px;
-    font-weight: 400;
-    letter-spacing: 0;
-    color: var(--quiet);
-}
-
 .emblem svg {
     width: 38px;
     height: 38px;
     stroke-width: 1;
-}
-
-#undo-switch svg {
-    width: 16px;
-    height: 16px;
 }
 
 dialog {
@@ -624,40 +606,16 @@ a {
     min-width: 0;
 }
 
-/* On a portrait tablet the frame choices need more than a third of
-   the row. Keep the palette below the lettering in the other column. */
-@container tools (660px < width < 920px) {
-    .controls { grid-template-columns: minmax(0, 1fr) minmax(328px, 1fr); }
-
-    #era {
-        grid-column: 2;
-        grid-row: 1 / 3;
-    }
-}
-
-/* The desktop inspector and the phone have the same space for controls.
-   Full screen can give them the width of the floating panel instead. */
-@container tools (width <= 660px) {
-    .controls {
-        grid-template-columns: minmax(0, 1fr);
-        gap: 10px;
-    }
-}
-
 @media (width <= 700px) {
     dialog { padding: 22px; }
 }
 
 [hidden] { display: none !important; }
 
-.toolbar,
-.line-options {
+.toolbar {
     display: flex;
     align-items: center;
-}
-
-.toolbar {
-    border-bottom: 1px solid var(--line);
+    box-shadow: inset 0 -1px var(--line);
     gap: clamp(16px, 2.2vw, 36px);
 }
 
@@ -666,14 +624,15 @@ a {
     border-radius: 0;
     position: relative;
     padding: 0 2px;
-    font-weight: 600;
-    font-size: 15px;
+    font-weight: 500;
+    font-size: 14px;
     color: var(--quiet);
 }
 
 [role='tab'][aria-selected='true'] {
     color: var(--ink);
-    box-shadow: inset 0 -3px var(--ink);
+    font-weight: 600;
+    box-shadow: inset 0 -2px var(--ink);
 }
 
 select {
@@ -724,52 +683,19 @@ select {
     margin-top: 4px;
 }
 
-#exit-picker,
-#tablet-picker {
+#exit-picker {
     display: flex;
     align-items: center;
     gap: 12px;
     margin-top: 9px;
-    font-size: 15px;
-    font-weight: bold;
+    font-size: 14px;
+    font-weight: 600;
 }
 
-#exit-tiles,
-#tablet {
+#exit-tiles {
     flex: 1;
     min-width: 0;
     font-weight: normal;
-}
-
-@container tools (width < 328px) {
-    #tablet-picker {
-        flex-direction: column;
-        align-items: stretch;
-        gap: 4px;
-    }
-}
-
-#panel-note button {
-    margin-top: 12px;
-}
-
-#guide-button {
-    margin-block: -6px;
-    letter-spacing: normal;
-}
-
-.line-options {
-    gap: 12px;
-    margin-top: 2px;
-    flex-wrap: wrap;
-}
-
-#second-wrap {
-    margin-top: 6px;
-}
-
-#remove-line {
-    font-size: 23px;
 }
 
 #link-dialog .input-wrap {
@@ -780,7 +706,7 @@ select {
     text-transform: none;
 }
 
-#mosaic-controls [role='tabpanel'] {
+#mosaic-controls :where([role='tabpanel']:not(#design)) {
     padding-block: 12px 4px;
 }
 
@@ -914,15 +840,20 @@ label[for="plaque"] {
     font-weight: 600;
 }
 
-#plaque {
-    width: 7em;
+#plaque, #wall-search {
     background: white;
     color: var(--ink);
-    border: 1px solid var(--quiet);
-    border-radius: 3px;
-    font: 600 16px Helvetica, Arial, sans-serif;
+    border: 1px solid var(--control-border);
+    border-radius: 6px;
+    font-size: 16px;
+    line-height: 20px;
+    padding: 8px 10px;
+}
+
+#plaque {
+    width: 7em;
+    font-weight: 500;
     text-transform: uppercase;
-    padding: 8px;
 }
 
 #plaque-help {
@@ -946,10 +877,6 @@ label[for="plaque"] {
 }
 
 #wall-search {
-    font: 16px Helvetica, Arial, sans-serif;
-    border: 1px solid var(--quiet);
-    border-radius: 3px;
-    padding: 9px 12px;
     width: min(300px, 100%);
     min-width: 0;
     flex-shrink: 1;
@@ -989,9 +916,8 @@ label[for="plaque"] {
 }
 
 #wall-photo {
-    font-weight: 600;
-    letter-spacing: 0;
-    font-size: 14px;
+    font-weight: 500;
+    font-size: 13px;
 }
 
 #art .choices {
@@ -1027,7 +953,8 @@ label[for="plaque"] {
     display: grid;
     text-align: center;
     font-weight: 500;
-    font-size: 13px;
+    min-height: 44px;
+    font-size: 12px;
     gap: 2px;
 }
 
@@ -1040,7 +967,7 @@ label[for="plaque"] {
     border: 1px solid var(--line);
     width: 100%;
     min-width: 0;
-    height: 32px;
+    height: 25px;
 }
 
 .colors input::-webkit-color-swatch-wrapper { padding: 0; }
@@ -1110,8 +1037,14 @@ label[for="plaque"] {
 
     [role='tab'] {
         padding: 0;
-        font-size: clamp(13px, 4.2cqw, 15px);
-        letter-spacing: -0.02em;
+        font-size: clamp(13px, 4cqw, 13.5px);
+        letter-spacing: -0.01em;
+    }
+
+    #walls-tab::before {
+        content: '';
+        position: absolute;
+        inset: 0 -9px;
     }
 
     #directions,
@@ -1137,12 +1070,6 @@ label[for="plaque"] {
     }
 }
 
-@container tools (width < 310px) {
-    #era .choices label {
-        font-size: 12px;
-    }
-}
-
 .paint-tools {
     grid-column: 1 / -1;
     border-top: 1px solid var(--line);
@@ -1156,15 +1083,16 @@ label[for="plaque"] {
 .paint-tools label {
     display: flex;
     gap: 8px;
-    font-size: 14px;
+    font-size: 13px;
     align-items: center;
     font-weight: 500;
     min-height: 36px;
 }
 
 #materials .paint-tools button {
-    font-size: 14px;
-    min-height: 36px;
+    font-size: 13px;
+    min-height: 32px;
+    border-radius: 5px;
     padding-inline: 5px;
 }
 

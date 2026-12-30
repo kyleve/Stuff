@@ -323,10 +323,12 @@ header {
     }
 }
 
-@media (width < 374px) {
+@media (width < 390px) {
     :root:not([data-network='sf'], .immersive) #system-name,
     :root:not(.immersive) #type-name::before { display: none; }
+}
 
+@media (width < 374px) {
     #library-button span { display: none; }
     #design-menu { padding-inline: 8px; }
     .routes { font-size: 12px; }

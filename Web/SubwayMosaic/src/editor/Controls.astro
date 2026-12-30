@@ -1,6 +1,7 @@
 ---
 import { finishKeys, overheadLevel, initial, styles, maxLength, motifs, tileColors, arrows } from '../mosaic/design.ts';
 import { wallIndex } from '../archive/walls.ts';
+import './design.css';
 
 const finishLabels = { gloss: 'Gloss', light: 'Brightness', overhead: 'Overhead light' };
 const tabs = [
@@ -25,18 +26,17 @@ const tabs = [
 <p role="status" id="notice"></p>
 <p role="alert" id="validation"></p>
 <div id="mosaic-controls">
-<section id="design" role="tabpanel" aria-labelledby="design-tab" class="controls">
-    <div class="text-controls">
-        <div class="caption">
-            <label id="name-label" for="name">Station name</label>
-            <span id="panel-label" hidden>Decorative panel</span>
-            <button id="undo-switch" hidden title="Restore your previous mosaic">
-                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m8 4-6 6 6 6M2 10h12a7 7 0 0 1 7 7v3"/></svg>
-                Undo switch
-            </button>
-            <span id="length"></span>
-        </div>
+<section id="design" role="tabpanel" aria-labelledby="design-tab">
+    <div>
+        <button id="undo-switch" hidden title="Restore your previous mosaic">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m8 4-6 6 6 6M2 10h12a7 7 0 0 1 7 7v3"/></svg>
+            Undo switch
+        </button>
         <div id="lettering">
+            <div class="name-caption">
+                <label id="name-label" for="name">Station name</label>
+                <span id="length"></span>
+            </div>
             <div class="input-wrap">
                 <input id="name" maxlength={maxLength * 2} value={initial.text} autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Enter a name" aria-describedby="validation" />
                 <button id="shuffle" title="Try another station" aria-label="Try another station">
@@ -44,7 +44,7 @@ const tabs = [
                 </button>
             </div>
             <div id="second-wrap" hidden>
-                <div class="caption" id="second-caption" hidden>
+                <div class="name-caption" id="second-caption" hidden>
                     <label for="second">Right caption</label>
                     <small id="second-length"></small>
                 </div>
@@ -54,15 +54,16 @@ const tabs = [
                 </div>
             </div>
             <div class="line-options">
-                <button id="add-line">+ Add a line</button>
                 <select id="layout" aria-label="Line layout" hidden>
                     <option value="equal">Equal lines</option>
                     <option value="subtitle">Subtitle</option>
                 </select>
                 <button id="balance" title="Balance lines by letter width">Balance lines</button>
+                <button id="add-line">+ Add line</button>
             </div>
         </div>
         <div id="panel-note" hidden>
+            <h3>Decorative panel</h3>
             <p>The 72 St wall on the 1, 2 and 3 has decorative panels without lettering. Add a name to make your own version.</p>
             <button id="add-name" class="primary">Add lettering</button>
         </div>
@@ -70,7 +71,10 @@ const tabs = [
     <fieldset id="era" aria-labelledby="style-label">
         <legend class="caption">
             <span id="style-label">Station style</span>
-            <button id="guide-button" aria-label="Style guide" aria-haspopup="dialog">Style guide ↗</button>
+            <button id="guide-button" aria-haspopup="dialog">
+                Style guide
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg>
+            </button>
         </legend>
         <div class="choices">
             {Object.entries(styles).map(([key, style]) => (
@@ -90,12 +94,12 @@ const tabs = [
             <input id="ordinals" type="checkbox" /> Raise street suffixes
         </label>
     </fieldset>
-    <fieldset id="glazes" aria-labelledby="palette-label">
-        <legend class="caption">
-            <span id="palette-label">Tile palette</span>
+    <div id="glazes">
+        <div>
+            <span id="palette-label"><span>Tile </span>palette</span>
             <span id="palette-name"></span>
-        </legend>
-        <div class="choices">
+        </div>
+        <div class="choices" role="radiogroup" aria-labelledby="palette-label">
             {styles[initial.style].palettes.map((palette, i) => (
                 <label title={palette.name}>
                     <input type="radio" name="palette" value={i} aria-label={palette.name} checked={i === 0} />
@@ -108,7 +112,7 @@ const tabs = [
             <input type="range" id="wear" min="0" max="100" value="40" />
             <output id="wear-value" for="wear">40%</output>
         </div>
-    </fieldset>
+    </div>
 </section>
 <section id="walls" role="tabpanel" aria-labelledby="walls-tab" hidden>
     <div id="wall-details">
