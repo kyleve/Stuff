@@ -565,6 +565,43 @@
     height: clamp(240px, 56dvh, 1000px);
     background: #090c0b;
 }
+
+#viewer-photos .photo-zoom {
+    position: absolute;
+    inset: 0;
+    display: block;
+    overflow: auto;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border-radius: 0;
+    outline-offset: -4px;
+    background: none;
+    cursor: zoom-in;
+}
+
+#viewer-photos .photo-zoom img {
+    position: static;
+    display: block;
+}
+
+#viewer-photos .photo-zoom[aria-pressed='true'] { cursor: zoom-out; }
+
+#viewer-photos .photo-zoom[aria-pressed='false']::after {
+    content: '+';
+    position: absolute;
+    bottom: 9px;
+    right: 9px;
+    width: 34px;
+    height: 34px;
+    font-size: 26px;
+    line-height: 32px;
+    font-weight: 500;
+    color: white;
+    background: #14140ed9;
+    border-radius: 4px;
+}
+
 #viewer-photos :is(p, strong, .photo-credit, .unavailable) { color: #f3f2ed; }
 
 #viewer-photos .primary {

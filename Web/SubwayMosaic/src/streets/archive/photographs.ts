@@ -1,16 +1,45 @@
 import { byId } from '../../rendering/painting.ts';
 import { imageFor, licenses, type Photo, type Place } from './places.ts';
 
+function fitPhoto(button: HTMLButtonElement) {
+    button.setAttribute('aria-pressed', 'false');
+    const image = button.querySelector('img')!;
+    image.style.width = image.style.height = '';
+}
+
+function zoomPhoto(button: HTMLButtonElement, image: HTMLImageElement, date: string) {
+    button.className = 'photo-zoom';
+    button.setAttribute('aria-label', 'Zoom photograph · ' + date);
+    button.setAttribute('aria-pressed', 'false');
+    button.replaceChildren();
+    button.onclick = event => {
+        if (!image.naturalWidth) return;
+        if (button.getAttribute('aria-pressed') === 'true') return fitPhoto(button);
+        button.setAttribute('aria-pressed', 'true');
+        // The frame can be much wider than a portrait photograph. Scale
+        // the fitted image and let native scrolling handle the overflow.
+        const { width, height, left, top } = button.getBoundingClientRect();
+        const scale = 3;
+        const fit = Math.min(width / image.naturalWidth, height / image.naturalHeight);
+        const aim = event.detail && event.target === image;
+        const dx = aim ? event.clientX - left - width / 2 : 0;
+        const dy = aim ? event.clientY - top - height / 2 : 0;
+        image.style.width = Math.max(width, image.naturalWidth * fit * scale) + 'px';
+        image.style.height = Math.max(height, image.naturalHeight * fit * scale) + 'px';
+        button.scrollTo((button.scrollWidth - width) / 2 + dx * scale, (button.scrollHeight - height) / 2 + dy * scale);
+    };
+}
+
 function photograph(photo: Photo, enlarge?: () => void, preview = false) {
     const template = byId<HTMLTemplateElement>('street-photo');
     const card = template.content.firstElementChild!.cloneNode(true) as HTMLElement;
     const frame = card.querySelector<HTMLElement>('.corner-image')!;
     const expand = frame.querySelector('button')!;
-    if (enlarge) expand.onclick = enlarge;
-    else expand.remove();
     // A fresh element keeps slow responses (including errors) attached
     // to the photograph that requested them when someone changes dates.
     const img = new Image();
+    if (enlarge) expand.onclick = enlarge;
+    else zoomPhoto(expand, img, photo.date);
     img.alt = photo.description;
     img.referrerPolicy = 'no-referrer';
     img.decoding = 'async';
@@ -22,7 +51,7 @@ function photograph(photo: Photo, enlarge?: () => void, preview = false) {
     };
     function load() {
         img.src = imageFor(photo);
-        frame.prepend(img);
+        (enlarge ? frame : expand).prepend(img);
     }
     // Typing “Chambers” briefly selects Cornelia on “C”. Keep the
     // matching pins and text live without fetching every passing photo.
@@ -68,6 +97,9 @@ export function setupPhotographs(copy: (photo: Photo) => void) {
         viewer.scrollTop = 0;
     }
     viewer.onclose = () => { if (!viewer.open) photos.replaceChildren(); };
+    window.addEventListener('resize', () => {
+        if (viewer.open) photos.querySelectorAll<HTMLButtonElement>('.photo-zoom[aria-pressed="true"]').forEach(fitPhoto);
+    });
 
     let shown: Photo | undefined;
     function show(place: Place, photo?: Photo, preview = false) {

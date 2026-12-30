@@ -35,6 +35,12 @@ test('browse the photographed streets without loading the map on ordinary edits 
         await expect(entry.locator('.loaded')).toBeVisible();
         await expect(entry.locator('.photo-note')).toBeVisible();
     }
+    const zoom = viewer.getByRole('button', { name: /Zoom photograph.*2003/ });
+    await zoom.press('Enter');
+    expect(await zoom.evaluate(el => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight)).toBe(true);
+    await expect(viewer.getByRole('button', { name: /Zoom photograph.*1969/ })).toHaveAttribute('aria-pressed', 'false');
+    await zoom.press('Enter');
+    await expect(zoom).toHaveAttribute('aria-pressed', 'false');
     await page.keyboard.press('Escape');
     await expect(viewer).toBeHidden();
     await page.fill('#street-query', 'Adler');
