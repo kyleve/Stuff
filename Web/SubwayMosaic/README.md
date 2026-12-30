@@ -38,7 +38,7 @@ On a wide screen the mosaic stays beside the editing tools. On a phone the tabs 
 
 <img src="docs/screenshots/editor-phone.jpg" width="255" alt="Prince Street on a phone with the lettering, frame, palette and weathering in view"> <img src="docs/screenshots/design-menu.jpg" width="255" alt="The MTA · Mosaic menu open with every transit design and San Francisco Streets"> <img src="docs/screenshots/materials-phone.jpg" width="255" alt="Materials on a phone with eight tile colors, lighting and painting controls">
 
-Above a mosaic, select the station name to see its platform on the [NYC map](#browse-the-nyc-map). Turn on **Full platform** to see more of the setting where a wider view is available. Changing the wall can change both the station and the available framing.
+Above a mosaic, select the station name or **Map** to see its platform on the [NYC map](#browse-the-nyc-map). Turn on **Full platform** to see more of the setting where a wider view is available. Changing the wall can change both the station and the available framing.
 
 ## Edit in full screen
 
@@ -130,7 +130,7 @@ Use **All stations** to choose a collection, find stations **With designs** or s
 
 **Compare photo** requests a photograph from the original host. **Source** opens the source page even if the host blocks the embedded image. **Edit** opens the design with the library’s rendering choice. Mosaics always open in 3D. Switching between **Designs** and **NYC map** keeps their searches separate.
 
-The **NYC map** shortcut above a mosaic goes straight to its original platform, even after you rename it. It clears map filters to show the surrounding stations. If the wall has no known platform, the shortcut opens the map where you left it.
+The **Map** shortcut above a mosaic goes straight to its original platform, even after you rename it. It clears map filters to show the surrounding stations. If the wall has no known platform, the shortcut opens the map where you left it.
 
 ### Ride the subway through time
 
@@ -734,7 +734,7 @@ Zoom in on the white tiles above the name. Choose **Realistic**, open **Material
 
 ![Two lines of cream IND lettering above a left-pointing Museum sign, with a monarch mosaic and the Artwork controls](docs/screenshots/editor.jpg)
 
-- **Design** changes the lettering, border, palette and weathering. Longer names wrap automatically. **Balance lines** measures the letters to choose a break. Use **Add a line** to place the break yourself, then choose **Equal lines** or **Subtitle**.
+- **Design** changes the lettering, frame, palette and weathering. Tap the station name field to see the character count and **Balance lines**, which measures the letters to choose a break. Long names wrap automatically. To choose the break yourself, select **Add line**, then **Equal lines** or **Subtitle**.
 - **Wall** changes the background around the mosaic. The station photo link is available for every choice except **Plain tile**.
 - **Directions** adds a separate sign for up to two destinations, each with its own arrows. Clear both names to remove the sign.
 - **Artwork** adds a beaver, stockade, monarch, whale, flower, bridge or initials taken from the station name.
