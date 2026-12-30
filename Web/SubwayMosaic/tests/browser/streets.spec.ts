@@ -19,6 +19,7 @@ test('Streets and Transit keep unfinished drafts and share the full-window selec
     await page.locator('#switch-design').click();
     await page.getByRole('button', { name: 'Streets San Francisco', exact: true }).click();
     await waitForPreview(page);
+    await expect(page.getByRole('navigation', { name: 'Design type' })).toHaveCount(0);
     await expect(page.locator('#street-name')).toHaveValue('Scott');
     await page.locator('#street-name').fill('');
     await expect(page.locator('#export-button')).toBeDisabled();

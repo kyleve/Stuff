@@ -193,10 +193,6 @@
 @container light (width < 104px) {
     .environment select { padding-left: 2px; }
     .environment svg:first-child { display: none; }
-
-    .environment:has([value="sunset"]:checked) select {
-        font-size: 13px;
-    }
 }
 
 @container light (width < 94px) {

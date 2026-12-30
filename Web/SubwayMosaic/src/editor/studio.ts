@@ -503,6 +503,7 @@ function show(next: Artwork) {
         lastTransit = family;
     }
     byId('transit').hidden = !street;
+    shortcuts.hidden = street;
     byId('system-name').textContent = street ? 'Streets' : systems[agency];
     byId('type-name').textContent = allFamilies[family];
     switcher.ariaLabel = (street ? 'Streets, San Francisco' : systems[agency] + ' ' + allFamilies[family]) + ', change design';
