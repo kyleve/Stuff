@@ -10,7 +10,7 @@ Initial outline revision `b48a56d6-bde4-408c-aa60-2c5a737b0f38` covers 03, 04 an
 
 On 2026-12-30 the owner approved the Cornelia St study and a stack of three PRs, one for each step. Start from `c843774d5`. [STU-420](https://linear.app/kve/issue/STU-420) covers the New York plates, [STU-421](https://linear.app/kve/issue/STU-421) the intersections and [STU-422](https://linear.app/kve/issue/STU-422) the street archive. The owner handles merging.
 
-The current horizon is 03, revision `3320285e-18e2-4a0e-916c-6d9c84f3eab4`. Scott opens in Chromium and phone-sized WebKit. Visiting the blue plate and returning restores 1400. The photographic comparison is complete. The two plan reviews and the implementation checks for 03 are complete. [Publish 03](03-new-york.md#execution), then use its dimensions to refine 04.
+[03](03-new-york.md#execution) is complete at `2e41cfc9a` in [#892](https://github.com/kyleve/Stuff/pull/892), revision `3320285e-18e2-4a0e-916c-6d9c84f3eab4`. The current horizon is [04](04-intersections.md), revision `1707049f-9cfa-4473-927a-bf9588ff4ea5`. The phone comparison and review of the mounting photos are complete. Both reviews cleared 04. Implement the [street model and links](04-intersections.md#delivery-and-verification). 05 is still an outline.
 
 ## Order and scope
 
@@ -42,7 +42,20 @@ The [existing catalog](../../Web/SubwayMosaic/src/editor/catalog.ts) associates 
 
 #### Which mounts keep two names legible?
 
-**Deferred** for R-04 until 03 provides plate sizes. [Compare camera positions](04-intersections.md#refinement) before deciding. Blocks 04.
+**Closed** for R-04 on 2026-12-30. This selection was deferred in #786. The 1952 Scott and O’Farrell [OpenSFHistory detail in the field guide](https://www.fogcitytype.com/stories/sf-street-sign-field-guide) shows one sign over the other and a pointed cap. The [KQED photo of Haight and Ashbury](https://www.kqed.org/news/11748384/corner-of-haight-and-ashbury-in-san-francisco-declared-national-treasure) shows straps around a wider pole. [Cornelia and Bleecker](https://www.urbanhikerguide.com/destinations/cornelia-street) project from a galvanized post at different heights. [Marcy and Fulton](https://commons.wikimedia.org/wiki/File:Marcy_Avenue_(Brooklyn),_street_sign.JPG) show the collars on a black lamp standard. [DOT’s bracket profile](https://a856-cityrecord.nyc.gov/Search/GetFile?documentId=27932&requestId=20200707101&requestStatus=Archived&sectionId=6#page=64) informs the metal return. The reconstructed mounts omit other signs on the pole.
+
+A temporary Chromium study at `2e41cfc9a` projected the actual SVG faces onto two perpendicular planes with CSS perspective. Each corner kept the same 300 × 207 crop, scale and tilt. At 45°, 35° and 22° toward the first face, the other plate occupied the following projected widths in CSS pixels.
+
+| Facing away | Balanced | Gentle turn | Steep turn |
+| --- | ---: | ---: | ---: |
+| O’Farrell | 160 | 129 | 83 |
+| Bleecker St | 97 | 76 | 47 |
+
+![Illustrative projection at fixed scale, showing Bleecker compressing as Cornelia turns toward the camera](illustrations/angles.png)
+
+The steep turn compressed the second name and clipped the first plate. [Use balanced and two gentle turns](04-intersections.md#what-does-the-camera-show). Measure the final Three.js views separately. The study omits real hardware, light and auto-framing.
+
+The first architecture and performance passes on 03 identified two constraints. A numbered SF sign contains two blanks, so plate count alone cannot identify a corner. In an emulated 390 × 844 WebKit session, 20 rapid lighting changes completed 14 coats but presented only one frame on the first Scott trial. Three discrete choices keep every angle intentional without retaining large export textures between edits.
 
 ### Q-05
 
@@ -57,3 +70,5 @@ Drafted against Station Type at `b3a61b386` and the SF editor changes. An indepe
 On 2026-12-30 early architecture and rendering reviews of `c843774d5` identified the single SF draft, a rectangular steel blank and a texture scale that ignores the device limit (42 inches at 112 pixels per inch exceeds 4,096 pixels) as obstacles. Keep city fields with the street design and use one physical outline per plate. The paint queue already rejects stale work. Focused tests can check that behavior without a new coordination model.
 
 For 03, plates_read identified two ambiguities. The revised text shows how Metropolitan Ave wraps and limits the district heading to Modern. Rereading the example and table confirms Cornelia stays on one line. The independent plates_technical pass checked the source, tests, drawings and whole series at `c843774d5`. It led to specific checks for Flat, file names, source labels and draft retention, and explicit angle and map outcomes in 04–05. Rechecking the revisions and relative links cleared the plan on 2026-12-30. These reviews cover design only.
+
+For 04 at `2e41cfc9a` on 2026-12-30, corner_read found the link between styles, single export framing and camera steps ambiguous. Rechecked the revised Cornelia example, explicit three presets and target behavior against the narrow illustration. The independent corner_tech pass through the series and editor identified grazing light, the difference between an SVG proof and a fast browser fixture, and matching versus identical independent styles. The checks now cover those cases plus offset tiles and late decodes. Rechecked the table, all 47 links and the figure at 360 pixels. Both passes covered the design only. The existing preview and proof queues own cancellation. No new coordination protocol is planned.
