@@ -1,7 +1,7 @@
 import { byId } from '../../rendering/painting.ts';
 import { imageFor, licenses, type Photo, type Place } from './places.ts';
 
-function photograph(photo: Photo, enlarge?: () => void) {
+function photograph(photo: Photo, enlarge?: () => void, preview = false) {
     const template = byId<HTMLTemplateElement>('street-photo');
     const card = template.content.firstElementChild!.cloneNode(true) as HTMLElement;
     const frame = card.querySelector<HTMLElement>('.corner-image')!;
@@ -20,8 +20,14 @@ function photograph(photo: Photo, enlarge?: () => void) {
         frame.classList.add('unavailable');
         frame.replaceChildren('Photo unavailable. Visit the source to see the original.');
     };
-    frame.prepend(img);
-    img.src = imageFor(photo);
+    function load() {
+        img.src = imageFor(photo);
+        frame.prepend(img);
+    }
+    // Typing “Chambers” briefly selects Cornelia on “C”. Keep the
+    // matching pins and text live without fetching every passing photo.
+    if (preview) window.setTimeout(() => { if (card.isConnected) load(); }, 200);
+    else load();
     card.querySelector('.photographer')!.textContent = photo.credit;
     card.querySelector<HTMLAnchorElement>('.photo-source')!.href = photo.source;
     const license = card.querySelector<HTMLAnchorElement>('.photo-license')!;
@@ -64,7 +70,7 @@ export function setupPhotographs(copy: (photo: Photo) => void) {
     viewer.onclose = () => { if (!viewer.open) photos.replaceChildren(); };
 
     let shown: Photo | undefined;
-    function show(place: Place, photo?: Photo) {
+    function show(place: Place, photo?: Photo, preview = false) {
         if (shown && place.photos.includes(shown) && (!photo || photo === shown)) return;
         const multiple = place.photos.length > 1;
         compare.hidden = !multiple;
@@ -80,15 +86,15 @@ export function setupPhotographs(copy: (photo: Photo) => void) {
             button.onclick = () => choose(item);
             return button;
         }));
-        function choose(item: Photo) {
+        function choose(item: Photo, defer = false) {
             for (const [index, button] of [...dates.querySelectorAll('button')].entries()) {
                 button.setAttribute('aria-pressed', String(item === place.photos[index]));
             }
             shown = item;
-            current.replaceChildren(photograph(item, () => expand(place, [item])));
+            current.replaceChildren(photograph(item, () => expand(place, [item]), defer));
             edit.onclick = () => copy(item);
         }
-        choose(photo ?? place.photos[0]);
+        choose(photo ?? place.photos[0], preview);
     }
     return {
         show,

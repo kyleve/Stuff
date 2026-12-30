@@ -19,7 +19,7 @@ export function setupStreetArchive(actions: LibraryActions) {
     const former = byId('corner-former');
     const clear = byId('corner-clear');
     const photographs = setupPhotographs(photo => {
-        actions.load(actions.render(photo.design), { family: familyFor(photo.design), photo: photo.id });
+        actions.load(actions.render(photo.design), { family: familyFor(photo.design), photo });
     });
     const map = streetMap(place => pick(place, 'keep'));
     let city: City, matches: Place[], current: Place | undefined;
@@ -52,7 +52,7 @@ export function setupStreetArchive(actions: LibraryActions) {
         for (const [i, button] of [...results.children].entries()) {
             button.setAttribute('aria-current', String(matches[i] === place));
         }
-        photographs.show(place, photo);
+        photographs.show(place, photo, action === 'fit' && !!query.value);
         details.scrollTop = 0;
     }
 
@@ -107,9 +107,11 @@ export function setupStreetArchive(actions: LibraryActions) {
     };
     detailsToggle.onclick = () => showDetails(!!details.hidden);
     listToggle.onclick = () => showList(!!list.hidden);
-    root.onpointerdown = event => {
-        if (matches.length && event.target instanceof Element && !event.target.closest('.street-bar, #corner-list')) showList(false);
-    };
+    function dismissList(event: Event) {
+        if (!list.hidden && event.target instanceof Element && !event.target.closest('.street-bar, #corner-list')) showList(false);
+    }
+    root.onpointerdown = dismissList;
+    root.addEventListener('focusin', dismissList);
     root.onkeydown = event => {
         if (event.key === 'Escape' && !list.hidden && !byId<HTMLDialogElement>('photo-viewer').open) {
             event.preventDefault();
@@ -127,7 +129,7 @@ export function setupStreetArchive(actions: LibraryActions) {
             showList(true);
             results.querySelector('button')?.focus();
         }
-        if (event.key === 'Enter') results.querySelector('button')?.click();
+        if (event.key === 'Enter') results.querySelector<HTMLButtonElement>('button[aria-current="true"]')?.click();
     };
     clear.onclick = () => {
         query.value = '';

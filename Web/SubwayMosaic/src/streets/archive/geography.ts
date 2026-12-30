@@ -23,12 +23,16 @@ type Layer = typeof layers[number];
 export async function geography(city: City, signal: AbortSignal) {
     const response = await fetch('streets/' + city + '.json', { signal });
     if (!response.ok) throw new Error('Street map unavailable');
-    const data = await response.json() as Record<Layer, string> & { labels: Street[] };
+    const data = await response.json() as Record<Layer, string> & { labels: unknown };
     signal.throwIfAborted();
-    if (!Array.isArray(data.labels)) throw new Error('Missing street labels');
+    // Reject corrupt rows before caching a city. A bad label would
+    // otherwise interrupt every draw once the map reached street level.
+    const street = (row: unknown): row is Street => Array.isArray(row) && Number.isFinite(row[0])
+        && Number.isFinite(row[1]) && Number.isFinite(row[2]) && typeof row[3] === 'string';
+    if (!Array.isArray(data.labels) || !data.labels.every(street)) throw new Error('Invalid street labels');
     const paths = {} as Record<Layer, Path2D>;
     for (const key of layers) {
-        if (!data[key]) throw new Error('Missing map layer');
+        if (typeof data[key] !== 'string' || !data[key]) throw new Error('Missing map layer');
         paths[key] = new Path2D(data[key]);
     }
     return { ...paths, labels: data.labels };

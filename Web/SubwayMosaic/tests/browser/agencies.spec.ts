@@ -203,7 +203,7 @@ test('the agency library opens a bilingual sign and its editable link restores t
     await expect(menu.locator('optgroup[label=Muni] option')).toHaveText(['All Muni', 'Metro wall', 'Column', 'Light rail', 'Streetcar', 'Cable car']);
     await menu.selectOption('lrv');
     const vehicles = examplesFor('lrv');
-    const last = page.locator('#library canvas').last();
+    const last = page.locator('#library-grid canvas').last();
     await last.scrollIntoViewIfNeeded();
     await expect(last).toHaveAttribute('data-loaded', '');
     await expect(page.locator('#library-grid a')).toHaveCount(vehicles.length);

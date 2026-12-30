@@ -289,6 +289,7 @@ export function setupGallery({ load, render }: LibraryActions, currentName: () =
     };
 
     return {
+        filter: () => family.value,
         show(resetTo?: DesignFamily) {
             gallery.hidden = saved.hidden = false;
             if (resetTo) {

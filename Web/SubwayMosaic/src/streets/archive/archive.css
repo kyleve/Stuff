@@ -706,17 +706,17 @@
 
     #viewer-photos:has(section + section) .corner-image {
         min-height: 134px;
-        height: min(380px, 47dvh - 181px);
+        height: min(380px, 47dvh - 211px);
     }
 
-    #viewer-photos:has(section + section) .photo-caption {
+    #viewer-photos:has(section + section) :is(.photo-caption, .photo-note) {
         font-size: 13px;
         line-height: 1.32;
     }
 
     #viewer-photos:has(section + section) .photo-credit { padding-block: 5px; }
 
-    #viewer-photos:has(section + section) .photo-note { display: none; }
+    #viewer-photos:has(section + section) .photo-note { padding-top: 4px; }
 
     #viewer-photos section + section {
         border-top: 1px solid #ffffff60;

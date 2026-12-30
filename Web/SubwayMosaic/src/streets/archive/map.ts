@@ -1,5 +1,5 @@
 import { byId } from '../../rendering/painting.ts';
-import { drawGeography, geography, project, type Frame, type Point } from './geography.ts';
+import { drawGeography, geography, project, screen, type Frame, type Point } from './geography.ts';
 import { mapPins } from './pins.ts';
 import { places, type City, type Place } from './places.ts';
 
@@ -25,6 +25,9 @@ export function streetMap(select: (place: Place) => void) {
     let loading: AbortController | undefined;
     let painting = 0, ratio = 1, fitting = true;
     const pins = mapPins(byId('street-pins'), items => {
+        // A search or city switch updates the list before the next frame
+        // can replace the old buttons.
+        if (!items.every(item => matches.includes(item))) return;
         if (items.length === 1) select(items[0]);
         else {
             if (!selected || !items.includes(selected)) select(items[0]);
@@ -35,7 +38,10 @@ export function streetMap(select: (place: Place) => void) {
     function paint() {
         painting = 0;
         ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        const focus = document.activeElement;
         const boxes = pins(city, matches, selected, frame, ctx);
+        // Keep the keyboard on the map when panning hides a focused pin.
+        if (focus instanceof HTMLButtonElement && focus.hidden && root.contains(focus)) root.focus({ preventScroll: true });
         if (data) drawGeography(ctx, city, data, frame, boxes);
         const feet = 100 / frame.scale * 3.65;
         const span = [50, 100, 200, 500, 1000, 2640, 5280, 10560, 26400].filter(n => n <= feet).at(-1) ?? 50;
@@ -82,6 +88,15 @@ export function streetMap(select: (place: Place) => void) {
 
     const resize = new ResizeObserver(() => {
         if (!root.clientWidth || !root.clientHeight) return;
+        // Reopening the photo panel shrinks the plot. Keep a visible
+        // selection on screen without undoing a deliberate pan away.
+        if (!fitting && selected) {
+            const point = project(city, selected);
+            const { x, y } = screen(point, frame);
+            if (x > 0 && y > 0 && x < frame.width && y < frame.height
+                && (Math.abs(x - frame.width / 2) + 18 > root.clientWidth / 2
+                    || Math.abs(y - frame.height / 2) + 18 > root.clientHeight / 2)) frame.center = point;
+        }
         frame.width = root.clientWidth;
         frame.height = root.clientHeight;
         ratio = Math.min(devicePixelRatio, 2);
@@ -152,7 +167,10 @@ export function streetMap(select: (place: Place) => void) {
             zoom(distance(p) / distance(before), other.x, other.y);
         } else move(frame.center.x + dx / frame.scale, frame.center.y + dy / frame.scale, frame.scale);
     };
-    root.onpointerup = root.onpointercancel = root.onlostpointercapture = e => { pointers.delete(e.pointerId); };
+    root.onpointerup = root.onpointercancel = e => { pointers.delete(e.pointerId); };
+    // A touch starts with implicit capture on a pin or the canvas. Its
+    // lost capture bubbles here when the plot takes over the drag.
+    root.onlostpointercapture = e => { if (e.target === root) pointers.delete(e.pointerId); };
     root.onpointerleave = e => { if (!root.hasPointerCapture(e.pointerId)) pointers.delete(e.pointerId); };
 
     async function load() {

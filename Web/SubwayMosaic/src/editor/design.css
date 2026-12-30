@@ -35,12 +35,13 @@
 }
 
 #undo-switch {
+    align-self: flex-start;
     color: #1654a3;
     background: var(--soft);
     font-size: 13px;
     gap: 5px;
     padding-inline: 8px;
-    margin-top: 6px;
+    margin-block: 6px;
     min-height: 36px;
 }
 

@@ -1,11 +1,11 @@
 import type { MosaicLook } from '../mosaic/design.ts';
 import { byId } from '../rendering/painting.ts';
-import { isStreetFamily, renderExample, type DesignFamily, type Rendering } from '../signs/agencies.ts';
+import { isStreetFamily, renderExample, streetSystems, type DesignFamily, type Rendering } from '../signs/agencies.ts';
 import type { Artwork } from '../signs/signs.ts';
-import type { City } from '../streets/archive/places.ts';
+import type { City, Photo } from '../streets/archive/places.ts';
 
 interface Library {
-    load: (design: Artwork, entry: { family: DesignFamily; stop?: string; photo?: string }) => void;
+    load: (design: Artwork, entry: { family: DesignFamily; stop?: string; photo?: Photo }) => void;
     currentFamily: () => DesignFamily;
     rendering: () => { mode: Rendering; look?: MosaicLook };
     currentName: () => string;
@@ -32,11 +32,11 @@ export function setupLibrary(editor: Library) {
 
     const actions: LibraryActions = {
         load(design, entry) {
-            // A pick from either view can change the editor family. Keep
-            // the gallery's filters until the user changes it in the editor.
-            // A direct jump from another editor can skip the gallery
-            // entirely. Its old search belongs to the previous family.
-            galleryFamily = galleryFamily === editor.currentFamily() ? entry.family : undefined;
+            // A map visit can skip the gallery or switch cities without
+            // changing its filters. An old city would hide the copied source.
+            const sameSearch = galleryFamily === editor.currentFamily()
+                && (!entry.photo || gallery?.filter() === entry.family);
+            galleryFamily = sameSearch ? entry.family : undefined;
             dialog.close();
             editor.load(design, entry);
         },
@@ -44,13 +44,13 @@ export function setupLibrary(editor: Library) {
     };
 
     function showFamily(family: string) {
-        mapCity = isStreetFamily(family) ? family === 'street' ? 'sf' : 'nyc' : undefined;
+        mapCity = isStreetFamily(family) ? streetSystems[family] : undefined;
         byId('library-title').textContent = mapCity ? 'Street library' : 'Station library';
         byId('map-label').textContent = mapCity ? 'Street map' : 'NYC map';
         map.setAttribute('aria-controls', mapCity ? 'street-archive' : 'archive');
     }
 
-    async function show(view: 'designs' | 'map', source?: string) {
+    async function show(view: 'designs' | 'map', stop?: string) {
         const button = view === 'designs' ? designs : map;
         if (dialog.open && dispose && button.getAttribute('aria-pressed') === 'true') return;
         const request = ++visit;
@@ -80,14 +80,14 @@ export function setupLibrary(editor: Library) {
                 note.textContent = '';
                 streets ??= setupStreetArchive(actions);
                 dispose = streets.hide;
-                streets.show(mapCity, source);
+                streets.show(mapCity, streetMap.dataset.photo);
             } else {
                 const { setupArchive } = await import('../archive/browser.ts');
                 if (!dialog.open || request !== visit) return;
                 note.textContent = '';
                 byId('library-title').textContent = 'Station library';
                 archive ??= setupArchive(actions);
-                archive.show(source);
+                archive.show(stop);
                 dispose = archive.hide;
             }
         } catch {
@@ -95,7 +95,9 @@ export function setupLibrary(editor: Library) {
             byId('archive').hidden = true;
             dispose?.();
             dispose = undefined;
-            note.textContent = 'Couldn’t load the ' + view + '. Check your connection and try again.';
+            // WebKit can retain a failed module import until the next navigation.
+            note.textContent = 'Couldn’t load the ' + view + '. Check your connection and try again. '
+                + 'If that fails, save your work before reloading the page.';
         }
     }
 
@@ -109,7 +111,7 @@ export function setupLibrary(editor: Library) {
     designs.onclick = byId('library-button').onclick = () => show('designs');
     map.onclick = () => show('map');
     const streetMap = byId('street-map');
-    streetMap.onclick = () => show('map', streetMap.dataset.photo);
+    streetMap.onclick = () => show('map');
     const wallMap = byId('wall-map');
     wallMap.onclick = () => show('map', wallMap.dataset.stop);
 }

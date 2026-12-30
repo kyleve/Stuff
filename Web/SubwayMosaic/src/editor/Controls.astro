@@ -25,13 +25,13 @@ const tabs = [
 <div id="fields">
 <p role="status" id="notice"></p>
 <p role="alert" id="validation"></p>
+<button id="undo-switch" hidden title="Restore your previous mosaic">
+    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m8 4-6 6 6 6M2 10h12a7 7 0 0 1 7 7v3"/></svg>
+    <span>Undo switch</span>
+</button>
 <div id="mosaic-controls">
 <section id="design" role="tabpanel" aria-labelledby="design-tab">
     <div>
-        <button id="undo-switch" hidden title="Restore your previous mosaic">
-            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m8 4-6 6 6 6M2 10h12a7 7 0 0 1 7 7v3"/></svg>
-            Undo switch
-        </button>
         <div id="lettering">
             <div class="name-caption">
                 <label id="name-label" for="name">Station name</label>
