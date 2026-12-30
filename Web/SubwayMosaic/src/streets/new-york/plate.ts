@@ -20,7 +20,7 @@ export const crest: ([number, number] | [number, number, number, number, number,
 function humpback(name: string, cross: string): Plate {
     const path = crest.map((p, i) => (!i ? 'M' : p.length === 2 ? 'L' : 'C') + p.join(' ')).join('') + 'Z';
     return {
-        x: 0, y: 0, width: 24, height: 12.75, radius: 0,
+        x: 0, y: 0, width: 24, height: 12.75, radius: 0, bracketTop: 5.7,
         face: `<path d="${path}" fill="#101333"/><g fill="#fff9e9" fill-rule="evenodd">` +
             enamelLine(cross, 12, 1.92, 10.88, 2.09) + enamelLine(name, 12.24, 7.36, 21.22, 3.72) + '</g>',
     };

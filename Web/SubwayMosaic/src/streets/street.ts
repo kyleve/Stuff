@@ -11,28 +11,33 @@ export const streetEras = {
 export type Era = keyof typeof streetEras;
 export const cities = { sf: 'San Francisco', nyc: 'New York' };
 
-interface Street {
+export interface Surface {
     kind: 'street';
-    name: string;
     wear: number;
     lighting?: Lighting;
     flat?: true;
     view?: 'model';
 }
 
-export interface SanFranciscoSign extends Street {
-    city: 'sf';
+export function surfaceOf({ kind, wear, lighting, flat, view }: Surface): Surface {
+    return { kind, wear, ...(lighting && { lighting }), ...(flat && { flat }), ...(view && { view }) };
+}
+
+export interface SanFranciscoFace {
+    name: string;
     era: Era;
     block: string;
     arrow: 'left' | 'right';
 }
 
-export type NewYorkSign = Street & { city: 'nyc' } & NewYorkPlate;
+export type SanFranciscoSign = Surface & { city: 'sf' } & SanFranciscoFace;
+export type NewYorkSign = Surface & { city: 'nyc' } & NewYorkPlate;
 export type StreetSign = SanFranciscoSign | NewYorkSign;
 
 // A blank district name can be an unfinished edit. Switching to green
 // should let the user share a valid plate, then return to that exact edit.
-export interface NewYorkDraft extends Street {
+export interface NewYorkDraft extends Surface {
+    name: string;
     city: 'nyc';
     era: NewYorkPlate['era'];
     treatment: 'green' | 'district';

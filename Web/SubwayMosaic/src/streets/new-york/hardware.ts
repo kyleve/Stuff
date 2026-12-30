@@ -3,6 +3,8 @@ import { noise } from '../grain.ts';
 import { box, contactShadow, place, texture } from '../../rendering/scene-parts.ts';
 import type { View } from '../../mosaic/layout.ts';
 import type { NewYorkSign } from '../street.ts';
+import type { Plate } from '../plates.ts';
+import { socket } from '../projection.ts';
 import { crest } from './plate.ts';
 
 // Raised rolled edges run the length of the rectangular blades. A strip
@@ -83,7 +85,7 @@ function zinc(wear: number) {
     return sheet;
 }
 
-const poleX = -2.57, poleZ = -.94;
+const poleX = -socket.end, poleZ = -socket.front;
 
 export function post(group: THREE.Object3D, length: number, wear: number, center: number) {
     const map = texture(zinc(wear));
@@ -108,9 +110,9 @@ function bolt(group: THREE.Object3D, metal: THREE.Material, x: number, y: number
     place(group, cap, metal, [x, y, z + radius * .36]).rotation.z = y * .31;
 }
 
-export function clamp(group: THREE.Object3D, sign: NewYorkSign, plate: View) {
+export function clamp(group: THREE.Object3D, sign: NewYorkSign, plate: Plate) {
     const { height } = plate;
-    const old = sign.era === 'humpback', top = old ? 5.7 : 0;
+    const old = sign.era === 'humpback', top = plate.bracketTop ?? 0;
     const map = texture(zinc(sign.wear));
     map.repeat.set(.16, .37);
     const brace = new THREE.MeshStandardMaterial({

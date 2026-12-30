@@ -7,6 +7,7 @@ import type { StreetSign } from './street.ts';
 export interface Plate extends View {
     radius: number;
     nonReflectiveHeader?: number;
+    bracketTop?: number;
     face: string;
 }
 
