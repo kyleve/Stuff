@@ -1,6 +1,6 @@
 # Repository boundaries and test coverage
 
-**Build what the change can reach.** [08.6](08.6-ios-selection.md) is the first step that can skip work. A PR targeting main still runs every check outside iOS. Uncertain inputs keep the full build.
+**Build what the change can reach.** [08.6](08.6-ios-selection.md) introduced iOS selection for PRs. [08.7](08.7-main-validation.md) applies the same rule on main and checks the whole revision daily when needed. Uncertain inputs keep the full build. Every validation still runs all checks outside iOS.
 
 We started by running everything to get room to simplify the dependencies. [04](04-tools-and-delivery.md) broke a cycle between Python files. [04.1](04.1-python-boundaries.md#where-was-the-cycle) found one between two whole packages. [04.2](04.2-python-fixtures.md) removed the two-way dependency and put both cycle checks in lint. [04a](04a-signing-and-publication.md#which-imports-disappeared) removed a one-way dependency the cycle checks allowed. The download command used to import the GitHub uploader through the signing worker.
 
@@ -12,6 +12,8 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 - [03a · Flyover trial](03a-flyover-trial.md) reused one Where export in two Linux viewers. The [results](03a-flyover-trial.md#what-to-keep) support a dedicated capture scheme and the existing Python modules.
 
 ## Planning checkpoint
+
+**December 30, 2026.** The owner requested planning and execution of [08.7](08.7-main-validation.md) in a new PR above [#885](https://github.com/kyleve/Stuff/pull/885). We checked the parent, the existing daily trigger and [the owner's decisions](#q-109). The [two reviews](#reviewing-selection-on-main) are complete. Next, [implement the PR change](08.7-main-validation.md#resume-point).
 
 **December 30, 2026.** [#885](https://github.com/kyleve/Stuff/pull/885) enables [iOS selection](08.6-ios-selection.md#outcome) for bottom PRs with a verified main target. That PR itself runs full. [The matched WhereUI request](08.6-ios-selection.md#which-workers-should-run) took 13:12 and $3.42 on one Mac against 15:33 and $6.97 for full coverage. [The replay](08.6-ios-selection.md#what-could-the-20-revisions-have-saved) shows why the long-term saving depends on the mix of PRs and stale results. The [wider InstallerKit comparison](08-affected-checks.md#refinement-trigger-and-resume-point) remains an outline.
 
@@ -169,7 +171,8 @@ December 25. The owner requested execution of [04a](04a-signing-and-publication.
 | R-24 | Keep unrelated settings, assets and workflows out of test setup. Check real product wiring separately. Decide optional host coverage and the default Flyover export location once each. | US-01–03 | [08.4](08.4-test-inputs-and-commands.md) and [08.4a](08.4a-test-fixtures.md) |
 | R-25 | Predict app builds and whole test bundles separately. Explain the diff and reasons on the target and merge. Distinguish broad impact, policy and missing information. Compare matched coverage, wait and compute before enabling any reduction. | US-01–03, US-05 | [08.5 · Native comparison](08.5-native-selection.md), [08.6 · iOS rollout](08.6-ios-selection.md), [08 · Cross-language checks](08-affected-checks.md) |
 | R-26 | Keep selection, scheduling and verification separate. Compare three iOS layouts on the same request. Changing the number of Macs must preserve the requested builds and tests and the evidence required to pass. | US-01, US-05 | [08.6 · History and layout choice](08.6-ios-selection.md#choose-among-measured-layouts), [08 · Scheduling](08-affected-checks.md#how-many-macs-should-run-the-same-request) |
-| R-27 | After verification, enable iOS reductions only on eligible bottom PRs. Preserve the required check and all non-iOS work. Prove zero builds explicitly. Keep uncertain work, main and manual runs full. Restore full execution on demand. | US-01, US-05 | [08.6](08.6-ios-selection.md) |
+| R-27 | For the first rollout, enable iOS reductions only on eligible bottom PRs. Preserve the required check and all non-iOS work. Prove zero builds explicitly. Keep uncertain work and manual runs full. R-28 updates main after 08.6. Restore full execution on demand. | US-01, US-05 | [08.6](08.6-ios-selection.md) |
+| R-28 | Select iOS work on the entire main push and on the proposed bottom PR merge, without requiring previous success on main. Run all validation daily unless the exact revision already passed in full. | US-01, US-05 | [08.7](08.7-main-validation.md) |
 
 ## Not required and explicitly avoided
 
@@ -227,7 +230,7 @@ Trace an ordinary command from setup to the result someone uses. Ask what inform
 
 **Each check owns its inputs. The selector follows those definitions. CI decides where to run the work.** On December 29 the owner chose [native builds and tests first](#q-98). Being required to compile a shared library for one app does not make every other app a consumer of the edit. [08.5](08.5-native-selection.md#why-can-where-stay-out-of-a-mr-review-build) separates these two decisions.
 
-Aim to run everything on very few ordinary bottom PRs. [Explain the exceptions](08-affected-checks.md#what-can-invalidate-a-check) so a missing input can be fixed without weakening coverage. Keep full main and manual validation as controls. Changing a root command still [predicts full validation](08-affected-checks.md#what-if-a-root-command-changes).
+Aim to run everything on very few ordinary bottom PRs. [Explain the exceptions](08-affected-checks.md#what-can-invalidate-a-check) so a missing input can be fixed without weakening coverage. [Check the whole main tip daily when needed](08.7-main-validation.md#when-can-the-daily-run-be-skipped). Manual validation always runs in full. Changing a root command still [predicts full validation](08-affected-checks.md#what-if-a-root-command-changes).
 
 [08.6](08.6-ios-selection.md) is the first planned exception to the reset. Determine the work before looking at cost. [Use recent reports](#q-107) to place it, then verify the result against that original request. Count [the planner](#q-104) even when the decision saves every iOS build. The rest of [08](08-affected-checks.md) remains a separate investigation.
 
@@ -374,8 +377,17 @@ A phase can be complete on this stack while `main` still runs older code. On Dec
 - [x] **[Retire the temporary Ruby preflight](06a.5-ruby-scope.md#retiring-the-ruby-fallback).** [Main](https://app.circleci.com/workflow/f7469b1a-ed14-4eda-a12b-0abe61bea04b/job/ebee1a52-bf61-4ec0-87a6-6ffe7eaa7f85) passed the Python check. [Removed the Ruby branch and transition fixtures](https://github.com/kyleve/Stuff/commit/4842d121d5a03975619e6830f9adb2427e30ae13). Both controllers still check the same unsigned source independently.
 - [ ] **[08.6 · First main and first PR](08.6-ios-selection.md#5-rehearse-choose-layouts-and-activate).** After the implementation merges, verify the full main baseline, all jobs and published timing evidence. On the first eligible bottom PR match parents, explanation, chosen layout, actual coverage, required check, credits and wait. Check upper lint and fresh validation on the first promotion after rollout.
 - [ ] **[08.6 · First choice using history](08.6-ios-selection.md#keep-a-short-history-in-circleci).** Confirm cold-start behavior and read three compatible main reports back from CircleCI. On the next eligible choice compare the forecast, worker count, actual times, cost and coverage with the fixed fallback.
+- [ ] **[08.7 · Selection on main](08.7-main-validation.md#recovery).** After promotion, verify a full push, a selected push and both daily outcomes on their actual revisions. Compare combined push and daily charges and confirm both Where audience builds remain independent.
 
 ## Research and evidence
+
+### How do we know what landed and what ran?
+
+On December 30, 2026, [CircleCI’s pipeline variables](https://circleci.com/docs/guides/orchestrate/pipeline-variables/) documented `pipeline.git.base_revision` for GitHub OAuth and Bitbucket Cloud. On our GitHub App [push 5181](https://app.circleci.com/workflow/5d400deb-7214-4289-b118-9864b4313feb), that value was null. [GitHub activity](https://docs.github.com/en/rest/repos/repos#list-repository-activities) gave the exact main transition from `8c6324afc` to `eba71a345`. All 18 sampled pushes matched the previous main tip. The API calls a PR merge `pr_merge`.
+
+The public CircleCI v2 pipeline record for [schedule 5192](https://app.circleci.com/workflow/d85808d9-7128-4bf5-ad35-292952067cd9) omitted the push record’s `circleci.event_type`. The public `/pipeline/<id>/values` response supplied the actual event (`schedule` or `push`), repository, main branch, configuration ref, path and both full SHAs on both runs. [08.7](08.7-main-validation.md#when-can-the-daily-run-be-skipped) uses those fields and the verified workflow to check prior coverage. A passing focused run has insufficient coverage even when the worker names match.
+
+The public Insights endpoint listed the same 18 main workflow IDs as the authenticated report. Use this potentially delayed index [only for timing samples](08.7-main-validation.md#implementation). Ask GitHub about the exact commit for the daily decision. Without that separation, delayed statistics could trigger another full run or conceal a newer failure.
 
 ### What can we measure before choosing workers?
 
@@ -421,7 +433,7 @@ CircleCI CLI 1.13.0 processed minimal configs for all five choices and changed i
 
 ### Which revision can we trust?
 
-On December 29 the `gh api repos/kyleve/Stuff/branches/main/protection/required_status_checks` result required only `PR validation - 5f599fdc` from CircleCI app `18001`. The three main commits above had a distinct `Main validation - 5f599fdc` result. For a reduction, look up the exact target via [GitHub check runs](https://docs.github.com/en/rest/checks/runs#list-check-runs-for-a-git-reference), including all attempts and pages. Require the latest unambiguous matching app, name, commit and completed success. Verify the linked CircleCI project, main push, revision, workflow and successful full job set. For `62bb8cd7d`, the public v2 workflow pointed to a pipeline whose `trigger_parameters` showed `circleci.event_type = push`, `git.branch = main` and the matching `git.checkout_sha`. Failure to prove this means full validation.
+On December 29 the `gh api repos/kyleve/Stuff/branches/main/protection/required_status_checks` result required only `PR validation - 5f599fdc` from CircleCI app `18001`. The three main commits above had a distinct `Main validation - 5f599fdc` result. Under [08.6](08.6-ios-selection.md), a reduction required looking up the exact target via [GitHub check runs](https://docs.github.com/en/rest/checks/runs#list-check-runs-for-a-git-reference), including all attempts and pages. This required the latest unambiguous matching app, name, commit and completed success. We verified the linked CircleCI project, main push, revision, workflow and successful full job set. For `62bb8cd7d`, the public v2 workflow pointed to a pipeline whose `trigger_parameters` showed `circleci.event_type = push`, `git.branch = main` and the matching `git.checkout_sha`. [08.7](08.7-main-validation.md#when-can-the-daily-run-be-skipped) removes this prerequisite. Only the daily decision needs to prove earlier success.
 
 GitHub can [use a head result](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks#conflicts-between-head-commit-and-test-merge-commit). Main uses [loose required checks](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches#require-status-checks-before-merging). Verify the event and ordered parents during validation. This is a claim about a tested pair, with no new branch protection or guarantee against a later push.
 
@@ -1389,7 +1401,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 
 ## Execution order and planning horizon
 
-**Current horizon.** Check [the first adopted runs](#post-merge-cleanup-and-verification) as they arrive. Discuss [the wider comparison](08-affected-checks.md#refinement-trigger-and-resume-point) before any further reductions.
+**Current horizon.** Execute [08.7](08.7-main-validation.md) above [#885](https://github.com/kyleve/Stuff/pull/885). Check [the first adopted runs](#post-merge-cleanup-and-verification) as they arrive. Discuss [the wider comparison](08-affected-checks.md#refinement-trigger-and-resume-point) before any further reductions.
 
 [01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04.1](04.1-python-boundaries.md), [04.2](04.2-python-fixtures.md#outcome) and [04a](04a-signing-and-publication.md#outcome) are also complete. [05](05-flyover-and-pages.md#outcome), [05.1](05.1-installer-and-editor.md#outcome) and [05.2](05.2-offline-assembly.md#outcome) complete the Pages work. [06](06-region-release.md#outcome) completed the RegionKit work. [06a](06a-command-ownership.md) completed the [command split](06a-command-ownership.md#outcome). [06a.1](06a.1-fastlane-gem.md#outcome) completed the Fastlane boundary. [06a.2](06a.2-signing-operations.md#outcome) completed the signing command and temporary keychain migration. [06a.3](06a.3-python-tools.md#outcome) completed the four tool migrations. [06a.4](06a.4-agent-bootstrap.md#outcome) separated setup from workspace generation and moved agent tools to Python. [06a.5](06a.5-ruby-scope.md#outcome) separated general tests from Fastlane. [06b](06b-web-tooling.md#outcome) gave each workspace its own browser suite and verified the [worker inputs and results](06b-web-tooling.md#4-discover-suites-and-check-their-results) for [07](07-circleci-macos.md). [07.1](07.1-measure-ci.md#outcome) completed the survey and measured the first full run after #819 merged. [07.2](07.2-test-performance.md#outcome) completed the search for a quick win. [07.3](07.3-ci-layouts.md#outcome) compared three layouts. [07.4](07.4-ci-modes.md#outcome) completed the schedule comparison. [07](07-circleci-macos.md#outcome) settled the layout. [07a](07a-ci-migration.md#outcome) delivered the migration. The [rollout checklist](#post-merge-cleanup-and-verification) tracks remaining observations. [08.1](08.1-estimate-savings.md#execution-record) estimated savings on the adopted layout. [05a](05a-pages-deployment.md) is superseded.
 
@@ -1426,6 +1438,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 | [08.4a · Test fixtures](08.4a-test-fixtures.md) | [Complete](08.4a-test-fixtures.md#outcome) in [#878](https://github.com/kyleve/Stuff/pull/878). [Q-97](#q-97) covers all three groups. |
 | [08.5 · Native selection](08.5-native-selection.md) | [Complete](08.5-native-selection.md#outcome) in [#885](https://github.com/kyleve/Stuff/pull/885). [Measured](08.5-native-selection.md#5-what-did-each-schedule-cost) the same 529 cases on full and focused builds. See [the small-run result](#q-100). |
 | [08.6 · iOS selection](08.6-ios-selection.md) | [Delivered in #885](08.6-ios-selection.md#outcome). Keep [adoption evidence](#post-merge-cleanup-and-verification) separate from [the comparison](08.6-ios-selection.md#which-workers-should-run). |
+| [08.7 · Main validation](08.7-main-validation.md) | [Apply the same policy](08.7-main-validation.md#which-revisions-do-we-compare) before and after merge. Check full coverage at the daily trigger. |
 | [08 · Cross-language checks](08-affected-checks.md) | Outline. Revisit the [two InstallerKit edits](08-affected-checks.md#would-a-smaller-run-help) with the build and timings from 08.6. Any wider reductions need their own decision. |
 
 [04](04-tools-and-delivery.md) needs 03. [04.1](04.1-python-boundaries.md) builds on 04. Its findings guide [04.2](04.2-python-fixtures.md), which supplies the fixture layout and lint checks for [04a](04a-signing-and-publication.md). The inserted numbers keep 04a’s reviewed filename and links stable.
@@ -1750,6 +1763,18 @@ On December 29 the owner clarified that a minute or two of extra wait matters li
 #### If one library changes, should CI compile and run all twelve members of the shared test module?
 
 **Closed.** R-12, R-25–27. On December 29 the owner chose [a shared build and selective execution](08.6-ios-selection.md#which-parts-of-a-shared-binary-must-run) when safe. Keep the combined compilation to catch conflicts. Run every suite of the selected libraries where the input and suite owners are proven. Retain the whole group on uncertainty about sharing. Local focused reruns stay unchanged.
+
+### Q-109
+
+#### Must the target have a successful full main run before CI can select iOS work?
+
+**Closed.** R-27–28. On December 30, 2026, the owner accepted relying on required PR checks and [daily coverage](08.7-main-validation.md#when-can-the-daily-run-be-skipped). Use [the same selector](08.7-main-validation.md#which-revisions-do-we-compare) after merge. This replaces the full target prerequisite and full validation on every push from [08.6](08.6-ios-selection.md). Keep #885 intact. [Reviewed](#reviewing-selection-on-main).
+
+### Q-110
+
+#### What if a main push already tested the entire revision?
+
+**Closed.** R-21, R-28. On December 30, 2026, the owner chose to [skip the duplicate](08.7-main-validation.md#when-can-the-daily-run-be-skipped) if that exact commit already passed all checks. A selected run, a failure or uncertain evidence still needs a full run. [Reviewed](#reviewing-selection-on-main).
 
 ## Plan review
 
@@ -2421,6 +2446,13 @@ December 30. Reviewed [the implementation](08.6-ios-selection.md#execution-recor
 - **Correctness and lifecycle.** [Reader and product checks](08.6-ios-selection.md#5-test-the-same-edit-with-and-without-selection) now catch evaluated external dependencies, indirect source reads and misplaced extensions. Rechecked wrong merge IDs with identical parents, damaged schedules, a target without a planner and the full override. [The live PR](08.6-ios-selection.md#what-did-the-first-live-pr-reveal) also exposed a stale PR base field. The checkout regression now advances main while leaving that field unchanged.
 - **Test design.** Three checks could pass even after weakening important guarantees. [The amended examples](08.6-ios-selection.md#did-the-final-changes-keep-the-same-boundaries) now distinguish a stale success from the latest failure, a genuine empty decision from always running everything and a missing case from a missing suite.
 - **Performance.** Independent review reconciled job timestamps, [actual charges](08.6-ios-selection.md#what-did-each-placement-cost) and worker choices. The full run missed 15 minutes. Only the initial queue is known when placing work. Check forecast error on fresh PRs after [adoption](#post-merge-cleanup-and-verification).
+
+### Reviewing selection on main
+
+December 30, 2026. Reviewed [08.7](08.7-main-validation.md) and [the remaining outline](08-affected-checks.md) against [#885 at `822edf816`](https://github.com/kyleve/Stuff/tree/822edf8160b757f3a4ddda0afcc27e7919ef9e86). No comments, reviews or threads were pending.
+
+- **Readability.** An independent reader found the old prerequisite implicit. Made it explicit and followed the same commit through two daily checks. The reader confirmed the example and corrections to the prior instructions.
+- **Technical review.** A separate reviewer checked the source and public pipeline records. Move timing reads to the pinned base in step 1 so image requests still work. [The event fields](#how-do-we-know-what-landed-and-what-ran) differ between scheduled and ordinary pushes. Require the current trigger to rule out a force push even if GitHub still reports an older update to that SHA. Rechecked both decisions, scope and test plan. No CI model is affected. This review establishes readiness only.
 
 ## Review and delivery
 
