@@ -3,10 +3,12 @@ import { test } from 'node:test';
 import { catalog, series } from '../src/editor/catalog.ts';
 import { inventory } from '../src/archive/inventory.ts';
 import { lines } from '../src/archive/paths.ts';
-import { atStop, coverage, featured, findStops, platforms, stops, works } from '../src/archive/index.ts';
+import { atStop, coverage, featured, platforms, stationIndex, stops, works } from '../src/archive/index.ts';
 import { comparisonPhoto } from '../src/archive/photos.ts';
 import { selectDesigns } from '../src/archive/designs.ts';
 import { openingStops } from '../src/mosaic/opening.ts';
+
+const findStops = stationIndex(stops);
 
 void test('the gallery combines the platform’s current name and service with features of each design', () => {
     function matches(query: string, route: string, feature = '') {

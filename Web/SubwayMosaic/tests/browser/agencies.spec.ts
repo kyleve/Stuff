@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { examplesFor } from '../../src/signs/agencies.ts';
 import { interactionPreview, waitForPreview } from './preview.ts';
 import { prepareWebGL } from './webgl.ts';
+import { chooseDesign } from './navigation.ts';
 
 async function ready(page: Page) {
     await waitForPreview(page);
@@ -12,8 +13,7 @@ async function ready(page: Page) {
 }
 
 async function choose(page: Page, id: string) {
-    const control = page.locator(`[data-agency="${id}"], [data-family="${id}"], [data-vehicle="${id}"]`);
-    await control.click();
+    const control = await chooseDesign(page, id);
     await expect(control).toHaveAttribute('aria-pressed', 'true');
     await ready(page);
 }
@@ -57,7 +57,7 @@ test('custom text seeds a new agency while separate drafts survive switching and
     await expect(page.locator('#bay-name')).toHaveValue('Fruitvale');
     await choose(page, 'mta');
     await expect(page.locator('#name')).toHaveValue('City Hall');
-    await page.locator('[data-agency=muni]').click();
+    await chooseDesign(page, 'muni');
     await expect(page.locator('#bay-name')).toHaveValue('');
     await expect(page.locator('#export-button')).toBeDisabled();
     await page.locator('#reset').click();
@@ -286,6 +286,7 @@ test('agency controls fit narrow widths and both new themes expose accessible co
     for (const agency of ['muni', 'bart']) {
         await choose(page, agency);
         await choose(page, agency === 'muni' ? 'lrv' : 'bartWay');
+        if (agency === 'muni') await expect(page.locator('#bay-wear')).toBeInViewport({ ratio: 1 });
         const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
         expect(result.violations.map(v => [v.id, v.nodes.map(n => n.target)])).toEqual([]);
         for (const width of [320, 375, 390, 701, 768, 1024, 1280]) {

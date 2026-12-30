@@ -1,4 +1,5 @@
 import { routeColor, type StationSign, type TransitSign, type WayRow } from '../signs/signs.ts';
+import { showPercentage } from './percentage.ts';
 
 function routeText(text: string) {
     let count = 0;
@@ -25,7 +26,6 @@ export function setupSignControls(edit: (sign: TransitSign) => void) {
     const placement = root.querySelectorAll<HTMLInputElement>('[name="placement"]');
     const stripes = root.querySelectorAll<HTMLButtonElement>('.rail-stripes button');
     const wear = input('sign-wear');
-    const amount = root.querySelector('output')!;
     const rows = Array.from(root.querySelectorAll<HTMLElement>('.way-row'), (panel, i) => ({
         panel,
         arrow: field<HTMLSelectElement>('way-arrow-' + i),
@@ -76,7 +76,7 @@ export function setupSignControls(edit: (sign: TransitSign) => void) {
     }
 
     function refresh(sign: TransitSign) {
-        if (amount.value !== wear.value + '%') amount.value = wear.value + '%';
+        showPercentage(wear);
         if (sign.kind === 'station') {
             const entrance = sign.placement === 'entrance';
             input('station-routes').parentElement!.hidden = !entrance;

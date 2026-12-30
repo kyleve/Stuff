@@ -75,9 +75,15 @@ Keep the preview running while iterating. Share its current links in chat. Keep 
 
 The [shared launcher](Web/astro_site.py) serves localhost and, when available, the machine's Tailscale IPv4 address on the same port.
 It checks for an active connection using the macOS app or `tailscale` on PATH and matches the address to a local interface.
-A second listener belongs to the same Astro process, so live reload works through either address and stopping the server closes both.
-If Tailscale is absent, disconnected or unable to listen, keep working locally. Restart the preview after connecting or changing addresses.
-Only use a printed Tailscale link after the route passes its HTTP check. A check from this computer cannot verify access from a second device.
+Both listeners belong to the same Astro process, so live reload works through either address and stopping the server closes both.
+If Tailscale is absent or disconnected, keep working locally. Restart the preview after connecting or changing addresses.
+
+Some in-app browsers require HTTPS. If [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve) already has a dedicated private HTTPS port forwarding `/` to `http://127.0.0.1:<astro-port>`, the launcher allows this machine’s exact hostname.
+Vite checks hostnames across ports, so the launcher skips this permission when the machine has an active public Funnel.
+It prefers that link after checking the certificate, requested path and Astro process ID. Otherwise it checks the direct Tailscale IPv4 link.
+Use a fixed Astro port. Stop Astro before changing Serve or Funnel and restart it afterward so Vite picks up the new settings.
+The launcher only reads the Serve configuration. Stopping Astro leaves any existing forwarding in place, so reusing the local port for another service can expose that service to the tailnet.
+Use the link printed by the launcher. A check from this computer cannot verify access from a second device.
 
 Anyone allowed to reach the port can view the preview. The server adds no authentication.
 Where supported, `--lan` also exposes it on **all IPv4 interfaces**. Use that flag only on a trusted network.

@@ -13,6 +13,8 @@
 // https://www.nycsubway.org/wiki/IND_8th_Avenue_Line
 // https://www.nycsubway.org/wiki/IND_6th_Avenue_Line
 // https://www.nycsubway.org/wiki/BMT_Astoria_Line
+// North Conduit opened in 1956. The separate racetrack platform followed
+// in 1959. https://erausa.org/pdf/bulletin/2020s/2026/2026-07-bulletin.pdf#page=5
 // A station can predate the current tilework, name or service.
 export interface SubwayStation {
     id: number;
@@ -232,7 +234,7 @@ const stops: Stop[] = [
     [193, 193, 'A63', '104 St', 'IND', 'Liberty Av', 'A', 'Queens', 40.681711, -73.837683, 'Elevated', 1956],
     [194, 194, 'A64', '111 St', 'IND', 'Liberty Av', 'A', 'Queens', 40.684331, -73.832163, 'Elevated', 1956],
     [195, 195, 'A65', 'Ozone Park-Lefferts Blvd', 'IND', 'Liberty Av', 'A', 'Queens', 40.685951, -73.825798, 'Elevated', 1956],
-    [196, 196, 'H01', 'Aqueduct Racetrack', 'IND', 'Rockaway', 'A', 'Queens', 40.672097, -73.835919, 'At Grade', 1956],
+    [196, 196, 'H01', 'Aqueduct Racetrack', 'IND', 'Rockaway', 'A', 'Queens', 40.672097, -73.835919, 'At Grade', 1959],
     [197, 197, 'H02', 'Aqueduct-N Conduit Av', 'IND', 'Rockaway', 'A', 'Queens', 40.668234, -73.834058, 'At Grade', 1956],
     [198, 198, 'H03', 'Howard Beach-JFK Airport', 'IND', 'Rockaway', 'A', 'Queens', 40.660476, -73.830301, 'At Grade', 1956],
     [199, 199, 'H04', 'Broad Channel', 'IND', 'Rockaway', 'A S', 'Queens', 40.608382, -73.815925, 'At Grade', 1956],

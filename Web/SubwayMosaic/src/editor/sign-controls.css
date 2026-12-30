@@ -1,9 +1,10 @@
 #sign-controls,
-#bay-controls {
-    padding-block: 22px;
-    font-size: 15px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
+#bay-controls,
+#street-controls {
+    padding-block: 14px 4px;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
 }
 
 .sign-line,
@@ -17,7 +18,7 @@
 }
 
 .sign-options {
-    gap: 12px 24px;
+    gap: 6px 18px;
     flex-wrap: wrap;
 }
 
@@ -30,7 +31,7 @@
 
 .sign-placements label {
     position: relative;
-    padding: 9px 16px;
+    padding: 7px 12px;
     border-radius: 3px;
 }
 
@@ -52,7 +53,7 @@
 
 .sign-check {
     gap: 8px;
-    min-height: 40px;
+    min-height: 36px;
     font-weight: 500;
 }
 
@@ -64,7 +65,7 @@
 
 .sign-line {
     align-items: flex-start;
-    gap: 12px 16px;
+    gap: 10px 14px;
 }
 
 .sign-line > label {
@@ -72,22 +73,36 @@
     min-width: 0;
 }
 
-:is(#sign-controls, #bay-controls) :is(input[type='text'], select, textarea) {
+:is(#sign-controls, #bay-controls, #street-controls) :is(input[type='text'], select, textarea) {
     display: block;
-    margin-top: 5px;
-    font: 400 17px/1.3 Helvetica, 'Helvetica Neue', Arial, sans-serif;
+    margin-top: 4px;
+    font: inherit;
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.3;
+    letter-spacing: normal;
     color: inherit;
     width: 100%;
-    min-height: 44px;
-    border: 1px solid #aaa;
-    border-radius: 4px;
-    padding: 9px 10px;
+    min-width: 0;
+    min-height: 38px;
+    border: 1px solid var(--control-border);
+    border-radius: 6px;
+    padding-block: 6px;
     background-color: white;
     resize: vertical;
 }
 
+:is(#sign-controls, #bay-controls, #street-controls) :is(input[type='text'], textarea) {
+    padding-inline: 9px;
+}
+
+#sign-controls textarea {
+    field-sizing: content;
+    max-height: 10em;
+}
+
 #station-fields .sign-line {
-    margin-top: 16px;
+    margin-top: 10px;
 }
 
 .sign-line .station-lettering {
@@ -96,40 +111,51 @@
 
 #elevator-field {
     display: block;
-    margin-top: 14px;
+    margin-top: 10px;
     max-width: 45ch;
 }
 
 .sign-line .sign-routes {
-    flex: 0 0 184px;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    column-gap: 6px;
+    flex: 0 0 164px;
 }
+
+/* Keep the route discs next to the label, with space to wrap long lists. */
+.sign-routes input { order: 1; }
 
 .sign-routes span {
     display: flex;
+    flex-wrap: wrap;
     gap: 2px;
-    margin-top: 4px;
 }
 
 .sign-routes b {
     display: grid;
     place-items: center;
-    width: 21px;
-    height: 21px;
+    width: 19px;
+    height: 19px;
+    font-size: 13px;
     border-radius: 50%;
     color: white;
 }
 
 .way-row + .way-row {
     border-top: 1px solid var(--line);
-    padding-top: 15px;
-    margin-top: 16px;
+    padding-top: 10px;
+    margin-top: 10px;
 }
 
-.sign-line .way-arrow { flex: 0 0 150px; }
+.sign-line .way-arrow { flex: 0 0 148px; }
 .sign-line .way-type { flex: 0 0 114px; }
 
 .way-actions {
-    padding-top: 18px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-top: 24px;
 }
 
 #way-add,
@@ -141,10 +167,10 @@
     color: #174b80;
 }
 
-#way-add { margin-top: 8px; }
+#way-add { margin-top: 4px; }
 
 #rail-fields .sign-options {
-    margin-top: 16px;
+    margin-top: 10px;
 }
 
 .rail-stripes {
@@ -182,64 +208,67 @@
 }
 
 .sign-wear {
-    gap: 14px;
+    gap: 10px;
     border-top: 1px solid var(--line);
-    padding-top: 14px;
-    margin-top: 16px;
+    padding-top: 6px;
+    margin-top: 10px;
 }
 
 #sign-wear,
 #street-wear,
-#bay-wear { flex: 0 1 240px; }
+#bay-wear {
+    flex: 0 1 240px;
+}
 
 .sign-wear label { flex-shrink: 0; }
 
-.sign-wear output {
-    font-size: 14px;
-    color: var(--quiet);
-    font-variant-numeric: tabular-nums;
-    font-weight: 400;
-}
+.sign-wear output { min-width: 40px; }
 
-@media (width <= 950px) {
+@container tools (width < 960px) {
     .way-row {
         display: grid;
-        grid-template-columns: 1fr 1fr minmax(184px, 1fr);
+        grid-template-columns: 1.4fr 1fr 1fr;
     }
 
     .way-message { grid-column: 1 / 3; }
-}
-
-@media (width <= 700px) {
-    .sign-line {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-    }
-
-    .way-row {
-        grid-template-columns: 1.2fr 1fr;
-    }
-
-    .sign-routes,
-    .way-message {
-        grid-column: 1 / -1;
-    }
 
     .way-actions {
-        display: flex;
-        grid-column: 1 / -1;
+        grid-column: 3;
         justify-content: space-between;
-        padding: 0;
+    }
+}
+
+@container tools (width < 670px) {
+    .sign-line { gap: 8px; }
+    .sign-placements label { padding-inline: clamp(5px, 2cqw, 12px); }
+
+    #station-fields .sign-line, #rail-fields .sign-line {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    .sign-placements label {
-        padding-inline: clamp(8px, 3vw, 16px);
+    .station-lettering, #rail-fields label:first-child,
+    #station-fields .sign-line:has(.sign-routes[hidden]) > label {
+        grid-column: 1 / -1;
     }
 
-    .rail-stripes {
-        gap: 2px;
+    #station-fields .sign-line:not(:has(.sign-routes[hidden])) {
+        grid-template-columns: minmax(0, 1fr) minmax(98px, 30%);
     }
 
-    #sign-wear { min-width: 0; }
-    .sign-wear output { min-width: 36px; }
+    .way-message, .way-actions { grid-column: 1 / -1; }
+    .way-actions { padding: 0; }
+    .sign-options { gap: 4px 10px; }
+    .rail-stripes { gap: 2px; }
+
+    #sign-controls .way-row select {
+        padding-inline: 6px 22px;
+        background-position: right 5px center;
+    }
+}
+
+@container tools (width < 330px) {
+    .way-row { grid-template-columns: 1.2fr 1fr; }
+    .way-row .sign-routes { grid-column: 1 / -1; }
+    .rail-stripes button { width: 35px; }
 }

@@ -1,27 +1,27 @@
 .view-bar {
-    --surface: #171717;
-    --highlight: #383838;
+    --highlight: #37393d;
 
     container: bar / inline-size;
     display: flex;
     align-items: center;
-    padding: 5px 12px;
-    gap: 16px;
-    background: var(--surface);
-    color: white;
-    border-radius: 0 0 5px 5px;
-    font-size: 15px;
-    font-weight: 600;
+    min-height: 48px;
+    gap: 12px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--preview-label);
+    letter-spacing: -0.01em;
 }
 
-[data-network='bart'] .view-bar {
-    --surface: #073450;
-    --highlight: #26546f;
+:where(:root:not(.immersive)) .view-bar { margin-top: 5px; }
+
+.view-bar svg {
+    width: 16px;
+    height: 16px;
 }
 
-[data-network='muni'] .view-bar {
-    --surface: #302522;
-    --highlight: #51423d;
+.immersive .view-bar {
+    padding-inline: 10px;
+    background: var(--surround);
 }
 
 .view-bar :focus-visible, .view-bar label:where(:has(:focus-visible)) {
@@ -35,22 +35,33 @@
 
 .view-bar fieldset .sign-placements {
     background: var(--highlight);
-    gap: 1px;
+    border-radius: 7px;
+    padding: 2px;
+    gap: 0;
 }
 
 .view-bar fieldset label {
     min-width: 48px;
-    padding: 8px 12px;
+    padding: 4px 12px;
+    border-radius: 5px;
+    line-height: 18px;
     text-align: center;
 }
 
+.view-bar fieldset input {
+    inset-block: -9px;
+    height: 44px;
+}
+
 .view-bar fieldset label:hover {
-    background: #ffffff26;
+    background: color-mix(in srgb, currentcolor 8%, transparent);
 }
 
 .view-bar fieldset label:has(:checked) {
-    background: var(--accent);
-    color: var(--selected);
+    background: #fbfbfc;
+    color: #17191d;
+    font-weight: 600;
+    box-shadow: 0 1px 4px #0002;
 }
 
 .environment {
@@ -60,16 +71,17 @@
     position: relative;
     min-width: 44px;
     flex: 0 1 149px;
-    container-type: inline-size;
+    container: light / inline-size;
 }
 
 .environment select {
     font: inherit;
     appearance: none;
-    color: white;
+    color: inherit;
     background: transparent;
     padding: 0 22px 0 30px;
     min-height: 44px;
+    cursor: pointer;
     min-width: 0;
     width: 100%;
 }
@@ -102,7 +114,8 @@
     min-height: 44px;
     min-width: 44px;
     font-size: inherit;
-    padding-inline: 11px;
+    gap: 5px;
+    padding-inline: 7px;
     font-weight: inherit;
 }
 
@@ -112,9 +125,10 @@
     background: var(--highlight);
 }
 
+#reset[data-recover],
 #copy-link[data-copied] {
-    color: var(--selected);
-    background: var(--accent);
+    color: #17191d;
+    background: white;
 }
 
 #copy-link[data-copied] svg:first-child,
@@ -123,93 +137,70 @@
     display: none;
 }
 
-#reset[data-recover] {
-    font-weight: 700;
-    background: var(--accent);
-    color: var(--selected);
+@media (width <= 820px) {
+    .view-bar { gap: 6px; }
 }
 
-@media (width <= 820px) {
-    .view-bar {
-        gap: 8px;
-        padding: 3px 6px;
-        font-size: 14px;
-    }
+@media (width <= 580px) {
+    .view-bar { gap: 4px; }
+    .immersive .view-bar { padding-inline: 4px; }
+}
 
-    .view-actions button {
-        gap: 6px;
-        padding: 0 8px;
+@container bar (width < 700px) {
+    .view-actions button { padding-inline: 0; }
+    .view-actions span, #reset[data-recover] svg { display: none; }
+
+    #reset[data-recover] span {
+        display: block;
+        max-width: 36px;
+        font-size: 12px;
+        line-height: 1.1;
     }
 
     .view-bar fieldset label {
-        padding: 10px 6px;
+        padding-inline: 9px;
         min-width: 40px;
     }
 }
 
-@media (width <= 580px) {
-    .view-actions button { padding: 0; }
-    .view-actions span { display: none; }
+@container bar (width < 400px) {
+    .view-actions { gap: 0; }
+}
 
-    .view-bar {
-        gap: 4px;
-        font-size: 14px;
-    }
+@container bar (width < 338px) {
+    .view-actions button { min-width: 40px; }
 
-    .environment select {
-        padding-inline: 27px 19px;
-        font-size: 16px;
-        max-width: 100%;
+    .view-bar fieldset label {
+        min-width: 36px;
+        padding-inline: 4px;
+        font-size: 12px;
     }
 }
 
-/* Keep the native menu and its accessible value when the full label
-   would be truncated between the sun and the chevron. */
-@container (104px <= width < 144px) {
-    .environment select {
-        padding-inline: 25px 15px;
-    }
+@container bar (width < 300px) {
+    .view-actions button { min-width: 36px; }
+}
+
+/* Preserve the native menu and its accessible value. Give up the sun
+   icon before falling back to an icon-only control on small phones. */
+@container light (width < 144px) {
+    .environment select { padding-inline: 25px 16px; }
 
     .environment:has([value="sunset"]:checked) svg:first-child { display: none; }
-
-    .environment:has([value="sunset"]:checked) select {
-        padding-inline: 2px 16px;
-        font-size: 14px;
-    }
+    .environment:has([value="sunset"]:checked) select { padding-left: 2px; }
 }
 
-@container (width < 104px) {
-    .environment select {
-        width: 44px;
-        padding: 0;
-        text-indent: -200px;
-    }
-
-    .environment svg:last-child {
-        left: 27px;
-        right: auto;
-    }
+@container light (width < 104px) {
+    .environment select { padding-left: 2px; }
+    .environment svg:first-child { display: none; }
 }
 
-@media (width <= 389px) {
-    .view-actions { gap: 0; }
-    .view-bar fieldset label { min-width: 38px; }
-
-    #mosaic-look label {
-        padding-inline: 4px;
-        font-size: 13px;
-    }
+@container light (width < 94px) {
+    .environment:has([value="sunset"]:checked) select { text-indent: -200px; }
+    .environment:has([value="sunset"]:checked) svg:first-child { display: block; }
 }
 
-@container bar (width < 610px) {
-    .view-actions button { padding-inline: 0; }
-    .view-actions span { display: none; }
-}
-
-@container bar (width < 400px) {
-    .view-bar fieldset label {
-        padding-inline: 6px;
-        min-width: 38px;
-        font-size: 14px;
-    }
+@container light (width < 76px) {
+    .environment select { text-indent: -200px; }
+    .environment svg:first-child { display: block; }
 }

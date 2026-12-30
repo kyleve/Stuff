@@ -9,7 +9,8 @@ Use this index to see which signs you can edit at each station. In [Station Type
 - **Mosaic editor** includes name tablets, small trackside captions, arrows, friezes, enamel and painted signs. **Wide** marks a wall with a **Full platform** option above the preview. Each example represents one interpretation of a particular installation. Other walls, exits and eras may still be missing.
 - **Station** and **Wayfinding** mark modern signs. In the totals, **Signs only** means there is a modern sign but no example in the mosaic editor. **None** means the station has no editable design yet.
 - The [inventory](src/archive/inventory.ts) follows the [MTA station list](https://data.ny.gov/Transportation/MTA-Subway-Stations/39hk-dx4f) and weekday daytime routes. Each active row shows a platform group and its GTFS stop code. The totals count distinct MTA station IDs. West 4 St, the IND at 145 St and Queensboro Plaza each have two stop codes under one station ID. For example, the two empty rows for Queensboro Plaza count as one missing station.
-- Former stops in the archive have their own table. The Coney Island concept has no station assignment. Commuter rail, Staten Island Railway and other transit systems are outside this index.
+- The [closed platforms](#closed-platforms) with designs also appear on today’s map. In [History](README.md#ride-the-subway-through-time), choose **Closed today** to find former stops that still had service in the selected year. Try **World’s Fair** in 1939.
+- The Coney Island concept has no station assignment. Commuter rail, Staten Island Railway and other transit systems are outside this index.
 
 ## Where to look closely
 
@@ -31,7 +32,8 @@ Use this index to see which signs you can edit at each station. In [Station Type
 | [Queens](#queens) | 82 | 26 | 1 | 55 |
 | **Citywide** | 472 | 138 | 15 | 319 |
 
-Across 475 active platform groups and 5 closed platforms, the archive contains **431 editable designs**.
+Across 475 active platform groups and 23 closed platforms, the archive contains **431 editable designs**.
+The [history map](README.md#ride-the-subway-through-time) includes 18 former stops with no designs yet.
 The mosaic editor has 396 examples. The modern sign editors have 20 station signs and 15 wayfinding boards.
 
 ## Manhattan
@@ -533,10 +535,28 @@ The mosaic editor has 396 examples. The modern sign editors have 20 station sign
 
 | Station and service | Editable designs |
 | --- | --- |
+| **13 Av**<br>Closed 1975 · BMT 6th Av - Culver | No design yet |
 | **18 St**<br>Closed 1948 · IRT Lexington Av | [18 St](<https://www.nytransitmuseum.org/wp-content/uploads/2025/11/Browse-File-St008-1536x1205-1-1200x941.webp>) · Early IRT |
 | **91 St**<br>Closed 1959 · IRT Broadway - 7Av | [91 St](<https://www.nytransitmuseum.org/wp-content/uploads/2025/11/Browse-File-St018-1536x1043-1-1200x815.webp>) · Early IRT |
+| **160 St**<br>Closed 1977 · BMT Jamaica | No design yet |
+| **168 St**<br>Closed 1977 · BMT Jamaica | No design yet |
+| **180 St-Bronx Park**<br>Closed 1952 · IRT Lenox - White Plains Rd | No design yet |
+| **Avenue L**<br>Closed 1920 · BMT Canarsie | No design yet |
+| **Canarsie Pier**<br>Closed 1920 · BMT Canarsie | No design yet |
+| **Consumers Park**<br>Closed 1928 · BMT Franklin Shuttle | No design yet |
+| **Court St**<br>Closed 1946 · IND 8th Av - Fulton St | No design yet |
+| **Cypress Hills**<br>Closed 1917 · BMT Jamaica | No design yet |
+| **Dean St**<br>Closed 1995 · BMT Franklin Shuttle | No design yet |
+| **East 180 St-Shuttle**<br>Closed 1957 · IRT Dyre Av | No design yet |
+| **Flatlands Av**<br>Closed 1920 · BMT Canarsie | No design yet |
+| **Fort Hamilton Pkwy**<br>Closed 1975 · BMT 6th Av - Culver | No design yet |
+| **Metropolitan Av**<br>Closed 1985 · BMT Jamaica | No design yet |
+| **Myrtle Av-Gold St**<br>Closed 1956 · BMT 4th Av | No design yet |
 | **Old City Hall**<br>Closed 1945 · IRT Lexington Av | [Old City Hall](<https://commons.wikimedia.org/wiki/File:City_Hall_Station_(32092)b.jpg>) · Early IRT |
+| **Queens Blvd**<br>Closed 1985 · BMT Jamaica | No design yet |
 | **South Ferry (loop)**<br>Closed 2017 · IRT Broadway - 7Av | [South Ferry (loop)](<https://commons.wikimedia.org/wiki/File:South_Ferry_loop_mosaics.jpg>) · Early IRT |
+| **Sutphin Blvd**<br>Closed 1977 · BMT Jamaica | No design yet |
+| **World’s Fair**<br>Closed 1940 · IND World’s Fair | No design yet |
 | **Worth St**<br>Closed 1962 · IRT Lexington Av | [Worth St](<https://www.nytransitmuseum.org/wp-content/uploads/2025/11/Browse-File-St002-1536x1234-1-1200x964.webp>) · Early IRT |
 
 ## Updating the index

@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { atStop, findStops } from '../src/archive/index.ts';
+import { atStop, stationIndex, stops } from '../src/archive/index.ts';
 import { catalog, series, previewLettering } from '../src/editor/catalog.ts';
 import { histories, lostCollections } from '../src/mosaic/history.ts';
 import { compose } from '../src/mosaic/layout.ts';
 import { stations } from '../src/mosaic/stations.ts';
 import { typeset } from '../src/mosaic/lines.ts';
 import { editableLink, readDesign } from '../src/mosaic/links.ts';
+
+const findStops = stationIndex(stops);
 
 void test('historic names and period signs lead to the same examples in the library and archive', () => {
     for (const { name, names } of lostCollections) {

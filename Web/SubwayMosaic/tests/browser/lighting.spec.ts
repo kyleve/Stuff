@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { waitForPreview } from './preview.ts';
 import { prepareWebGL, webGLTimeout } from './webgl.ts';
+import { chooseDesign } from './navigation.ts';
 
 function pixels(page: Page, selector = '#sign') {
     return page.locator(selector).evaluate((canvas: HTMLCanvasElement) => {
@@ -21,8 +22,8 @@ test('mosaic looks and sign lighting follow their own drafts and SVG previews om
     const realistic = page.getByRole('radio', { name: 'Realistic' });
     await realistic.check();
     await waitForPreview(page, webGLTimeout());
-    await page.locator('[data-agency=muni]').click();
-    await page.locator('[data-family=lrv]').click();
+    await chooseDesign(page, 'muni');
+    await chooseDesign(page, 'lrv');
     await page.locator('[data-vehicle=breda]').click();
     await waitForPreview(page, webGLTimeout());
     const results = new Set<number>();
@@ -33,10 +34,10 @@ test('mosaic looks and sign lighting follow their own drafts and SVG previews om
     }
     expect(results.size).toBe(5);
     await page.locator('#bay-name').fill('Sunset');
-    await page.locator('[data-agency=mta]').click();
+    await chooseDesign(page, 'mta');
     await waitForPreview(page, webGLTimeout());
     await expect(realistic).toBeChecked();
-    await page.locator('[data-agency=muni]').click();
+    await chooseDesign(page, 'muni');
     await waitForPreview(page, webGLTimeout());
     await expect(light).toHaveValue('daylight');
     await page.locator('#export-button').click();

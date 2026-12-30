@@ -16,36 +16,57 @@ export function toScreen(point: Point, frame: View & { width: number; height: nu
 
 export const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(n, high));
 
-export const coveredByControl = (p: Point, width: number) => p.x < 64 && p.y < 193 || p.x > width - 64 && p.y < 64;
+export const coveredByControl = (p: Point, width: number, corner = 60) =>
+    p.x < 64 && p.y < 193 || p.x > width - corner - 4 && p.y < 64;
 
-function framing(points: Platform[], layout: Layout, width: number, height: number, selected?: Platform): View {
+function framing(points: Platform[], layout: Layout, width: number, height: number, corner: number, selected?: Platform): View {
     const xs = points.map(p => p[layout].x), ys = points.map(p => p[layout].y);
     const x = Math.min(...xs), y = Math.min(...ys);
     const right = Math.max(...xs), bottom = Math.max(...ys);
     const center = selected ? { ...selected[layout] } : { x: (x + right) / 2, y: (y + bottom) / 2 };
     const w = 2 * Math.max(right - center.x, center.x - x), h = 2 * Math.max(bottom - center.y, center.y - y);
-    const fitted = (extra: number) => Math.min(Math.max(1, width - 56 - extra) / w,
-        Math.max(1, height - 64) / h, layout === 'diagram' ? 9 : 28);
-    const scale = fitted(0);
-    const overlap = points.some(p => coveredByControl(toScreen(p[layout], { center, width, height, scale }), width));
-    return { center, scale: overlap ? fitted(84) : scale };
+    function fit(margin: number, top = 32): View {
+        const scale = Math.min(Math.max(1, width - 2 * margin) / w,
+            Math.max(1, height - top - 32) / h, layout === 'diagram' ? 9 : 28);
+        return { center: { x: center.x, y: center.y - (top - 32) / (2 * scale) }, scale };
+    }
+    const overlaps = (view: View) => points.some(p =>
+        coveredByControl(toScreen(p[layout], { ...view, width, height }), width, corner));
+    const full = fit(28);
+    if (!overlaps(full)) return full;
+    const inset = fit(70);
+    // A wide Explore nearby button can still obscure the northernmost
+    // stop when height limits the zoom. Leave space above the results.
+    return corner > 60 && overlaps(inset) ? fit(70, 72) : inset;
 }
 
-export function blend(views: Views, mix: number): View {
-    const { diagram, geographic } = views;
+function interpolate(from: View, to: View, fraction: number): View {
     return {
-        center: between(diagram.center, geographic.center, mix),
-        scale: 1 / ((1 - mix) / diagram.scale + mix / geographic.scale),
+        center: between(from.center, to.center, fraction),
+        scale: 1 / ((1 - fraction) / from.scale + fraction / to.scale),
     };
 }
 
-export function fitViews(points: Platform[], width: number, height: number, selected?: Platform): Views {
+export function blend(views: Views, mix: number): View {
+    return interpolate(views.diagram, views.geographic, mix);
+}
+
+// When the system expands, both endpoints move with it. A simultaneous
+// layout switch can still travel between the two fits at any instant.
+export function refit(from: Views, to: Views) {
+    return (fraction: number): Views => fraction === 1 ? to : {
+        diagram: interpolate(from.diagram, to.diagram, fraction),
+        geographic: interpolate(from.geographic, to.geographic, fraction),
+    };
+}
+
+export function fitViews(points: Platform[], width: number, height: number, selected?: Platform, corner = 60): Views {
     // A tight search usually names a single complex. Keep the selected
     // platform centered in both projections, even as the others fan out.
     const focus = points.length <= 8 ? selected : undefined;
     return {
-        diagram: framing(points, 'diagram', width, height, focus),
-        geographic: framing(points, 'geographic', width, height, focus),
+        diagram: framing(points, 'diagram', width, height, corner, focus),
+        geographic: framing(points, 'geographic', width, height, corner, focus),
     };
 }
 

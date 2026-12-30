@@ -1,4 +1,5 @@
 import { byId } from '../rendering/painting.ts';
+import { showPercentage } from '../editor/percentage.ts';
 import { streets, type Era, type StreetSign } from './street.ts';
 
 export function setupStreetControls(edit: (design: StreetSign) => void) {
@@ -19,7 +20,7 @@ export function setupStreetControls(edit: (design: StreetSign) => void) {
             : blue ? 'Coso at Montezuma ↗' : 'Photo guide ↗';
         byId('street-hint').textContent = blue ? 'Include the street type, as in Coso Ave.'
             : 'Clear the block number to remove the upper plate.';
-        byId('street-amount').textContent = wear.value + '%';
+        showPercentage(wear);
         edit({
             kind: 'street', era: style, name: name.value, block: block.value,
             arrow: arrow.value === 'left' ? 'left' : 'right', wear: Number(wear.value) / 100,
