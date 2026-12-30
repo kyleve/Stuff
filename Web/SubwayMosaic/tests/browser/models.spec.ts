@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { webGLTimeout, prepareWebGL } from './webgl.ts';
 import { hasPinkTile, holdPreviewReply, waitForPreview } from './preview.ts';
+import { chooseDesign } from './navigation.ts';
 
 const boeing = './#v=3&style=boeing&name=Ocean+Beach&line=N&detail=Judah&option=&wear=0.1';
 const stationLink = './#v=2&kind=station&wear=0.1&placement=platform&name=Prospect+Park&detail=&routes=&accessible=0&elevator=';
@@ -24,7 +25,7 @@ async function copyLink(page: Page) {
 }
 
 async function open(page: Page, id: string) {
-    await page.locator(`[data-family="${id}"], [data-agency="${id}"], [data-vehicle="${id}"]`).click();
+    await chooseDesign(page, id);
     await ready(page);
 }
 
@@ -87,7 +88,7 @@ test('a legacy MTA sign opens in 3D and keeps its lettering through Flat and cop
     expect(svg).not.toContain('<image');
     await page.goto(url);
     await ready(page);
-    await expect(page.locator('[data-family=station]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#design-menu [data-family=station]')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#mode-3d')).toBeChecked();
     await expect(page.locator('#sign-lighting')).toHaveValue('night');
     await expect(name).toHaveValue('Franklin Av');
@@ -195,7 +196,7 @@ test('vehicle styles stay in 3D and keep their line or car number', { tag: ['@ve
     await expect(page.locator('#bay-name')).toHaveValue('Concord');
     await page.goto(url);
     await ready(page);
-    await expect(page.locator('[data-family=lrv]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#design-menu [data-family=lrv]')).toHaveAttribute('aria-pressed', 'true');
     await expect(model).toBeChecked();
     await expect(detail).toHaveValue('2010A');
 });

@@ -2,6 +2,7 @@ import { bayExample, bayStyle, bayStyles } from '../signs/agencies.ts';
 import type { BaySign } from '../signs/bay/bay-art.ts';
 import { fieldsFor } from '../signs/bay/bay-links.ts';
 import { byId, drawSample } from '../rendering/painting.ts';
+import { showPercentage } from './percentage.ts';
 
 export function visibleBay(draft: BaySign): BaySign {
     const fields = fieldsFor(bayStyle(draft.style), draft.option);
@@ -35,7 +36,7 @@ export function setupBayControls(edit: (sign: BaySign) => void) {
             if (title) field.maxLength = limit;
         }
         inputs.name.setAttribute('aria-invalid', String(!current.name.trim()));
-        byId('bay-amount').textContent = wear.value + '%';
+        showPercentage(wear);
         edit(current);
     }
 

@@ -10,6 +10,7 @@ import { exitChoices, exitTilesFor } from '../mosaic/ind/exit-tiles.ts';
 import { hasRim, independentExits, indFrame, pairedCaptions } from '../mosaic/ind/frames.ts';
 import { borderless, canarsieArrow, colorsFor, finishKeys, groutColor, overheadLevel, printed, isHistoricTablet, princeStreet, lettering, maxLength, maxPaint, mosaicLook, panelName, styles, tablets, tabletStyle, type Design, type Direction, type MosaicLook, type Motif, type Style, type Tablet, type TileColor } from '../mosaic/design.ts';
 import { mosaicDisplay } from './mosaic-display.ts';
+import { showPercentage } from './percentage.ts';
 import { fullscreenFrame, setupFullscreen, shadePanel } from './fullscreen.ts';
 import { setupExport } from './export.ts';
 import { isLighting } from '../rendering/lighting.ts';
@@ -133,8 +134,8 @@ function updatePalette(look: MosaicLook) {
     if (frameStyle !== design.style) {
         const options = (Object.keys(tablets) as Tablet[])
             .filter(key => tabletStyle(key) === design.style)
-            .map(key => new Option(tablets[key], key));
-        if (design.style === 'ind') tablet.replaceChildren(...options, new Option('IND · Wide spacing', ''));
+            .map(key => new Option(indFrame(key)?.title ?? tablets[key], key));
+        if (design.style === 'ind') tablet.replaceChildren(...options, new Option('Wide spacing', ''));
         else tablet.replaceChildren(new Option(design.style === 'irt' ? 'Woven border' : 'Standard border', ''), ...options);
         frameStyle = design.style;
         byId('tablet-picker').hidden = !options.length;
@@ -142,8 +143,8 @@ function updatePalette(look: MosaicLook) {
     tablet.value = design.tablet ?? '';
     ordinals.checked = !!design.ordinals;
     byId('ordinal-picker').hidden = design.style !== 'irt' || design.tablet === 'panel';
-    byId('lettering').hidden = byId('name-label').hidden = design.tablet === 'panel';
-    byId('panel-note').hidden = byId('panel-label').hidden = design.tablet !== 'panel';
+    byId('lettering').hidden = design.tablet === 'panel';
+    byId('panel-note').hidden = design.tablet !== 'panel';
     const palettes = styles[design.style].palettes;
     // Spring St's extension has a solid ceramic border. Only the
     // optional exit strip has an extra rim of glass.
@@ -175,7 +176,7 @@ function updatePalette(look: MosaicLook) {
         if (key === 'overhead') range.parentElement!.hidden = !reflectsTube(design);
         const value = key === 'overhead' ? overheadLevel(design) : design[key] ?? .5;
         range.value = String(Math.round(100 * value));
-        byId('materials').querySelector('output[for="' + key + '"]')!.textContent = range.value + '%';
+        showPercentage(range);
     }
 }
 
@@ -223,8 +224,8 @@ function previewCrop(current: Artwork): Preview {
 // Sticky controls and keyboard focus scrolling need the same offset.
 // Measure the actual stage so it follows wrapping, zoom and type size.
 new ResizeObserver(([entry]) => {
-    document.documentElement.style.setProperty('--stage-height', entry.contentRect.height + 'px');
-}).observe(stage.parentElement!);
+    document.documentElement.style.setProperty('--stage-height', entry.borderBoxSize[0].blockSize + 'px');
+}).observe(stage.parentElement!, { box: 'border-box' });
 // A flat sign can finish while a mosaic is still downloading the 3D
 // camera. Let each path run once and keep only the latest pending edit.
 const inFlight = new Set<'flat' | 'model'>();
@@ -314,7 +315,7 @@ function captionLabels(paired: boolean) {
         const remove = byId('remove-line');
         remove.title = paired ? 'Remove right caption' : 'Remove second line';
         remove.setAttribute('aria-label', remove.title);
-        byId('add-line').textContent = paired ? '+ Add caption' : '+ Add a line';
+        byId('add-line').textContent = paired ? '+ Add caption' : '+ Add line';
         const balance = byId('balance');
         balance.textContent = paired ? 'Split text' : 'Balance lines';
         balance.title = paired ? 'Split text between captions' : 'Balance lines by letter width';
@@ -365,8 +366,9 @@ function edit(changes: Partial<Design> = {}) {
     // carry missing squares over to the new lettering or a shared link.
     design.exitTiles = exitTilesFor(design, next.exitTiles)?.id;
     exitTiles.value = design.exitTiles ?? '';
+    byId('lettering').classList.toggle('auto', auto);
     byId('length').textContent = auto ? paired ? 'Auto · 2 captions' : 'Auto · 2 lines' : name.value.length + ' / ' + name.maxLength;
-    byId('wear-value').textContent = slider.value + '%';
+    showPercentage(slider);
     name.setAttribute('aria-invalid', String(!!error && !!name.value.trim() || auto && !!extra?.error));
     second.setAttribute('aria-invalid', String(!auto && !!extra?.error));
     byId<HTMLButtonElement>('balance').disabled = !!error || !!extra?.error || (name.value + second.value).trim().length < 2;
@@ -477,13 +479,9 @@ for (const input of looks) input.onclick = () => {
     changed.add('mosaic');
     edit({ look: input.value as MosaicLook });
 };
-const quickFamily = byId<HTMLSelectElement>('quick-family');
-quickFamily.onchange = () => {
-    const family = quickFamily.value as DesignFamily;
-    const system = systemFor(family);
-    if (system === 'sf' || currentFamily() === 'street') selectFamily(family);
-    else switchAgency(system, family);
-};
+const menu = byId('design-menu');
+const shortcuts = byId('shortcuts');
+const switcher = byId('switch-design');
 const agencyButtons = document.querySelectorAll<HTMLButtonElement>('[data-agency]');
 const familyButtons = document.querySelectorAll<HTMLButtonElement>('[data-family]');
 const headings = {
@@ -492,7 +490,6 @@ const headings = {
 
 function show(next: Artwork) {
     const family = familyFor(next);
-    quickFamily.value = family;
     byId('fields').scrollTop = 0;
     const street = family === 'street';
     const mtaSign = !street && family !== 'mosaic' && !isBay(family);
@@ -505,17 +502,19 @@ function show(next: Artwork) {
         lastFamily[agency] = family;
         lastTransit = family;
     }
-    byId('transit').setAttribute('aria-pressed', String(!street));
-    byId('streets').setAttribute('aria-pressed', String(street));
+    byId('transit').hidden = !street;
+    shortcuts.hidden = street;
+    byId('system-name').textContent = street ? 'Streets' : systems[agency];
+    byId('type-name').textContent = allFamilies[family];
+    switcher.ariaLabel = (street ? 'Streets, San Francisco' : systems[agency] + ' ' + allFamilies[family]) + ', change design';
     byId('street-controls').hidden = !street;
     const library = street ? 'Street library' : 'Station library';
-    byId('library-label').textContent = library;
     byId('library-button').title = library;
     byId('library-button').setAttribute('aria-label', library);
     document.documentElement.dataset.network = agency;
     for (const button of agencyButtons) button.setAttribute('aria-pressed', String(button.dataset.agency === agency));
     for (const button of familyButtons) {
-        button.hidden = systemFor(button.dataset.family as DesignFamily) !== agency;
+        if (button.parentElement === shortcuts) button.hidden = systemFor(button.dataset.family as DesignFamily) !== agency;
         button.setAttribute('aria-pressed', String(button.dataset.family === family));
     }
     byId('mosaic-tabs').hidden = byId('mosaic-controls').hidden = family !== 'mosaic';
@@ -545,10 +544,25 @@ function selectFamily(family: DesignFamily) {
     }
 }
 
-// Street names and transit destinations keep independent, unfinished drafts.
 byId('transit').onclick = () => selectFamily(lastTransit);
-byId('streets').onclick = () => selectFamily('street');
-for (const button of familyButtons) button.onclick = () => selectFamily(button.dataset.family as DesignFamily);
+// Tab can skip every menu button in WebKit. Dismiss on arrival at the
+// next control, even when the menu itself never received focus.
+document.addEventListener('focusin', event => {
+    if (!menu.matches(':popover-open') || event.target === switcher) return;
+    if (event.target instanceof Node && !menu.contains(event.target)) menu.hidePopover();
+});
+menu.onclick = event => {
+    if (event.target instanceof Element && event.target.closest('button')) {
+        menu.hidePopover();
+        switcher.focus({ preventScroll: true });
+    }
+};
+for (const button of familyButtons) button.onclick = () => {
+    const family = button.dataset.family as DesignFamily;
+    const system = systemFor(family);
+    if (system === 'sf') selectFamily(family);
+    else switchAgency(system, family);
+};
 for (const id of ['mosaic-controls', 'sign-controls', 'bay-controls', 'street-controls']) {
     const controls = byId(id);
     controls.addEventListener('input', event => {
@@ -583,9 +597,9 @@ function customName() {
 function switchAgency(agency: Agency, choice?: DesignFamily) {
     const from = currentFamily();
     const target = choice ?? lastFamily[agency];
-    // An explicit Mosaic selection must always open the tile editor. Only
-    // the general MTA shortcut can use a platform sign for an incoming name.
-    if (agency === systemFor(from) || choice === 'mosaic') {
+    // Street names never seed transit destinations. Only the general MTA
+    // shortcut can use a platform sign for an incoming transit name.
+    if (from === 'street' || agency === systemFor(from) || choice === 'mosaic') {
         selectFamily(target);
         return;
     }

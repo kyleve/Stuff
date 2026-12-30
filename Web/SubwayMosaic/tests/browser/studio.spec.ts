@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { webGLTimeout, prepareWebGL, requireWebGL } from './webgl.ts';
 import { AxeBuilder } from '@axe-core/playwright';
 import { draftExportProof, holdPreviewReply, interactionPreview, waitForPreview } from './preview.ts';
+import { chooseDesign } from './navigation.ts';
 
 async function ready(page: Page, timeout?: number) {
     await waitForPreview(page, timeout);
@@ -101,7 +102,7 @@ test('preview tools leave the artwork clear and follow the current draft', async
     await page.setViewportSize({ width: 320, height: 640 });
     await ready(page);
     const light = page.locator('#sign-lighting');
-    await page.locator('[data-family=station]').click();
+    await chooseDesign(page, 'station');
     await light.selectOption('sunset');
     await ready(page);
     const sign = await page.locator('#sign').boundingBox();
@@ -117,7 +118,7 @@ test('preview tools leave the artwork clear and follow the current draft', async
     await page.locator('#mode-3d').check();
     await expect(light).toHaveValue('sunset');
     await page.locator('#reset').click();
-    await page.locator('[data-agency=bart]').click();
+    await chooseDesign(page, 'bart');
     await expect(page.locator('#reset')).toHaveAccessibleName('Reset');
     await expect(light).toBeVisible();
     await ready(page);
@@ -179,7 +180,7 @@ test('Flat finishes before a pending mosaic and skips its superseded GPU capture
     });
     await page.locator('#name').fill('Bowery');
     await render.evaluate(r => r.started);
-    await page.locator('[data-family=station]').click();
+    await chooseDesign(page, 'station');
     // The previous mosaic stays zoomable while the replacement is pending.
     // Its wall coordinates have no meaning on the station sign.
     await page.locator('#sign').click();
@@ -368,7 +369,7 @@ test('a canceled PNG cannot close a reopened export sheet', { tag: '@png' }, asy
     await expect(page.getByRole('button', { name: 'Download SVG' })).toBeEnabled();
 });
 
-test('layout and accessible controls at narrow and wide sizes', async ({ page }) => {
+test('layout and accessible controls at narrow and wide sizes', async ({ page, browserName }) => {
     await draftExportProof(page);
     for (const width of [320, 371, 390, 451, 701, 768, 1024, 1280]) {
         await page.setViewportSize({ width, height: 800 });
@@ -378,11 +379,27 @@ test('layout and accessible controls at narrow and wide sizes', async ({ page })
             const box = canvas.getBoundingClientRect();
             return Math.abs(canvas.width / canvas.height - box.width / box.height);
         })).toBeLessThan(.015);
+        await expect(page.locator('#switch-design')).toHaveAccessibleName('MTA Mosaic, change design');
         const title = page.getByRole('heading', { name: 'Station Type', exact: true });
         const discs = title.locator('.routes');
         expect((await title.boundingBox())!.height).toBeCloseTo((await discs.boundingBox())!.height, 0);
         if (width !== 390 && width !== 1280) continue;
-        for (const id of ['', 'guide-button', 'export-button']) {
+        const shortcut = page.getByRole('navigation', { name: 'Design type' }).getByRole('button', { name: 'Mosaic', pressed: true });
+        await expect(shortcut).toBeVisible({ visible: width === 1280 });
+        await page.locator('#switch-design').press('Enter');
+        await page.locator('#streets').press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+        await expect(page.locator('#design-menu')).toBeHidden();
+        await expect(width === 1280 ? shortcut : page.locator('#library-button')).toBeFocused();
+        await page.locator('#switch-design').press('Enter');
+        await page.locator('#name').focus();
+        await expect(page.locator('#design-menu')).toBeHidden();
+        await expect(page.locator('#name')).toBeFocused();
+        // The last controls should be reachable without scrolling past the preview.
+        await expect(page.locator('#wear')).toBeInViewport({ ratio: 1 });
+        await page.locator('#materials-tab').click();
+        await expect(page.locator('#clear-paint')).toBeInViewport({ ratio: 1 });
+        await page.locator('#design-tab').click();
+        for (const id of ['', 'switch-design', 'guide-button', 'export-button']) {
             if (id) await page.locator('#' + id).click();
             if (id === 'export-button') await expect(page.locator('#proof')).toBeVisible();
             const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();

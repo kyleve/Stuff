@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { disableWebGL, holdPreviewReply, waitForPreview } from './preview.ts';
 import { webGLTimeout, prepareWebGL } from './webgl.ts';
+import { chooseDesign } from './navigation.ts';
 
 const link = './#v=3&style=bart-lightbox&name=Powell&line=&detail=&option=Elevator+left&wear=0.1';
 
@@ -142,7 +143,7 @@ test('without WebGL mosaics show an error but export SVG and Flat signs export P
     await expect(page.locator('#png')).toBeDisabled();
     expect((await download(page)).toString()).toContain('<title>PRINCE ST</title>');
 
-    await page.locator('[data-family=station]').click();
+    await chooseDesign(page, 'station');
     await expect(page.locator('#message')).toContainText('Switch to Flat');
     await page.locator('#flat-mode').check();
     await ready(page);
@@ -168,12 +169,12 @@ test('a direct sign link defers mosaic samples until the tile editor opens', { t
     await ready(page);
     expect(requests).toEqual([]);
     expect(page.workers()).toHaveLength(0);
-    await page.locator('[data-agency=mta]').click();
+    await chooseDesign(page, 'mta');
     await expect(page.getByRole('radio', { name: '3D', exact: true })).toBeChecked();
     // Clearing the first name before its preview finishes shouldn't
     // leave the independent style images blank.
     const lose = await holdPreviewReply(page, 0);
-    await page.locator('[data-family=mosaic]').click();
+    await chooseDesign(page, 'mosaic');
     await page.locator('#name').fill('');
     const samples = page.locator('#era img');
     await expect(samples).toHaveCount(3);
@@ -197,20 +198,20 @@ test('Lightbox and Arrivals keep their own lighting, wording and camera', { tag:
     await ready(page);
     const name = page.locator('#bay-name');
     const sign = page.locator('#sign');
-    await expect(page.locator('[data-family=lightbox]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#design-menu [data-family=lightbox]')).toHaveAttribute('aria-pressed', 'true');
     await expect(sign).toHaveAttribute('aria-label', /3D close-up.*Powell/);
     await expect(page.locator('#sign-lighting')).toHaveValue('night');
     await name.fill('Glen Park');
-    await page.locator('[data-family=bartArrivals]').click();
+    await chooseDesign(page, 'bartArrivals');
     await name.fill('East Bay');
     await page.locator('#sign-lighting').selectOption('daylight');
     await ready(page);
     await expect(sign).toHaveAttribute('aria-label', /LED display.*East Bay/);
-    await page.locator('[data-family=lightbox]').click();
+    await chooseDesign(page, 'lightbox');
     await ready(page);
     await expect(sign).toHaveAttribute('aria-label', /3D close-up.*Glen Park/);
     await expect(page.locator('#sign-lighting')).toHaveValue('night');
-    await page.locator('[data-family=bartArrivals]').click();
+    await chooseDesign(page, 'bartArrivals');
     await ready(page);
     await expect(page.locator('#sign-lighting')).toHaveValue('daylight');
     await expect(name).toHaveValue('East Bay');
@@ -242,7 +243,7 @@ test('a 3D arrival exports the edited wording and stays in 3D when a library exa
 test('changing lit LEDs alters the red light on the canopy above the board', async ({ page }) => {
     await page.goto(arrival + '&view=led&env=night');
     await ready(page);
-    await expect(page.locator('[data-family=bartArrivals]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#design-menu [data-family=bartArrivals]')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#mode-3d')).toBeChecked();
     async function reflectedRed() {
         await page.locator('#export-button').click();

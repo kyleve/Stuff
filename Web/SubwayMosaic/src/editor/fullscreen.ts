@@ -76,7 +76,7 @@ export function setupFullscreen(reframe: () => void) {
         root.classList.add('immersive');
         // Keep the artwork clear. Its station shortcuts travel with the
         // wall tools while the floating editor is in use.
-        byId('walls').prepend(context);
+        byId('wall-details').prepend(context);
         expand(window.innerHeight > 500);
         fitKeyboard();
         viewport?.addEventListener('resize', fitKeyboard);
@@ -86,7 +86,7 @@ export function setupFullscreen(reframe: () => void) {
     };
     exit.onclick = leave;
     document.addEventListener('keydown', event => {
-        if (event.key === 'Escape' && root.classList.contains('immersive') && !document.querySelector('dialog[open]')) {
+        if (event.key === 'Escape' && root.classList.contains('immersive') && !document.querySelector('dialog[open], :popover-open')) {
             leave();
         }
     });

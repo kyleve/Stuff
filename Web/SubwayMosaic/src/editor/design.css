@@ -1,0 +1,301 @@
+/* The phone, desktop sidebar and floating panel share the same fields.
+   Size the columns against their available space in the editor. */
+#design {
+    --field-label: clamp(66px, 23.5cqw, 82px);
+
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    align-items: start;
+    row-gap: 1px;
+    font-size: 13.5px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 18px;
+}
+
+@container tools (width > 660px) {
+    #design {
+        grid-template-columns: minmax(0, 1fr) minmax(328px, 1.2fr) minmax(0, 1fr);
+        column-gap: 2cqw;
+    }
+
+    #glazes { padding-top: 8px; }
+}
+
+/* On a portrait tablet, keep enough room for long frame names and put
+   the palette below the lettering. */
+@container tools (660px < width < 920px) {
+    #design { grid-template-columns: minmax(0, 1fr) minmax(328px, 1fr); }
+
+    #era {
+        grid-column: 2;
+        grid-row: 1 / 3;
+    }
+}
+
+#undo-switch {
+    color: #1654a3;
+    background: var(--soft);
+    font-size: 13px;
+    gap: 5px;
+    padding-inline: 8px;
+    margin-top: 6px;
+    min-height: 36px;
+}
+
+#undo-switch svg {
+    width: 16px;
+    height: 16px;
+}
+
+#panel-note {
+    padding-block: 12px;
+    font-weight: 400;
+}
+
+#panel-note button { margin-top: 12px; }
+
+#lettering {
+    container: lettering / inline-size;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 8px;
+}
+
+.name-caption,
+.line-options {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    gap: 12px;
+}
+
+.name-caption { padding-top: 6px; }
+
+/* Keep the actions after the text fields in keyboard order. At small
+   widths or larger type they can wrap below the label. */
+.line-options {
+    order: -1;
+    margin-left: auto;
+}
+
+#lettering > .name-caption { order: -1; }
+
+#design :is(.line-options button, #layout, #guide-button) {
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    color: #1654a3;
+    min-height: 44px;
+    padding: 5px 0 0;
+}
+
+#design #layout {
+    background-color: transparent;
+    padding-right: 17px;
+    background-position: right 0 top 55%;
+}
+
+#length, #second-length {
+    margin: 0;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+#lettering:not(:focus-within, .auto) #length,
+#lettering:has(#second-wrap[hidden]):not(:focus-within, .auto, :has(#balance:hover)) #balance {
+    display: none;
+}
+
+#second-wrap,
+#lettering .input-wrap { width: 100%; }
+
+#lettering .input-wrap {
+    height: 36px;
+    margin-block: 5px;
+    padding: 0;
+}
+
+#lettering input {
+    font-size: 17px;
+    letter-spacing: -0.015em;
+    height: 44px;
+}
+
+#shuffle, #remove-line {
+    flex: none;
+    position: relative;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    color: var(--quiet);
+    font-size: 20px;
+    font-weight: 400;
+}
+
+#shuffle::before, #remove-line::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    height: 16px;
+    border-left: 1px solid var(--line);
+}
+
+#shuffle svg {
+    width: 16px;
+    height: 16px;
+}
+
+#era .caption { margin: 0; }
+#style-label { padding-top: 5px; }
+#guide-button { gap: 3px; }
+
+#guide-button svg {
+    width: 14px;
+    height: 14px;
+}
+
+#era .choices { gap: 12px; }
+
+#era .choices label {
+    font-size: clamp(12px, 3.6cqw, 13px);
+    font-weight: 400;
+    letter-spacing: -0.01em;
+    gap: 6px;
+}
+
+#era .sample {
+    aspect-ratio: 2.45;
+    box-shadow: 0 0 0 0.5px #141b2530;
+}
+
+#tablet-picker, #glazes {
+    display: grid;
+    grid-template-columns: var(--field-label) minmax(0, 1fr);
+    column-gap: 10px;
+    align-items: center;
+}
+
+#tablet-picker {
+    margin-top: 5px;
+    position: relative;
+}
+
+/* The select and color options accept taps across the entire row,
+   including the space above and below their visible edges. */
+#tablet-picker::before {
+    content: '';
+    border: 1px solid var(--control-border);
+    border-radius: 5px;
+    height: 30px;
+    grid-area: 1 / 2;
+}
+
+#design #tablet {
+    position: relative;
+    grid-area: 1 / 2;
+    width: 100%;
+    min-width: 0;
+    height: 44px;
+    font-weight: 400;
+    font-size: 13px;
+    background-color: transparent;
+    background-size: 12px;
+    text-overflow: ellipsis;
+    padding: 0 23px 0 9px;
+}
+
+#glazes {
+    align-self: start;
+    row-gap: 1px;
+}
+
+#glazes .adjustment { grid-column: 1 / -1; }
+
+#palette-name {
+    display: block;
+    font-weight: 400;
+    font-size: 12px;
+    color: var(--quiet);
+    line-height: 16px;
+}
+
+#glazes .choices {
+    margin-inline: -4px;
+    align-items: center;
+    gap: 0;
+}
+
+#glazes .choices label {
+    padding-inline: 4px;
+    height: 44px;
+    align-items: center;
+}
+
+.swatch {
+    height: 28px;
+    background: linear-gradient(90deg, var(--base) 0 58%, var(--stripe) 58% 79%, var(--end) 79%);
+    box-shadow: inset 0 0 0 1px #1417131a;
+}
+
+#design :is(.swatch, .sample) {
+    position: relative;
+    border-radius: 5px;
+    pointer-events: none;
+}
+
+#design input:checked + :is(.swatch, .sample)::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 14px;
+    height: 14px;
+    background: white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m4 12 5 5L20 6' fill='none' stroke='%23171a1e' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 11px no-repeat;
+    border-radius: 50%;
+    box-shadow: 0 1px 2px #0003;
+}
+
+#design input:checked + .swatch::after {
+    top: calc(50% - 7px);
+    left: calc(29% - 7px);
+}
+
+@container lettering (width < 336px) {
+    /* Fit the counter inside the existing heading as the field gains
+       focus. Moving the input under a tap can activate the wrong button. */
+    .name-caption {
+        flex-direction: column;
+        align-items: start;
+        justify-content: center;
+        gap: 0;
+        padding-top: 3px;
+    }
+
+    .line-options { gap: 8px; }
+}
+
+@container tools (width < 324px) {
+    #palette-label span { display: none; }
+    #palette-label { text-transform: capitalize; }
+}
+
+@container tools (width < 310px) {
+    #tablet-picker {
+        grid-template-columns: minmax(0, 1fr);
+        margin-top: 10px;
+    }
+
+    #tablet-picker::before, #design #tablet { grid-area: 2 / 1; }
+}
+
+@media (width >= 960px) {
+    #design {
+        font-size: 14px;
+        row-gap: 6px;
+    }
+
+    #era .sample { aspect-ratio: 2.25; }
+}

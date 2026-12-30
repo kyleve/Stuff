@@ -137,6 +137,13 @@ test('manual and balanced name layouts reject invalid text on either line or dir
     await expect(page.locator('#notice')).toContainText('could not be read');
     const errors: string[] = [];
     page.on('pageerror', err => errors.push(err.message));
+    // A one-line name exposes Balance lines while editing. Moving focus
+    // to the action must still let the click through.
+    await page.locator('#name').fill('BROADWAY LAFAYETTE');
+    await page.getByRole('button', { name: 'Balance lines' }).click();
+    await expect(page.locator('#name')).toHaveValue('BROADWAY');
+    await expect(page.locator('#second')).toHaveValue('LAFAYETTE');
+    await page.locator('#remove-line').click();
     await page.locator('#name').fill('34TH STREET – PENN STATION');
     await ready(page);
     await expect(page.locator('#sign')).toHaveAttribute('aria-label', /PENN STATION/);

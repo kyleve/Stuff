@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { Family } from '../../src/signs/signs.ts';
 import { requireWebGL, webGLTimeout } from './webgl.ts';
 import { interactionPreview, waitForPreview } from './preview.ts';
+import { chooseDesign } from './navigation.ts';
 
 async function ready(page: Page) {
     await waitForPreview(page);
@@ -12,7 +13,7 @@ async function ready(page: Page) {
 }
 
 async function choose(page: Page, family: Family) {
-    await page.locator('button[data-family="' + family + '"]').click();
+    await chooseDesign(page, family);
     await ready(page);
 }
 
@@ -210,7 +211,7 @@ test('a flat LIRR link keeps the stripe and leaves a transparent gap above the d
     expect(href).toContain('view=flat');
     await choose(page, 'north');
     await page.evaluate(hash => { location.hash = hash; }, new URL(href).hash);
-    await expect(page.locator('[data-family=lirr]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#design-menu [data-family=lirr]')).toHaveAttribute('aria-pressed', 'true');
     await ready(page);
     await expect(page.locator('#flat-mode')).toBeChecked();
     await expect(page.locator('#rail-name')).toHaveValue('Mineola');
