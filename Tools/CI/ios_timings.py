@@ -72,9 +72,7 @@ def report(
     return {
         "version": VERSION,
         "inventory": inventory(root, source, source.assignments(root, "sharded")),
-        "source": {
-            key: value for key, value in request.items() if key not in ("work", "proof")
-        },
+        "source": {key: value for key, value in request.items() if key != "work"},
         "request": digest(request),
         "mode": request["work"]["mode"],
         "layout": layout,

@@ -574,7 +574,8 @@ class CIWorkflowTests(unittest.TestCase):
                 "files_at",
                 side_effect=[{}, {"Plans/example.md": "100644 blob new"}],
             ),
-            patch.object(ios_plan, "prepare", return_value=None),
+            patch.object(ios_plan, "git"),
+            patch.object(ios_plan, "install"),
             patch.object(
                 ios, "checkout", side_effect=lambda root, ref: nullcontext(root / ref)
             ),

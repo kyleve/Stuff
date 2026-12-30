@@ -254,8 +254,8 @@ def predict(root, base, merge, *, prepare=None, swift_checks=False):
     trees = [files_at(root, ref) for ref in (base, merge)]
     if reason := preflight(*trees):
         return full(reason, changes(*trees))
-    if prepare and (reason := prepare()):
-        return full(reason, changes(*trees))
+    if prepare:
+        prepare()
     try:
         with checkout(root, base) as left, checkout(root, merge) as right:
             # The checkouts share SwiftPM's cache. Concurrent cold installs can

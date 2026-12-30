@@ -35,24 +35,15 @@ def plan(request):
 
 
 def prepare(request):
-    """Return a reason for full validation if the target cannot authorize a reduction."""
     base, merge = request["base"], request["merge"]
-
-    try:
-        with ios_provider.lookup_budget(20):
-            request["proof"] = ios_provider.baseline(base)
-    except ios_provider.UNAVAILABLE as error:
-        return f"No verified full main push at {base} ({type(error).__name__})"
-
     # Materialize the filtered clone's new blobs before the two local clones
     # use its object store. Only the trusted base ever runs as the planner.
     git(ROOT, "-c", "core.hooksPath=/dev/null", "checkout", "-q", "--detach", merge)
     git(ROOT, "-c", "core.hooksPath=/dev/null", "checkout", "-q", "--detach", base)
     install()
-    return None
 
 
-def history(root, source, proof):
+def history(root, source, base):
     """Bound discovery to five first parents. The setup process also bounds time."""
     assigned = source.assignments(root, "sharded")
     inventory = ios_timings.inventory(root, source, assigned)
@@ -61,11 +52,7 @@ def history(root, source, proof):
 
     def sample(revision):
         try:
-            baseline = (
-                proof
-                if revision == proof["revision"]
-                else ios_provider.baseline(revision)
-            )
+            baseline = ios_provider.baseline(revision)
             [value] = ios_provider.artifacts(baseline["verifier"], "ios-timings.json")
             if value and ios_timings.compatible(
                 value,
@@ -82,7 +69,7 @@ def history(root, source, proof):
         return None
 
     commits = git(
-        root, "rev-list", "--first-parent", "--max-count=5", proof["revision"]
+        root, "rev-list", "--first-parent", "--max-count=5", base
     ).splitlines()
     # Avoid waiting for a fourth or fifth slow response when the three most
     # recent reports are complete. Keep the order of main's first parents.
@@ -103,7 +90,7 @@ def place(request):
         source = ios_scope.inventory(root)
         scope = ios_scope.resolve(source, work, "sharded")
         try:
-            samples = history(root, source, request["proof"])
+            samples = history(root, source, request["base"])
             started, queue = ios_provider.planner_start(request)
         except (*ios_provider.UNAVAILABLE, subprocess.CalledProcessError):
             return {"layout": "sharded", "reason": "Timing lookup unavailable"}

@@ -362,7 +362,7 @@ To replay the input analysis on a prepared Mac with both commits available local
 mise exec -- python3 -B -m Tools.CI.ios plan --base "$base" --merge "$merge" --out /tmp/ios-request.json
 ```
 
-This local prediction reads committed trees in temporary checkouts. It leaves `./test` defaults intact. CI also checks the current PR, ordered parents, configuration and a successful full main push at the target. Missing proof, a root command change or an unaccounted input requires full iOS. A stale checkout or missing results fail the attempt.
+This local prediction reads committed trees in temporary checkouts. It leaves `./test` defaults intact. CI checks the current PR, ordered parents and configuration. It can select work even while the target’s tests are pending. A root command change or an unaccounted input requires full iOS. A stale checkout or missing results fail the attempt.
 
 The [reader](Apple/ios_inputs.py) follows each revision’s Tuist and SwiftPM consumers separately. Editing a shared test helper can require every library compiled into `GroupedLibraryTests`. An isolated change to an expectation can run just that library’s suites from the same binary. A product without tests still needs to compile. Some plan and Station Type edits can leave all native inputs unchanged.
 

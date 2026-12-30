@@ -1,6 +1,5 @@
-"""A green status or a self-consistent continuation cannot authorize a reduction."""
+"""A continuation cannot replace the original selection or its pinned inputs."""
 
-from http.client import IncompleteRead
 from io import BytesIO
 import json
 import unittest
@@ -68,7 +67,7 @@ class MainProofTests(unittest.TestCase):
 
         return ios_provider.baseline(self.revision, read)
 
-    def test_only_a_full_main_push_can_authorize_reductions(self):
+    def test_only_a_verified_full_main_push_can_supply_timings(self):
         self.assertEqual(self.baseline()["jobs"].keys(), validation.JOBS)
         for obj, field, value in (
             (self.check, "app", {"id": 1}),
@@ -122,19 +121,18 @@ class MainProofTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "one setup"):
             self.baseline()
 
-    def test_unavailable_proof_and_edited_manifests_avoid_project_evaluation(self):
-        for name in ("Plans/example.md", "Apps/Project.swift"):
-            with (
-                patch.object(
-                    ios, "files_at", side_effect=[{}, {name: "100644 blob new"}]
-                ),
-                patch.object(
-                    ios_provider, "baseline", side_effect=IncompleteRead(b"")
-                ) as lookup,
-            ):
-                work = ios_plan.plan({"base": "base", "merge": "merge"})
-                self.assertEqual(work["mode"], "full")
-                self.assertEqual(lookup.called, name.startswith("Plans/"))
+    def test_manifest_changes_require_full_before_any_project_code_runs(self):
+        with (
+            patch.object(
+                ios,
+                "files_at",
+                side_effect=[{}, {"Apps/Project.swift": "100644 blob new"}],
+            ),
+            patch.object(ios_plan, "prepare") as prepare,
+        ):
+            work = ios_plan.plan({"base": "base", "merge": "merge"})
+            self.assertEqual(work["mode"], "full")
+            prepare.assert_not_called()
 
 
 class HandoffTests(unittest.TestCase):
@@ -153,12 +151,6 @@ class HandoffTests(unittest.TestCase):
             merge="merge",
             config="head",
             work={"mode": "empty"},
-            proof=dict(
-                revision="base",
-                jobs=dict.fromkeys(validation.JOBS),
-                workflow=key(),
-                pipeline=key(),
-            ),
         )
         self.env = dict(
             VALIDATION_EVENT="pull_request",

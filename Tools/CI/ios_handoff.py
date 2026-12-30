@@ -103,15 +103,6 @@ def validate(root, env, request, schedule, job):
         raise ValueError(
             "Only an exact full run qualifies on main or manual validation"
         )
-    if request["work"]["mode"] != "full":
-        proof = request["proof"]
-        if (
-            proof["revision"] != expected["base"]
-            or proof["jobs"].keys() != validation.JOBS
-        ):
-            raise ValueError("No full target validation in the setup decision")
-        uuid(proof["pipeline"])
-        uuid(proof["workflow"])
 
 
 def load(root, env):

@@ -13,7 +13,7 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-**December 30, 2026.** The owner requested planning and execution of [08.7](08.7-main-validation.md) in a new PR above [#885](https://github.com/kyleve/Stuff/pull/885). We checked the parent, the existing daily trigger and [the owner's decisions](#q-109). The [two reviews](#reviewing-selection-on-main) are complete. Next, [implement the PR change](08.7-main-validation.md#resume-point).
+**December 30, 2026.** The owner requested planning and execution of [08.7](08.7-main-validation.md) in a new PR above [#885](https://github.com/kyleve/Stuff/pull/885). We checked the parent, the existing daily trigger and [the owner's decisions](#q-109). The [two reviews](#reviewing-selection-on-main) are complete. [Step 1](08.7-main-validation.md#execution-record) removed the PR prerequisite. Next, [wire main pushes and daily checks](08.7-main-validation.md#resume-point).
 
 **December 30, 2026.** [#885](https://github.com/kyleve/Stuff/pull/885) enables [iOS selection](08.6-ios-selection.md#outcome) for bottom PRs with a verified main target. That PR itself runs full. [The matched WhereUI request](08.6-ios-selection.md#which-workers-should-run) took 13:12 and $3.42 on one Mac against 15:33 and $6.97 for full coverage. [The replay](08.6-ios-selection.md#what-could-the-20-revisions-have-saved) shows why the long-term saving depends on the mix of PRs and stale results. The [wider InstallerKit comparison](08-affected-checks.md#refinement-trigger-and-resume-point) remains an outline.
 
