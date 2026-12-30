@@ -2,7 +2,7 @@ import { exportFrame, type View } from '../mosaic/layout.ts';
 import { dimensions, validDimensions, validSize } from '../rendering/size.ts';
 import type { PaintRequest } from '../rendering/paint.worker.ts';
 import { fit, paintProof } from '../signs/sign-render.ts';
-import { intersectionFaces, validateStreets, type StreetArtwork } from './corner.ts';
+import { intersectionFaces, streetLayout, validateStreets, type StreetArtwork } from './corner.ts';
 import { coat } from './enamel.ts';
 import { streetSky } from './sky.ts';
 import type { PlateTexture } from './street-model.ts';
@@ -66,7 +66,11 @@ export function streetImage(job: Request) {
     const wall = job.wall && !design.flat;
     const vector = job.format === 'svg' || !!job.vectorProof || !!design.flat;
     const { groups, corner, stage, box } = layout(design, wall, vector);
-    const ratio = frame.exact ? frame.exact.width / frame.exact.height : preview === 'compact' ? 1.8 : 2.9;
+    const arrangement = streetLayout(design);
+    const stacked = arrangement === 'stacked' || arrangement === 'sheet';
+    const ratio = frame.exact ? frame.exact.width / frame.exact.height
+        : preview === 'compact' ? stacked ? 1.25 : 1.8
+        : preview === 'studio' ? stacked ? 1.55 : 2.1 : 2.9;
     const crop = wall ? frame : { exact: frame.exact };
     const view = preview ? 'second' in design ? cornerPreview(stage, ratio) : fit(stage, ratio)
         : exportFrame(crop.margin === 0 && !corner ? box : stage, wall, crop, 2);
@@ -79,15 +83,14 @@ export function streetImage(job: Request) {
         const face = plates.map(p => `<g transform="translate(${p.x} ${p.y})">${p.face}</g>`).join('');
         return `<svg xmlns="http://www.w3.org/2000/svg" width="${size.width}" height="${size.height}" viewBox="${view.x} ${view.y} ${view.width} ${view.height}" preserveAspectRatio="none">${face}</svg>`;
     }
-    return { ...size, aspect, view, plates, toSvg, groups, corner };
+    return { ...size, aspect, view, plates, svg: vector ? toSvg() : undefined, groups, corner };
 }
 
 export async function paintStreet(canvas: HTMLCanvasElement, job: Request, textureLimit: number | undefined, obsolete?: () => boolean) {
     const image = streetImage(job);
     if (!image) return null;
-    if (job.format === 'svg') return image.toSvg();
-    const { design, wall } = job;
-    if (design.flat || job.vectorProof) return paintProof(canvas, image, image.toSvg(), obsolete);
+    if (image.svg) return job.format === 'svg' ? image.svg : paintProof(canvas, image, image.svg, obsolete);
+    const { wall } = job;
     if (!textureLimit) return null;
     const { width, height, aspect, groups, view, corner } = image;
     const coated = groups.map(({ sign }) => ({ sign, plates: [] as PlateTexture[] }));

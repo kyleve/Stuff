@@ -1,7 +1,8 @@
 import { modelSurface } from '../rendering/context.ts';
 import { setupStreetControls } from '../streets/controls.ts';
 import { readStreet, streetLink } from '../streets/links.ts';
-import { streetStyle, streetWords, validateStreet, visibleStreet, type StreetDraft } from '../streets/street.ts';
+import { describeStreets, streetLayout, streetName, validateStreets } from '../streets/corner.ts';
+import { visibleStreet, type StreetDraft } from '../streets/draft.ts';
 import { systems, systemFor, allFamilies, bayExample, bayStyle, examplesFor, familyFor, isBay, isCity, isStreetFamily, modelView, renderExample, type Agency, type DesignFamily, type Rendering } from '../signs/agencies.ts';
 import type { BaySign } from '../signs/bay/bay-art.ts';
 import { setupBayControls, visibleBay } from './bay-controls.ts';
@@ -102,7 +103,7 @@ function describe(current: Artwork) {
         return [description, arrow, ...signs, exit?.title, current.motif].filter(Boolean).join(', ');
     }
     if (current.kind === 'street') {
-        return [systems[current.city], streetStyle(current), ...streetWords(current)].filter(Boolean).join(', ');
+        return [systems[current.city], ...describeStreets(current)].filter(Boolean).join(', ');
     }
     if (current.kind === 'bay') {
         const style = bayStyle(current.style);
@@ -218,7 +219,8 @@ let requestedCrop: Preview | undefined;
 
 function previewCrop(current: Artwork): Preview {
     if (compact.matches) return 'compact';
-    return sideBySide.matches && !('kind' in current) ? 'studio' : 'wide';
+    const twoColumns = !('kind' in current) || (current.kind === 'street' && 'second' in current);
+    return sideBySide.matches && twoColumns ? 'studio' : 'wide';
 }
 
 // Sticky controls and keyboard focus scrolling need the same offset.
@@ -453,10 +455,14 @@ function editStreet(sign: StreetDraft) {
         ...sign, lighting: signLighting(),
         view: rendering() === '3d' ? 'model' : undefined, flat: flatMode.checked ? true : undefined,
     };
-    byId('sign-environment').hidden = byId('street-weathering').hidden = isFlat(draft);
+    byId('sign-environment').hidden = byId('street-weathering').hidden = !!draft.flat;
+    byId('street-view').hidden = draft.layout === 'single' || !!draft.flat;
     const next = visibleStreet(draft);
+    const layout = streetLayout(next);
+    if ('kind' in active && active.kind === 'street' && layout !== streetLayout(active)) display.invalidate('layout');
+    wall.classList.toggle('stacked', layout === 'stacked' || layout === 'sheet');
     drafts.set(familyFor(next), draft);
-    queue(next, validateStreet(next));
+    queue(next, validateStreets(next));
 }
 
 const populateStreet = setupStreetControls(editStreet);
@@ -493,6 +499,7 @@ function show(next: Artwork) {
     const family = familyFor(next);
     byId('fields').scrollTop = 0;
     const street = isStreetFamily(family);
+    if (!street) wall.classList.remove('stacked');
     const mtaSign = !street && family !== 'mosaic' && !isBay(family);
     signLight.querySelector('option[value="station"]')!.textContent = street ? family === 'street' ? 'Fog' : 'Overcast' : 'Station';
     mode.hidden = mode.disabled = !mtaSign && !street;
@@ -589,7 +596,7 @@ function customName() {
         }
         return [name.value, second.value].join(' ').trim();
     }
-    if (active.kind === 'street') return validateStreet(active) ? '' : active.name;
+    if (active.kind === 'street') return validateStreets(active) ? '' : streetName(active);
     if (active.kind === 'wayfinding') return '';
     if (active.kind === 'bay' ? validateBay(active) : validateSign(active)) return '';
     return active.name.replaceAll('\n', ' ');

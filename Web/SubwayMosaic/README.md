@@ -2,7 +2,7 @@
 
 [Open Station Type](https://kyleve.github.io/Stuff/subway-tile/) · [Find a design](#choose-a-starting-point) · [Explore the subway map](#browse-the-nyc-map) · [Station index](STATIONS.md) · [Run locally](#run-locally)
 
-Open the design menu with the down arrow beside the agency or design name in the header. Choose a station mosaic, platform sign or vehicle display under **Transit**, or choose **Streets** for a street name plate. Each design keeps its draft, including unfinished fields, until you reload the page. Use **Copy link** to open a design again.
+Open the design menu with the down arrow beside the agency or design name in the header. Choose a station mosaic, platform sign or vehicle display under **Transit**, or choose **Streets** for a single sign or an [intersection](#two-streets-on-one-pole). Each design keeps its draft, including unfinished fields, until you reload the page. Use **Copy link** to open a design again.
 
 Designs open in **3D**. Every [mosaic](#choose-a-mosaic-look) has an **Illustration** and a **Realistic** look. Some screenshots show earlier navigation, 2D previews and lighting controls. See [Preview and export](#preview-and-export-a-design) for **Flat** and WebGL requirements.
 
@@ -28,13 +28,29 @@ Choose **Streets → San Francisco** in the design menu to start with Scott at O
 
 Change **Era** to compare the same name on five designs. The 1921 blue enamel plates include the street type, as in [Coso Ave](https://opensfhistory.org/Display/wnp27.1201.jpg). They omit the block number. Switching back restores it. The later choices show the 1946 raised design, 1950s Highway Gothic lettering, larger flat aluminum blanks from the 1970s and mixed-case signs from about 2012. You can enter a different name or choose a photographed example in **Street library**.
 
-![Eight street designs from Coso Avenue to Hickory, with links to their references](docs/screenshots/street-library.jpg)
+![Eight single signs and two intersections with links to their references](docs/screenshots/street-library.jpg)
 
 The raised design follows [Fog City Type’s field guide](https://www.fogcitytype.com/stories/sf-street-sign-field-guide) and the engineering sample of Parker and Euclid pictured there. It uses a 33 × 7 inch steel blank with 4 inch capitals and a separate 12 × 4½ inch block plate. Original vector outlines fit Scott’s wide capitals and O’Farrell’s narrower ones to the same blank. Later designs approximate Highway Gothic with local type. Octavia uses the photographed wording to illustrate the lettering change. An era identifies the design family. Individual installations can be much later.
 
 The 3D model uses the letter and border outlines to raise the steel face. Try **Golden hour** to light the lettering from the right. The stamp depth, wear, hardware and surrounding street are visual estimates. **Flat** removes these effects. SVG keeps the vector faces on transparent space. Choose PNG to save the street scene, or turn off **Include background and supports** for isolated plates.
 
 <img src="docs/screenshots/scott-golden.jpg" width="410" alt="Scott in 3D with warm light on the raised letters"> <img src="docs/screenshots/scott-flat.jpg" width="410" alt="The same sign in Flat mode with no hardware or lighting">
+
+## Two streets on one pole
+
+Choose **Intersection** in either street editor. The library has four examples. Try **Scott & O’Farrell** to put a pair of stamped signs on a capped post, or **Haight & Ashbury** to see [the broad pole with metal bands](https://www.kqed.org/news/11748384/corner-of-haight-and-ashbury-in-san-francisco-declared-national-treasure). Clearing a number removes just that street’s block plate.
+
+![Scott and O’Farrell with separate block numbers and two sets of controls](docs/screenshots/scott-corner.jpg)
+
+The second sign starts on **Same as first**. Choose any other entry under its **Era** to edit its style independently. For example, choose **Today** on Bleecker and switch it to green while keeping Cornelia brown. In **E. 3rd St & 1st Ave** each crest takes the name of the other street. **Single sign** hides the second plate and keeps your draft. **Copy link** saves the visible design.
+
+<img src="docs/screenshots/bleecker-corner.jpg" width="270" alt="Cornelia and Bleecker on a galvanized pole with support, camera and district controls on a phone">
+
+In 3D, **Support** changes the hardware and **Camera** turns toward either street. Both signs, the pole and its fasteners share one Three.js scene. The street behind them is an illustration. Light and wear apply to the whole corner.
+
+**Export → Save** starts on the full intersection. Choose either street for a front view. A 3D PNG of both keeps the viewing angle, even if you turn off the background and support. Flat and SVG arrange the two signs one above the other at the same scale for printing.
+
+![Saving a PNG of the full Greenwich Village intersection with a choice of individual signs](docs/screenshots/corner-save.jpg)
 
 ## Transit
 

@@ -10,7 +10,7 @@ Initial outline revision `b48a56d6-bde4-408c-aa60-2c5a737b0f38` covers 03, 04 an
 
 On 2026-12-30 the owner approved the Cornelia St study and a stack of three PRs, one for each step. Start from `c843774d5`. [STU-420](https://linear.app/kve/issue/STU-420) covers the New York plates, [STU-421](https://linear.app/kve/issue/STU-421) the intersections and [STU-422](https://linear.app/kve/issue/STU-422) the street archive. The owner handles merging.
 
-[03](03-new-york.md#execution) is complete at `2e41cfc9a` in [#892](https://github.com/kyleve/Stuff/pull/892), revision `3320285e-18e2-4a0e-916c-6d9c84f3eab4`. The current horizon is [04](04-intersections.md), revision `1707049f-9cfa-4473-927a-bf9588ff4ea5`. The phone comparison and review of the mounting photos are complete. Both reviews cleared 04. Implement the [street model and links](04-intersections.md#delivery-and-verification). 05 is still an outline.
+[03](03-new-york.md#execution) is complete at `2e41cfc9a` in [#892](https://github.com/kyleve/Stuff/pull/892), revision `3320285e-18e2-4a0e-916c-6d9c84f3eab4`. The current horizon is [04](04-intersections.md), revision `1707049f-9cfa-4473-927a-bf9588ff4ea5`. The [editor, export and camera checks](04-intersections.md#execution) are complete. Publish the intersection PR above #892 and refine 05 against the two-city editor. 05 is still an outline.
 
 ## Order and scope
 

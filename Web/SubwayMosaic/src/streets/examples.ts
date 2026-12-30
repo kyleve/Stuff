@@ -1,3 +1,4 @@
+import { scottCorner, villageCorner, type Intersection } from './corner.ts';
 import { cornelia, scott, type SanFranciscoSign, type StreetSign } from './street.ts';
 import type { NewYorkPlate } from './new-york/styles.ts';
 
@@ -42,6 +43,28 @@ export const newYorkStreets = [
     plate({ name: 'Richmond Av', era: 'borough', borough: 'staten' }, codes),
     plate({ name: 'Metropolitan Av', era: 'modern' }, drawings + '16'),
     plate({ name: 'Bleecker St', era: 'modern', district: cornelia.district }, village),
+];
+
+function intersection(design: Intersection, source: string) {
+    return { name: design.first.name + ' & ' + design.second.name, source, design };
+}
+
+export const sanFranciscoCorners = [
+    intersection(scottCorner, corner),
+    intersection({
+        kind: 'street', city: 'sf', wear: .22, mount: 'bands', angle: 'balanced',
+        first: { name: 'Haight', era: 'highway', block: '1500', arrow: 'left' },
+        second: { name: 'Ashbury', era: 'same', block: '600', arrow: 'right' },
+    }, 'https://www.kqed.org/news/11748384/corner-of-haight-and-ashbury-in-san-francisco-declared-national-treasure'),
+];
+
+export const newYorkCorners = [
+    intersection(villageCorner, village),
+    intersection({
+        kind: 'street', city: 'nyc', wear: .62, mount: 'lamp', angle: 'balanced',
+        first: { name: 'E. 3rd St', era: 'humpback' },
+        second: { name: '1st Ave', era: 'same' },
+    }, humpbacks),
 ];
 
 export function styleReference(sign: StreetSign) {

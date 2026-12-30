@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readStreet, streetLink } from '../src/streets/links.ts';
-import { cornelia, streetDraft, visibleStreet } from '../src/streets/street.ts';
+import { cornelia } from '../src/streets/street.ts';
+import { streetDraft, visibleStreet } from '../src/streets/draft.ts';
 import { newYorkPlate } from '../src/streets/new-york/plate.ts';
 import type { NewYorkPlate } from '../src/streets/new-york/styles.ts';
 
@@ -24,12 +25,12 @@ void test('hidden New York fields stay local and each plate has one unambiguous 
     const base = 'https://example.org/Stuff/subway-tile/';
     const draft = streetDraft(cornelia);
     assert.equal(draft.city, 'nyc');
-    const options = { ...draft, borough: 'bronx' as const, cross: 'Webb Av', district: 'SoHo Historic District' };
+    const options = { ...draft.first, borough: 'bronx' as const, district: 'SoHo Historic District' };
     for (const choice of [
         options, { ...options, era: 'borough' as const }, { ...options, era: 'humpback' as const },
         { ...options, treatment: 'green' as const },
     ]) {
-        const plate = visibleStreet(choice);
+        const plate = visibleStreet({ ...draft, first: choice, second: { ...draft.second, name: 'Webb Av' } });
         const hash = new URL(streetLink(plate, base)).hash;
         assert.deepEqual(readStreet(hash), plate);
         const fields = new URLSearchParams(hash.slice(1));

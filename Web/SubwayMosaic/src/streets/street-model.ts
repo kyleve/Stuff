@@ -105,7 +105,7 @@ const enamel = `
         occlusion += .56 * (1. - smoothstep(inset * .6, inset, length(contact)));
     }
     if (bracket != 0.) {
-        float edge = bracket * xy.x + .5 * plateSize.x;
+        float edge = sign(bracket) * xy.x + .5 * plateSize.x + (1. - abs(bracket));
         occlusion += .52 * (1. - smoothstep(.8, 1.42, edge));
         washer = max(washer, 1. - smoothstep(.85, 1.14, edge + .37 * bracket * shadowSlope.x));
         // Soft patches from the tree canopy. Only the direct component
@@ -260,7 +260,11 @@ function buildSign(
     const [blade] = plates;
     const left = pose?.side === 'left';
     const clamped = pose ? pose.side !== 'center' : sign.city === 'nyc';
-    const bracket = wall && clamped ? left ? -1 : 1 : 0;
+    // At 55° the full-depth single-sign socket would hide 1.6 inches
+    // of the blade. The smaller casting leaves the 1.3-inch blue margin
+    // clear. Its contact shadow follows the same lip on either side.
+    const reach = pose ? .65 : 1;
+    const bracket = wall && clamped ? (left ? -reach : reach) : 0;
     if (wall) {
         if (!pose) {
             if (sign.city === 'nyc') post(group, view.height * 3 + blade.height, sign.wear, -blade.height / 2);
@@ -273,7 +277,7 @@ function buildSign(
                 metal.scale.x = -1;
             }
             group.add(metal);
-            clamp(metal, sign, blade);
+            clamp(metal, sign, blade, reach);
         }
     }
     if (sign.city === 'nyc') {

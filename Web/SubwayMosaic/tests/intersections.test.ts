@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { intersectionFaces, renameStreet, validateStreets, type Intersection } from '../src/streets/corner.ts';
+import { readStreet, streetLink } from '../src/streets/links.ts';
+import { streetDraft, visibleStreet } from '../src/streets/draft.ts';
+import { newYorkCorners, sanFranciscoCorners } from '../src/streets/examples.ts';
+import { scott } from '../src/streets/street.ts';
+import { intersectionFaces, renameStreet, scottCorner, validateStreets, villageCorner, type Intersection } from '../src/streets/corner.ts';
 import { platesFor } from '../src/streets/plates.ts';
 import { streetImage } from '../src/streets/render.ts';
 import { projection } from '../src/streets/projection.ts';
@@ -47,5 +51,88 @@ void test('printable intersections keep both faces upright and use the same shee
     const [a, blockA, b, blockB] = proof.plates;
     assert.ok(blockA.y < a.y && a.y + a.height < blockB.y && blockB.y < b.y);
     const turned = streetImage({ ...request, design: { ...design, flat: true, angle: 'second' } })!;
-    assert.equal(turned.toSvg(), svg.toSvg());
+    assert.ok(svg.svg);
+    assert.equal(turned.svg, svg.svg);
+    assert.equal(proof.svg, svg.svg);
+});
+
+function share(design: Intersection) {
+    return new URL(streetLink(design, 'https://example.org/Stuff/subway-tile/')).hash;
+}
+
+void test('a shared corner distinguishes following the first era from choosing that same era independently', () => {
+    const independent = {
+        ...villageCorner, angle: 'first', lighting: 'sunset',
+        second: { ...villageCorner.second, era: 'modern', district: villageCorner.first.district },
+    } satisfies Intersection;
+    const boroughs = {
+        ...villageCorner, angle: 'second', mount: 'lamp',
+        first: { name: 'Webb Av', era: 'borough', borough: 'bronx' },
+        second: { name: 'Fordham Rd', era: 'borough', borough: 'bronx' },
+    } satisfies Intersection;
+    const examples = [...newYorkCorners, ...sanFranciscoCorners].map(item => item.design);
+    for (const corner of [independent, boroughs, ...examples]) {
+        for (const view of [{ flat: true }, { view: 'model' }] as const) {
+            const original = { ...corner, ...view };
+            const fields = new URLSearchParams(share(original).slice(1));
+            fields.sort();
+            const result = readStreet(fields.toString());
+            assert.deepEqual(result, original);
+            assert.deepEqual(visibleStreet(streetDraft(result)), original);
+        }
+    }
+    const draft = streetDraft(independent);
+    assert.equal(draft.city, 'nyc');
+    draft.first.treatment = 'green';
+    const edited = visibleStreet(draft);
+    assert.ok('second' in edited);
+    const [first, other] = intersectionFaces(edited);
+    assert.ok(!('district' in first));
+    assert.ok('district' in other && other.district === villageCorner.first.district);
+});
+
+void test('a blue street drops only its own number, even in catalog links that skip the controls', () => {
+    const first = { ...scottCorner.first, era: 'blue' as const };
+    const second = { ...scottCorner.second, era: 'blue' as const };
+    const unnumbered = { block: '', arrow: 'right' };
+    assert.deepEqual(readStreet(share({ ...scottCorner, first })), {
+        ...scottCorner, first: { ...first, ...unnumbered }, second: { ...scottCorner.second, ...unnumbered },
+    });
+    assert.deepEqual(readStreet(share({ ...scottCorner, second })), {
+        ...scottCorner, second: { ...second, ...unnumbered },
+    });
+    const draft = streetDraft(scottCorner);
+    assert.equal(draft.city, 'sf');
+    draft.first.name = 'Market';
+    draft.second.block = '0250';
+    draft.second.arrow = 'left';
+    const single = visibleStreet({ ...draft, layout: 'single' });
+    assert.deepEqual(single, { ...scott, name: 'Market' });
+    assert.equal(scottCorner.first.name, 'Scott');
+    assert.equal(scottCorner.second.block, '2000');
+    const paired = visibleStreet(draft);
+    assert.ok('second' in paired);
+    assert.deepEqual(readStreet(share(paired)), paired);
+});
+
+void test('incomplete, conflicting or mixed-city corner links cannot silently change a design', () => {
+    for (const original of [scottCorner, villageCorner]) {
+        const hash = share(original);
+        for (const key of ['cross', 'crossEra', 'angle', 'corner', 'wear']) {
+            const fields = new URLSearchParams(hash.slice(1));
+            fields.delete(key);
+            assert.equal(readStreet(fields.toString()), undefined, key);
+            assert.equal(readStreet(hash + '&' + key + '=x'), undefined, key);
+        }
+        const invalid = {
+            cross: ' ', angle: 'constructor', corner: original.city === 'nyc' ? 'cap' : 'lamp',
+            crossEra: original.city === 'nyc' ? 'embossed' : 'borough',
+            crossBorough: 'brooklyn', crossArrow: 'up', crossDistrict: 'North',
+        };
+        for (const [key, value] of Object.entries(invalid)) {
+            const fields = new URLSearchParams(hash.slice(1));
+            fields.set(key, value);
+            assert.equal(readStreet(fields.toString()), undefined, key);
+        }
+    }
 });

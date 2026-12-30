@@ -77,7 +77,7 @@ function bolt(group: THREE.Object3D, metal: THREE.Material, x: number, y: number
     place(group, cap, metal, [x, y, z + radius * .36]).rotation.z = y * .31;
 }
 
-export function clamp(group: THREE.Object3D, sign: StreetSign, plate: Plate) {
+export function clamp(group: THREE.Object3D, sign: StreetSign, plate: Plate, reach: number) {
     const { height, y: offset } = plate;
     const old = sign.era === 'humpback', top = plate.bracketTop ?? 0;
     const map = texture(zinc(sign.wear));
@@ -88,14 +88,15 @@ export function clamp(group: THREE.Object3D, sign: StreetSign, plate: Plate) {
     const metal = new THREE.MeshStandardMaterial({ color: 0xc1c6cc, roughness: .28, metalness: .57 });
     const edge = new THREE.MeshStandardMaterial({ color: 0x33302f, roughness: .6 });
     const base = (height + top) / -2 - offset;
-    // The mounting slot holds an inch of the painted surface. The web
-    // returns behind the sign and the straps wrap around the post.
-    box(group, brace, [1.48, height - top + .18, .36], [.23, base, .265], .069);
+    // Only the lip and its bolts project over the sign face. The web
+    // behind the blade still meets the same socket and band.
+    const lip = .97 * reach, front = .445 * reach;
+    box(group, brace, [lip + .51, height - top + .18, front - .085], [(lip - .51) / 2, base, (front + .085) / 2], .069);
     box(group, brace, [.5, height - top + .14, 1.45], [-.27, base, -.47], .08);
     box(group, brace, [1.4, height - top + .18, .21], [.21, base, old ? -.64 : -.31], .041);
-    box(group, metal, [.055, height - top + .10, .064], [.912, base, .42], .023);
+    box(group, metal, [.055, height - top + .10, .064], [lip - .058, base, front - .025], .023);
     for (const y of [-offset - top - .63, .63 - height - offset]) {
-        bolt(group, metal, .54, y, .445, .33);
+        bolt(group, metal, .54 * reach, y, front, .33 * reach);
         const band = new THREE.CylinderGeometry(2.135, 2.135, .52, 64, 1, true);
         place(group, new THREE.CylinderGeometry(2.091, 2.091, .66, 64, 1, true), edge, [poleX, y - .06, poleZ]);
         place(group, new THREE.CylinderGeometry(2.127, 2.145, .05, 64, 1, true), metal, [poleX, y + .264, poleZ]);
@@ -104,7 +105,7 @@ export function clamp(group: THREE.Object3D, sign: StreetSign, plate: Plate) {
         box(group, metal, [.47, .39, .24], [-1.14, y, .88], .04);
         box(group, edge, [.064, .34, .028], [-1.13, y, 1], .012);
     }
-    if (sign.city === 'nyc' && sign.era === 'modern') bolt(group, metal, .54, base, .445, .315);
+    if (sign.city === 'nyc' && sign.era === 'modern') bolt(group, metal, .54 * reach, base, front, .315 * reach);
     if (old) for (const x of [8.03, 15.97]) bolt(group, metal, x, -1.37, .015, .136);
 }
 

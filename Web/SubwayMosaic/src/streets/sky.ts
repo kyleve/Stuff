@@ -42,6 +42,11 @@ export function streetSky(ctx: CanvasRenderingContext2D, view: View, { city, lig
             // distant houses, even when exporting a wide phone crop.
             c.translate(-view.x - view.width / 2, corner.distance * Math.tan(corner.pitch) - 7 - view.y - view.height / 2);
         }
+        // The nearest houses continue to about 100 inches on either
+        // side, the utility wires to 68. Keep their ends out of even
+        // the widest custom crop, including the blur beyond its edges.
+        const span = Math.max(1, view.width / 126);
+        c.scale(span, span);
         sanFrancisco(c, lighting, view);
         if (corner) wires(c, lighting);
     }

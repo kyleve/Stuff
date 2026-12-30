@@ -1,42 +1,71 @@
 ---
 import { boroughs } from './new-york/styles.ts';
+import { angles } from './corner.ts';
 import './street.css';
 ---
 <div id="street-controls" hidden>
-    <div class="street-fields">
-        <label>Era
-            <select id="street-era"></select>
-        </label>
-        <label>Street name
-            <input type="text" id="street-name" maxlength="24" autocomplete="off" spellcheck="false" aria-describedby="validation" />
-        </label>
-        <label hidden>Borough
-            <select id="street-borough">
-                {Object.entries(boroughs).map(([id, title]) => <option value={id}>{title}</option>)}
-            </select>
-        </label>
-        <label hidden>Sign type
-            <select id="street-treatment">
-                <option value="green">Standard green</option>
-                <option value="district">Historic district</option>
-            </select>
-        </label>
-        <label hidden>District heading
-            <input type="text" id="street-district" maxlength="56" autocomplete="off" spellcheck="false" aria-describedby="validation" />
-        </label>
-        <label hidden>Cross street
-            <input type="text" id="street-cross" maxlength="24" autocomplete="off" spellcheck="false" aria-describedby="validation" />
-        </label>
-        <label>Block number
-            <input type="text" id="street-block" maxlength="5" inputmode="numeric" placeholder="None" autocomplete="off" aria-describedby="validation" />
-        </label>
-        <label>Arrow
-            <select id="street-arrow">
-                <option value="right">→ Right</option>
-                <option value="left">← Left</option>
-            </select>
-        </label>
+    <div class="street-tools">
+        <fieldset aria-label="Street layout">
+            <div class="sign-placements">
+                <label>
+                    <input id="street-single" type="radio" name="street-layout" value="single" checked />
+                    <svg viewBox="0 0 22 20" aria-hidden="true"><path d="M2 5h18v7H2zM10 12h2v7h-2z"/></svg>
+                    Single sign
+                </label>
+                <label>
+                    <input id="street-pair" type="radio" name="street-layout" value="intersection" />
+                    <svg viewBox="0 0 22 20" aria-hidden="true"><path d="M10 1h2v18h-2zM0 7l9-3v6l-9 3zM13 6l9 3v6l-9-3z"/></svg>
+                    Intersection
+                </label>
+            </div>
+        </fieldset>
+        <div id="street-view" hidden>
+            <label>Support
+                <select id="street-mount"></select>
+            </label>
+            <label>Camera
+                <select id="street-angle">
+                    {Object.entries(angles).map(([key, title]) => <option value={key}>{title}</option>)}
+                </select>
+            </label>
+        </div>
     </div>
+    {['street', 'cross'].map(prefix => {
+        const other = prefix === 'cross';
+        return (
+            <fieldset id={prefix + '-face'} class="street-fields" aria-label={other ? 'Cross street sign' : 'First street sign'} hidden={other}>
+                <label>{other ? 'Cross street' : 'Street name'}
+                    <input type="text" id={other ? 'street-cross' : 'street-name'} maxlength="24" autocomplete="off" spellcheck="false" aria-describedby="validation" />
+                </label>
+                <label>Era
+                    <select id={prefix + '-era'} aria-label={other ? 'Cross street era' : undefined}></select>
+                </label>
+                <label hidden>Borough
+                    <select id={prefix + '-borough'} aria-label={other ? 'Cross street borough' : undefined}>
+                        {Object.entries(boroughs).map(([id, title]) => <option value={id}>{title}</option>)}
+                    </select>
+                </label>
+                <label hidden>Sign type
+                    <select id={prefix + '-treatment'} aria-label={other ? 'Cross street sign type' : undefined}>
+                        <option value="green">Standard green</option>
+                        <option value="district">Historic district</option>
+                    </select>
+                </label>
+                <label hidden>District heading
+                    <input type="text" id={prefix + '-district'} maxlength="56" autocomplete="off" spellcheck="false" aria-describedby="validation" aria-label={other ? 'Cross street district heading' : undefined} />
+                </label>
+                <label>Block number
+                    <input type="text" id={prefix + '-block'} maxlength="5" inputmode="numeric" placeholder="None" autocomplete="off" aria-describedby="validation" aria-label={other ? 'Cross street block number' : undefined} />
+                </label>
+                <label>Arrow
+                    <select id={prefix + '-arrow'} aria-label={other ? 'Cross street arrow' : undefined}>
+                        <option value="right">→ Right</option>
+                        <option value="left">← Left</option>
+                    </select>
+                </label>
+            </fieldset>
+        );
+    })}
     <div id="street-weathering" class="sign-wear">
         <label for="street-wear">Surface wear</label>
         <input type="range" id="street-wear" min="0" max="100" />
