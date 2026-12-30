@@ -4,10 +4,10 @@ import os
 from pathlib import Path
 import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-from Tools.CI import ios, ios_handoff
-
 
 if __name__ == "__main__":
-    ios_handoff.verify(ios.ROOT, os.environ)
+    root = Path(__file__).resolve().parents[1]
+    sys.path.insert(0, str(root))
+    from Tools.CI import ios_handoff
+
+    ios_handoff.verify(root, os.environ)

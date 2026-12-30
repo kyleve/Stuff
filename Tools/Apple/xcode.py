@@ -177,10 +177,13 @@ class Session:
             child.check_returncode()
         return elapsed
 
-    def generate(self) -> float:
+    def generate(self, *, ios_selection: tuple[str, ...] = ()) -> float:
         print("==> Regenerating project (./xcode --no-open)", flush=True)
         return self.logged(
-            ["./xcode", "--no-open"], self.work / "generate.log", "generate"
+            ["./xcode", "--no-open"],
+            self.work / "generate.log",
+            "generate",
+            environment={"TUIST_IOS_SELECTION": ",".join(ios_selection)},
         )
 
     def destination(self, simulator: Simulator = Simulator()) -> str:

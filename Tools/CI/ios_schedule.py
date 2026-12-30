@@ -9,10 +9,10 @@ from Tools.CI import ios_scope, ios_timings
 from Tools.CI.ios_timings import seconds
 
 
-# Seconds from 08.5's matched focused builds. Calibrate the class difference
-# on the same work, never by treating a full main build as a serial sample.
-FOCUSED_BUILD = {"serial": 67, "parallel": 53}
-VERIFY = 37
+# Main only measures full builds on a large Mac. Use the two matched
+# comparisons in 08.5 and 08.6 for focused builds and handoff costs.
+FOCUSED_BUILD = {"serial": 84, "sharded": 65}
+VERIFY = {"serial": 13, "sharded": 30}
 MAC = 200
 LINUX = 10
 CREDIT_USD = 0.0006
@@ -64,32 +64,38 @@ def median_costs(samples, scope, shards):
         for name, shard in shards.items()
         if name != "units"
     ]
-    # A full host launches every test module. Only charge this request for
-    # the launches it can use. Listing still boots once for images alone.
-    ratio = len(scope.unit_products) / samples[0]["unitProducts"]
+    products = len(scope.unit_products)
+
+    def listing(sample):
+        # One large unit bundle took over a third of the full listing time.
+        # Count both the number of modules and their share of the work.
+        worker = sample["workers"]["units"]
+        share = max(
+            products / sample["unitProducts"], units / max(1, units, sum_groups(worker))
+        )
+        return sum(
+            min(8 * len(scope.images), seconds(entry["seconds"]))
+            if entry["scheme"] == SNAPSHOTS
+            else share * seconds(entry["seconds"])
+            for entry in worker["enumeration"]
+            if entry["phase"] == "enumerate"
+        )
+
+    def unit_launch(sample):
+        worker = sample["workers"]["units"]
+        overhead = max(0, timing(worker, "test") - sum_groups(worker))
+        return min(14 * products, overhead)
+
     return {
         "units": units,
         "images": image_work,
-        "unitLaunch": ratio
-        * typical(
-            lambda s: max(
-                0,
-                timing(s["workers"]["units"], "test")
-                - sum_groups(s["workers"]["units"]),
-            )
-        ),
+        "unitLaunch": typical(unit_launch),
         "imageLaunch": on_images(
             lambda row: max(0, timing(row, "test") - sum_groups(row))
         ),
         "hydrate": on_images(lambda row: row["prepare"]),
         "boot": on_images(lambda row: timing(row, "simulator")),
-        "list": typical(
-            lambda s: sum(
-                seconds(p["seconds"]) * (ratio if p["scheme"] != SNAPSHOTS else 1)
-                for p in s["workers"]["units"]["enumeration"]
-                if p["phase"] == "enumerate"
-            )
-        ),
+        "list": typical(listing),
         "buildSetup": typical(
             lambda s: (
                 s["jobs"]["build-ios-tests"]["wall"]
@@ -106,8 +112,9 @@ def median_costs(samples, scope, shards):
                 - s["jobs"]["test-ios"]["transfers"][0],
             )
         ),
-        "upload": typical(lambda s: s["jobs"]["build-ios-tests"]["transfers"][0]),
-        "restore": typical(averaged_transfer),
+        # Both focused workspaces took about half the full transfer time.
+        "upload": typical(lambda s: s["jobs"]["build-ios-tests"]["transfers"][0]) / 2,
+        "restore": typical(averaged_transfer) / 2,
         "otherWait": max(other.values()),
         "otherCredits": sum(
             wall * (LINUX if name in ("lint-web", "models") else MAC) / 60
@@ -118,58 +125,44 @@ def median_costs(samples, scope, shards):
 
 def estimate(load, layout, planner, queue):
     """Wall time follows the slowest dependency. All allocations accrue charges."""
-    serial = layout == "serial"
-    build = load["buildSetup"] + FOCUSED_BUILD["serial" if serial else "parallel"]
+    build = load["buildSetup"] + FOCUSED_BUILD[layout]
+    verify = VERIFY[layout]
     units = load["boot"] + load["list"] + load["unitLaunch"] + load["units"]
-    image = (
-        load["images"] if layout == "sharded" else [sum(filter(None, load["images"]))]
-    )
-    workers = [
-        load["imageLaunch"] + load["hydrate"] + s if s is not None else None
-        for s in image
-    ]
-    if serial:
-        native = build + units + workers[0]
+    images = load["images"]
+    overhead = load["imageLaunch"] + load["hydrate"]
+    if layout == "serial":
+        native = build + units + overhead + sum(filter(None, images))
         seconds_billed = native
     else:
         build += load["upload"]
         start = load["workerSetup"] + load["restore"]
         times = [start + units] + [
-            start + (load["boot"] + w if w is not None else 0) for w in workers
+            start + (load["boot"] + overhead + s if s is not None else 0)
+            for s in images
         ]
         native = build + max(times)
         seconds_billed = 2 * build + sum(times)
     credits = (
-        (seconds_billed + planner) * MAC / 60 + load["otherCredits"] + VERIFY * 5 / 60
+        (seconds_billed + planner) * MAC / 60 + load["otherCredits"] + verify * 5 / 60
     )
     return {
         "iosSeconds": round(native),
-        "prSeconds": round(queue + planner + max(native, load["otherWait"]) + VERIFY),
+        "prSeconds": round(queue + planner + max(native, load["otherWait"]) + verify),
         "computeUSD": round(credits * CREDIT_USD, 3),
     }
 
 
 def choose(options):
-    fastest = min(item["prSeconds"] for item in options.values())
-    limit = min(900, fastest + 120)
-    if fastest > 900:
-        name = min(options, key=lambda key: options[key]["prSeconds"])
-        return name, "All layouts exceed 15 minutes. Use the fastest."
-    viable = [name for name, value in options.items() if value["prSeconds"] <= limit]
-    if len(viable) == 1:
-        return viable[0], "Only layout within 15 minutes and two minutes of the fastest"
-    # Prefer the smaller fleet when the savings disappear between samples.
-    chosen = viable[0]
-    for name in viable[1:]:
-        if options[name]["rangeUSD"][1] < options[chosen]["rangeUSD"][0]:
-            chosen = name
-    if any(
-        options[name]["rangeUSD"][0] <= options[chosen]["rangeUSD"][1]
-        for name in viable
-        if name != chosen
-    ):
-        return chosen, "Costs overlap within the wait target. Use fewer Macs."
-    return chosen, "Lowest compute within the wait target"
+    fast, slow = sorted(options, key=lambda name: options[name]["prSeconds"])
+    target = options[fast]["prSeconds"]
+    if target > 900:
+        return fast, "Both layouts exceed 15 minutes. Use the fastest."
+    if options[slow]["prSeconds"] > min(900, target + 120):
+        return fast, "Only layout within 15 minutes and two minutes of the fastest"
+    for cheaper, other in ((fast, slow), (slow, fast)):
+        if options[cheaper]["rangeUSD"][1] < options[other]["rangeUSD"][0]:
+            return cheaper, "Lowest compute within the wait target"
+    return "serial", "Costs overlap within the wait target. Use fewer Macs."
 
 
 def fixed_for_apps(apps):
@@ -196,11 +189,12 @@ def decide(scope, partition, samples, planner, queue):
         costs = median_costs(samples, scope, partition)
         loads = [median_costs([s], scope, partition) for s in samples]
         options = {}
-        for name in ("serial", "split", "sharded"):
+        for name in ("serial", "sharded"):
             option = estimate(costs, name, seconds(planner), seconds(queue))
             prices = [
                 estimate(load, name, planner, queue)["computeUSD"] for load in loads
             ]
+            prices.append(option["computeUSD"])
             options[name] = dict(option, rangeUSD=[min(prices), max(prices)])
     except (
         TypeError,
@@ -212,7 +206,9 @@ def decide(scope, partition, samples, planner, queue):
     ):
         return {"layout": fallback, "reason": "Incomplete timing observations"}
     choice, reason = choose(options)
-    if sum(filter(None, costs["images"])) > 90 or costs["units"] > 210:
+    # Focused measurements reached 152 seconds of image cases in 08.5
+    # and the matched 08.6 request reached 188 seconds of unit cases.
+    if sum(filter(None, costs["images"])) > 155 or costs["units"] > 190:
         choice = fallback
         reason = "Outside measured range for a smaller layout"
     return {

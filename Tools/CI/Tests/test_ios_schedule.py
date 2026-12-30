@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 from Tools.Apple import artifacts
-from Tools.CI import ios_schedule, ios_scope, ios_timings
+from Tools.CI import ios_provider, ios_schedule, ios_scope, ios_timings
 
 
 UNIT = "SampleTests"
@@ -93,6 +93,29 @@ def sample(revision, *, images=30, other=300):
 
 
 class SchedulingTests(unittest.TestCase):
+    def test_report_can_measure_workers_while_the_verifier_is_running(self):
+        verifier = dict(
+            id="verify",
+            job_number=12,
+            status="running",
+            started_at="2026-01-01T00:01:30Z",
+        )
+        worker = dict(
+            id="build",
+            job_number=11,
+            status="success",
+            started_at="2026-01-01T00:00:00Z",
+            stopped_at="2026-01-01T00:01:30Z",
+        )
+        jobs = ios_provider.durations(
+            [worker, verifier],
+            {"build-ios-tests": "build", "verify-validation": "verify"},
+            "serial",
+            fetch=lambda url: {"executor": {"resource_class": "m4pro-medium"}},
+        )
+        self.assertEqual(jobs["build-ios-tests"]["wall"], 90)
+        self.assertIsNone(jobs["verify-validation"]["wall"])
+
     def test_blank_and_zero_durations_and_skips_are_distinct(self):
         with tempfile.TemporaryDirectory() as temp:
             xml = Path(temp) / "units.xml"
@@ -189,13 +212,26 @@ class SchedulingTests(unittest.TestCase):
     def test_overlapping_workers_still_cost_money_behind_slow_web_tests(self):
         decision = self.decide([sample(s, other=600) for s in "abc"])
         alternatives = decision["options"]
-        self.assertEqual(
-            {v["prSeconds"] for v in alternatives.values()}, {660 + ios_schedule.VERIFY}
-        )
+        for layout, cost in alternatives.items():
+            self.assertEqual(cost["prSeconds"] - ios_schedule.VERIFY[layout], 660)
         self.assertEqual(decision["layout"], "serial")
         self.assertLess(
             alternatives["serial"]["computeUSD"], alternatives["sharded"]["computeUSD"]
         )
+
+    def test_the_cheaper_run_must_fit_both_wait_limits(self):
+        def layout(serial, sharded):
+            choice, _ = ios_schedule.choose(
+                {
+                    "serial": {"prSeconds": serial, "rangeUSD": [3, 3.5]},
+                    "sharded": {"prSeconds": sharded, "rangeUSD": [4, 5]},
+                }
+            )
+            return choice
+
+        self.assertEqual(layout(780, 670), "serial")
+        self.assertEqual(layout(820, 670), "sharded")
+        self.assertEqual(layout(920, 850), "sharded")
 
     def test_parallel_shards_share_the_wait_and_never_pay_for_omitted_tests(self):
         second = IMAGE + "/Preview"

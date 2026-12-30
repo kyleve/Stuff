@@ -14,14 +14,14 @@ import time
 
 from Tools import process_group
 from Tools.Apple import artifacts, ios_products, xcode
-from Tools.CI import ios, ios_coverage, ios_scope, ios_timings
+from Tools.CI import ios_coverage, ios_request, ios_scope, ios_timings
 from Tools.CI.ios_coverage import read
 from Tools.CI.ios_scope import names
 
 
 def save(path, value):
     with path.open("xb") as stream:
-        stream.write(ios.canonical(value))
+        stream.write(ios_request.canonical(value))
 
 
 def phases(work):
@@ -53,31 +53,44 @@ def invoke(work, *args):
         raise ValueError(f"Test runner did not confirm shutdown in {work}")
 
 
-def build(directory, work, request, scope, layout):
-    """Generate once with scoped inputs. Always check both Swift invariants."""
-    directory.mkdir(parents=True)
-    save(directory / "request.json", request)
-    focused = request["work"]["mode"] == "focused"
-    selection = sorted(scope.apps | scope.units | scope.images)
-    session = xcode.Session(work)
-    started = time.monotonic()
+def generate(session, scope, *, focused):
     npm = 0
     if scope.install_npm:
         # An install hook in a sibling workspace could copy an undeclared
         # input into node_modules before the fixture generator isolates it.
         npm = session.logged(
             ["mise", "exec", "--", "npm", "ci", "--ignore-scripts"],
-            work / "npm.log",
+            session.work / "npm.log",
             "npm",
         )
-    generation = session.logged(
-        ["./xcode", "--no-open"],
-        work / "generate.log",
-        "generate",
-        environment={"TUIST_IOS_SELECTION": ",".join(selection)} if focused else {},
+    selection = (
+        tuple(sorted(scope.apps | scope.units | scope.images)) if focused else ()
     )
-    ios_products.check_actions(ios.ROOT, scope.schemes, scope.apps)
-    checks = ios.check_swift(ios.ROOT)
+    return npm, session.generate(ios_selection=selection)
+
+
+def product_bytes(directory):
+    # Keep valid products available even when history must ignore this sample.
+    try:
+        result = subprocess.check_output(
+            ["du", "-sk", directory / artifacts.PRODUCTS], timeout=30
+        )
+        return int(result.split()[0]) * 1024
+    except (OSError, subprocess.SubprocessError, ValueError, IndexError) as error:
+        print(f"Product size unavailable ({type(error).__name__})")
+        return None
+
+
+def build(directory, work, request, scope, layout):
+    """Generate once with scoped inputs. Always check both Swift invariants."""
+    directory.mkdir(parents=True)
+    save(directory / "request.json", request)
+    focused = request["work"]["mode"] == "focused"
+    session = xcode.Session(work)
+    started = time.monotonic()
+    npm, generation = generate(session, scope, focused=focused)
+    ios_products.check_actions(ios_request.ROOT, scope.schemes, scope.apps)
+    checks = ios_request.check_swift(ios_request.ROOT)
     compiled = time.monotonic()
     if scope.schemes:
         # The scheme contains all physical modules, even when execution
@@ -95,22 +108,15 @@ def build(directory, work, request, scope, layout):
         ios_products.build_apps(directory, session)
     duration = time.monotonic() - compiled
     products = ios_products.inspect(
-        ios.ROOT,
+        ios_request.ROOT,
         directory,
         required=scope.products,
         schemes=scope.schemes,
         commit=request["merge"],
     )
-    size = (
-        int(
-            subprocess.check_output(
-                ["du", "-sk", directory / artifacts.PRODUCTS]
-            ).split()[0]
-        )
-        * 1024
-    )
+    size = product_bytes(directory)
     record = {
-        "request": ios.digest(request),
+        "request": ios_request.digest(request),
         "job": os.environ["CIRCLE_WORKFLOW_JOB_ID"],
         "workflow": os.environ["CIRCLE_WORKFLOW_ID"],
         "layout": layout,
@@ -121,7 +127,9 @@ def build(directory, work, request, scope, layout):
             if scope.schemes
             else artifacts.environment_metadata()
         ),
-        "fingerprint": ios_products.fingerprint(directory) if scope.schemes else None,
+        "fingerprint": ios_products.fingerprint(directory)
+        if layout != "serial"
+        else None,
         "manifest": ios_coverage.manifest_id(directory) if scope.schemes else None,
         "swiftChecks": checks,
         "metrics": {
@@ -210,7 +218,7 @@ def execute(directory, work, scope, record, worker, assigned, *, full, shared):
     timings = []
     if assigned:
         role = "ios" if units else "snapshots"
-        output = ios.ROOT / f"test-results-{role}/results.xml"
+        output = ios_request.ROOT / f"test-results-{role}/results.xml"
         folder = work / worker
         invocation = run_tests(directory, folder, scheme, flags, common, output)
         shutil.copyfile(output, evidence)
@@ -220,7 +228,7 @@ def execute(directory, work, scope, record, worker, assigned, *, full, shared):
     receipt = {
         "job": os.environ["CIRCLE_WORKFLOW_JOB_ID"],
         "worker": worker,
-        "build": ios.digest(record),
+        "build": ios_request.digest(record),
         "xml": hashlib.sha256(evidence.read_bytes()).hexdigest(),
         "invocation": invocation,
         "compiled": listing,
@@ -240,7 +248,7 @@ def main():
     parser.add_argument("--request", type=Path)
     parser.add_argument("--shared", action="store_true")
     args = parser.parse_args()
-    directory = ios.ROOT / ".build/ci-test-build"
+    directory = ios_request.ROOT / ".build/ci-test-build"
     work = Path(os.environ["TEST_WORKDIR"]).resolve()
     work.mkdir(parents=True, exist_ok=True)
     layout = os.environ["IOS_LAYOUT"]
@@ -249,12 +257,15 @@ def main():
         raise ValueError("Only the builder accepts the original request")
     request = read(args.request if builder else directory / "request.json")
     if (
-        ios.digest(request) != os.environ["IOS_REQUEST_DIGEST"]
-        or ios.git(ios.ROOT, "rev-parse", "HEAD").strip() != request["merge"]
+        ios_request.digest(request) != os.environ["IOS_REQUEST_DIGEST"]
+        or ios_request.git(ios_request.ROOT, "rev-parse", "HEAD").strip()
+        != request["merge"]
     ):
         raise ValueError("Unexpected iOS request or checkout")
-    scope = ios_scope.resolve(ios.ROOT, request["work"], layout)
-    assignments = scope.assignments(ios.ROOT, layout)
+    scope = ios_scope.resolve(
+        ios_scope.inventory(ios_request.ROOT), request["work"], layout
+    )
+    assignments = scope.assignments(ios_request.ROOT, layout)
     if args.command == "snapshots":
         # The source partition includes the intake worker, even when empty.
         expected = len(assignments.keys() - {"units"})
@@ -266,6 +277,10 @@ def main():
         build(directory, work, request, scope, layout)
         if layout == "serial":
             (directory / "results").mkdir()
+        else:
+            # Avoid starting the test Macs for a merge already known to be stale.
+            # The verifier checks again after all jobs finish.
+            ios_request.recheck_refs(ios_request.ROOT, request)
         workers = list(assignments) if layout == "serial" else []
         builder_id = os.environ["CIRCLE_WORKFLOW_JOB_ID"]
     else:

@@ -12,7 +12,8 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from uuid import UUID
 
 
-FULL_OVERRIDE = True
+# Set to True in a recovery PR to force full iOS before calling any planner.
+FULL_OVERRIDE = False
 REPO = Path("repo").resolve()
 REQUEST = Path("ios/request.json").resolve()
 EXPLANATION = REQUEST.with_name("explanation.txt")
@@ -148,9 +149,14 @@ def plan():
     REQUEST.parent.mkdir()
     if reason := full_reason(request):
         paths = (
-            git("diff", "--name-only", "-z", request["base"], request["merge"]).split(
-                "\0"
-            )[:-1]
+            git(
+                "diff",
+                "--name-only",
+                "--no-renames",
+                "-z",
+                request["base"],
+                request["merge"],
+            ).split("\0")[:-1]
             if request["base"]
             else []
         )
@@ -183,9 +189,10 @@ def place():
     if work["mode"] == "focused" and work["images"]:
         try:
             planner("place", SCHEDULE, 30)
+        except subprocess.TimeoutExpired:
+            result = {"layout": "sharded", "reason": "Timing lookup timed out"}
+        else:
             result = json.loads(SCHEDULE.read_bytes())
-        except (subprocess.SubprocessError, OSError, ValueError):
-            result = {"layout": "sharded", "reason": "Timing lookup unavailable"}
     SCHEDULE.write_bytes(canonical(result))
     print("iOS schedule", result)
 
@@ -194,18 +201,15 @@ def parameters():
     if not REQUEST.exists():
         return {}
     layout = json.loads(SCHEDULE.read_bytes())["layout"]
-    if layout not in ("none", "serial", "split", "sharded"):
+    if layout not in ("none", "serial", "sharded"):
         raise ValueError("Unknown iOS placement")
-    parameters = {
+    return {
         "ios_layout": layout,
         "ios_executor": "m4-pro-medium" if layout == "serial" else "m4-pro-large",
         "ios_setup": str(UUID(os.environ["CIRCLE_WORKFLOW_ID"])),
         "ios_digest": hashlib.sha256(REQUEST.read_bytes()).hexdigest(),
         "ios_merge": revision(json.loads(REQUEST.read_bytes())["merge"]),
     }
-    if layout == "split":
-        parameters["ios_workers"] = 1
-    return parameters
 
 
 class NoRedirect(HTTPRedirectHandler):

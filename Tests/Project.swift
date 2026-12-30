@@ -38,8 +38,8 @@ func unitTests(
     )
 }
 
-/// Full runs compile these modules' existing tests into one hosted bundle.
-/// Their individual targets continue to own the sources, resources and links for focused runs.
+/// CI compiles all members together even when it runs only one library's tests.
+/// Individual targets own the inputs and support focused local reruns.
 private func addingGroupedLibraryTests(to targets: [Target]) -> [Target] {
     let members = targets.filter { groupedLibraryTestNames.contains($0.name) }
     precondition(

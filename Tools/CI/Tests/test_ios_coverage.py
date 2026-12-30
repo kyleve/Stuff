@@ -8,12 +8,12 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from xml.etree import ElementTree as ET
 
-from Tools.Apple import artifacts
-from Tools.Apple.ios_inputs import GROUP
-from Tools.CI import ios, ios_coverage, ios_run, ios_scope
+from Tools.Apple import artifacts, xcode
+from Tools.Apple.artifacts import GROUP
+from Tools.CI import ios_coverage, ios_request, ios_run, ios_scope
 
 
 HOST = "Tests/Host"
@@ -34,6 +34,25 @@ def listing(scheme, identifiers):
     }
 
 
+class InventoryTests(unittest.TestCase):
+    def test_ios_inventory_excludes_desktop_products_but_keeps_catalyst_apps(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "Apps").mkdir()
+            (root / "Tests").mkdir()
+            (root / "Apps/Project.swift").write_text(
+                '.target(name: "Server", destinations: [.mac], product: .app),'
+                '.target(name: "Updates", destinations: [.mac], product: .bundle),'
+                '.target(name: "Reader", destinations: [.iPad, .macCatalyst], product: .app),'
+            )
+            (root / "Tests/Project.swift").write_text(
+                'unitTests(name: "ReaderTests", sources: []),'
+                'unitTests(name: "ArtSnapshotTests", sources: []),'
+            )
+            with patch.object(ios_scope, "grouped_bundles", return_value=set()):
+                self.assertEqual(ios_scope.inventory(root).apps, {"Apps/Reader"})
+
+
 class CoverageTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -42,12 +61,9 @@ class CoverageTests(unittest.TestCase):
         self.directory = self.root / ".build/ci-test-build"
         self.results = self.directory / "results"
         self.results.mkdir(parents=True)
-        inventory = ios_scope.Scope(
+        self.source = ios_scope.Scope(
             {HOST}, set(), {A, B}, {IMAGE}, {A, B}, install_npm=True
         )
-        declaration = patch.object(ios_scope, "inventory", return_value=inventory)
-        declaration.start()
-        self.addCleanup(declaration.stop)
         products = {HOST: {"bundleId": "host"}, GROUP: {"bundleId": "tests"}}
         self.prepare(
             dict(units=[A], images=[], products=products, owners=OWNERS),
@@ -55,6 +71,7 @@ class CoverageTests(unittest.TestCase):
             "serial",
         )
         cases = [f"GroupedLibraryTests/{name}/ripens()" for name in OWNERS]
+        cases.append("GroupedLibraryTests/Apple/blooms()")
         self.receipt = dict(
             job="mac",
             compiled=listing(SCHEME, cases),
@@ -69,9 +86,13 @@ class CoverageTests(unittest.TestCase):
             ),
         )
         self.report = ET.Element("testsuites")
-        for name in ("Apple", "Pear"):
+        for name, method in (
+            ("Apple", "blooms"),
+            ("Apple", "ripens"),
+            ("Pear", "ripens"),
+        ):
             suite = f"OrchardTests/{name}"
-            ET.SubElement(self.report, "testcase", file=suite, id=suite + "/ripens()")
+            ET.SubElement(self.report, "testcase", file=suite, id=f"{suite}/{method}()")
 
     def prepare(self, work, schemes, layout):
         self.request = dict(
@@ -98,7 +119,7 @@ class CoverageTests(unittest.TestCase):
             "job": "mac",
             "commit": "tested",
             "layout": layout,
-            "request": ios.digest(self.request),
+            "request": ios_request.digest(self.request),
             "manifest": ios_coverage.manifest_id(self.directory),
             "swiftChecks": ["layout", "implicit"],
             "products": json.loads(json.dumps(work["products"])),
@@ -106,7 +127,7 @@ class CoverageTests(unittest.TestCase):
         self.write("build.json", self.build)
 
     def write(self, name, value):
-        (self.directory / name).write_bytes(ios.canonical(value))
+        (self.directory / name).write_bytes(ios_request.canonical(value))
 
     def record(self, worker, receipt, report):
         xml = ET.tostring(report)
@@ -116,7 +137,7 @@ class CoverageTests(unittest.TestCase):
             dict(
                 receipt,
                 worker=worker,
-                build=ios.digest(self.build),
+                build=ios_request.digest(self.build),
                 xml=hashlib.sha256(xml).hexdigest(),
             ),
         )
@@ -132,6 +153,7 @@ class CoverageTests(unittest.TestCase):
                 self.directory,
                 self.request,
                 self.build["layout"],
+                source=self.source,
                 workflow="current",
                 jobs={
                     "build-ios-tests": "mac",
@@ -166,7 +188,7 @@ class CoverageTests(unittest.TestCase):
     def test_cannot_rewrite_the_request_and_recompute_a_matching_digest(self):
         changed = dict(self.request, work=dict(self.request["work"], units=[B]))
         self.write("request.json", changed)
-        self.write("build.json", dict(self.build, request=ios.digest(changed)))
+        self.write("build.json", dict(self.build, request=ios_request.digest(changed)))
         with self.assertRaisesRegex(ValueError, "original request"):
             self.verify()
 
@@ -185,7 +207,7 @@ class CoverageTests(unittest.TestCase):
             self.assertIn("--snapshots", args)
             output = args[args.index("--enumerate-cases") + 1]
             folder.mkdir(parents=True)
-            output.write_bytes(ios.canonical(listing(image, [case])[image]))
+            output.write_bytes(ios_request.canonical(listing(image, [case])[image]))
 
         def run_images(directory, work, scheme, flags, common, output):
             assignment = flags[flags.index("--only-file") + 1]
@@ -210,12 +232,12 @@ class CoverageTests(unittest.TestCase):
             patch.object(
                 ios_scope, "execution_partition", return_value=([], partition)
             ),
-            patch.object(ios, "ROOT", self.root),
+            patch.object(ios_request, "ROOT", self.root),
             patch.object(ios_run.subprocess, "run") as hydrate,
             patch.object(ios_run, "invoke", side_effect=enumerate_images),
             patch.object(ios_run, "run_tests", side_effect=run_images) as runner,
         ):
-            scope = ios_scope.resolve(self.root, self.request["work"], "sharded")
+            scope = ios_scope.resolve(self.source, self.request["work"], "sharded")
             for name, assigned in scope.assignments(self.root, "sharded").items():
                 folder = self.root / name
                 folder.mkdir()
@@ -249,6 +271,36 @@ class CoverageTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Missing or unexpected worker"):
                 self.verify_results()
 
+    def test_generation_uses_only_the_selected_inputs_without_workspace_hooks(self):
+        for focused, npm, selection in (
+            (False, True, ""),
+            (True, True, f"{IMAGE},{HOST}"),
+            (True, False, HOST),
+        ):
+            scope = ios_scope.Scope(
+                {HOST}, set(), set(), {IMAGE} if npm else set(), set(), install_npm=npm
+            )
+            run = Mock(return_value=Mock(returncode=0))
+            with (
+                self.subTest(selection=selection),
+                redirect_stdout(io.StringIO()),
+                patch.dict(os.environ, TUIST_IOS_SELECTION="stale"),
+            ):
+                ios_run.generate(
+                    xcode.Session(self.root, run=run), scope, focused=focused
+                )
+                commands = [call.args[0] for call in run.call_args_list]
+                self.assertEqual(commands.pop(), ["./xcode", "--no-open"])
+                self.assertEqual(
+                    run.call_args.kwargs["env"]["TUIST_IOS_SELECTION"], selection
+                )
+                self.assertEqual(
+                    commands,
+                    [["mise", "exec", "--", "npm", "ci", "--ignore-scripts"]]
+                    if npm
+                    else [],
+                )
+
     def test_zero_build_requires_both_swift_checks_and_no_products(self):
         request = {
             "work": {
@@ -268,7 +320,13 @@ class CoverageTests(unittest.TestCase):
 
         def verify():
             ios_coverage.verify(
-                self.root, path, request, "none", workflow="current", jobs={}
+                self.root,
+                path,
+                request,
+                "none",
+                source=self.source,
+                workflow="current",
+                jobs={},
             )
 
         verify()
@@ -287,6 +345,6 @@ class CoverageTests(unittest.TestCase):
         ):
             with self.assertRaises(ValueError):
                 ios_coverage.check_cases(ET.fromstring(report), "snapshots-3", set())
-        self.report.set("tests", "3")
+        self.report.set("tests", "4")
         with self.assertRaisesRegex(ValueError, "inconsistent tests"):
             self.verify()

@@ -13,7 +13,7 @@ a long review, or to pick up a dependency:
   match, a new invariant your code violates, duplicate registrations. Re-read
   the merged result and run the relevant suites after merging.
 - **Identify the revision the failing provider tested before changing branch history.**
-  [CircleCI](../../../../.circleci/config.yml) checks the ordered merge parents before checkout.
+  [CircleCI](../../../../.circleci/continue.yml) checks the pinned merge and both ordered parents before a bottom PR checkout.
   Compare the tested merge, configuration revision, toolchain and failing suite with the local run.
   For [stacks](../../../../Tools/README.md#stacked-pull-requests), the first parent can be the preceding merge.
   On promotion, require fresh **PR validation** against the proposed merge. Push again if no new result arrives.

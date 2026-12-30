@@ -3,44 +3,31 @@
 from __future__ import annotations
 
 import argparse
-from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from functools import cache
-import hashlib
-import json
 import os
 from pathlib import Path
 import subprocess
-import sys
 import tempfile
+from textwrap import fill
 
 from Tools.Apple import ios_inputs
-from Tools.Apple.ios_inputs import GROUP, Graph, UnknownInput
-from Tools.repository import MOSAIC_WORKSPACE, repository_root
+from Tools.Apple.artifacts import GROUP
+from Tools.Apple.ios_inputs import Graph, UnknownInput
+from Tools.CI.ios_request import ROOT, canonical, check_swift, digest, git
+from Tools.repository import MOSAIC_WORKSPACE
 from Tools.Testing.grouped_tests import GroupedTestSuites, only_expectations
 
 
-ROOT = repository_root(__file__)
-RETAINED = "Swift layout and dependencies, lint, architecture, models, tools, host and web tests, final verification"
-
-
-def canonical(value):
-    return json.dumps(
-        value, sort_keys=True, separators=(",", ":"), allow_nan=False
-    ).encode()
-
-
-def digest(value):
-    return hashlib.sha256(canonical(value)).hexdigest()
-
-
-def git(root, *args):
-    return subprocess.check_output(
-        ["git", "--no-replace-objects", *args],
-        cwd=root,
-        text=True,
-        env=dict(os.environ, GIT_LFS_SKIP_SMUDGE="1"),
-    )
+RETAINED = (
+    "Swift layout and dependencies",
+    "lint",
+    "architecture",
+    "models",
+    "tools",
+    "host and web tests",
+    "final verification",
+)
 
 
 def files_at(root, revision):
@@ -67,10 +54,12 @@ def outside_native(name):
     return False
 
 
-def policy(name):
+def policy(name, *, executable):
     path = Path(name)
     if len(path.parts) == 1:
-        return "root command" if not path.suffix else "root input"
+        return "root command" if executable else "root input"
+    if executable:
+        return "executable"
     if path.name in {
         "Package.swift",
         "Project.swift",
@@ -112,11 +101,11 @@ def preflight(base, merge):
             return f"link or special entry: {name}"
     reasons = set()
     for name in paths:
-        reason = policy(name)
-        if reason or any(
+        executable = any(
             tree.get(name, "").startswith("100755 ") for tree in (base, merge)
-        ):
-            reasons.add(f"{reason or 'executable'}: {name}")
+        )
+        if reason := policy(name, executable=executable):
+            reasons.add(f"{reason}: {name}")
     return ", ".join(sorted(reasons))
 
 
@@ -127,6 +116,12 @@ def full(reason, paths=()):
 def select(before: Graph, after: Graph, base, merge, *, isolated):
     """Walk consumers on each side. Only walk build prerequisites on the merge."""
     paths = changes(base, merge)
+    if not paths:
+        return full("empty diff")
+    # Edited manifests already took the full path. New edges here mean an
+    # undeclared input changed the declarations themselves.
+    if before.links != after.links:
+        return full("Undeclared dependency change", paths)
     chains = {}
     needed = set()
     group_edits = set()
@@ -181,15 +176,14 @@ def select(before: Graph, after: Graph, base, merge, *, isolated):
             }
         )
 
-    if not needed and (
-        not paths
-        or inputs(before, base) != inputs(after, merge)
-        or before.links != after.links
-    ):
-        return full("Cannot prove identical native inputs", paths)
     if needed == after.outputs:
-        return full("All products are affected", paths)
+        return dict(full("All products are affected", paths), chains=chains)
+    signatures = [inputs(before, base), inputs(after, merge)]
+    if not needed and signatures[0] != signatures[1]:
+        return full("Cannot prove identical native inputs", paths)
     build = after.build(needed)
+    omitted = after.outputs - needed - build.keys()
+    compiled_only = omitted & after.grouped if GROUP in build else set()
     return {
         "mode": "focused" if needed else "empty",
         "reason": reason,
@@ -205,9 +199,14 @@ def select(before: Graph, after: Graph, base, merge, *, isolated):
             name: after.products[name]
             for name in sorted(build.keys() & after.products.keys())
         },
-        "prerequisites": sorted(build.keys() - needed),
-        "omitted": sorted(after.outputs - needed - build.keys()),
-        "inputs": [inputs(before, base), inputs(after, merge)],
+        "prerequisites": sorted(build.keys() - after.products.keys()),
+        "compiledOnly": sorted(compiled_only),
+        "omitted": {
+            "apps": sorted(omitted & after.apps),
+            "units": sorted((omitted & after.units) - compiled_only),
+            "images": sorted(omitted & after.images),
+        },
+        "inputs": signatures,
     }
 
 
@@ -259,12 +258,10 @@ def predict(root, base, merge, *, prepare=None, swift_checks=False):
         return full(reason, changes(*trees))
     try:
         with checkout(root, base) as left, checkout(root, merge) as right:
-            with ThreadPoolExecutor(max_workers=2) as pool:
-                before, after = pool.map(evaluate, (left, right), (base, merge), trees)
-            # Changed manifests already took the full path. A change in links
-            # here would mean a second, undeclared input to the declarations.
-            if before.links != after.links:
-                return full("Undeclared dependency change", changes(*trees))
+            # The checkouts share SwiftPM's cache. Concurrent cold installs can
+            # both try to create the same SwiftSyntax prebuilt manifest.
+            before = evaluate(left, base, trees[0])
+            after = evaluate(right, merge, trees[1])
 
             @cache
             def merge_suites():
@@ -286,46 +283,52 @@ def predict(root, base, merge, *, prepare=None, swift_checks=False):
         return full(str(error), changes(*trees))
 
 
-def check_swift(root):
-    commands = {
-        "layout": [sys.executable, "-B", "-m", "Tools.Architecture.swift_layout_lint"],
-        "implicit": [
-            "mise",
-            "exec",
-            "--",
-            "tuist",
-            "inspect",
-            "dependencies",
-            "--only",
-            "implicit",
-        ],
-    }
-    for command in commands.values():
-        subprocess.run(
-            command,
-            cwd=root,
-            env=dict(os.environ, MISE_TRUSTED_CONFIG_PATHS=str(root)),
-            check=True,
-        )
-    return list(commands)
+def describe(label, items):
+    return fill(
+        ", ".join(items) or "none",
+        width=96,
+        initial_indent=f"{label:<18}",
+        subsequent_indent=" " * 18,
+        break_long_words=False,
+        break_on_hyphens=False,
+    )
 
 
 def explain(work):
-    yield f"iOS {work['mode']}: {work['reason']}"
-    for path in work["paths"]:
-        yield path
-        for side, chains in work.get("chains", {}).get(path, {}).items():
-            yield f"  {side}: " + (
-                "; ".join(" → ".join(chain) for chain in chains) or "no native reader"
-            )
+    yield f"iOS {work['mode']} · {work['reason']}"
     if work["mode"] == "full":
-        yield "Build all iOS products and run all unit and image bundles. Omit nothing."
+        yield "Build all iOS products and run all unit and image bundles."
+    elif work["mode"] == "empty":
+        yield "Native inputs are identical. Skip all iOS builds and tests."
     else:
         if work["installNpm"]:
             yield "Install the locked npm dependencies for the site fixtures."
-        for key in ("apps", "products", "units", "images", "prerequisites", "omitted"):
-            yield f"{key}: " + (", ".join(work[key]) or "none")
-    yield f"Retain: {RETAINED}"
+        for app in work["apps"]:
+            yield f"Build {app}"
+            for name, product in work["products"].items():
+                if product.get("host") == app:
+                    yield f"  Embed {name}"
+        yield describe("Run units", work["units"])
+        yield describe("Run snapshots", work["images"])
+        if work["compiledOnly"]:
+            yield f"These siblings share {GROUP}. Their tests are unaffected."
+            yield describe("Compile only", work["compiledOnly"])
+        yield describe("Build inputs", work["prerequisites"])
+        if any(work["omitted"].values()):
+            yield "Neither revision connects the edited files to these other targets."
+            for kind, targets in work["omitted"].items():
+                if targets:
+                    yield describe("Omit " + kind, targets)
+    yield describe("CI retains", RETAINED)
+
+    for path in work["paths"]:
+        yield path
+        sides = work.get("chains", {}).get(path, {})
+        if "base" in sides and sides["base"] == sides.get("merge"):
+            sides = {"base + merge": sides["base"]}
+        for side, chains in sides.items():
+            for chain in chains or [["no native reader"]]:
+                yield f"  {side:<14}" + " → ".join(chain)
 
 
 def main():

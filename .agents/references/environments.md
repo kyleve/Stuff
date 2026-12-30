@@ -82,7 +82,7 @@ being written off as untestable from a cloud agent.
 
 ### Full build & test (macOS only)
 
-[CircleCI](../../.circleci/config.yml) runs [full validation](../../Tools/README.md#continuous-integration) for PRs targeting main directly, every main push and [manual requests](../../Tools/README.md#manual-full-validation). Only the fresh PR result counts toward merging. [Upper stacked PRs](../../Tools/README.md#stacked-pull-requests) get guidance and lint.
+[CircleCI](../../.circleci/config.yml) runs [PR validation](../../Tools/README.md#continuous-integration) on the proposed merge for PRs directly targeting main. Only the [iOS build and tests](../../Tools/README.md#explain-an-ios-decision) can narrow. Each main push and [manual request](../../Tools/README.md#manual-full-validation) runs in full. Only the fresh PR result counts toward merging. [Upper stacked PRs](../../Tools/README.md#stacked-pull-requests) get guidance and lint.
 
 Linux runs the models, Python and web lint, lint rule tests and final verification. Macs run the other lint, architecture, tools, host, browser and iOS checks. See [the build handoff](../../Tools/README.md#native-handoff-on-circleci) for simulator workers and coverage diagnostics. A [daily schedule](../../Tools/README.md#daily-where-audience-builds) compiles **Where Beta** and **Where App Store** independently of validation.
 

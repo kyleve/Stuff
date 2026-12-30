@@ -341,6 +341,10 @@ esac
 result=""
 previous=""
 for argument in "$@"; do
+  if [ "$previous" = "-test-enumeration-output-path" ]; then
+    echo '{"values":[{"enabledTests":[{"identifier":"FruitTests/Suite/ripens()"}]}]}' >"$argument"
+    exit 0
+  fi
   if [ "$previous" = "-only-testing" ]; then
     cat "${argument#@}" >>"$TOOL_LOG" || exit 20
   fi
@@ -817,6 +821,26 @@ class XcodeCommandContractTests(unittest.TestCase):
         result = fixture.run("test", "--everything")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("flyover_test.sh", result.stderr)
+
+    def test_compiled_inventory_cannot_be_narrowed_by_a_test_filter(self):
+        fixture = self.fixture()
+        artifacts = fixture.test_artifacts("Stuff-iOS-Tests")
+        output = fixture.root / "cases.json"
+        args = (
+            "test",
+            "--all",
+            "--test-artifacts",
+            str(artifacts),
+            "--enumerate-cases",
+            str(output),
+        )
+        filtered = fixture.run(*args, "--only", "FruitTests/Suite")
+        self.assertNotEqual(0, filtered.returncode)
+        self.assertFalse(output.exists())
+        result = fixture.run(*args)
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertIn("-test-enumeration-style flat", fixture.command_log())
+        self.assertIn("FruitTests/Suite/ripens()", output.read_text())
 
     def test_artifact_consumer_skips_host_checks_owned_by_a_separate_invocation(self):
         fixture = self.fixture()

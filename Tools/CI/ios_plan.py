@@ -12,6 +12,7 @@ import sys
 
 from Tools.Apple import artifacts
 from Tools.CI import ios, ios_provider, ios_schedule, ios_scope, ios_timings
+from Tools.CI.ios_request import ROOT, canonical, git
 
 
 def install():
@@ -19,13 +20,13 @@ def install():
     subprocess.run(["brew", "install", "mise"], check=True)
     prefix = subprocess.check_output(["brew", "--prefix", "mise"], text=True).strip()
     os.environ["PATH"] = prefix + "/bin:" + os.environ["PATH"]
-    os.environ["MISE_TRUSTED_CONFIG_PATHS"] = str(ios.ROOT)
+    os.environ["MISE_TRUSTED_CONFIG_PATHS"] = str(ROOT)
     subprocess.run(["mise", "install", "tuist"], check=True)
 
 
 def plan(request):
     return ios.predict(
-        ios.ROOT,
+        ROOT,
         request["base"],
         request["merge"],
         prepare=lambda: prepare(request),
@@ -45,36 +46,31 @@ def prepare(request):
 
     # Materialize the filtered clone's new blobs before the two local clones
     # use its object store. Only the trusted base ever runs as the planner.
-    ios.git(
-        ios.ROOT, "-c", "core.hooksPath=/dev/null", "checkout", "-q", "--detach", merge
-    )
-    ios.git(
-        ios.ROOT, "-c", "core.hooksPath=/dev/null", "checkout", "-q", "--detach", base
-    )
+    git(ROOT, "-c", "core.hooksPath=/dev/null", "checkout", "-q", "--detach", merge)
+    git(ROOT, "-c", "core.hooksPath=/dev/null", "checkout", "-q", "--detach", base)
     install()
     return None
 
 
-def history(root, proof):
+def history(root, source, proof):
     """Bound discovery to five first parents. The setup process also bounds time."""
-    scope = ios_scope.inventory(root)
-    assigned = scope.assignments(root, "sharded")
-    inventory = ios_timings.inventory(root, scope, assigned)
+    assigned = source.assignments(root, "sharded")
+    inventory = ios_timings.inventory(root, source, assigned)
     tool = ios_timings.toolchain(artifacts.environment_metadata())
     now = datetime.now(timezone.utc)
 
     def sample(revision):
         try:
-            source = (
+            baseline = (
                 proof
                 if revision == proof["revision"]
                 else ios_provider.baseline(revision)
             )
-            [value] = ios_provider.artifacts(source["verifier"], "ios-timings.json")
+            [value] = ios_provider.artifacts(baseline["verifier"], "ios-timings.json")
             if value and ios_timings.compatible(
                 value,
-                proof=source,
-                scope=scope,
+                proof=baseline,
+                scope=source,
                 inventory_id=inventory,
                 tool=tool,
                 assigned=assigned,
@@ -85,14 +81,14 @@ def history(root, proof):
             print(f"Skipping timings at {revision} ({type(error).__name__})")
         return None
 
-    commits = ios.git(
+    commits = git(
         root, "rev-list", "--first-parent", "--max-count=5", proof["revision"]
     ).splitlines()
     # Avoid waiting for a fourth or fifth slow response when the three most
     # recent reports are complete. Keep the order of main's first parents.
     samples = []
     with ThreadPoolExecutor(max_workers=3) as pool:
-        while commits and len(samples) < 3:
+        while len(samples) < 3 <= len(samples) + len(commits):
             count = 3 - len(samples)
             samples.extend(filter(None, pool.map(sample, commits[:count])))
             commits = commits[count:]
@@ -103,10 +99,14 @@ def place(request):
     work = request["work"]
     if placement := ios_schedule.fixed_for_apps(work["apps"]):
         return placement
-    with ios.checkout(ios.ROOT, request["merge"]) as root:
-        scope = ios_scope.resolve(root, work, "sharded")
-        samples = history(root, request["proof"])
-        started, queue = ios_provider.planner_start(request)
+    with ios.checkout(ROOT, request["merge"]) as root:
+        source = ios_scope.inventory(root)
+        scope = ios_scope.resolve(source, work, "sharded")
+        try:
+            samples = history(root, source, request["proof"])
+            started, queue = ios_provider.planner_start(request)
+        except (*ios_provider.UNAVAILABLE, subprocess.CalledProcessError):
+            return {"layout": "sharded", "reason": "Timing lookup unavailable"}
         elapsed = datetime.now(timezone.utc) - started
         return ios_schedule.decide(
             scope,
@@ -120,14 +120,14 @@ def place(request):
 def main():
     action, request_file, output = sys.argv[1:]
     request = json.loads(Path(request_file).read_bytes())
-    if ios.git(ios.ROOT, "rev-parse", "HEAD").strip() != request["base"]:
+    if git(ROOT, "rev-parse", "HEAD").strip() != request["base"]:
         raise ValueError("Only the verified target can plan reductions")
     if action == "plan":
         work = plan(request)
-        Path(request_file).write_bytes(ios.canonical(dict(request, work=work)))
+        Path(request_file).write_bytes(canonical(dict(request, work=work)))
         Path(output).write_text("\n".join(ios.explain(work)) + "\n")
     elif action == "place":
-        Path(output).write_bytes(ios.canonical(place(request)))
+        Path(output).write_bytes(canonical(place(request)))
     else:
         raise ValueError("Unexpected planning operation")
 

@@ -52,6 +52,31 @@ class CircleCIPipelineTests(unittest.TestCase):
             self.client(transport).start(PIPELINE, Mock(parameters={}))
         transport.assert_called_once()
 
+    def test_archive_cannot_follow_a_replacement_or_another_pipeline(self):
+        server = build_server()
+        setup = server.workflows[1]
+        setup["status"] = "running"
+
+        def replace_setup(_):
+            setup.update(id="33333333-3333-4333-8333-333333333333", status="success")
+
+        with self.assertRaisesRegex(ValueError, "replaced"):
+            wait_for_archive(
+                self.client(server),
+                PIPELINE,
+                sleep=replace_setup,
+                clock=Mock(side_effect=[0, 0, 15]),
+            )
+        server.workflows.append(
+            dict(setup, id=PIPELINE, name="Plan iOS", status="failed")
+        )
+        with self.assertRaisesRegex(ValueError, "ambiguous"):
+            self.client(server).artifact(PIPELINE)
+        server.workflows.pop()
+        server.pipeline["id"] = WORKFLOW
+        with self.assertRaisesRegex(ValueError, "pipeline"):
+            self.client(server).artifact(PIPELINE)
+
     def test_workflow_can_appear_between_polls(self):
         server = build_server()
         pending = server.workflows.pop(0)
@@ -150,7 +175,9 @@ class CircleCIPipelineTests(unittest.TestCase):
         server.workflows[0]["status"] = "on_hold"
 
         def hide_workflow(_):
-            server.workflows[0]["name"] = "private workflow data"
+            if len(server.workflows) == 2:
+                server.workflows.pop(0)
+            server.workflows[0]["message"] = "private workflow data"
 
         with self.assertRaises(ArchiveTimeout) as raised:
             wait_for_archive(

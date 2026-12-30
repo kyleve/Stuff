@@ -1,6 +1,7 @@
 """Guard required checks and the boundary before expensive runner allocation."""
 
 import ast
+from contextlib import nullcontext
 from functools import cached_property
 import json
 import os
@@ -13,7 +14,8 @@ import subprocess
 import unittest
 from unittest.mock import patch
 
-from Tools.CI import ios, validation
+from Tools.Apple.ios_inputs import Graph
+from Tools.CI import ios, ios_plan, validation
 from Tools.repository import repository_root
 from Tools.Testing.workflows import load_workflows
 
@@ -543,16 +545,11 @@ class CIWorkflowTests(unittest.TestCase):
                     jobs[name]["environment"][key],
                     f"<< pipeline.parameters.{parameter} >>",
                 )
-        self.assertEqual(
-            jobs["snapshot"]["parallelism"], "<< pipeline.parameters.ios_workers >>"
-        )
         shards = json.loads((self.root / ".circleci/snapshot-shards.json").read_text())[
             "shards"
         ]
-        self.assertEqual(
-            self.circle["parameters"]["ios_workers"]["default"], len(shards) + 1
-        )
-        for layout in ("none", "serial", "split", "sharded"):
+        self.assertEqual(jobs["snapshot"]["parallelism"], len(shards) + 1)
+        for layout in ("none", "serial", "sharded"):
             values = {"pipeline.parameters.ios_layout": layout}
             roles = set()
             for item in self.circle["workflows"]["PR validation"]["jobs"]:
@@ -569,8 +566,24 @@ class CIWorkflowTests(unittest.TestCase):
             )
 
     def test_swift_checks_run_both_commands_before_reporting_success(self):
-        with patch.object(ios.subprocess, "run") as run:
-            self.assertEqual(ios.check_swift(self.root), ["layout", "implicit"])
+        app = "Apps/Reader"
+        graph = Graph({app: set()}, {}, {app: {}}, {app}, set(), set(), set())
+        with (
+            patch.object(
+                ios,
+                "files_at",
+                side_effect=[{}, {"Plans/example.md": "100644 blob new"}],
+            ),
+            patch.object(ios_plan, "prepare", return_value=None),
+            patch.object(
+                ios, "checkout", side_effect=lambda root, ref: nullcontext(root / ref)
+            ),
+            patch.object(ios, "evaluate", return_value=graph),
+            patch.object(subprocess, "run") as run,
+        ):
+            work = ios_plan.plan({"base": "base", "merge": "merge"})
+            self.assertEqual(work["mode"], "empty")
+            self.assertEqual(work["swiftChecks"], ["layout", "implicit"])
             layout, dependencies = run.call_args_list
             self.assertEqual(
                 layout.args[0][1:], ["-B", "-m", "Tools.Architecture.swift_layout_lint"]
@@ -580,7 +593,7 @@ class CIWorkflowTests(unittest.TestCase):
                 "mise exec -- tuist inspect dependencies --only implicit".split(),
             )
             for command in (layout, dependencies):
-                self.assertEqual(command.kwargs["cwd"], self.root)
+                self.assertEqual(command.kwargs["cwd"], self.root / "merge")
                 self.assertIs(command.kwargs["check"], True)
 
     def test_only_setup_can_supply_the_frozen_decision(self):
@@ -747,24 +760,33 @@ class CIWorkflowTests(unittest.TestCase):
                 "commit-tree", "HEAD^{tree}", "-p", base, "-p", head, "-m", "PR"
             )
             git("update-ref", "refs/pull/7/merge", merge)
-            for event, target, proposed, revision, expected in (
-                ("pull_request", base, head, head, merge),
-                ("upper", base, head, head, None),
-                ("pull_request", head, head, head, None),
-                ("pull_request", base, base, base, None),
-                ("pull_request", base, head, base, None),
-                ("push", "", "", base, base),
-                ("api", "", "", base, base),
-                ("api", "", "", head, None),
+            earlier_merge = git(
+                "commit-tree", "HEAD^{tree}", "-p", base, "-p", head, "-m", "Earlier PR"
+            )
+            for event, target, proposed, revision, pinned, expected in (
+                ("pull_request", base, head, head, merge, merge),
+                ("pull_request", base, head, head, earlier_merge, None),
+                ("upper", base, head, head, "", None),
+                ("pull_request", head, head, head, merge, None),
+                ("pull_request", base, base, base, merge, None),
+                ("pull_request", base, head, base, merge, None),
+                ("push", "", "", base, base, base),
+                ("api", "", "", base, base, base),
+                ("api", "", "", head, head, None),
             ):
                 with self.subTest(
-                    event=event, target=target, proposed=proposed, revision=revision
+                    event=event,
+                    target=target,
+                    proposed=proposed,
+                    revision=revision,
+                    pinned=pinned,
                 ):
                     work = tempfile.mkdtemp(dir=root)
                     # Resolve the actual bindings. Injecting CI_EVENT directly
                     # would miss a config that always executes the push path.
                     values = {
                         "<< pipeline.git.repo_url >>": str(source),
+                        "<< pipeline.parameters.ios_merge >>": pinned,
                         "<< pipeline.event.name >>": "pull_request"
                         if event == "upper"
                         else event,
@@ -793,6 +815,8 @@ class CIWorkflowTests(unittest.TestCase):
                     self.assertEqual(
                         result.returncode == 0, bool(expected), result.stderr
                     )
+                    if pinned == earlier_merge:
+                        self.assertFalse((Path(work) / ".circleci").exists())
                     if event == "upper":
                         self.assertIn(b"rejected by main", result.stderr)
                         self.assertFalse((Path(work) / ".circleci").exists())

@@ -9,10 +9,11 @@
   UI. It downloads the job bundle to
   `.build/circleci-artifacts/<job-uuid>` by default and requires an
   authenticated CircleCI CLI.
-- Read the smallest diagnostic artifact first. Snapshot jobs publish
-  `snapshots/diagnostics/test-output/failures.json` and `diffs.jsonl`; inspect
-  the corresponding actual/reference images under
-  `snapshots/diagnostics/snapshot-images` before recording any reference.
+- For image failures open `snapshots/diagnostics/` on a snapshot worker
+  or `build-ios-tests/diagnostics/` on a serial builder. Start with
+  `test-output/snapshots-<index>/diffs.jsonl` and the test log in that
+  directory. Inspect the corresponding actual and reference images under
+  `snapshot-images/` before recording any reference.
 - Before writing a fix, run `git fetch origin main` and check whether `origin/main` already addresses the same failure.
 - **Don't block the conversation polling CI.** Report what's running and hand
   the turn back. Delegate a genuine watch to a background subagent.

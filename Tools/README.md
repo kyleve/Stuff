@@ -10,7 +10,7 @@ Keep shared libraries and code used by builds, validation, publication or genera
 
 Run `./setup` once on Mac. Then use `./lint` to check guidance, shell and Swift formatting, SF Symbols, string catalogs, attribution, Ruby imports, Swift layout, Python and web lint, Astro types and architecture. It stops at the first failure. It never generates the Xcode workspace or fixes files.
 
-`./lint architecture` needs Xcode alone. It runs [Bumper](Architecture/bumper.sh) configuration, rule tests and lint, then checks [direct Swift imports](Architecture/direct_imports.py). CI runs these operations separately in Bumper Bowling and Repository tools. Tuist also checks the generated graph on the CircleCI builder.
+`./lint architecture` needs Xcode alone. It runs [Bumper](Architecture/bumper.sh) configuration, rule tests and lint, then checks [direct Swift imports](Architecture/direct_imports.py). CI runs these operations separately in Bumper Bowling and Repository tools. CircleCI also uses Tuist to check the generated graph.
 
 ## Ruby imports
 
@@ -31,7 +31,7 @@ Keep imports literal in the library and [Fastfile](../fastlane/Fastfile). Use `r
 the model factory is a closure literal, write it as the first trailing closure
 and label the view closure `content:`. A named factory stays inside parentheses.
 
-The CircleCI iOS builder checks those additional conventions with Xcode's SwiftSyntax. Run
+CircleCI checks those additional conventions with Xcode's SwiftSyntax. Run
 `python3 -m Tools.Architecture.swift_layout_lint` to check tracked Swift files or pass paths
 to check individual files.
 
@@ -324,21 +324,21 @@ For files under the top-level `Plans/` directory, **Plan revision history** coun
 
 ## Continuous integration
 
-[CircleCI](../.circleci/config.yml) runs the full suite on every push to `main` and every PR directly targeting `main`, including documentation changes. Three workflows share the same jobs. **PR validation** tests the proposed merge, **Main validation** the push and **Manual validation** the requested commit. Only **PR validation** qualifies a PR to merge. GitHub also displays individual jobs. Their suffixes distinguish `pull_request`, `push`, `api` and `upper` at the same commit.
+[CircleCI setup](../.circleci/config.yml) starts one [continued workflow](../.circleci/continue.yml). For a PR targeting `main`, **Plan iOS** determines which native products and test bundles the proposed merge needs. **PR validation** runs that request and all seven other checks. Only this workflow qualifies a PR to merge. **Main validation** runs the full suite on every main push. **Manual validation** runs it at the requested commit. Individual job suffixes distinguish `pull_request`, `push`, `api` and `upper` at the same commit.
 
 The case-insensitive `NO-CI` title marker suppresses both types of PR validation. It gives no passing result. Push a commit after removing it. Editing the title alone is insufficient. It has no effect on main, manual requests or the separate `installable` label.
 
 | CircleCI job | What must pass |
 | --- | --- |
 | `lint-mac` | [Guidance links, Ruby imports, ShellCheck, SwiftFormat, SF Symbols, string catalogs and attribution](lint.py) |
-| `lint-web` | Python, TypeScript and CSS lint on Linux. Full runs also test the lint rules. |
+| `lint-web` | Python, TypeScript and CSS lint on Linux. Only Upper lint skips the lint-rule tests. |
 | `models` | Every TLA+ concern on Linux |
 | `architecture` | Bumper configuration, rule tests and architecture lint |
 | `test-tools` | Direct Swift imports, [Python tool groups](#testing), the [Fastlane suite](InstallerKit/README.md#validation), installed catalog tests, [RegionKit regeneration and GIS](../Apple/Apps/Where/RegionKit/README.md#testing), CircleCI helper tests and the snapshot plan |
 | `test-macos` | CreditKit attribution, Where backup upgrades, Periscope macros, conditional Mr Review host tests and Catalyst build, and both unsigned installer preflights |
 | `test-web` | [All workspaces and browser projects](#web-checks-on-circleci) |
-| `build-ios-tests` → `test-ios` and `snapshot` | [One build](#native-handoff-on-circleci) feeds the unit worker and four snapshot workers. |
-| `verify-validation` | The [Linux verifier](CI/validation.py) matches the public workflow job list, completed checks and native results to the tested commit and configuration. |
+| `build-ios-tests`, `test-ios` and `snapshot` | [The requested products and tests](#native-handoff-on-circleci). Swift layout and implicit dependency checks move to the planner if it omits the builder. |
+| `verify-validation` | The [Linux verifier](CI/ios_handoff.py) compares the original setup request with the public job list, completed checks and native results for this exact attempt. |
 
 Check the first checkout step for the configuration, source, tested commit and ordered parents. The unsigned preflights generate a separate project at the exact source revision (the PR head for PRs) and run both the deployed and proposed controllers against it. Validation receives no signing context. The [workflow tests](CI/Tests/test_ci_workflows.py) read the actual configuration as data and require the full check list, including the verifier.
 
@@ -346,11 +346,37 @@ If a job fails, inspect its output and artifacts. For a complete retry, start a 
 
 [Timed CircleCI steps](CI/timeout.py) run under system Python. An expired step sends TERM to its process group and gives writers up to ten seconds to stop before killing survivors. A confirmed timeout returns 124. Even a successful command must leave its group empty. A worker that starts a separate session owns that session’s cleanup.
 
+### Explain an iOS decision
+
+Read `ios/explanation.txt` in **Plan iOS** for the decision and changed paths. When both graphs are available, the report traces each edit to its consumers and separates the products CI builds from the bundles it runs. A policy or missing proof can require full iOS before CI evaluates either project. The report then names that reason. The job uploads `ios/request.json` before it chooses workers.
+
+To replay the input analysis on a prepared Mac with both commits available locally, use the target and **merge** SHAs from the job. These are the first parent and the tested commit.
+
+```sh
+mise exec -- python3 -B -m Tools.CI.ios plan --base "$base" --merge "$merge" --out /tmp/ios-request.json
+```
+
+This local prediction reads committed trees in temporary checkouts. It leaves `./test` defaults intact. CI also checks the current PR, ordered parents, configuration and a successful full main push at the target. Missing proof, a root command change or an unaccounted input requires full iOS. A stale checkout or missing results fail the attempt.
+
+The [reader](Apple/ios_inputs.py) follows each revision’s Tuist and SwiftPM consumers separately. Editing a shared test helper can require every library compiled into `GroupedLibraryTests`. An isolated change to an expectation can run just that library’s suites from the same binary. A product without tests still needs to compile. Some plan and Station Type edits can leave all native inputs unchanged.
+
+Declare runtime fixtures as [bundle resources](../.agents/references/targets.md). A test that navigates from `#filePath` can read a file owned by another app. The planner widens to full iOS for unreviewed source paths, even when the reader predates the edit. For snapshots, the audit follows the file path from the assertion through [the reader](../Apple/Shared/SnapshotKitTesting/Sources/AssertSnapshotReference.swift) and [the resolver](../Apple/Shared/SnapshotKitTesting/Sources/SnapshotReferenceURL.swift) to the suite’s `__Snapshots__` directory. When changing a reviewed reader, check what it can reach on both trees before updating its digest in `ios_inputs.py`.
+
+To suspend reductions, set `FULL_OVERRIDE = True` in [setup.py](../.circleci/setup.py) and validate the recovery PR in full. Update affected branches and start fresh pipelines before merging them.
+
 ### Native handoff on CircleCI
 
-One builder installs the locked site dependencies, generates the projects, inspects Swift dependencies and builds `Stuff-iOS-FullTests` and `StuffSnapshotTests`. The unit worker and four snapshot workers attach the same products. The [manifest](Apple/artifacts.py) must match the checkout, workflow, Xcode, SDK, architecture, paths and requested schemes before simulator setup. A rebuild invalidates the old manifest before it changes the products. Consumers use the validated product paths and grouped suite names from that build. To validate both schemes alone, run `python3 -B -m Tools.Apple.artifacts ci-test-build` on the worker.
+The [scheduler](CI/ios_schedule.py) records the layout in `ios/schedule.json`. A focused build without images uses one Mac. For a focused request with images, it can use the three latest compatible full main reports to [compare one Mac with six](../Plans/2026-12-23-repository-boundaries/08.6-ios-selection.md#which-workers-should-run). Keep the cheaper run if it can finish within 15 minutes and two minutes of the fastest. With too few reports, multiple apps or work outside the measured range, keep six. Every layout runs the same requested tests.
 
-The unit worker runs every logical unit bundle and enumerates the compiled snapshot scheme. Each [snapshot worker](#snapshot-shard-policy) runs its complete shard. An empty intake reports zero cases without passing an empty filter to `./test`. The [Linux verifier](../.circleci/verify_coverage.py) checks all five JUnit reports against the manifest and the checkout’s inventory. All snapshot workers must belong to one parallel job, separate from the unit job. Missing, duplicated, failed, unexpected or entirely skipped groups fail validation. Inspect the worker’s test results and diagnostics, then the verifier log.
+Count six more Mac allocations on a bottom PR. The planner runs first. Five Macs run lint, architecture, tool, host and web checks. Even a proven empty iOS request still needs those checks.
+
+For a Mac-only target in an app project, declare `destinations: [.mac]` directly after its name. The verifier can read that declaration on Linux. An app that also runs on iPhone or iPad, including one with Mac Catalyst, needs its usual iOS build action.
+
+One builder generates the projects, checks Swift and builds the requested products once. It installs the locked npm dependencies when a build target needs the site fixtures and on every full build. This install skips lifecycle scripts so another workspace cannot stage undeclared data. A small run can finish on that Mac. A full run sends the products to one unit worker and four [snapshot workers](#snapshot-shard-policy). The [manifest](Apple/artifacts.py) identifies the checkout, workflow, Xcode, SDK, architecture, paths and schemes. The workers check the transferred files before listing or running tests.
+
+Before handing off to other Macs, the builder checks that main, the PR head and the proposed merge still match the request. The final job checks again on every bottom PR, even when there was no iOS build. If any revision moved, start a fresh pipeline.
+
+The [verifier](CI/ios_coverage.py) reconciles compiled cases, requested logical bundles, worker assignments and JUnit results. An empty image worker reports zero cases. Missing, duplicated, unexpected or entirely skipped groups fail validation. Inspect the worker’s test results and diagnostics, then the verifier log. The verifier publishes `ios-timings.json` separately for future scheduling.
 
 ### Web checks on CircleCI
 
@@ -366,7 +392,7 @@ On macOS with mise and Git LFS installed, run `python3 -m Tools.CI.web_worker` a
 
 **Upper lint** runs the two basic lint jobs. [The stack checker](../.circleci/verify_stack.py) reads the open stack from GitHub and verifies each merge from main through this layer before checkout. Linux compares its checkout with the Mac’s record. A moved stack or an unavailable public response requires a fresh run.
 
-Merge bottom-up. After promotion, require a fresh **PR validation**. Immediately before merging, use `gh pr view NUMBER --json baseRefName,baseRefOid,headRefOid,potentialMergeCommit` and `gh api repos/kyleve/Stuff/git/commits/MERGE_SHA`. Confirm the PR now targets main. Match the PR number, event time, merge and ordered parents to the new pipeline and checkout log. An older success can still be visible on an unchanged head. If no fresh result arrives, push a new commit and wait for full validation. Stop if an obsolete result satisfies the requirement.
+Merge bottom-up. After promotion, require a fresh **PR validation**. Immediately before merging, use `gh pr view NUMBER --json baseRefName,baseRefOid,headRefOid,potentialMergeCommit` and `gh api repos/kyleve/Stuff/git/commits/MERGE_SHA`. Confirm the PR now targets main. Match the PR number, event time, merge and ordered parents to the new pipeline and checkout log. An older success can still be visible on an unchanged head. If no fresh result arrives, push a new commit and wait for **PR validation**. Stop if an obsolete result satisfies the requirement.
 
 ### Manual full validation
 
@@ -389,7 +415,7 @@ Check the pipeline ID and the commit logged by **Manual validation**. If the req
 
 The **Weekly CI cost audit** runs Tuesday at 07:00 New York time. [CircleCI Insights](https://circleci.com/docs/api/v2/index.html#operation/getProjectWorkflowMetrics) can lag by a day. Run `python3 -m Tools.ci_cost` from the root with authenticated `gh` and `circleci` CLIs to preview the last five complete UTC weeks. Run `python3 -m Tools.Testing.tool_tests --group Reports` for offline checks.
 
-[The collector](Reports/ci_cost.py) joins [CircleCI runs across triggers](https://circleci.com/docs/api/v3/#post-apiv3runssearch) to Insights by workflow ID using `INSTALLER_CIRCLECI_PROJECT`. A full PR check includes all its retries and any historical setup or web workflows. Upper lint, extra comparison runs and PR events without workflow evidence stay separate. GitHub runtime stays separate. See [report definitions](../CI_COST.md#how-to-read-the-weekly-audit) for denominators and time to success.
+[The collector](Reports/ci_cost.py) joins [CircleCI runs across triggers](https://circleci.com/docs/api/v3/#post-apiv3runssearch) to Insights by workflow ID using `INSTALLER_CIRCLECI_PROJECT`. One bottom PR check includes the planner, validation, retries and any historical setup or web workflows. Upper lint, extra comparison runs and PR events without workflow evidence stay separate. GitHub runtime stays separate. See [report definitions](../CI_COST.md#how-to-read-the-weekly-audit) for denominators and time to success.
 
 #### Weekly procedure
 
@@ -437,7 +463,7 @@ Tuist resolves the `//` prefix from the repository root when the array contains 
 Arrays can span lines and include shared support files. Only `SnapshotTests/**`
 paths define suite roots. Unsupported declarations fail before shard selection.
 
-The unit worker always compares the source inventory with Xcode’s enumeration of the whole snapshot scheme. A shared support file can introduce a suite outside the usual snapshot directories. Add new suites under the target’s `SnapshotTests/**` root so the source scan and compiled suite list agree.
+When a request includes images, the unit worker or serial builder lists the compiled cases in every selected snapshot bundle, even for an image-only run. The verifier compares this list with the source assignments and the actual results. A shared support file can introduce a suite outside the usual snapshot directories. Add new suites under the target’s `SnapshotTests/**` root so the source scan and compiled suite list agree.
 
 `./snapshot-shards hydrate --assignment assignment.txt` fetches the tracked PNGs in
 each assigned suite's `__Snapshots__` directory, including theme and trait
@@ -540,7 +566,7 @@ python3 -B -m Tools.Testing.run_unittests Apple/Apps/Where/Tools/Tests/Host
 python3 -B -m Tools.Apple.macros
 ```
 
-[Mr Review’s host command](Apple/mr_review.py) checks for `Apple/Apps/MrReview/API/Package.swift` on both broad local runs and the [Mac job](../.circleci/config.yml). When the package exists, both run `Apple/Apps/MrReview/Tools/host_tests.py`. A missing runner or a failing test fails the check. An explicit `./test MrReviewHostTests` also fails when the package is absent. CI builds Mac Catalyst independently once the app has Swift sources.
+[Mr Review’s host command](Apple/mr_review.py) checks for `Apple/Apps/MrReview/API/Package.swift` on both broad local runs and the [Mac job](../.circleci/continue.yml). When the package exists, both run `Apple/Apps/MrReview/Tools/host_tests.py`. A missing runner or a failing test fails the check. An explicit `./test MrReviewHostTests` also fails when the package is absent. CI builds Mac Catalyst independently once the app has Swift sources.
 
 The [web worker](CI/web_worker.py) runs the viewer units with all workspaces. The Mac job requests attribution, backups and macros separately. Use `--skip-host-tests` when another invocation owns these checks.
 

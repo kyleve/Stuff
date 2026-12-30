@@ -50,7 +50,8 @@ Run `./test` for all models, host checks, iOS units and image tests. The first i
 
 See `./test --help` for the rest, including `--timings` and `--review` for reading a snapshot run.
 
-[CircleCI](Tools/README.md#continuous-integration) runs the full suite on PRs directly targeting `main` and on every push to `main`.
+[CircleCI](Tools/README.md#continuous-integration) runs the full suite on every push to `main`.
+For PRs directly targeting `main`, [Plan iOS](Tools/README.md#explain-an-ios-decision) identifies the affected apps and test bundles on the proposed merge. Uncertain changes run full iOS. All other validation still runs.
 Upper stacked PRs get guidance and lint. Use [manual validation](Tools/README.md#manual-full-validation) to test a stack tip early.
 Merge bottom-up and confirm a fresh **PR validation** on the proposed merge after each promotion.
 
@@ -83,11 +84,11 @@ The enforced invariants and repair guidance are cataloged in [`.bumper/RULES.md`
 To see where build and test time goes, run `./profile`.
 It prints setup/build/test walls, the slowest build phases and tests, slow type-check sites, and per-phase snapshot capture costs.
 The default reuses unit-build products for the snapshot build.
-`--ci-shape` gives the two schemes separate DerivedData for comparing cold builds. Today CI builds both schemes together.
+`--ci-shape` gives the two schemes separate DerivedData for comparing cold builds. Full CI builds both schemes together.
 A slow test appears in the report. A failed build or test stops the command and identifies the failing leg.
 See `./profile --help` for the remaining scope, destination, and threshold flags.
 
-CI assigns snapshot suites to isolated workers.
+CI can run selected snapshots on the builder or divide them between isolated workers.
 Each worker runs its assigned suites serially on one simulator.
 Multiple snapshot simulators on one Mac contend for the same render server.
 Do not run snapshots concurrently locally.
@@ -114,8 +115,8 @@ Stdout is a JSON report with measured before/after totals, moved suites, and a f
 Save it outside version control and include the evidence in the PR.
 `--write` writes only assignments and leaves the plan untouched when no rebalance qualifies.
 Use `./snapshot-shards balance --shards COUNT --junit PATH --write` to change the shard count.
-Set the snapshot job `parallelism` to the planned count plus one intake worker.
-The intake worker stops after checkout when it has no new suites.
+Set the snapshot worker count in [the continued workflow](.circleci/continue.yml) to the planned count plus one intake worker.
+An empty worker verifies the restored build and reports its empty assignment without launching tests.
 New suites run on the intake worker until rebalancing adds them to the plan.
 CI rejects a worker-count mismatch.
 CI also rejects a snapshot worker that does not execute exactly its assigned suites.

@@ -6,7 +6,8 @@ import shutil
 import tempfile
 import unittest
 
-from Tools.Apple.ios_inputs import Graph, GROUP
+from Tools.Apple.artifacts import GROUP
+from Tools.Apple.ios_inputs import Graph
 from Tools.Apple import ios_inputs
 from Tools.CI import ios
 from Tools.Testing.grouped_tests import only_expectations
@@ -70,6 +71,8 @@ class SelectionTests(unittest.TestCase):
             for name in (ios_inputs.UNIT, ios_inputs.FULL, ios_inputs.SNAPSHOTS)
         ]
         ios_inputs.aggregate_schemes(schemes)
+        with self.assertRaisesRegex(ValueError, "one aggregate scheme"):
+            ios_inputs.aggregate_schemes(schemes + [schemes[-1]])
         schemes[-1]["testAction"]["preActions"].append({"script": "cat Plans/today.md"})
         with self.assertRaisesRegex(ios_inputs.UnknownInput, "Unaccounted"):
             ios_inputs.aggregate_schemes(schemes)
@@ -87,12 +90,28 @@ class SelectionTests(unittest.TestCase):
         old, new = graph(), graph()
         old.links[APP].add("./Feature")
         new.links[IMAGE].add(APP)
-        for left, right in ((old, new), (new, old)):
-            result = self.select(left, right)
-            self.assertEqual(result["apps"], [APP, HOST])
-            self.assertIn("./Common", result["prerequisites"])
-            self.assertEqual(result["images"], [])
-            self.assertIn("Apps/Other", result["omitted"])
+        for source in (old, new):
+            self.assertNotIn(IMAGE, source.consumers([EDIT])[EDIT])
+        for path in (EDIT, "Plans/Example.md"):
+            self.assertEqual(
+                self.select(old, new, {path: "a"}, {path: "b"})["mode"], "full"
+            )
+
+    def test_building_a_shared_prerequisite_does_not_select_its_other_consumers(self):
+        source = graph()
+        source.links[APP].add("./Feature")
+        result = self.select(source, source)
+        self.assertEqual(result["apps"], [APP, HOST])
+        self.assertIn("./Common", result["prerequisites"])
+        self.assertIn("Apps/Other", result["omitted"]["apps"])
+
+    def test_broad_impact_keeps_the_evidence_for_both_revisions(self):
+        source = graph()
+        source.owners[EDIT] = source.outputs
+        request = self.select(source, source)
+        self.assertEqual(request["mode"], "full")
+        for side in ("base", "merge"):
+            self.assertIn([IMAGE], request["chains"][EDIT][side])
 
     def test_unchanged_sources_can_have_new_evaluated_inputs(self):
         old, new = graph(), graph()
@@ -114,6 +133,25 @@ class SelectionTests(unittest.TestCase):
                 }
             )
 
+    def test_host_swaps_change_the_request_even_with_identical_products(self):
+        app, other, ext = "Apps/One", "Apps/Two", "Apps/Widget"
+        apps = {app, other}
+        products = {UNIT: {"product": "unit_tests"}, ext: {"product": "app_extension"}}
+        links = {UNIT: {app}, other: {ext}, app: set()}
+        self.assertEqual(
+            dict(ios_inputs.embedding_apps(products, links, apps)),
+            {UNIT: app, ext: other},
+        )
+        links[UNIT] = {other}
+        links[app], links[other] = links[other], links[app]
+        self.assertEqual(
+            dict(ios_inputs.embedding_apps(products, links, apps)),
+            {UNIT: other, ext: app},
+        )
+        links[other].add(ext)
+        with self.assertRaises(ios_inputs.UnknownInput):
+            dict(ios_inputs.embedding_apps(products, links, apps))
+
     def test_removing_an_input_still_obligates_its_old_readers(self):
         old, new = graph(), graph()
         old.owners[EDIT] = {APP, IMAGE}
@@ -125,7 +163,7 @@ class SelectionTests(unittest.TestCase):
         new.apps.remove(APP)
         self.assertEqual(self.select(old, new, new={})["mode"], "full")
 
-    def test_settings_can_embed_a_file_missing_from_the_resource_list(self):
+    def test_unsupported_file_inputs_and_product_overrides_prevent_reductions(self):
         flags = {
             "string": {
                 "_0": "-Wl,-sectcreate,__TEXT,__notes,$(SRCROOT)/../Plans/Notes.md"
@@ -134,16 +172,26 @@ class SelectionTests(unittest.TestCase):
         for name, content in (
             ("OTHER_LDFLAGS[sdk=iphonesimulator*]", flags),
             ("INFOPLIST_PREFIX_HEADER", {"string": {"_0": "../Plans/Notes.md"}}),
+            (
+                "PRODUCT_BUNDLE_IDENTIFIER[sdk=iphonesimulator*]",
+                {"string": {"_0": "app"}},
+            ),
         ):
             with self.subTest(name), self.assertRaises(ios_inputs.UnknownInput):
                 ios_inputs.build_settings({"settings": {"base": {name: content}}})
 
     def test_shared_compile_survives_an_isolated_execution(self):
         both = graph()
+        both.products[GROUP]["host"] = HOST
         both.owners[EDIT] = {UNIT, GROUP}
         request = self.select(both, both, isolated=True)
         self.assertEqual(request["units"], [UNIT])
         self.assertEqual(set(request["products"]), {HOST, GROUP})
+        self.assertEqual(request["compiledOnly"], [SIBLING])
+        report = "\n".join(ios.explain(request))
+        self.assertIn(f"Build {HOST}\n  Embed {GROUP}", report)
+        self.assertRegex(report, rf"Compile only +{SIBLING}")
+        self.assertNotIn("Omit units", report)
         self.assertEqual(set(self.select(both, both)["units"]), {UNIT, SIBLING})
         both.owners[EDIT].add(SIBLING)
         self.assertEqual(
@@ -186,6 +234,11 @@ class SelectionTests(unittest.TestCase):
                 with self.subTest(name=name):
                     self.assertIn(name, ios.preflight(old, new))
         self.assertIn("link", ios.preflight({}, {"Plans/example.md": "120000 blob x"}))
+        for old, new in ((regular, "100755 blob a"), ("100755 blob a", regular)):
+            self.assertIn(
+                "root command", ios.preflight({"tool.py": old}, {"tool.py": new})
+            )
+        self.assertIn("root input", ios.preflight({}, {"LICENSE": regular}))
 
     def test_a_plan_illustration_can_also_be_an_app_resource(self):
         path = "Plans/Example/diagram.svg"
@@ -193,7 +246,9 @@ class SelectionTests(unittest.TestCase):
         diff = (initial, {**initial, path: "100644 blob b"})
         self.assertFalse(ios.preflight(*diff))
         source = graph()
-        self.assertEqual(self.select(source, source, *diff)["mode"], "empty")
+        empty = self.select(source, source, *diff)
+        self.assertEqual(empty["mode"], "empty")
+        self.assertIn("Skip all iOS builds and tests", "\n".join(ios.explain(empty)))
         source.owners[path] = {APP}
         self.assertEqual(self.select(source, source, *diff)["apps"], [APP])
 

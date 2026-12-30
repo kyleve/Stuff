@@ -8,7 +8,7 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from uuid import uuid4
 
-from Tools.CI import ios, ios_handoff, ios_plan, ios_provider, validation
+from Tools.CI import ios, ios_handoff, ios_plan, ios_provider, ios_request, validation
 
 
 def key():
@@ -19,6 +19,7 @@ class MainProofTests(unittest.TestCase):
     def setUp(self):
         self.revision, workflow, pipeline = "b" * 40, key(), key()
         self.check = {
+            "id": 101,
             "name": "Main validation - 5f599fdc",
             "app": {"id": 18001},
             "head_sha": self.revision,
@@ -76,6 +77,7 @@ class MainProofTests(unittest.TestCase):
             (self.trigger["circleci"], "event_type", "api"),
             (self.trigger["git"], "checkout_sha", "old"),
             (self.workflows[0], "status", "running"),
+            (self.workflows[0], "id", self.workflows[1]["id"]),
             (self.jobs[0], "status", "canceled"),
         ):
             with (
@@ -87,6 +89,33 @@ class MainProofTests(unittest.TestCase):
         self.jobs.pop()
         with self.assertRaisesRegex(ValueError, "Missing CircleCI jobs"):
             self.baseline()
+
+    def test_partial_history_cannot_hide_a_newer_failure(self):
+        rows = [{"name": "other", "id": i} for i in range(100)]
+        rows[0] = dict(self.check, id=0, started_at="2026-01-01T00:00:00Z")
+        first = dict(total_count=101, check_runs=rows)
+        last = dict(total_count=101, check_runs=[self.check])
+
+        def lookup(*pages):
+            responses = iter(pages)
+            return ios_provider.main_check(self.revision, lambda _: next(responses))
+
+        self.assertEqual(lookup(first, last), self.workflows[1]["id"])
+        for pages in (
+            (first, dict(last, check_runs=[dict(self.check, conclusion="failure")])),
+            (
+                first,
+                dict(
+                    last,
+                    check_runs=[dict(self.check, started_at=rows[0]["started_at"])],
+                ),
+            ),
+            (dict(first, check_runs=[]), last),
+            (first, dict(last, total_count=102, check_runs=[self.check, rows[0]])),
+            (first, dict(last, check_runs=[dict(self.check, id=0)])),
+        ):
+            with self.assertRaises(ValueError):
+                lookup(*pages)
 
     def test_ambiguous_attempts_never_qualify(self):
         self.workflows.append(dict(self.workflows[1], id=key()))
@@ -144,7 +173,7 @@ class HandoffTests(unittest.TestCase):
             IOS_MERGE="merge",
             IOS_LAYOUT="none",
             IOS_EXECUTOR="m4-pro-large",
-            IOS_REQUEST_DIGEST=ios.digest(self.request),
+            IOS_REQUEST_DIGEST=ios_request.digest(self.request),
             CIRCLE_WORKFLOW_ID=self.running,
         )
 
@@ -177,10 +206,10 @@ class HandoffTests(unittest.TestCase):
                     [self.request, {"layout": "none"}],
                 ],
             ),
-            patch.object(ios, "git", side_effect=["merge", "base head"]),
+            patch.object(ios_request, "git", side_effect=["merge", "base head"]),
         ):
             self.assertEqual(
-                ios_handoff.load(ios.ROOT, self.env), (self.request, self.job)
+                ios_handoff.load(ios_request.ROOT, self.env), (self.request, self.job)
             )
         with (
             patch.object(
@@ -188,42 +217,44 @@ class HandoffTests(unittest.TestCase):
             ),
             self.assertRaisesRegex(ValueError, "setup"),
         ):
-            ios_handoff.load(ios.ROOT, self.env)
+            ios_handoff.load(ios_request.ROOT, self.env)
 
     def test_changed_scope_and_recomputed_digest_disagree_with_uploaded_original(self):
         rewritten = dict(
             self.request, work={"mode": "focused", "units": ["Tests/Fruit"]}
         )
         for edit in (
-            dict(IOS_REQUEST_DIGEST=ios.digest(rewritten)),
+            dict(IOS_REQUEST_DIGEST=ios_request.digest(rewritten)),
             dict(CI_HEAD_SHA="other"),
             dict(IOS_LAYOUT="serial", IOS_EXECUTOR="m4-pro-medium"),
             dict(IOS_SETUP=key()),
         ):
             with (
                 self.subTest(edit=edit),
-                patch.object(ios, "git", side_effect=["merge", "base head"]),
+                patch.object(ios_request, "git", side_effect=["merge", "base head"]),
                 self.assertRaises(ValueError),
             ):
                 ios_handoff.validate(
-                    ios.ROOT,
+                    ios_request.ROOT,
                     dict(self.env, **edit),
                     self.request,
                     {"layout": "none"},
                     self.job,
                 )
 
-    def test_success_needs_the_same_parents_and_merge_at_the_end(self):
+    def test_a_handoff_needs_the_same_parents_and_merge(self):
         current = (
             "base refs/heads/main\nhead refs/pull/3/head\nmerge refs/pull/3/merge\n"
         )
-        with patch.object(ios, "git", return_value=current):
-            ios_handoff.recheck(ios.ROOT, self.request)
+        with patch.object(ios_request, "git", return_value=current):
+            ios_request.recheck_refs(ios_request.ROOT, self.request)
         for value in ("base", "head", "merge"):
             with (
                 patch.object(
-                    ios, "git", return_value=current.replace(value + " ", "new ")
+                    ios_request,
+                    "git",
+                    return_value=current.replace(value + " ", "new "),
                 ),
                 self.assertRaisesRegex(ValueError, "moved"),
             ):
-                ios_handoff.recheck(ios.ROOT, self.request)
+                ios_request.recheck_refs(ios_request.ROOT, self.request)

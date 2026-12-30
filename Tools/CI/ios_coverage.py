@@ -9,7 +9,7 @@ from xml.etree import ElementTree as ET
 
 from Tools.Apple import artifacts
 from Tools.CI import ios_scope
-from Tools.CI.ios import digest
+from Tools.CI.ios_request import digest
 from Tools.CI.ios_scope import names
 from Tools.Testing.grouped_tests import GROUPED_BUNDLE, GroupedTestSuites
 
@@ -171,10 +171,10 @@ def verify_build(directory, request, scope, workflow, builder, layout):
     return record, manifest, groups
 
 
-def verify(root, directory, request, layout, *, workflow, jobs):
+def verify(root, directory, request, layout, *, source, workflow, jobs):
     """All upstream jobs succeeded. Independently require the exact work and evidence."""
     work = request["work"]
-    scope = ios_scope.resolve(root, work, layout)
+    scope = ios_scope.resolve(source, work, layout)
     assignments = scope.assignments(root, layout)
     if not scope.products:
         if work.get("swiftChecks") != ["layout", "implicit"] or set(

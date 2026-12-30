@@ -5,8 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import re
 
-from Tools.Apple.artifacts import FULL, SNAPSHOTS, UNIT
-from Tools.Apple.ios_inputs import GROUP, unique
+from Tools.Apple.artifacts import FULL, GROUP, SNAPSHOTS, UNIT, unique
 from Tools.repository import PROJECT_MANIFESTS
 from Tools.Testing.grouped_tests import grouped_bundles
 from Tools.Testing.snapshot_shards import execution_partition, load_plan
@@ -19,7 +18,7 @@ def roles(layout):
         return set()
     if layout == "serial":
         return {"build-ios-tests"}
-    if layout in ("split", "sharded"):
+    if layout == "sharded":
         return {"build-ios-tests", "test-ios", "snapshot"}
     raise ValueError(f"Unknown iOS layout: {layout}")
 
@@ -68,7 +67,7 @@ class Scope:
             if self.products:
                 raise ValueError("Cannot omit required iOS products")
             return {}
-        if not self.apps or layout not in ("serial", "split", "sharded"):
+        if not self.apps or layout not in ("serial", "sharded"):
             raise ValueError("Missing build or invalid iOS layout")
         if layout != "serial" and not self.images:
             raise ValueError("No images to distribute")
@@ -84,7 +83,7 @@ class Scope:
                 [s for s in shard if s.partition("/")[0] in selected]
                 for shard in shards
             ]
-            if layout != "sharded":
+            if layout == "serial":
                 images = [sum(images, [])]
             suites = unique(s for shard in images for s in shard)
             if {s.partition("/")[0] for s in suites} != selected:
@@ -99,6 +98,13 @@ def inventory(root):
     apps, extensions, units, images = set(), set(), set(), set()
     for path in PROJECT_MANIFESTS:
         for name, statement in declarations((root / path).read_text()).items():
+            # The independent inventory also runs on Linux. Exclude only an
+            # explicit Mac-only destination, never a mixed iOS/Catalyst app.
+            if re.match(
+                r'\.target\(\s*name:\s*"\w+"\s*,\s*destinations:\s*\[\s*\.mac\s*,?\s*\]\s*,',
+                statement,
+            ):
+                continue
             identifier = f"{path.parent}/{name}"
             if statement.startswith("unitTests(") or re.search(
                 r"\bproduct:\s*\.(unitTests|uiTests)\b", statement
@@ -117,12 +123,11 @@ def inventory(root):
     return Scope(apps, extensions, units, images, members, install_npm=True)
 
 
-def resolve(root, work, layout):
+def resolve(source: Scope, work, layout):
     """The full bootstrap deliberately contains no planner-derived inventory."""
-    source = inventory(root)
     mode = work["mode"]
     if mode == "full":
-        if layout != "sharded":
+        if layout == "serial":
             raise ValueError("Full iOS requires the full layout")
         return source
     if mode == "empty":

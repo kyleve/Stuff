@@ -1,0 +1,155 @@
+"""A Swift package consumed by a test host through a Tuist project link."""
+
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from Tools.Apple import ios_inputs
+from Tools.Apple.artifacts import FULL, GROUP, SNAPSHOTS, UNIT
+
+
+def exports(root):
+    tests = str(root / "Tests")
+    package = str(root)
+    grouped = GROUP.split("/")[1]
+    assets = dict(path=str(root / "Feature/Assets"))
+
+    def target(name, product, *dependencies):
+        return dict(
+            name=name,
+            productName=name,
+            product=product,
+            bundleId=name,
+            dependencies=list(dependencies),
+            resources=dict(resources=[]),
+            sources=[],
+            scripts=[],
+            copyFiles=[],
+            buildableFolders=[],
+            coreDataModels=[],
+            buildRules=[],
+            rawScriptBuildPhases=[],
+        )
+
+    def node(name, path=tests):
+        return dict(target=dict(name=name, path=path))
+
+    def project(path, *targets):
+        return dict(path=path, targets={t["name"]: t for t in targets})
+
+    def scheme(name, test):
+        bundle = dict(projectPath=tests, name=test)
+        built = (
+            [bundle]
+            if name == SNAPSHOTS
+            else [bundle, dict(projectPath=tests, name="Host")]
+        )
+        return dict(
+            name=name,
+            buildAction=dict(preActions=[], postActions=[], targets=built),
+            testAction=dict(
+                preActions=[],
+                postActions=[],
+                skippedTests=[],
+                targets=[dict(target=bundle, isSkipped=False)],
+            ),
+        )
+
+    library = target("Feature", "framework")
+    library["resources"]["resources"] = [dict(folderReference=assets)]
+    host = target("Host", "app", dict(project=dict(path=package, target="Feature")))
+    desktop = dict(target("Server", "app"), destinations=["mac"])
+    units = ["FruitTests", grouped, "FruitSnapshotTests"]
+    bundles = [target(name, "unit_tests", node("Host")) for name in units]
+    edges = [node("Host"), [node("Feature", package)]]
+    for name in units:
+        edges.extend([node(name), [node("Host")]])
+    schemes = [
+        scheme(UNIT, units[0]),
+        scheme(FULL, grouped),
+        scheme(SNAPSHOTS, units[2]),
+    ]
+    tuist = dict(
+        path=package,
+        workspace=dict(path=package, schemes=schemes),
+        dependencies=edges,
+        projects=[
+            package,
+            project(package, library),
+            tests,
+            project(tests, host, desktop, *bundles),
+        ],
+    )
+    feature = dict(name="Feature", path="Feature", sources=[], resources=[assets])
+    description = dict(path=package, targets=[feature])
+    manifest = dict(
+        packageKind=dict(root=[package]), targets=[dict(name="Feature")], products=[]
+    )
+    return tuist, description, manifest
+
+
+class InputTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name).resolve()
+        self.file = "Feature/Assets/en/labels.txt"
+        (self.root / self.file).parent.mkdir(parents=True)
+        (self.root / self.file).touch()
+        self.tuist, self.package, self.manifest = exports(self.root)
+
+    def read(self):
+        with (
+            patch.dict(ios_inputs.AUDITED, clear=True),
+            patch.object(
+                ios_inputs.snapshot_shards, "snapshot_source_roots", return_value={}
+            ),
+        ):
+            return ios_inputs.read_graph(
+                self.root, {self.file}, self.tuist, self.package, self.manifest
+            )
+
+    def test_only_an_ios_capable_app_needs_an_ios_build_action(self):
+        self.assertEqual(self.read().apps, {"Tests/Host"})
+        server = self.tuist["projects"][-1]["targets"]["Server"]
+        server["destinations"] = ["iPad", "macCatalyst"]
+        with self.assertRaisesRegex(ValueError, "actions do not cover"):
+            self.read()
+
+    def test_an_external_product_can_change_without_a_local_edge_change(self):
+        checkout = str(self.root / "Tuist/.build/checkouts/Icons")
+        host = self.tuist["projects"][-1]["targets"]["Host"]
+        original = self.read()
+        host["dependencies"].append(dict(project=dict(path=checkout, target="Icons")))
+        self.tuist["dependencies"][1].append(
+            dict(target=dict(path=checkout, name="Icons"))
+        )
+        linked = self.read()
+        self.assertEqual(original.links, linked.links)
+        self.assertNotEqual(original.configuration, linked.configuration)
+
+        condition = {"platformNames": ["ios"]}
+        self.manifest["targets"][0]["dependencies"] = [
+            {"product": ["Icons", "Icons", None, condition]}
+        ]
+        on_ios = self.read()
+        condition["platformNames"] = ["macos"]
+        self.assertNotEqual(on_ios.configuration, self.read().configuration)
+
+    def test_nested_package_resources_reach_the_host_only_with_consistent_exports(self):
+        graph = self.read()
+        self.assertEqual(graph.owners[self.file], {"./Feature"})
+        self.assertEqual(
+            graph.consumers([self.file])[self.file].keys() & graph.outputs,
+            graph.outputs,
+        )
+        self.assertEqual(graph.products[GROUP]["host"], "Tests/Host")
+        with (
+            patch.dict(self.tuist["workspace"], path="/old"),
+            self.assertRaisesRegex(ValueError, "another checkout"),
+        ):
+            self.read()
+        self.package["targets"][0]["sources"].append("missing.swift")
+        with self.assertRaisesRegex(ios_inputs.UnknownInput, "disagree"):
+            self.read()

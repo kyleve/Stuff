@@ -11,7 +11,7 @@ import subprocess
 from xml.etree import ElementTree as ET
 
 from Tools.Apple import artifacts, xcode
-from Tools.Apple.ios_inputs import unique
+from Tools.Apple.artifacts import unique
 
 APPS = "Stuff-iOS-Apps"
 
@@ -73,6 +73,33 @@ def build_apps(directory, session):
     )
 
 
+def extension_hosts(objects):
+    """Map an extension's product reference to the app that embeds it."""
+    hosts = {}
+    for target in objects.values():
+        if target["isa"] != "PBXNativeTarget":
+            continue
+        name = Path(objects[target["productReference"]]["path"])
+        if name.suffix != ".app":
+            continue
+        for phase_id in target["buildPhases"]:
+            phase = objects[phase_id]
+            # Xcode's Copy Files destination 13 is the app's PlugIns directory.
+            if (
+                phase["isa"] != "PBXCopyFilesBuildPhase"
+                or phase["dstSubfolderSpec"] != "13"
+            ):
+                continue
+            for file in phase["files"]:
+                reference = objects[file]["fileRef"]
+                if reference in hosts:
+                    raise ValueError(
+                        f"Multiple hosts embed {objects[reference]['path']}"
+                    )
+                hosts[reference] = name.name
+    return hosts
+
+
 def declared_products(root, required):
     """Read Debug overrides from the generated projects, including build-only apps."""
     products = {}
@@ -82,6 +109,7 @@ def declared_products(root, required):
         objects = json.loads(
             subprocess.check_output(["plutil", "-convert", "json", "-o", "-", file])
         )["objects"]
+        embedded = extension_hosts(objects)
         for target in objects.values():
             if target["isa"] != "PBXNativeTarget":
                 continue
@@ -106,6 +134,8 @@ def declared_products(root, required):
             }
             if name.suffix == ".xctest":
                 hosts[key] = Path(settings["TEST_HOST"]).parts[1]
+            elif name.suffix == ".appex":
+                hosts[key] = embedded[target["productReference"]]
     if products.keys() != required:
         raise ValueError("Missing declared iOS product")
     return products, hosts
@@ -137,8 +167,16 @@ def inspect(root, directory, *, required, schemes, commit):
             ):
                 raise ValueError(f"Unexpected iOS product at {path}")
             seen.add(key)
+            # The planner used the complete Tuist graph. Report the actual
+            # containing app even when two valid hosts were built together.
+            if path == app:
+                app_key = key
+            else:
+                products[key]["host"] = app_key
             if key in hosts and hosts[key] != app.name:
-                raise ValueError(f"Wrong test host for {key}")
+                raise ValueError(
+                    f"Wrong host for {key}. Expected {hosts[key]}, found {app.name}"
+                )
             # Both stamps are part of Where's product contract even if the
             # build phase responsible for writing them was accidentally removed.
             if key == "Apps/Where" and any(

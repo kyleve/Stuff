@@ -10,7 +10,7 @@ import signal
 from urllib.request import build_opener
 
 from Tools.CI import ios_scope, validation
-from Tools.circleci_pipeline import ArtifactRedirects, artifact_url, uuid
+from Tools.circleci_pipeline import ArtifactRedirects, artifact_url, uuid, workflow_pair
 
 
 PROJECT = "circleci/HfkN3cJ2hk23YfG42g3oS1/E7hn5FALiSX67sknpk9SZu"
@@ -69,23 +69,32 @@ def artifacts(number, *paths):
 def main_check(revision, fetch):
     """Only the latest unambiguous result from our integration can qualify."""
     url = f"https://api.github.com/repos/kyleve/Stuff/commits/{revision}/check-runs"
-    checks = []
+    checks = {}
+    total = None
     for page in range(1, 11):
         response = fetch(f"{url}?filter=all&per_page=100&page={page}")
         rows = response["check_runs"]
-        checks.extend(
-            row
-            for row in rows
-            if row["name"] == "Main validation - 5f599fdc" and row["app"]["id"] == 18001
-        )
-        if page * 100 >= response["total_count"]:
-            if (page - 1) * 100 + len(rows) != response["total_count"]:
-                raise ValueError("Main checks changed during discovery")
+        if total is None:
+            total = response["total_count"]
+        if response["total_count"] != total or len(rows) != min(
+            100, total - len(checks)
+        ):
+            raise ValueError("Main checks changed during discovery")
+        for row in rows:
+            if row["id"] in checks:
+                raise ValueError("Duplicate main check")
+            checks[row["id"]] = row
+        if len(checks) == total:
             break
     else:
         raise ValueError("Incomplete check history")
-    latest = max(row["started_at"] for row in checks)
-    [check] = [row for row in checks if row["started_at"] == latest]
+    candidates = [
+        (timestamp(row["started_at"]), row)
+        for row in checks.values()
+        if row["name"] == "Main validation - 5f599fdc" and row["app"]["id"] == 18001
+    ]
+    latest = max(start for start, _ in candidates)
+    [check] = [row for start, row in candidates if start == latest]
     workflow = uuid(json.loads(check["external_id"])["workflow-id"])
     if (
         check["head_sha"] != revision
@@ -103,17 +112,9 @@ def workflows(pipeline, event, workflow, fetch):
     """Never combine a rerun with its predecessor's artifacts or receipts."""
     items = list(validation.pages(f"{API}/pipeline/{uuid(pipeline)}/workflow", fetch))
     setup, current = setup_name(event), WORKFLOWS[event]
-    if (
-        len({item["name"] for item in items}) != len(items)
-        or any(item["name"] not in {setup, current} for item in items)
-        or any(
-            w["pipeline_id"] != pipeline or w["project_slug"] != PROJECT for w in items
-        )
-    ):
-        raise ValueError(
-            "Expected one setup and one validation workflow in this pipeline"
-        )
-    by_name = {item["name"]: item for item in items}
+    by_name = workflow_pair(
+        items, project=PROJECT, pipeline=pipeline, setup=setup, delivery=current
+    )
     if current in by_name and by_name[current]["id"] != workflow:
         raise ValueError("Unexpected validation attempt")
     return by_name.get(setup), by_name.get(current)
@@ -156,12 +157,17 @@ def timestamp(value):
 
 
 def measured(job):
-    start = timestamp(job["started_at"])
-    end = timestamp(job["stopped_at"]) if job["stopped_at"] else None
+    # The verifier writes this report while running. CircleCI omits its
+    # stopped_at field, so only completed jobs have a measured duration.
+    wall = None
+    if job["status"] != "running":
+        wall = (
+            timestamp(job["stopped_at"]) - timestamp(job["started_at"])
+        ).total_seconds()
     return {
         "id": job["id"],
         "number": job["job_number"],
-        "wall": (end - start).total_seconds() if end else None,
+        "wall": wall,
     }
 
 

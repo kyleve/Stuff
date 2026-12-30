@@ -3,6 +3,7 @@
 from pathlib import Path
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -65,7 +66,6 @@ class SetupTests(unittest.TestCase):
                     self.assertEqual(work["mode"], "full")
                     self.assertIn(reason, work["reason"])
                     self.assertEqual(setup.parameters()["ios_layout"], "sharded")
-                    self.assertNotIn("ios_workers", setup.parameters())
                     setup.REQUEST.unlink()
                     setup.REQUEST.parent.rmdir()
 
@@ -99,7 +99,7 @@ class SetupTests(unittest.TestCase):
         self.assertNotIn("CIRCLE_CONTINUATION_KEY", child)
         self.assertNotIn("BASH_ENV", child)
 
-    def test_placement_can_fail_without_changing_the_obligation(self):
+    def test_timing_timeout_keeps_the_original_obligation(self):
         for work, expected in [
             ({"mode": "empty"}, "none"),
             ({"mode": "focused", "images": []}, "serial"),
@@ -110,13 +110,29 @@ class SetupTests(unittest.TestCase):
         ]:
             self.request.write_bytes(setup.canonical({"work": work, "merge": "a" * 40}))
             with (
-                patch.object(setup, "planner", side_effect=TimeoutError()) as planner,
+                patch.object(
+                    setup, "planner", side_effect=subprocess.TimeoutExpired("place", 30)
+                ) as planner,
                 patch.dict(os.environ, self.event),
             ):
                 setup.place()
                 self.assertEqual(planner.called, bool(work.get("images")))
                 self.assertEqual(setup.parameters()["ios_layout"], expected)
                 self.assertEqual(json.loads(self.request.read_bytes())["work"], work)
+
+    def test_a_broken_scheduler_is_not_a_timing_timeout(self):
+        self.request.write_bytes(
+            setup.canonical({"work": {"mode": "focused", "images": ["Tests/Art"]}})
+        )
+        marker = b'{"layout":'
+        self.schedule.write_bytes(marker)
+        with patch.object(setup, "planner") as planner:
+            with self.assertRaises(json.JSONDecodeError):
+                setup.place()
+            planner.side_effect = subprocess.CalledProcessError(1, "place")
+            with self.assertRaises(subprocess.CalledProcessError):
+                setup.place()
+        self.assertEqual(self.schedule.read_bytes(), marker)
 
     def test_lost_continuation_response_never_resubmits(self):
         with (

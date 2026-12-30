@@ -8,7 +8,7 @@ import math
 from xml.etree import ElementTree as ET
 
 from Tools.CI import ios_scope
-from Tools.CI.ios import digest
+from Tools.CI.ios_request import digest
 
 VERSION = 1
 
@@ -54,8 +54,9 @@ def inventory(root, source, partition):
     )
 
 
-def report(root, directory, request, layout, receipts, *, workflow, jobs, setup):
-    source = ios_scope.inventory(root)
+def report(
+    root, directory, request, layout, receipts, *, source, workflow, jobs, setup
+):
     build = receipts.get("build", {})
     workers = {}
     for name, record in receipts.items():
@@ -82,9 +83,7 @@ def report(root, directory, request, layout, receipts, *, workflow, jobs, setup)
         "setup": setup,
         "toolchain": build.get("toolchain"),
         "products": build.get("products", {}),
-        "unitProducts": len(
-            ios_scope.resolve(root, request["work"], layout).unit_products
-        ),
+        "unitProducts": len(source.unit_products & build.get("products", {}).keys()),
         "build": build.get("metrics"),
         "workers": workers,
     }

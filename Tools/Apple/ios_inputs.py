@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from collections import defaultdict, deque
 from dataclasses import dataclass, field
 from graphlib import TopologicalSorter
@@ -12,12 +13,9 @@ import re
 import subprocess
 import tempfile
 
-from Tools.Apple.artifacts import FULL, SNAPSHOTS, UNIT
+from Tools.Apple.artifacts import FULL, GROUP, SNAPSHOTS, UNIT, unique
 from Tools.Testing import snapshot_shards, test_targets
-from Tools.Testing.grouped_tests import GROUPED_BUNDLE
 from Tools.InstallerKit.Examples.fixture_files import fixture_inputs
-
-GROUP = f"Tests/{GROUPED_BUNDLE}"
 
 # An unchanged script name says nothing about what a new implementation
 # reads. Include the helpers which still run in the original checkout.
@@ -33,24 +31,19 @@ AUDITED = {
     "Tools/InstallerKit/Examples/fixture_files.py": "7d9005c606eb578c31297fb2a1b5c9d8456a19adab8731e1f244db1ca2b04bbd",
     "Tools/repository.py": "99b167a0c4391c0b422042861f82923270b0d5fa2c343a8ff2ded120b0127112",
     "Tools/Web/astro_site.py": "fce2dc88025e812efbfac4bdce8f4b5ecd5a2b16cb7bada7872ab9d3b19cc679",
-    # Snapshot assertions resolve references next to each suite. Their
-    # __Snapshots__ directories are included in the graph below.
+    # Follow the suite path through the adapters, reference reader and diff reporter.
+    # Only their __Snapshots__ directories are inputs to the graph below.
+    "Apple/Shared/SnapshotKitTesting/Sources/AssertComparisonSnapshots.swift": "dcb35eeb951f50d3dfa0c88f26009ee1a33222445ac5b66fafe43c86ca6a0a45",
+    "Apple/Shared/SnapshotKitTesting/Sources/SnapshotReferenceDiff.swift": "153c03988a14fa259113465b31d2d34c61636377744675f658c241f14b618d13",
     "Apple/Shared/SnapshotKitTesting/Sources/AssertSnapshots.swift": "37a8826f34dcbae7b0e7679de2e10974954fa23aa80941f6264107584506a7f5",
     "Apple/Shared/SnapshotKitTesting/Sources/AssertHTMLSnapshots.swift": "66230606f499e1843e562c25d980fb0a04c6edf0995497837430f8999944c883",
+    "Apple/Shared/SnapshotKitTesting/Sources/AssertSnapshotReference.swift": "f44be39e35efa0d1a1d04b9932736e0a4bd631990a6d212faddca070e24d9d2e",
+    "Apple/Shared/SnapshotKitTesting/Sources/SnapshotReferenceURL.swift": "ec9bea8673df354fa93ecebaa30c3dbed21a720f8363eb66a2b363e28d55fed9",
 }
 
 
 class UnknownInput(Exception):
     """A valid project can use features we don't know how to narrow."""
-
-
-def unique(values):
-    result = set()
-    for value in values:
-        if value in result:
-            raise ValueError(f"Duplicate native entry: {value}")
-        result.add(value)
-    return result
 
 
 @dataclass
@@ -105,8 +98,12 @@ def pairs(array):
 
 
 def aggregate_schemes(schemes):
-    actions = {s["name"]: s for s in schemes}
+    actions = {}
     for name in (UNIT, FULL, SNAPSHOTS):
+        matches = [s for s in schemes if s["name"] == name]
+        if len(matches) != 1:
+            raise ValueError(f"Expected one aggregate scheme named {name}")
+        actions[name] = matches[0]
         for kind in ("buildAction", "testAction"):
             action = actions[name][kind]
             if action["preActions"] or action["postActions"]:
@@ -153,6 +150,21 @@ VALUE_SETTINGS = {
 }
 
 
+def embedding_apps(products, links, apps):
+    """Tests depend on their host. Apps depend on the extensions they embed."""
+    for key, product in products.items():
+        if key in apps:
+            continue
+        hosts = (
+            links[key] & apps
+            if product["product"] == "unit_tests"
+            else {app for app in apps if key in links[app]}
+        )
+        if len(hosts) != 1:
+            raise UnknownInput(f"Expected a single host for {key}")
+        yield key, next(iter(hosts))
+
+
 def build_settings(value):
     """File-backed settings add readers outside the source/resource lists."""
     raw = value.get("settings", {})
@@ -195,6 +207,8 @@ def build_settings(value):
     for layer in layers.values():
         for setting, content in layer.items():
             name = setting.partition("[")[0]
+            if name == "PRODUCT_BUNDLE_IDENTIFIER" and name != setting:
+                raise UnknownInput(f"Conditional product identity: {setting}")
             if name not in VALUE_SETTINGS and content not in supported.get(name, ()):
                 raise UnknownInput(f"Unaccounted build setting {setting}")
     return layers
@@ -229,95 +243,104 @@ def check_runtime_inputs(root, sources):
             )
 
 
-def read_graph(root, files, tuist, package, manifest):
-    """Join evaluated inputs, preserving every owner of a file or folder."""
-    check_readers(root, files)
+def local(name):
+    return not name.startswith("Tuist/.build/")
 
-    def relative(path):
+
+@dataclass(frozen=True)
+class Checkout:
+    """Resolve each export against the Git tree it describes."""
+
+    root: Path
+    files: Collection[str]
+
+    def relative(self, path):
         # SwiftPM can spell the same temporary directory /var or /private/var.
         # Resolve the checkout prefix, but reject links within it.
         item = Path(path).resolve()
-        if not item.is_relative_to(root):
+        if not item.is_relative_to(self.root):
             raise UnknownInput(f"Linked or external input: {path}")
-        suffix = item.relative_to(root)
+        suffix = item.relative_to(self.root)
         if suffix.parts and Path(path).parts[-len(suffix.parts) :] != suffix.parts:
             raise UnknownInput(f"Linked input: {path}")
         return str(suffix)
 
-    def target(path, name):
-        return f"{relative(path)}/{name}"
+    def target(self, path, name):
+        return f"{self.relative(path)}/{name}"
 
-    def local(name):
-        return not name.startswith("Tuist/.build/")
+    def projects(self, tuist):
+        targets = {}
+        configuration = {}
+        for directory, project in pairs(tuist["projects"]):
+            folder = self.relative(directory)
+            if not local(folder):
+                continue
+            configuration[folder] = build_settings(project)
+            for name, value in project["targets"].items():
+                key = self.target(directory, name)
+                if (
+                    value["name"] != name
+                    or project["path"] != directory
+                    or key in targets
+                ):
+                    raise ValueError(f"Wrong or duplicate Tuist target: {key}")
+                targets[key] = value
+                configuration[key] = {
+                    # Compare evaluated declarations, including external products.
+                    # Inputs are tracked by ownership and destinations form a set.
+                    **{
+                        k: v
+                        for k, v in value.items()
+                        if k not in ("sources", "resources")
+                    },
+                    "settings": build_settings(value),
+                    "destinations": sorted(value.get("destinations", [])),
+                }
+        return targets, configuration
 
-    workspace = tuist["workspace"]
-    if any(
-        path != str(root)
-        for path in (
-            tuist["path"],
-            workspace["path"],
-            package["path"],
-            *manifest["packageKind"]["root"],
-        )
-    ):
-        raise ValueError("Native exports belong to another checkout")
+    def links(self, tuist, targets):
+        """A project reference and its resolved graph edge must agree."""
 
-    targets = {}
-    configuration = {}
-    for directory, project in pairs(tuist["projects"]):
-        if not local(relative(directory)):
-            continue
-        configuration[relative(directory)] = build_settings(project)
-        for name, value in project["targets"].items():
-            key = target(directory, name)
-            if value["name"] != name or project["path"] != directory or key in targets:
-                raise ValueError(f"Wrong or duplicate Tuist target: {key}")
-            targets[key] = value
-            configuration[key] = {
-                "settings": build_settings(value),
-                **{
-                    field: value.get(field)
-                    for field in (
-                        "infoPlist",
-                        "entitlements",
-                        "deploymentTargets",
-                        "environmentVariables",
-                        "scripts",
-                    )
-                },
-            }
+        def node(entry):
+            item = entry["target"]
+            return self.target(item["path"], item["name"])
 
-    def node(entry):
-        item = entry["target"]
-        return target(item["path"], item["name"])
+        links = {name: set() for name in targets}
+        resolved_inputs = {}
+        for entry, dependencies in pairs(tuist["dependencies"]):
+            key = node(entry)
+            if not local(key):
+                continue
+            if key not in targets or key in resolved_inputs:
+                raise UnknownInput(f"Unknown or duplicate dependency list for {key}")
+            resolved_inputs[key] = sorted(dependencies, key=sort_key)
+            resolved = {node(d) for d in dependencies if "target" in d}
+            links[key] = {name for name in resolved if local(name)}
+        tuple(TopologicalSorter(links).static_order())
+        for key, value in targets.items():
+            if (
+                self.declared_links(key, value) != links[key]
+                or not links[key] <= targets.keys()
+            ):
+                raise UnknownInput(f"Unresolved local links in {key}")
+        return links, resolved_inputs
 
-    links = {name: set() for name in targets}
-    for entry, dependencies in pairs(tuist["dependencies"]):
-        key = node(entry)
-        if local(key):
-            links[key] = {
-                node(d) for d in dependencies if "target" in d and local(node(d))
-            }
-    tuple(TopologicalSorter(links).static_order())
-
-    owners = defaultdict(set)
-    products = {}
-    sources, resources = {}, {}
-    for key, value in targets.items():
+    def declared_links(self, key, value):
         declared = set()
         for link in value["dependencies"]:
             if "target" in link:
                 declared.add(f"{key.rsplit('/', 1)[0]}/{link['target']['name']}")
             elif "project" in link:
-                declared.add(target(link["project"]["path"], link["project"]["target"]))
+                declared.add(
+                    self.target(link["project"]["path"], link["project"]["target"])
+                )
             elif "xcframework" not in link or local(
-                relative(link["xcframework"]["path"])
+                self.relative(link["xcframework"]["path"])
             ):
                 raise UnknownInput(f"Unsupported dependency in {key}")
-        if {name for name in declared if local(name)} != links[key] or not links[
-            key
-        ] <= targets.keys():
-            raise UnknownInput(f"Unresolved local links in {key}")
+        return {name for name in declared if local(name)}
+
+    def target_files(self, key, value):
         if (
             value.get("infoPlist", {}).keys() - {"extendingDefault", "dictionary"}
             or value.get("entitlements", {}).keys() - {"dictionary"}
@@ -335,28 +358,31 @@ def read_graph(root, files, tuist, package, manifest):
             raise UnknownInput(f"Additional build phase in {key}")
         for phase in value["copyFiles"]:
             for item in phase["files"]:
-                if not relative(item["folderReference"]["path"]).startswith(
+                if not self.relative(item["folderReference"]["path"]).startswith(
                     "Tuist/.build/"
                 ):
                     raise UnknownInput(f"Unaccounted copy in {key}")
-        sources[key] = {relative(s["path"]) for s in value["sources"]}
-        resources[key] = set()
+        sources = {self.relative(s["path"]) for s in value["sources"]}
+        resources = set()
         for item in value["resources"]["resources"]:
             if set(item) not in ({"file"}, {"folderReference"}):
                 raise UnknownInput(f"Unsupported resource in {key}")
-            resources[key].add(relative(next(iter(item.values()))["path"]))
-        for name in sources[key] | resources[key]:
-            if name in files:
-                owners[name].add(key)
-            elif (root / name).is_dir():
-                for path in files:
-                    if path.startswith(name + "/"):
-                        owners[path].add(key)
+            resources.add(self.relative(next(iter(item.values()))["path"]))
+        return sources, resources
+
+    def tracked_files(self, key, names):
+        for name in names:
+            if name in self.files:
+                yield name
+            elif (self.root / name).is_dir():
+                yield from (path for path in self.files if path.startswith(name + "/"))
             else:
                 raise UnknownInput(f"Untracked input to {key}: {name}")
+
+    def script_inputs(self, key, value):
         for script in value["scripts"]:
             reader = script["script"].get("scriptPath")
-            path = relative(reader["path"]) if reader else None
+            path = self.relative(reader["path"]) if reader else None
             if (
                 path not in (WHERE_STAMP, INSTALLER_STAMP, FIXTURE)
                 or reader.get("args")
@@ -374,8 +400,102 @@ def read_graph(root, files, tuist, package, manifest):
             ):
                 raise UnknownInput(f"Unaccounted reader on {key}: {script['name']}")
             if path == FIXTURE:
-                for path in fixture_inputs(files):
-                    owners[path].add(key)
+                yield from fixture_inputs(self.files)
+
+    def check_package(self, package, manifest, sources, resources, links):
+        modules = {f"./{t['name']}": t for t in package["targets"]}
+        dumped = test_targets.direct_dependencies(manifest)
+        if set(modules) != {n for n in sources if n.startswith("./")} or set(
+            dumped
+        ) != {"package:" + t["name"] for t in modules.values()}:
+            raise UnknownInput("Different Tuist and SwiftPM targets")
+        for key, module in modules.items():
+            expected_sources = {str(Path(module["path"], p)) for p in module["sources"]}
+            expected_resources = {
+                self.relative(r["path"]) for r in module.get("resources", [])
+            }
+            expected_links = {
+                f"./{name}" for name in module.get("target_dependencies", [])
+            }
+            raw = {
+                f"./{n}" for n in dumped["package:" + module["name"]]
+            } & modules.keys()
+            if (sources[key], resources[key], links[key], raw) != (
+                expected_sources,
+                expected_resources,
+                expected_links,
+                expected_links,
+            ):
+                raise UnknownInput(f"SwiftPM and Tuist disagree about {key}")
+
+    def test_inventory(self, schemes, apps, products):
+        def identifiers(refs):
+            return unique(self.target(ref["projectPath"], ref["name"]) for ref in refs)
+
+        def tests(scheme):
+            action = schemes[scheme]["testAction"]
+            entries = action["targets"]
+            if action["skippedTests"] or any(t["isSkipped"] for t in entries):
+                raise ValueError(f"Skipped targets in {scheme}")
+            return identifiers(t["target"] for t in entries)
+
+        def built(scheme):
+            return identifiers(schemes[scheme]["buildAction"]["targets"])
+
+        all_tests = {k for k, p in products.items() if p["product"] == "unit_tests"}
+        units, full, images = tests(UNIT), tests(FULL), tests(SNAPSHOTS)
+        members = units - full
+        if (
+            not apps
+            or not units
+            or not images
+            or not members
+            or units & images
+            or full - units != {GROUP}
+            or (units | images | {GROUP}) != all_tests
+            or built(UNIT) != apps | units
+            or built(FULL) != apps | full
+            or built(SNAPSHOTS) != images
+        ):
+            raise ValueError("Test and build actions do not cover the native inventory")
+        return units, images, members
+
+
+def sort_key(value):
+    return json.dumps(value, sort_keys=True)
+
+
+def read_graph(root, files, tuist, package, manifest):
+    """Join evaluated inputs, preserving every owner of a file or folder."""
+    check_readers(root, files)
+    checkout = Checkout(root, files)
+    workspace = tuist["workspace"]
+    if any(
+        path != str(root)
+        for path in (
+            tuist["path"],
+            workspace["path"],
+            package["path"],
+            *manifest["packageKind"]["root"],
+        )
+    ):
+        raise ValueError("Native exports belong to another checkout")
+
+    targets, configuration = checkout.projects(tuist)
+    links, resolved = checkout.links(tuist, targets)
+    owners = defaultdict(set)
+    products = {}
+    sources, resources = {}, {}
+    for key, value in targets.items():
+        sources[key], resources[key] = checkout.target_files(key, value)
+        for path in checkout.tracked_files(key, sources[key] | resources[key]):
+            owners[path].add(key)
+        for path in checkout.script_inputs(key, value):
+            owners[path].add(key)
+        if value.get("destinations") == ["mac"]:
+            # Keep the target's inputs and edges in the graph. Only its
+            # physical product is absent from the simulator build.
+            continue
         if value["product"] in (
             "app",
             "app_extension",
@@ -384,72 +504,20 @@ def read_graph(root, files, tuist, package, manifest):
             products[key] = {
                 k: value[k] for k in ("product", "productName", "bundleId")
             }
-            settings = value.get("settings", {})
-            debug = next(
-                (
-                    v
-                    for k, v in pairs(settings.get("configurations", []))
-                    if k["name"] == "Debug"
-                ),
-                {},
-            )
-            for layer in (settings.get("base", {}), debug.get("settings", {})):
+            settings = configuration[key]["settings"]
+            for name in ("base", "baseDebug", "Debug"):
+                layer = settings.get(name, {})
                 if "PRODUCT_BUNDLE_IDENTIFIER" in layer:
                     products[key]["bundleId"] = layer["PRODUCT_BUNDLE_IDENTIFIER"][
                         "string"
                     ]["_0"]
 
-    modules = {f"./{t['name']}": t for t in package["targets"]}
-    dumped = test_targets.direct_dependencies(manifest)
-    if set(modules) != {n for n in targets if n.startswith("./")} or set(dumped) != {
-        "package:" + t["name"] for t in modules.values()
-    }:
-        raise UnknownInput("Different Tuist and SwiftPM targets")
-    for key, module in modules.items():
-        expected_sources = {str(Path(module["path"], p)) for p in module["sources"]}
-        expected_resources = {relative(r["path"]) for r in module.get("resources", [])}
-        expected_links = {f"./{name}" for name in module.get("target_dependencies", [])}
-        raw = {f"./{n}" for n in dumped["package:" + module["name"]]} & modules.keys()
-        if (sources[key], resources[key], links[key], raw) != (
-            expected_sources,
-            expected_resources,
-            expected_links,
-            expected_links,
-        ):
-            raise UnknownInput(f"SwiftPM and Tuist disagree about {key}")
-
-    schemes = aggregate_schemes(workspace["schemes"])
-
-    def identifiers(refs):
-        return unique(target(ref["projectPath"], ref["name"]) for ref in refs)
-
-    def tests(scheme):
-        action = schemes[scheme]["testAction"]
-        entries = action["targets"]
-        if action["skippedTests"] or any(t["isSkipped"] for t in entries):
-            raise ValueError(f"Skipped targets in {scheme}")
-        return identifiers(t["target"] for t in entries)
-
-    def built(scheme):
-        return identifiers(schemes[scheme]["buildAction"]["targets"])
-
+    checkout.check_package(package, manifest, sources, resources, links)
     apps = {k for k, p in products.items() if p["product"] == "app"}
-    all_tests = {k for k, p in products.items() if p["product"] == "unit_tests"}
-    units, full, images = tests(UNIT), tests(FULL), tests(SNAPSHOTS)
-    members = units - full
-    if (
-        not apps
-        or not units
-        or not images
-        or not members
-        or units & images
-        or full - units != {GROUP}
-        or (units | images | {GROUP}) != all_tests
-        or built(UNIT) != apps | units
-        or built(FULL) != apps | full
-        or built(SNAPSHOTS) != images
-    ):
-        raise ValueError("Test and build actions do not cover the native inventory")
+    for key, host in embedding_apps(products, links, apps):
+        products[key]["host"] = host
+    schemes = aggregate_schemes(workspace["schemes"])
+    units, images, members = checkout.test_inventory(schemes, apps, products)
     for entries in (sources, resources, links):
         if entries[GROUP] != set().union(*(entries[n] for n in members)):
             raise UnknownInput(f"{GROUP} has independent inputs")
@@ -465,7 +533,20 @@ def read_graph(root, files, tuist, package, manifest):
     # The same manifest can evaluate differently if it reads an edited file.
     # Keep this comparison separate from source ownership and dependency walks.
     configuration["actions"] = {name: schemes[name] for name in (UNIT, FULL, SNAPSHOTS)}
-    evaluated = json.dumps(configuration, sort_keys=True).replace(str(root) + "/", "./")
+    # External dependencies stop at the checkout boundary, but a different
+    # platform condition or product still changes the build on this side.
+    configuration["manifest"] = manifest
+    configuration["resolved"] = resolved
+    configuration["conditions"] = sorted(
+        pairs(tuist.get("dependencyConditions", [])), key=sort_key
+    )
+    evaluated = json.dumps(configuration, sort_keys=True)
+    # Tuist can spell the package directory as /var while Xcode uses /private/var.
+    for directory in {str(root), *(path for path, _ in pairs(tuist["projects"]))}:
+        if Path(directory).resolve() == root:
+            evaluated = evaluated.replace(f'"{directory}"', '"."').replace(
+                f'"{directory}/', '"./'
+            )
     return Graph(
         links,
         dict(owners),

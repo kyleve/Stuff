@@ -19,12 +19,14 @@ class CircleCIServer:
         self.workflows = [
             {
                 "id": WORKFLOW,
+                "project_slug": PROJECT,
                 "pipeline_id": PIPELINE,
                 "name": workflow,
                 "status": "success",
             },
             {
                 "id": "44444444-4444-4444-8444-444444444444",
+                "project_slug": PROJECT,
                 "pipeline_id": PIPELINE,
                 "name": "Prepare workflow",
                 "status": "success",

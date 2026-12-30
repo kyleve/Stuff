@@ -7,7 +7,14 @@ from pathlib import Path
 import time
 from urllib.error import HTTPError
 
-from Tools.CI import ios, ios_coverage, ios_provider, ios_timings, validation
+from Tools.CI import (
+    ios_coverage,
+    ios_provider,
+    ios_request,
+    ios_scope,
+    ios_timings,
+    validation,
+)
 from Tools.circleci_pipeline import uuid
 
 
@@ -53,7 +60,7 @@ def original(event, *, pipeline, workflow, setup):
 
 def validate(root, env, request, schedule, job):
     event = env["VALIDATION_EVENT"]
-    merge = ios.git(root, "rev-parse", "HEAD").strip()
+    merge = ios_request.git(root, "rev-parse", "HEAD").strip()
     head = env["CI_CHECKOUT_SHA"]
     pr = event == "pull_request"
     expected = {
@@ -71,7 +78,7 @@ def validate(root, env, request, schedule, job):
     layout = env["IOS_LAYOUT"]
     if (
         any(request[k] != v for k, v in expected.items())
-        or ios.digest(request) != env["IOS_REQUEST_DIGEST"]
+        or ios_request.digest(request) != env["IOS_REQUEST_DIGEST"]
         or merge != env["IOS_MERGE"]
         or head != expected["config"]
         or layout != schedule["layout"]
@@ -80,7 +87,9 @@ def validate(root, env, request, schedule, job):
     ):
         raise ValueError("The continuation differs from the original setup decision")
     if pr:
-        parents = ios.git(root, "show", "-s", "--format=%P", "HEAD", "--").split()
+        parents = ios_request.git(
+            root, "show", "-s", "--format=%P", "HEAD", "--"
+        ).split()
         if (
             not expected["pr"] > 0
             or env["CI_HEAD_SHA"] != head
@@ -114,22 +123,6 @@ def load(root, env):
     return request, setup
 
 
-def recheck(root, request):
-    if request["event"] != "pull_request":
-        return
-    branch = f"refs/pull/{request['pr']}"
-    expected = {
-        "refs/heads/main": request["base"],
-        f"{branch}/head": request["head"],
-        f"{branch}/merge": request["merge"],
-    }
-    remote = ios.git(root, "ls-remote", "--refs", "origin", *expected)
-    if {
-        ref: sha for sha, ref in (line.split() for line in remote.splitlines())
-    } != expected:
-        raise ValueError("Main or the proposed PR merge moved. Run a fresh pipeline")
-
-
 def verify(root, env):
     started = time.monotonic()
     request, setup = load(root, env)
@@ -147,37 +140,39 @@ def verify(root, env):
         config=request["config"],
         event=request["event"],
     )
+    source = ios_scope.inventory(root)
     receipts = ios_coverage.verify(
-        root, directory, request, layout, workflow=workflow, jobs=ids
+        root, directory, request, layout, source=source, workflow=workflow, jobs=ids
     )
     try:
-        # Reserve the end of the 120-second check for the current merge.
-        if time.monotonic() - started > 80:
+        # Leave 30 seconds for Git and five for finishing the 120-second check.
+        if time.monotonic() - started > 70:
             raise TimeoutError("No time left for optional measurements")
         with ios_provider.lookup_budget(15):
             measured_jobs = ios_provider.durations(jobs, ids, layout)
-        ios_timings.write(
-            root / "ios-timings.json",
-            root,
-            directory,
-            request,
-            layout,
-            receipts,
-            workflow=workflow,
-            jobs=measured_jobs,
-            setup=ios_provider.measured(setup),
-        )
+            ios_timings.write(
+                root / "ios-timings.json",
+                root,
+                directory,
+                request,
+                layout,
+                receipts,
+                source=source,
+                workflow=workflow,
+                jobs=measured_jobs,
+                setup=ios_provider.measured(setup),
+            )
     except ios_provider.UNAVAILABLE as error:
         print(f"Timings unavailable ({type(error).__name__})")
-    recheck(root, request)
+    ios_request.recheck_refs(root, request)
 
 
 def main():
-    request, _ = load(ios.ROOT, os.environ)
+    request, _ = load(ios_request.ROOT, os.environ)
     path = Path(".build/ios-request.json")
     path.parent.mkdir(exist_ok=True)
     with path.open("xb") as output:
-        output.write(ios.canonical(request))
+        output.write(ios_request.canonical(request))
 
 
 if __name__ == "__main__":

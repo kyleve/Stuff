@@ -39,13 +39,12 @@ parameters:
   # Only the setup workflow can supply these. They are absent from the trigger.
   ios_layout:
     type: enum
-    enum: [none, serial, split, sharded]
+    enum: [none, serial, sharded]
     default: sharded
   ios_executor:
     type: enum
     enum: [m4-pro-medium, m4-pro-large]
     default: m4-pro-large
-  ios_workers: { type: integer, default: 4 }
   ios_setup: { type: string, default: "" }
   ios_digest: { type: string, default: "" }
   ios_merge: { type: string, default: "" }
@@ -93,6 +92,7 @@ commands:
             CI_CONFIG_SHA: << pipeline.config.sha >>
             CI_BASE_REF: << pipeline.event.github.pull_request.base.ref >>
             CI_MANUAL: << pipeline.parameters.manual_full_gate >>
+            IOS_MERGE: << pipeline.parameters.ios_merge >>
             CI_BASE_SHA: << pipeline.event.github.pull_request.base.sha >>
             CI_HEAD_SHA: << pipeline.event.github.pull_request.head.sha >>
             CI_PR_NUMBER: "<< pipeline.event.github.pull_request.number >>"
@@ -107,9 +107,9 @@ commands:
               fi
               git fetch --no-tags --filter=blob:none origin "refs/pull/$CI_PR_NUMBER/merge"
               if [[ "$CI_BASE_REF" == main ]]; then
-                parents="$(git --no-replace-objects show -s --format=%P FETCH_HEAD --)"
-                if [[ "$parents" != "$CI_BASE_SHA $CI_HEAD_SHA" ]]; then
-                  echo "PR merge moved. Expected $CI_BASE_SHA $CI_HEAD_SHA, found $parents" >&2
+                actual="$(git --no-replace-objects show -s --format='%H %P' FETCH_HEAD --)"
+                if [[ "$actual" != "$IOS_MERGE $CI_BASE_SHA $CI_HEAD_SHA" ]]; then
+                  echo "PR merge moved. Expected $IOS_MERGE $CI_BASE_SHA $CI_HEAD_SHA, found $actual" >&2
                   exit 1
                 fi
               else
@@ -830,7 +830,7 @@ jobs:
     # one Mac shares a render server, and in-process captures share host state.
     # Measurements and guards: Apple/Shared/SnapshotKitTesting/AGENTS.md.
     executor: m4-pro-medium
-    parallelism: << pipeline.parameters.ios_workers >>
+    parallelism: 4
     environment:
       <<: *validation
       SNAPSHOT_SETTLE_TIMEOUT_MULTIPLIER: "2"
@@ -898,11 +898,11 @@ workflows:
           filters: pipeline.parameters.ios_layout != "none"
           name: &build-ios-tests "build-ios-tests (<< pipeline.event.name >>)"
       - test-ios:
-          filters: pipeline.parameters.ios_layout == "split" or pipeline.parameters.ios_layout == "sharded"
+          filters: pipeline.parameters.ios_layout == "sharded"
           name: &test-ios "test-ios (<< pipeline.event.name >>)"
           requires: [*build-ios-tests]
       - snapshot:
-          filters: pipeline.parameters.ios_layout == "split" or pipeline.parameters.ios_layout == "sharded"
+          filters: pipeline.parameters.ios_layout == "sharded"
           name: &snapshot "snapshot (<< pipeline.event.name >>)"
           requires: [*build-ios-tests]
       - verify-validation:

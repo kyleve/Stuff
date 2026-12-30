@@ -2,19 +2,18 @@
 
 from __future__ import annotations
 
-import argparse
 from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
 import platform
 import subprocess
-import sys
 
 from Tools.Apple import xcode
 from Tools.Apple.xcode import Scheme
-from Tools.Testing.grouped_tests import GroupedTestSuites
+from Tools.Testing.grouped_tests import GROUPED_BUNDLE, GroupedTestSuites
 
+GROUP = f"Tests/{GROUPED_BUNDLE}"
 UNIT = "Stuff-iOS-Tests"
 FULL = "Stuff-iOS-FullTests"
 SNAPSHOTS = "StuffSnapshotTests"
@@ -22,6 +21,15 @@ SNAPSHOTS = "StuffSnapshotTests"
 FORMAT_VERSION = 2
 PRODUCTS = Path("DerivedData/Build/Products")
 BUILT_PRODUCTS = PRODUCTS / "Debug-iphonesimulator"
+
+
+def unique(values):
+    result = set()
+    for value in values:
+        if value in result:
+            raise ValueError(f"Duplicate native entry: {value}")
+        result.add(value)
+    return result
 
 
 def command_output(*command):
@@ -195,9 +203,6 @@ def build(schemes: tuple[Scheme, ...], root: Path, session: xcode.Session) -> No
     )
     create_manifest(root, names, grouped_suite_owners=owners)
     print(f"Created {root / 'manifest.json'} for {len(names)} schemes")
-    size = subprocess.check_output(["du", "-sk", root / PRODUCTS]).split()[0]
-    metrics = {"bytes": int(size) * 1024, "schemes": len(names)}
-    print("CI_ARTIFACT " + json.dumps(metrics, separators=(",", ":")), flush=True)
 
 
 def suite_identifiers(document):
@@ -282,27 +287,3 @@ def enumerate_suites(
         raise ValueError("test enumeration contained no suites")
     output.write_text("".join(f"{suite}\n" for suite in suites))
     print(f"Wrote {len(suites)} suites to {output}")
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(
-        description="Validate both CI schemes before simulator setup."
-    )
-    parser.add_argument("root", type=Path)
-    args = parser.parse_args()
-    try:
-        root = args.root.resolve()
-        manifest = load_and_validate(root)
-        if not {FULL, SNAPSHOTS} <= manifest.paths.keys():
-            raise ValueError(f"CI requires both {FULL} and {SNAPSHOTS}")
-        print(
-            json.dumps(
-                {
-                    name: str(path.relative_to(root))
-                    for name, path in manifest.paths.items()
-                },
-                sort_keys=True,
-            )
-        )
-    except (OSError, ValueError, subprocess.CalledProcessError) as error:
-        sys.exit(f"error: {error}")
