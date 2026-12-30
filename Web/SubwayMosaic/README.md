@@ -52,6 +52,14 @@ In 3D, **Support** changes the hardware and **Camera** turns toward either stree
 
 ![Saving a PNG of the full Greenwich Village intersection with a choice of individual signs](docs/screenshots/corner-save.jpg)
 
+## Street photograph credits
+
+The [New York](src/streets/archive/new-york.ts) and [San Francisco](src/streets/archive/san-francisco.ts) records give the photographer, date, source and applicable [license](src/streets/archive/places.ts) for each observation. Match the photograph ID to its [local JPEG](public/streets/photos/). The files retain their original licenses. They are unchanged display copies from Wikimedia Commons with one exception.
+
+[East 61st Street in summer 1938](https://www.loc.gov/item/2017732867/) is a public-domain photograph by Walker Evans. Credit the Library of Congress, Prints & Photographs Division, Farm Security Administration/Office of War Information Black-and-White Negatives.
+
+Five other images stay with their publishers. The [Fog City Type field guide](https://www.fogcitytype.com/stories/sf-street-sign-field-guide) includes OpenSFHistory wnp27.1201 and wnp28.2826. [Urban Hiker Guide](https://www.urbanhikerguide.com/destinations/cornelia-street) shows Cornelia Street. Forgotten New York documents the [two loose enamel plates](https://forgotten-ny.com/2016/02/manhattan-bronx-classic-humpback-street-signs/) and the [Queens sign on Jamaica Avenue](https://forgotten-ny.com/2017/04/last-queens-color-coded-street-signs/). The editor uses procedural lettering and hardware. No photo is part of a sign download.
+
 ## Transit
 
 Choose a design directly from the menu, or use the arrow beside **MTA**, **Muni** or **BART** to return to the last design you used there. Wide screens also show shortcuts for the current agency in the header. To compare two signs at Powell, open **Muni → Metro wall** and **BART → Platform** before editing either.

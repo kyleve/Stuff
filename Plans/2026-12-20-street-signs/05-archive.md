@@ -70,4 +70,4 @@ Cancel after exploring another city. Both in-progress drafts must survive. Check
 
 ## Execution
 
-2026-12-30. Independent design review at `043e00295` confirmed the two Haight observations and both focus links. Next build the catalog, checking arrows, dates and coordinate pairs against the source material.
+2026-12-30. Independent design review at `043e00295` confirmed the two Haight observations and both focus links. The [two collections](../../Web/SubwayMosaic/README.md#street-photograph-credits) start with 21 locations and 23 photographs. Census centerline intersections support the pins, except for Amsterdam’s approximate camera position. The 1969 Haight arrow points right and the 2003 one points left. The app check, focused ESLint and 260 unit tests passed, including a link and an SVG for every observation. Next draw both street maps and verify the selection and failure paths.

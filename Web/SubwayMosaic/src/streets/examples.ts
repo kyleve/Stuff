@@ -49,22 +49,26 @@ function intersection(design: Intersection, source: string) {
     return { name: design.first.name + ' & ' + design.second.name, source, design };
 }
 
+export const haightCorner = {
+    kind: 'street', city: 'sf', wear: .22, mount: 'bands', angle: 'balanced',
+    first: { name: 'Haight', era: 'highway', block: '1500', arrow: 'left' },
+    second: { name: 'Ashbury', era: 'same', block: '600', arrow: 'right' },
+} satisfies Intersection;
+
+export const eastVillageCorner = {
+    kind: 'street', city: 'nyc', wear: .62, mount: 'lamp', angle: 'balanced',
+    first: { name: 'E. 3rd St', era: 'humpback' },
+    second: { name: '1st Ave', era: 'same' },
+} satisfies Intersection;
+
 export const sanFranciscoCorners = [
     intersection(scottCorner, corner),
-    intersection({
-        kind: 'street', city: 'sf', wear: .22, mount: 'bands', angle: 'balanced',
-        first: { name: 'Haight', era: 'highway', block: '1500', arrow: 'left' },
-        second: { name: 'Ashbury', era: 'same', block: '600', arrow: 'right' },
-    }, 'https://www.kqed.org/news/11748384/corner-of-haight-and-ashbury-in-san-francisco-declared-national-treasure'),
+    intersection(haightCorner, 'https://www.kqed.org/news/11748384/corner-of-haight-and-ashbury-in-san-francisco-declared-national-treasure'),
 ];
 
 export const newYorkCorners = [
     intersection(villageCorner, village),
-    intersection({
-        kind: 'street', city: 'nyc', wear: .62, mount: 'lamp', angle: 'balanced',
-        first: { name: 'E. 3rd St', era: 'humpback' },
-        second: { name: '1st Ave', era: 'same' },
-    }, humpbacks),
+    intersection(eastVillageCorner, humpbacks),
 ];
 
 export function styleReference(sign: StreetSign) {
