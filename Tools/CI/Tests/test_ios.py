@@ -1,6 +1,7 @@
 """Graph decisions use small, independent target and merge inventories."""
 
 from copy import deepcopy
+import json
 from pathlib import Path
 import shutil
 import tempfile
@@ -10,6 +11,7 @@ from unittest.mock import patch
 from Tools.Apple.artifacts import GROUP
 from Tools.Apple.ios_inputs import Graph
 from Tools.Apple import ios_inputs
+from Tools.Architecture.ownership_rules import CONFIG
 from Tools.CI import ios
 from Tools.Testing.grouped_tests import only_expectations
 from Tools.InstallerKit.Examples.fixture_files import fixture_inputs
@@ -48,6 +50,45 @@ def graph():
 
 
 class SelectionTests(unittest.TestCase):
+    def test_unchanged_exception_forces_full_work_for_edits_and_removals(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            ios.git(root, "init", "-q", "-b", "trial")
+            source = root / EDIT
+            source.parent.mkdir()
+            config = root / CONFIG
+            config.parent.mkdir(parents=True)
+            config.write_text(
+                json.dumps(
+                    {
+                        "exceptions": [
+                            {
+                                "path": EDIT,
+                                "rule": "unowned-source",
+                                "reason": "Move fixture",
+                                "issue": "https://linear.app/kve/issue/STU-123",
+                            }
+                        ]
+                    }
+                )
+            )
+
+            def tree():
+                ios.git(root, "add", "-A")
+                return ios.git(root, "write-tree").strip()
+
+            source.write_text("let value = 1")
+            base = tree()
+            source.write_text("let value = 2")
+            edited = tree()
+            source.unlink()
+            removed = tree()
+            for left, right in ((base, edited), (base, removed), (removed, base)):
+                with self.subTest(left=left, right=right):
+                    work = ios.predict(root, left, right, prepare=self.fail)
+                    self.assertEqual(work["mode"], "full")
+                    self.assertIn(f"Ownership exception: {EDIT}", work["reason"])
+
     def test_recovering_from_missing_ownership_cannot_hide_changed_pins(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()

@@ -7,6 +7,8 @@ import subprocess
 import sys
 
 from Tools.Apple import ios_inputs
+from Tools.Apple.input_paths import NATIVE_ROOTS
+from Tools.Architecture import ownership_rules as rules
 from Tools.InstallerKit import installer_apps
 from Tools.repository import checkout_files, repository_root
 
@@ -86,7 +88,7 @@ def unowned_inputs(files, *, sources, readers, products):
             if path not in sources and "/Tools/Tests/Fixtures/" not in path:
                 yield (
                     path,
-                    "unowned-source",
+                    rules.UNOWNED_SOURCE,
                     "Add this source to a target or move it beside the code it belongs to.",
                 )
         elif path in products:
@@ -108,7 +110,13 @@ def unowned_inputs(files, *, sources, readers, products):
 def check(root):
     # Use the working tree, including new sources and unstaged deletions.
     files = {p for p in checkout_files(root) if os.path.lexists(root / p)}
-    native = {p for p in files if p.startswith(("Apple/", "Tools/SnapshotTests/"))}
+    entries = {}
+    if rules.CONFIG in files:
+        config = root / rules.CONFIG
+        if not config.is_file() or config.resolve() != config:
+            raise ValueError(f"{rules.CONFIG}: expected a regular file")
+        entries = rules.exceptions(config.read_bytes(), files)
+    native = {p for p in files if p.startswith(NATIVE_ROOTS)}
     for path in native:
         if (root / path).is_symlink():
             raise ValueError(f"{path}: native inputs cannot be links")
@@ -127,20 +135,13 @@ def check(root):
             products=products,
         )
     )
-    for path, suite in graph.missing_suites.items():
-        errors.append(
-            (
-                path,
-                "missing-snapshot-suite",
-                f"Stage {suite} or move this reference with its suite.",
-            )
-        )
-    return errors
+    errors.extend(rules.missing_suite(*item) for item in graph.missing_suites.items())
+    return rules.report(errors, entries, staged=False)
 
 
 def main():
     try:
-        errors = check(repository_root(__file__))
+        passed = check(repository_root(__file__))
     except (
         OSError,
         ValueError,
@@ -148,9 +149,7 @@ def main():
         ios_inputs.UnknownInput,
     ) as error:
         sys.exit(f"ownership: {error}")
-    for path, rule, message in errors:
-        print(f"{path}: {rule} — {message}", file=sys.stderr)
-    if errors:
+    if not passed:
         sys.exit(1)
     print("Ownership checks passed.")
 

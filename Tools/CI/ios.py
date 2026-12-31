@@ -14,6 +14,7 @@ from textwrap import fill
 from Tools.Apple import ios_inputs
 from Tools.Apple.artifacts import GROUP
 from Tools.Apple.ios_inputs import Graph, UnknownInput
+from Tools.Architecture import ownership_rules
 from Tools.CI.ios_request import (
     ROOT,
     canonical,
@@ -257,6 +258,19 @@ def predict(root, base, merge, *, prepare=None, swift_checks=False):
     trees = [files_at(root, ref) for ref in (base, merge)]
     if reason := preflight(*trees):
         return full(reason, changes(*trees))
+    # Preflight already widened any edit to the exception file itself. Read
+    # its unchanged blob once, including paths removed on the proposed side.
+    if ownership_rules.CONFIG in trees[0]:
+        paths = changes(*trees)
+        try:
+            data = git(root, "cat-file", "blob", f"{base}:{ownership_rules.CONFIG}")
+            entries = ownership_rules.exceptions(
+                data.encode(), trees[0].keys() | trees[1].keys()
+            )
+        except ValueError as error:
+            return full(f"Invalid ownership exceptions: {error}", paths)
+        if affected := {path for path, _ in entries}.intersection(paths):
+            return full(f"Ownership exception: {min(affected)}", paths)
     if prepare:
         prepare()
     try:

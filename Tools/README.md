@@ -20,7 +20,26 @@ Run `./lint ownership` on a prepared Mac. It evaluates the current working tree,
 - Native references belong under `__Snapshots__/<suite>/` beside `<suite>.swift`. The declared image target must compile the suite and participate in the snapshot scheme. Browser references stay with their site.
 - Resource names must match Git spelling, including folder case. A copied folder must expand to actual files. Declare string catalogs, asset catalogs and data in native `Resources/` or `Tests/Fixtures/` directories as resources. Tool fixtures and ordinary documentation have their own roles. A registration cannot hide another reader of the same input.
 
-[Input tests](Apple/Tests/test_ios_inputs.py) cover membership and folder expansion. [Ownership tests](Architecture/Tests/test_ownership.py) distinguish source, tool and registration roles.
+After formatting and agent sync, [pre-commit](../.githooks/pre-commit) checks the final index offline with Git and Python. Stage the neighboring suite, move the reference with it or repair the declared root in `Tests/Project.swift`. For example, `SnapshotTests/__Snapshots__/CardTests/title.png` needs a staged `SnapshotTests/CardTests.swift`. A suite in the working tree or added with `git add -N` does not count. The hook cannot see target exclusions. Run complete lint on a prepared Mac.
+
+`SKIP_OWNERSHIP_CHECK=1 git commit …` skips only that local check and prints a notice. CI still enforces ownership. To carry a defect that already exists on the target, show the same path and rule failing at the pinned base in the PR. Only then add a reviewed entry to the optional `Tools/Architecture/ownership-exceptions.json`. For example, a hypothetical old fixture might need this entry.
+
+```json
+{
+  "exceptions": [
+    {
+      "path": "Apple/Example/Tools/Example.swift",
+      "rule": "unowned-source",
+      "reason": "Move this sample to the tool test fixtures",
+      "issue": "https://linear.app/kve/issue/STU-123"
+    }
+  ]
+}
+```
+
+Only `unowned-source` and `missing-snapshot-suite` accept exceptions. Supply one literal file and a Linear cleanup link. Remove the entry in the change that fixes, moves or removes the file. An edit to the exception file or a listed path requires full iOS validation.
+
+[Input tests](Apple/Tests/test_ios_inputs.py) cover membership and folder expansion. [Ownership tests](Architecture/Tests/test_ownership.py) distinguish roles and enforce exception scope. [Index tests](Architecture/Tests/test_staged_ownership.py) check staged declarations and repairs. [Planning tests](CI/Tests/test_ios.py) enforce the full run.
 
 ## Ruby imports
 

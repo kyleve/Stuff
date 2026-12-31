@@ -13,7 +13,7 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-**December 31, 2026.** The owner requested [08.7a implementation](08.7a-ownership-validation.md) on [#896](https://github.com/kyleve/Stuff/pull/896). [The inventory](08.7a-ownership-validation.md#1-declared-inputs) needs no exceptions. Next verify [the staged check](08.7a-ownership-validation.md#resume-point) and require validation in CI. [08.8](08.8-native-resources.md) still awaits a separate request.
+**December 31, 2026.** The owner requested [08.7a implementation](08.7a-ownership-validation.md) on [#896](https://github.com/kyleve/Stuff/pull/896). [The inventory](08.7a-ownership-validation.md#1-declared-inputs) needs no exceptions. [The staged check](08.7a-ownership-validation.md#2-staged-tree-and-exceptions) added about 91 ms. Next require validation in CI. [08.8](08.8-native-resources.md) still awaits a separate request.
 
 ### Earlier checkpoints
 

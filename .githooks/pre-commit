@@ -24,3 +24,12 @@ fi
 
 # Maintain canonical skill links and remove legacy generated Claude instructions.
 ./sync-agents --git-add
+
+# Check the index after both commands have finished staging their changes.
+if [[ "${SKIP_OWNERSHIP_CHECK:-}" == 1 ]]; then
+    echo "pre-commit: skipped staged ownership. CI still checks the proposed tree." >&2
+elif command -v python3 >/dev/null 2>&1; then
+    python3 -EBS -m Tools.Architecture.staged_ownership
+else
+    Tools/Python/.venv/bin/python -EBS -m Tools.Architecture.staged_ownership
+fi

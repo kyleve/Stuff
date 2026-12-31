@@ -12,9 +12,9 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
-import unicodedata
 
 from Tools.Apple.artifacts import FULL, GROUP, SNAPSHOTS, UNIT, unique
+from Tools.Apple.input_paths import check_spelling
 from Tools.Testing import snapshot_shards, test_targets
 from Tools.InstallerKit.Examples.fixture_files import fixture_inputs
 from Tools.repository import TEST_PROJECT_MANIFEST
@@ -247,20 +247,6 @@ def check_runtime_inputs(root, sources):
 
 def local(name):
     return not name.startswith("Tuist/.build/")
-
-
-def check_spelling(paths):
-    """Two Git paths can describe the same file or directory on a Mac."""
-    seen = {}
-    for path in paths:
-        while path:
-            key = unicodedata.normalize("NFC", path).casefold()
-            if key in seen:
-                if path != seen[key]:
-                    raise UnknownInput(f"Ambiguous input paths: {seen[key]} and {path}")
-                break
-            seen[key] = path
-            path = path.rpartition("/")[0]
 
 
 @dataclass(frozen=True)
@@ -502,7 +488,10 @@ def sort_key(value):
 def read_graph(root, files, tuist, package, manifest):
     """Join evaluated inputs, preserving every owner of a file or folder."""
     check_readers(root, files)
-    check_spelling(files)
+    try:
+        check_spelling(files)
+    except ValueError as error:
+        raise UnknownInput(str(error)) from error
     checkout = Checkout(root, files)
     workspace = tuist["workspace"]
     if any(
