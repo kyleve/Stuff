@@ -8,11 +8,11 @@
 
 A web edit can require an iOS test. A plan edit can avoid every iOS build and still pay for every website. Use [three steps](README.md#q-111) to decide which checks each change needs.
 
-1. **[08.8 · Ask the build which files it includes.](08.8-native-resources.md)** Find out when the selector can distinguish an unused plan image from a bundled resource or a test input.
+1. **[08.8 · Ask the build which files it includes.](08.8-native-resources.md)** Follow evaluated resources, tests and generators. A website icon needs an iOS build if the app bundles it. An unbundled icon can avoid that build if both revisions confirm no native reader.
 2. **[08.9 · Account for the web and tool jobs.](08.9-web-and-tool-checks.md)** Compare a plan edit with a Station Type change. Keep [file rules and permanent checks](#what-can-invalidate-a-check) visible alongside dependency edges.
 3. **[08.10 · Trace InstallerKit across languages.](08.10-installer-consumers.md)** Use [two edits](#would-a-smaller-run-help) to decide which readers must stay together.
 
-Use the [same separation of selection, scheduling and verification](#how-many-macs-should-run-the-same-request) throughout. Keep the current checks running. Any new class of skips needs evidence against full controls and a separate decision.
+Use the [same separation of selection, scheduling and verification](#how-many-macs-should-run-the-same-request) throughout. [08.8’s rollout decision](README.md#q-115) covers the verified iOS cases once implementation is requested. The web, tool and InstallerKit comparisons remain proposals. Wider reductions still need evidence against full controls and their own decision.
 
 ## What can invalidate a check?
 
@@ -42,7 +42,7 @@ For a PR like [#860](08.1-estimate-savings.md#what-if-860-needed-no-ios-build), 
 
 The iOS build and tests accounted for **$5.21** of the [run’s $7.21](https://app.circleci.com/workflow/83537577-6a1c-474f-b474-709fe08da3e0). The target was still running CI, which would also have required full iOS before [#890](08.7-main-validation.md#which-revisions-do-we-compare). Replaying the [same 49 files](https://github.com/kyleve/Stuff/compare/de00f5117ca54d6f0fa1ba86f862bd1f3a81bdf0...ace3593f0a08620fd26429ecff5d6b41162d4c3d) locally after #890 reproduced the PNG fallback. When we let just that PNG follow the SVG rule, both Swift checks passed and the selector requested zero iOS builds. Net savings remain unmeasured.
 
-The first idea was to give ordinary PNGs in `Plans/<series>/illustrations/` the SVG rule. That would leave [Station Type’s photos and data](README.md#which-images-do-native-targets-read) unexplained. [08.8](08.8-native-resources.md) compares the narrow rule with using the build’s own resource declarations. Keep the original control. Give the same image an app reader on either side and require that app or wider coverage.
+The first idea was to give ordinary PNGs in `Plans/<series>/illustrations/` the SVG rule. That leaves [Station Type’s photos and data](README.md#which-images-do-native-targets-read) and [the two installer icons](README.md#who-uses-the-two-app-icons) unexplained. [08.8](08.8-native-resources.md#how-do-we-check-real-declarations) instead holds the file constant and changes which target bundles it. Keep every reader on either side.
 
 ## How many Macs should run the same request?
 
@@ -149,7 +149,7 @@ A file can affect a check through compilation, a resource, generated data, comma
 
 1. **Supply the actual inputs.** For a candidate consumer, build from a clean checkout or worker containing only its declared inputs, installed dependencies and toolchain. A symlink back to a complete checkout defeats that test. Include lockfiles, platform, environment, configuration, scripts, shared fixtures and resources. Keep uncontrolled consumers in a full group.
 2. **Use each producer's real definition.** Read evaluated SwiftPM and Tuist targets and resources, package requirements, npm workspaces and the producer commands that actually stage artifacts. An orchestration edge exists because a real step supplies that input. Reject cycles. Never execute PR manifests with secrets. If the proof costs a full build, run that family in full.
-3. **Check the boundary even on a skip.** [08.7](08.7-main-validation.md#which-revisions-do-we-compare) dropped the full green base requirement. Compare the definitions and complete consumer inputs at the two pinned revisions. Any change to the reader, its allowed inputs, test inventory, enforcement or runner forces that consumer and downstream checks. A new or uncontrolled reader on the target invalidates the proof. Unknown ownership, broken graph extraction or unbounded effects mean a full run. A broken validation step must still report failure.
+3. **Check the boundary even on a skip.** [08.7](08.7-main-validation.md#which-revisions-do-we-compare) dropped the full green base requirement. Compare the definitions and complete consumer inputs at the two pinned revisions. Any change to the reader, its allowed inputs, test inventory, enforcement or runner forces that consumer and downstream checks. A new or uncontrolled reader on the target invalidates the proof. Only a complete check can establish that a file has no reader. An incomplete lookup, broken graph extraction or unbounded effects mean a full run. A broken validation step must still report failure.
 4. **Evaluate two complete trees.** Compare the actual target revision to the prospective merge. Walk downstream separately in each tree and combine obligations afterward. Retain both sides of deletes, renames, mode changes and moved consumers. If an old obligation cannot be mapped to a surviving check, widen and inspect the removal. Never mix edges across versions to create paths that existed in neither. Missing history or a moving target cannot produce an empty result. Keep local scope explicit.
 5. **Explain each decision.** Show the changed input and its dependency path or the file rule it matched. Identify checks that always run and explain any broader fallback. Reconcile the intended checks against the actual worker results. Keep the small existing inventory checks. No second registry of paths, cost-based exemptions or reuse of prior PR successes.
 
@@ -183,7 +183,7 @@ Use the [fifth InstallerKit test](#could-a-flyover-color-change-break-installerk
 
 [08.4](08.4-test-inputs-and-commands.md#which-native-tests-can-see-the-original-edits) confirmed the [08.3 findings](08.3-repository-structure.md#does-this-change-the-two-versus-four-comparison) for [the original edits](08.1-estimate-savings.md#which-changes-are-we-comparing). [08.4a](08.4a-test-fixtures.md#outcome) completed [the remaining fixture work](README.md#q-97).
 
-Start with [08.8’s resource question](08.8-native-resources.md#refinement-trigger-and-resume-point). Include [#893’s plan illustration](#why-did-a-plan-illustration-trigger-full-ios) when reviewing ordinary PRs that still run full iOS. Then use [08.9](08.9-web-and-tool-checks.md) to measure which checks remain outside iOS. Include planning cost on both trees and the [root command costs](#what-if-a-root-command-changes) from 08.6.
+[08.8](08.8-native-resources.md#refinement-trigger-and-resume-point) is the current horizon. Its [pinned comparisons](README.md#which-revisions-should-088-replay) include #893’s illustration. Then use [08.9](08.9-web-and-tool-checks.md) to measure which checks remain outside iOS. Include planning cost on both trees and the [root command costs](#what-if-a-root-command-changes) from 08.6.
 
 Keep [08.10’s InstallerKit comparison](08.10-installer-consumers.md#refinement-trigger-and-resume-point) separate. Use [the iOS measurements](08.6-ios-selection.md#outcome) to revisit [Q-14](README.md#questions-and-resolutions). Keep [the reader added on the target](08.5-native-selection.md#3-which-mistakes-did-the-controls-expose) as a control.
 
@@ -191,4 +191,4 @@ During an approved prediction trial, replay the **same** inputs with the simples
 
 For any **additional** class of skips, [Q-89](README.md#q-89) still requires separate approval after reviewing cost and correctness. Keep [daily full coverage of main](08.7-main-validation.md#when-can-the-daily-run-be-skipped) and full manual validation as controls and preserve an immediate return to full.
 
-[US-01–05 and R-01, R-05–07, R-09–12, R-15–16 and R-21–28](README.md#requirements) apply. [X-01–03](README.md#not-required-and-explicitly-avoided) apply to the reset. The wider trial remains unstarted.
+[US-01–05 and R-01, R-05–07, R-09–12, R-15–16 and R-21–29](README.md#requirements) apply. [X-01–03](README.md#not-required-and-explicitly-avoided) apply to the reset. The wider trial remains unstarted.
