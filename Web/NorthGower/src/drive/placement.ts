@@ -1,4 +1,6 @@
 import { vehicles, type Vehicle } from '../car/vehicles.ts';
+import { board } from '../rail/journey.ts';
+import { runningGear } from '../rail/runningGear.ts';
 import { blocked } from '../world/neighbourhood.ts';
 import { nearestRoad, offset, type Pose } from '../world/roads.ts';
 import { home, laneStart } from '../world/starts.ts';
@@ -19,14 +21,22 @@ function clearSpace(pose: Pose, vehicle: Vehicle) {
     }
 }
 
-export function startAt(pose: Pose, vehicle: Vehicle) {
+export type RailMode = 'tracks' | 'free';
+
+export function startAt(pose: Pose, vehicle: Vehicle, mode: RailMode): Car {
+    if (mode === 'tracks' && vehicle !== 'opel') {
+        const journey = board(pose, vehicles[vehicle].length / 2 + 0.5);
+        const placement = runningGear(journey, vehicle);
+        return { ...parked(placement.pose, vehicle), journey, rig: placement.rig };
+    }
     const space = clearSpace(pose, vehicle) ?? clearSpace(laneStart(nearestRoad(pose)), vehicle) ?? home;
     return parked(space, vehicle);
 }
 
-export function changeVehicle(car: Car, vehicle: Vehicle) {
-    if (vehicle === car.vehicle) return car;
-    const next = startAt(car, vehicle);
+export function changeVehicle(car: Car, vehicle: Vehicle, mode: RailMode) {
+    const guided = mode === 'tracks' && vehicle !== 'opel';
+    if (vehicle === car.vehicle && guided === !!car.journey) return car;
+    const next = startAt(car, vehicle, mode);
     next.trip = car.trip;
     return next;
 }

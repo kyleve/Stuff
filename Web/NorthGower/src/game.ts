@@ -64,7 +64,7 @@ async function drive() {
         for (const [key, element] of Object.entries(sections)) element.hidden = key !== section;
     }
     const showVehicle = garage(canvas, vehicle => {
-        const next = changeVehicle(car, vehicle);
+        const next = changeVehicle(car, vehicle, 'free');
         if (next !== car) {
             // A phone can run out of canvas memory while drawing decals.
             // Keep the current drive intact until the entire model is ready.
@@ -217,7 +217,7 @@ async function drive() {
     function moveTo(pose: Pose) {
         input.release();
         engine.pause(true);
-        car = startAt(pose, car.vehicle);
+        car = startAt(pose, car.vehicle, 'free');
         scene.view.reset(car);
         engine.update(car, false);
         resume();

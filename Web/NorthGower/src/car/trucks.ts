@@ -35,9 +35,9 @@ export function rigidTrucks(root: Group, geometry: TruckGeometry, frame: Group, 
         root.add(truck);
         return { truck, axles, s };
     });
-    return (steer: number, travel: number) => {
+    return ({ steer, travel, rig, journey }: Car) => {
         for (const { truck, axles, s } of trucks) {
-            truck.rotation.y = s * steer;
+            truck.rotation.y = journey ? -(s < 0 ? rig.front : rig.rear).truck.heading : s * steer;
             for (const axle of axles) axle.rotation.x = -travel / (geometry.radius * geometry.scale);
         }
     };

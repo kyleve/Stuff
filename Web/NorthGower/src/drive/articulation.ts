@@ -74,7 +74,13 @@ function follow(track: readonly Arc[], hinges: Hinges, half: number, side: numbe
         start = stop;
     }
     if (!angle && !shift) return straight;
-    const first = shift / (outer - inner), second = angle - first;
+    return coupled(hinges, half, side, angle, shift / (outer - inner));
+}
+
+export function coupled(hinges: Hinges | null, half: number, side: number, angle: number, first: number): End {
+    if (!hinges) return { ...straight, truck: around(fixed, side * half, angle) };
+    const inner = hinges.link?.inner ?? 0, outer = hinges.link?.outer ?? half;
+    const second = angle - first;
     const section = around(fixed, side * inner, first);
     const truck = around(section, side * outer, second);
     // On Muni the cab spans the centre pin and the powered truck. On the

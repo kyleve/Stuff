@@ -55,7 +55,7 @@ export function r68() {
 
     function update(car: Car, headlights: boolean, dt: number, preview: boolean) {
         suspendBody(body, car, dt, preview);
-        trucks(car.steer, car.travel);
+        trucks(car);
         m.beam.emissiveIntensity = headlights ? 9.4 : 0;
         m.red.emissiveIntensity = car.brakes ? 18 : 6;
         return headlights;

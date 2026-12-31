@@ -75,12 +75,12 @@ void test('switching in motion parks in place, keeps the trip and clears the con
     const gt = parked(home, 'opel');
     for (let i = 0; i < 10; i++) advance(gt, { ...throttle, right: true }, 0.05, level);
     assert.ok(gt.speed > 1 && gt.steer > 0);
-    assert.equal(changeVehicle(gt, 'opel'), gt);
-    const train = changeVehicle(gt, 'r68');
+    assert.equal(changeVehicle(gt, 'opel', 'free'), gt);
+    const train = changeVehicle(gt, 'r68', 'free');
     assert.deepEqual(train, { ...parked(gt, 'r68'), trip: gt.trip });
     for (let i = 0; i < 10; i++) advance(train, throttle, 0.1, level);
     assert.ok(train.speed > 1.7 && train.speed < gt.speed);
-    const car = changeVehicle(train, 'opel');
+    const car = changeVehicle(train, 'opel', 'free');
     assert.deepEqual(car, { ...parked(train, 'opel'), trip: train.trip });
 });
 
@@ -97,7 +97,7 @@ void test('both ends and the gap between the trucks can hit an obstacle', () => 
 for (const id of ['r68', 'powell', ...articulated] as const) {
     void test(id + ' starts clear on both lanes and can leave every road closure facing town', () => {
         for (const { pose, name } of starts) {
-            const train = startAt(pose, id);
+            const train = startAt(pose, id, 'free');
             assert.equal(distance(train, pose), 0, name);
         }
         for (const { a, b, length, heading, road } of segments) {
@@ -105,7 +105,7 @@ for (const id of ['r68', 'powell', ...articulated] as const) {
                 const centre = mix(a, b, d / length);
                 for (const side of [-1, 1]) {
                     const pose = { ...offset(centre, heading, side * road.width / 4), heading };
-                    const train = startAt(pose, id);
+                    const train = startAt(pose, id, 'free');
                     assert.ok(fits(train, id, blocked, train.rig), road.name);
                     assert.ok(distance(train, pose) <= vehicles[id].length, road.name);
                     assert.equal(train.heading, heading);
@@ -113,7 +113,7 @@ for (const id of ['r68', 'powell', ...articulated] as const) {
             }
         }
         for (const end of barriers) {
-            const train = startAt(laneStart(nearestRoad(end)), id);
+            const train = startAt(laneStart(nearestRoad(end)), id, 'free');
             const start = distance(end, train);
             assert.ok(start > vehicles[id].length / 2, end.approaches[0].road.name);
             for (let i = 0; i < 10; i++) advance(train, throttle, 0.1, level);
@@ -133,7 +133,7 @@ for (const id of ['r68', 'powell', ...articulated] as const) {
 void test('the 15G keeps both cabs and the pantograph in the parked view at every named start', () => {
     const view = drivingView(level.elevation);
     for (const { pose, name } of starts) {
-        const train = startAt(pose, 'gvb15g');
+        const train = startAt(pose, 'gvb15g', 'free');
         view.reset(train);
         for (const aspect of [390 / 844, 844 / 390, 1440 / 900]) {
             view.resize(aspect);
@@ -167,7 +167,7 @@ void test('the portrait camera follows the near destination sign through a turn'
     const start = starts.find(p => p.name === 'Andrew Street');
     assert.ok(start);
     for (const backwards of [false, true]) {
-        const train = startAt(start.pose, 'gvb15g');
+        const train = startAt(start.pose, 'gvb15g', 'free');
         const view = drivingView(level.elevation);
         view.resize(390 / 844);
         view.reset(train);
@@ -227,7 +227,7 @@ void test('each cab follows the turn, collides outside the straight body and sta
     assert.equal(train.rig, rig);
     assert.equal(train.heading, heading);
     assert.equal(train.trip, trip);
-    assert.equal(changeVehicle(train, 'opel').rig, unfolded);
+    assert.equal(changeVehicle(train, 'opel', 'free').rig, unfolded);
 });
 
 function checkFrame(view: ReturnType<typeof drivingView>, train: ReturnType<typeof parked>) {
@@ -249,7 +249,7 @@ void test('the parked view keeps the full train in frame near Andrew Street wall
         { x: -452.16, z: 612.76, heading: 0.873825 },
         { x: -0.33081, z: 13.02241, heading: -1.128573 },
     ]) {
-        const train = startAt(pose, 'r68');
+        const train = startAt(pose, 'r68', 'free');
         view.reset(train);
         for (const aspect of [390 / 844, 844 / 390]) {
             view.resize(aspect);
@@ -268,7 +268,7 @@ void test('the curbside swing clears the walls on Church Street and after turnin
     ]) {
         for (const id of ['r68', ...articulated] as const) for (const aspect of [390 / 844, 844 / 390]) {
             const view = drivingView(level.elevation);
-            const train = startAt(pose, id);
+            const train = startAt(pose, id, 'free');
             const plane = wheelPlane(train, level.elevation);
             view.reset(train);
             view.resize(aspect);
@@ -339,7 +339,7 @@ void test('a driver can lower the camera and zoom in for a platform-height view 
 void test('pinching to zoom keeps the nearest cab windows in portrait at every named start', () => {
     const view = drivingView(level.elevation);
     for (const { pose, name } of starts) {
-        const train = startAt(pose, 'r68');
+        const train = startAt(pose, 'r68', 'free');
         view.reset(train);
         view.resize(390 / 844);
         view.magnify(2);

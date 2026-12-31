@@ -63,7 +63,7 @@ export function powellCar() {
         // reverse is available in the game with the grip released.
         grip.rotation.x = car.pullingForward ? 0.43 * car.speed / powell.cableSpeed : 0;
         brake.rotation.x = car.brakes ? 0.38 : 0;
-        trucks(car.steer, car.travel);
+        trucks(car);
         m.beam.emissiveIntensity = headlights ? 9.4 : 0;
         m.red.emissiveIntensity = car.brakes ? 18 : 6;
         m.bulb.emissiveIntensity = headlights ? 3 : 0;

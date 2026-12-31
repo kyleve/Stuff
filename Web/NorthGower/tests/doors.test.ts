@@ -69,7 +69,7 @@ void test('the leaf clears its seal before sliding and can reverse without jumpi
     toggleDoors(car);
     run(car, 55);
     assert.equal(car.doors, 'open');
-    assert.equal(changeVehicle(car, car.vehicle).doors, 'open');
-    assert.equal(changeVehicle(car, 'boeing').doors, 'closed');
-    assert.equal(startAt(car, car.vehicle).doors, 'closed');
+    assert.equal(changeVehicle(car, car.vehicle, 'free').doors, 'open');
+    assert.equal(changeVehicle(car, 'boeing', 'free').doors, 'closed');
+    assert.equal(startAt(car, car.vehicle, 'free').doors, 'closed');
 });

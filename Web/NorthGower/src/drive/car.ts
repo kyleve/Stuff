@@ -1,4 +1,7 @@
 import { vehicles, type Vehicle } from '../car/vehicles.ts';
+import { rollOnRails, safeSpeed, type Journey } from '../rail/journey.ts';
+import { wrapped } from '../rail/network.ts';
+import { runningGear } from '../rail/runningGear.ts';
 import { onHardSurface } from '../world/margins.ts';
 import type { Elevation } from '../world/elevation.ts';
 import { clamp, offset, type Point, type Pose } from '../world/roads.ts';
@@ -69,7 +72,7 @@ export function fits(pose: Pose, vehicle: Vehicle, blocked: DrivingSurface['bloc
 
 export function parked({ x, z, heading }: Pose, vehicle: Vehicle) {
     return {
-        x, z, heading, vehicle, doors: 'closed' as Doors, rig: unfolded, speed: 0, steer: 0, yawRate: 0, slip: 0, travel: 0, trip: 0,
+        x, z, heading, vehicle, journey: undefined as Journey | undefined, doors: 'closed' as Doors, rig: unfolded, speed: 0, steer: 0, yawRate: 0, slip: 0, travel: 0, trip: 0,
         acceleration: 0, pullingForward: false, brakes: false, reverseDelay: 0, offRoad: false, impact: 0,
     };
 }
@@ -86,9 +89,43 @@ function approach(value: number, target: number, amount: number) {
     return value + clamp(target - value, -amount, amount);
 }
 
-function drive(car: Car, input: Controls, dt: number, { blocked, elevation, grip = 1 }: DrivingSurface) {
+function roadMotion(car: Car, input: Controls, speed: number, grip: number, dt: number) {
     const { handling, wheelbase, hinges } = vehicles[car.vehicle];
-    car.offRoad = !onHardSurface(car);
+    // Bicycle model with a speed-dependent steering lock and a lateral grip limit.
+    const lock = handling.lock / (1 + speed * speed * handling.steeringFalloff);
+    const target = (Number(input.right) - Number(input.left)) * lock;
+    // Ramp into a turn for small corrections, but centre promptly on release
+    // or a change of direction so the car doesn't keep steering past the apex.
+    const returning = target === 0 || car.steer * target < 0;
+    car.steer = approach(car.steer, target, lock * dt * (returning ? 20 : 6.4));
+    const limit = grip * (input.handbrake ? handling.lateral * 1.2 : car.offRoad ? 6.5 : handling.lateral) / Math.max(Math.abs(speed), 1);
+    const turn = clamp(speed * Math.tan(car.steer) * handling.steeringAxles / wheelbase, -limit, limit);
+    car.yawRate += (turn - car.yawRate) * (1 - Math.exp(-(returning ? 50 : 24) * dt));
+    const slip = input.handbrake ? 0.29 : 0.026 + (1 - grip) * 0.17;
+    car.slip += (car.yawRate * slip - car.slip) * (1 - Math.exp(-12 * dt));
+    const distance = speed * dt;
+    const { rig, yaw } = bend(car.rig, hinges, wheelbase, distance, car.yawRate * dt);
+    const heading = car.heading + yaw;
+    // A tram follows its track through the midpoint of this step. Applying
+    // the leading cab's drift to the whole vehicle would kick the tail out.
+    const next = offset(car, heading - (hinges ? yaw / 2 : car.slip), 0, distance);
+    return { pose: { ...next, heading }, rig, run: undefined, travel: distance, stop: false };
+}
+
+function railMotion(car: Car, journey: Journey, speed: number, dt: number) {
+    if (!speed) {
+        car.yawRate = 0;
+        return { pose: car, rig: car.rig, run: journey, travel: 0, stop: false };
+    }
+    const step = rollOnRails(journey, speed * dt, vehicles[car.vehicle].length / 2);
+    const { pose, rig } = runningGear(step.run, car.vehicle);
+    car.yawRate = wrapped(pose.heading - car.heading) / dt;
+    return { pose, rig, ...step };
+}
+
+function drive(car: Car, input: Controls, dt: number, { blocked, elevation, grip = 1 }: DrivingSurface) {
+    const { handling, length } = vehicles[car.vehicle];
+    car.offRoad = !car.journey && !onHardSurface(car);
     car.pullingForward = false;
     if (car.doors !== 'closed') {
         car.doors = advanceDoors(car.doors, dt);
@@ -126,41 +163,33 @@ function drive(car: Car, input: Controls, dt: number, { blocked, elevation, grip
         const rolling = v + dt * (force - gravity);
         speed = !force && rolling * v <= 0 ? 0 : approach(clamp(rolling, -handling.maxReverse, handling.maxSpeed), 0, (resistance + lift) * dt);
     }
-    // Bicycle model with a speed-dependent steering lock and a lateral grip limit.
-    const lock = handling.lock / (1 + speed * speed * handling.steeringFalloff);
-    const target = (Number(input.right) - Number(input.left)) * lock;
-    // Ramp into a turn for small corrections, but centre promptly on release
-    // or a change of direction so the car doesn't keep steering past the apex.
-    const returning = target === 0 || car.steer * target < 0;
-    car.steer = approach(car.steer, target, lock * dt * (returning ? 20 : 6.4));
-    const limit = grip * (input.handbrake ? handling.lateral * 1.2 : car.offRoad ? 6.5 : handling.lateral) / Math.max(Math.abs(speed), 1);
-    const turn = clamp(speed * Math.tan(car.steer) * handling.steeringAxles / wheelbase, -limit, limit);
-    car.yawRate += (turn - car.yawRate) * (1 - Math.exp(-(returning ? 50 : 24) * dt));
-    const slip = input.handbrake ? 0.29 : 0.026 + (1 - grip) * 0.17;
-    car.slip += (car.yawRate * slip - car.slip) * (1 - Math.exp(-12 * dt));
-    const distance = speed * dt;
-    const { rig, yaw } = bend(car.rig, hinges, wheelbase, distance, car.yawRate * dt);
-    const heading = car.heading + yaw;
-    // A tram follows its track through the midpoint of this step. Applying
-    // the leading cab's drift to the whole vehicle would kick the tail out.
-    const next = offset(car, heading - (hinges ? yaw / 2 : car.slip), 0, distance);
     car.impact = Math.max(0, car.impact - 2.5 * dt);
-    if (!fits({ ...next, heading }, car.vehicle, blocked, rig)) {
+    if (car.journey) {
+        const safe = safeSpeed(car.journey, length / 2, speed);
+        if (Math.abs(safe) < Math.abs(speed)) {
+            speed = approach(v, safe, handling.brake * dt);
+            car.brakes = Math.abs(speed) < Math.abs(v);
+        }
+    }
+    const motion = car.journey ? railMotion(car, car.journey, speed, dt) : roadMotion(car, input, speed, grip, dt);
+    if (!fits(motion.pose, car.vehicle, blocked, motion.rig)) {
         car.impact = Math.max(car.impact, Math.min(1, Math.abs(speed) / 9));
         car.speed = 0;
         car.acceleration = 0;
         car.yawRate = 0;
         return;
     }
-    car.rig = rig;
-    car.x = next.x;
-    car.z = next.z;
-    car.heading = heading;
-    car.speed = speed;
+    car.rig = motion.rig;
+    car.journey = motion.run;
+    car.x = motion.pose.x;
+    car.z = motion.pose.z;
+    car.heading = motion.pose.heading;
+    car.brakes ||= motion.stop;
+    car.speed = motion.stop ? 0 : speed;
     car.pullingForward = input.throttle && !car.brakes && speed > 0;
-    car.acceleration = (speed - v) / dt;
-    car.travel += speed * dt;
-    car.trip += Math.abs(speed) * dt;
+    car.acceleration = motion.stop ? 0 : (speed - v) / dt;
+    car.travel += motion.travel;
+    car.trip += Math.abs(motion.travel);
 }
 
 // A suspended tab must never advance the car across an entire intersection.
