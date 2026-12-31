@@ -43,11 +43,11 @@ private struct VehicleButton: View {
         Button(action: choose) {
             ViewThatFits(in: .horizontal) {
                 if !compact {
-                    VehicleBadge(vehicle: vehicle, small: false)
+                    VehicleBadge(vehicle: vehicle, layout: .standard)
                 }
-                VehicleBadge(vehicle: vehicle, small: true)
-                VehicleBadge(vehicle: vehicle, small: true, includesNumber: false)
-                Image(systemSymbol: vehicle.symbol)
+                VehicleBadge(vehicle: vehicle, layout: .compact)
+                VehicleBadge(vehicle: vehicle, layout: .model)
+                VehicleBadge(vehicle: vehicle, layout: .emblem)
             }
             .frame(minWidth: style.minimumTap, minHeight: style.minimumTap)
             .contentShape(Rectangle())

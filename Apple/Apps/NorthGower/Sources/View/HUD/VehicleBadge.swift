@@ -3,20 +3,29 @@ import SwiftUI
 
 struct VehicleBadge: View {
     @Environment(\.gameStyle) private var style
+    enum Layout {
+        case standard
+        case compact
+        case model
+        case emblem
+    }
+
     let vehicle: Vehicle
-    let small: Bool
-    var includesNumber = true
+    let layout: Layout
 
     var body: some View {
+        let small = layout != .standard
         HStack(spacing: small ? 5 : 10) {
             switch vehicle {
                 case .opel: Blitz().frame(width: small ? 31 : 53, height: small ? 23 : 39)
                 case .r68: RouteBullet(size: small ? 23 : 36)
                 case .gvb15g: LineFive(size: small ? 23 : 36)
             }
-            Text(vehicle.name).textCase(.uppercase)
-                .font(small ? style.hud.smallBadgeFont : style.hud.badgeFont)
-            if includesNumber {
+            if layout != .emblem {
+                Text(vehicle.name).textCase(.uppercase)
+                    .font(small ? style.hud.smallBadgeFont : style.hud.badgeFont)
+            }
+            if layout == .standard || layout == .compact {
                 Text(vehicle.number)
                     .font(small ? style.hud.smallYearFont : style.hud.yearFont)
                     .padding(.horizontal, small ? 5 : 8)
@@ -73,8 +82,10 @@ private struct NumberPlate: Shape {
 #if DEBUG
     #Preview {
         VStack {
-            VehicleBadge(vehicle: .opel, small: false)
-            VehicleBadge(vehicle: .r68, small: true)
+            VehicleBadge(vehicle: .opel, layout: .standard)
+            VehicleBadge(vehicle: .r68, layout: .compact)
+            VehicleBadge(vehicle: .gvb15g, layout: .model)
+            VehicleBadge(vehicle: .gvb15g, layout: .emblem)
         }.gameRoot()
     }
 #endif
