@@ -1,0 +1,33 @@
+{
+  "source": "pluscal",
+  "module": "ArchiveHandoff.tla",
+  "cases": [
+    {
+      "name": "early",
+      "config": "Early.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant CopySurvives is violated."
+    },
+    {
+      "name": "unbound",
+      "config": "Unbound.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant CopySurvives is violated."
+    },
+    {
+      "name": "pair",
+      "config": "Pair.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "three",
+      "config": "Three.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "four",
+      "config": "Four.cfg",
+      "expect": "pass"
+    }
+  ]
+}

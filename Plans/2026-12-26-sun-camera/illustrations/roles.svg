@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="566" viewBox="0 0 760 566" role="img" aria-labelledby="title desc">
+  <title id="title">Daylight, one app with two device roles</title>
+  <desc id="desc">Within the private tailnet, Camera sends originals and movies to the Mac and receives verified receipts and live controls. Viewer uses the same Mac to browse, control and approve. Only an approved rendition goes from the Mac to Mastodon. The owner can export a file and caption from Viewer to post manually on Instagram.</desc>
+  <defs>
+    <marker id="teal" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto-start-reverse">
+      <path d="M0 0L6 3L0 6Z" fill="#176166"/>
+    </marker>
+    <marker id="orange" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto">
+      <path d="M0 0L6 3L0 6Z" fill="#a74419"/>
+    </marker>
+  </defs>
+  <rect width="760" height="566" rx="20" fill="#f7f6ef"/>
+  <rect x="16" y="16" width="728" height="370" rx="15" fill="#e0eee9"/>
+  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" fill="#163236">
+    <text x="36" y="51" font-size="23" font-weight="700">Daylight</text>
+    <text x="724" y="49" text-anchor="end" font-size="16" font-weight="500" fill="#315e5a">PRIVATE TAILNET</text>
+    <g fill="#fff">
+      <rect x="36" y="72" width="332" height="132" rx="12"/>
+      <rect x="392" y="72" width="332" height="132" rx="12"/>
+    </g>
+    <g font-size="22" font-weight="700">
+      <text x="58" y="107">Camera</text>
+      <text x="414" y="107">Viewer</text>
+    </g>
+    <g font-size="17">
+      <text x="58" y="135">Mounted iPhone · powered, awake</text>
+      <text x="58" y="163">Shoots RAW and makes movies</text>
+      <text x="58" y="185">even when the Mac is offline.</text>
+      <text x="414" y="135">Everyday iPhone · native app</text>
+      <text x="414" y="163">Review media and health, change</text>
+      <text x="414" y="185">future schedules, pause or resume.</text>
+    </g>
+    <g stroke="#176166" stroke-width="2" marker-start="url(#teal)" marker-end="url(#teal)">
+      <path d="M65 214v57"/>
+      <path d="M420 214v57"/>
+    </g>
+    <g font-size="17" fill="#155557">
+      <text x="86" y="238">Files and health updates</text>
+      <text x="86" y="259">Receipts and live commands</text>
+      <text x="441" y="238">Previews and camera status</text>
+      <text x="441" y="259">Changes and approvals</text>
+    </g>
+    <rect x="36" y="281" width="688" height="85" rx="12" fill="#155557"/>
+    <text x="58" y="316" font-size="22" font-weight="700" fill="#fff">Mac · private HTTPS service</text>
+    <text x="58" y="344" font-size="17" fill="#f1fcf6">Verifies originals, keeps the archive and sends only approved posts.</text>
+    <path d="M65 366v77" stroke="#a74419" stroke-width="2" marker-end="url(#orange)"/>
+    <text x="86" y="420" font-size="17" fill="#933911" font-weight="600">After approval in Viewer</text>
+    <text x="412" y="420" font-size="17" fill="#485b5a" font-weight="600">Separate action in Viewer</text>
+    <rect x="36" y="451" width="332" height="96" rx="12" fill="#f9e1ce"/>
+    <rect x="392" y="451" width="332" height="96" rx="12" fill="#fff"/>
+    <g font-size="20" font-weight="700">
+      <text x="58" y="481" fill="#773010">Mastodon · automatic</text>
+      <text x="414" y="481">Instagram · manual</text>
+    </g>
+    <g font-size="17">
+      <text x="58" y="507">The Mac submits the exact</text>
+      <text x="58" y="528">exports, caption and audience.</text>
+      <text x="414" y="507">Save the media, copy the caption</text>
+      <text x="414" y="528">and post it yourself.</text>
+    </g>
+  </g>
+</svg>
