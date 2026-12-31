@@ -39,6 +39,10 @@ struct GameStyle: BStylesheet {
 
     struct Garage: Equatable {
         var route = Color(red: 0.93, green: 0.18, blue: 0.15)
+        var church = Color(red: 1, green: 0.57, blue: 0.18)
+        var judah = Color(red: 0.094, green: 0.404, blue: 0.682)
+        var third = Color(red: 0.8, green: 0.118, blue: 0.216)
+        var compactModel = Font.system(.title3, weight: .black).width(.compressed).italic()
         var spotlight = Color(red: 0.29, green: 0.34, blue: 0.4)
         var model = Font.system(.title, weight: .black).width(.compressed).italic()
         var detail = Font.subheadline.weight(.semibold)

@@ -2,6 +2,8 @@ import { Mesh, MeshLambertMaterial, Vector3, type Material, type Object3D } from
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildVehicle } from '../car/model.ts';
 import type { Vehicle } from '../car/vehicles.ts';
+import { mapMuni } from '../muni/dimensions.ts';
+import type { Finishes as MuniFinishes } from '../muni/finish.ts';
 import type { Finishes } from '../r68/finish.ts';
 import type { Finishes as TramFinishes } from '../tram/finish.ts';
 import { parked } from '../drive/car.ts';
@@ -52,7 +54,18 @@ const tramFinish = {
     sign: 'illuminated', sideSign: 'illuminated',
 } satisfies Record<keyof TramFinishes, string>;
 
+const muniFinish = {
+    skin: 'paint', belt: 'paint', stripe: 'paint', mask: 'paint', skirt: 'detail',
+    steel: 'alloy', bright: 'chrome', iron: 'detail', seal: 'black', rubber: 'detail', glass: 'glass',
+    liner: 'interior', seats: 'interior', rail: 'interior', tube: 'illuminated', amber: 'detail',
+    red: 'tail', beam: 'beam', sign: 'illuminated', desk: 'illuminated', worm: 'detail',
+    a: 'detail', b: 'detail', sideNumber: 'detail', warning: 'detail', operator: 'detail',
+} satisfies Record<keyof MuniFinishes, string>;
+
+const muniRole = (name: string) => muniFinish[name as keyof MuniFinishes];
+
 const materialRole = {
+    ...mapMuni(() => muniRole),
     opel: (name: string) => name,
     r68: (name: string) => subwayFinish[name as keyof Finishes],
     gvb15g: (name: string) => tramFinish[name as keyof TramFinishes],
@@ -207,12 +220,13 @@ export async function bake() {
         const { silhouettes, ...model } = await vehicle(writer, id);
         return { ...model, shadow: await writer.write(silhouettes) };
     }
-    const r68 = await railVehicle('r68');
-    const gvb15g = await railVehicle('gvb15g');
+    const vehicles = {
+        opel, r68: await railVehicle('r68'), gvb15g: await railVehicle('gvb15g'),
+        boeing: await railVehicle('boeing'), breda: await railVehicle('breda'), siemens: await railVehicle('siemens'),
+    } satisfies Record<Vehicle, typeof opel>;
     const decals = await writer.decals(archive);
-    const vehicles = { opel, r68, gvb15g } satisfies Record<Vehicle, typeof opel>;
     const catalog = {
-        version: 6, survey: survey(), vehicles, maps, models, canopies, trees,
+        version: 7, survey: survey(), vehicles, maps, models, canopies, trees,
         heights, sites, shapes, leaf, verges: roots, blocks, stationary, lights,
         surfaces: writer.surfaces, banks: ploughBanks, snow: snow.surfaces, decals,
         textures: Object.entries(textures).map(([name, value]) => ({ name, srgb: value.colorSpace === 'srgb' })),

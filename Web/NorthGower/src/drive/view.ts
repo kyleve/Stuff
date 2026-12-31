@@ -1,5 +1,6 @@
 import { Euler, PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import { vehicles, type Vehicle } from '../car/vehicles.ts';
+import { mapMuni } from '../muni/dimensions.ts';
 import type { Elevation } from '../world/elevation.ts';
 import { creekStart } from '../world/locations.ts';
 import { nearWalls } from '../world/neighbourhood.ts';
@@ -15,7 +16,7 @@ const rail = { kind: 'rail', homeOrbit: -0.64, parked: 3.92, driver: 'Cab', chas
 const up = new Vector3(0, 1, 0);
 const profiles = {
     opel: { kind: 'sportsCar', driver: 'Hood', chase: 2.77, reset: 2.53, drag: 0.014, low: 0.5, high: 5.8 },
-    r68: rail,
+    r68: rail, ...mapMuni(() => rail),
     gvb15g: { ...rail, homeOrbit: -0.43, parked: 2.87, chase: 8.4, reset: 8.4 },
 } as const;
 const levelBody = new Quaternion();

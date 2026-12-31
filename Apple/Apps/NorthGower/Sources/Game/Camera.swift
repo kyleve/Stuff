@@ -27,9 +27,9 @@ struct DrivingCamera {
         case rail(orbit: Float, parked: Float, chase: Float)
 
         init(_ vehicle: Vehicle) {
-            self = switch vehicle {
+            self = switch vehicle.family {
                 case .opel: .coupe
-                case .r68: .rail(orbit: -0.64, parked: 3.92, chase: 7.55)
+                case .r68, .muni: .rail(orbit: -0.64, parked: 3.92, chase: 7.55)
                 case .gvb15g: .rail(orbit: -0.43, parked: 2.87, chase: 8.4)
             }
         }

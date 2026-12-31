@@ -1,13 +1,13 @@
 import { clamp, offset, type Pose } from '../world/roads.ts';
 
 export interface Hinges {
-    inner: number;
-    outer: number;
+    // A single joint over the centre truck needs no suspended link.
+    link: { inner: number; outer: number } | null;
     limit: number;
 }
 
 const fixed: Pose = { x: 0, z: 0, heading: 0 };
-const straight = { inner: fixed, link: fixed, outer: fixed, cab: fixed };
+const straight = { inner: fixed, link: fixed, outer: fixed, cab: fixed, truck: fixed };
 type End = typeof straight;
 
 // One wheelbase of track, ordered from rear axle to front. Curvature is
@@ -52,37 +52,38 @@ function roll(track: readonly Arc[], wheelbase: number, distance: number, curvat
 }
 
 // Each transform maps a point in the straight model to chassis space.
-// Bisect the angle for the bellows so adjoining sections share a pin.
-function end(hinges: Hinges, side: number, cabTurn: number, linkTurn: number): End {
-    if (!cabTurn && !linkTurn) return straight;
-    const inner = side * hinges.inner, outer = side * hinges.outer;
-    const around = (parent: Pose, pivot: number, turn: number) => {
-        const p = offset(parent, parent.heading, 0, pivot);
-        const heading = parent.heading + turn;
-        return { ...offset(p, heading, 0, -pivot), heading };
-    };
-    const second = cabTurn - linkTurn;
-    const link = around(fixed, inner, linkTurn);
-    return {
-        inner: around(fixed, inner, linkTurn / 2), link,
-        outer: around(link, outer, second / 2), cab: around(link, outer, second),
-    };
+function around(parent: Pose, pivot: number, turn: number) {
+    if (!turn) return parent;
+    const p = offset(parent, parent.heading, 0, pivot);
+    const heading = parent.heading + turn;
+    return { ...offset(p, heading, 0, -pivot), heading };
 }
 
-// The cab follows the tangent at its axle. A heading change at distance s
-// from the centre shifts the outer pin sideways by about (outer - s) times
-// that angle. Divide by the link length to get the inner hinge's share.
-function follow(track: readonly Arc[], hinges: Hinges, half: number, side: number) {
-    let start = -half, cab = 0, link = 0;
+// A change of direction at distance s from the centre shifts a pivot
+// sideways by about (pivot - s) times that angle. The section connecting
+// the two pins follows this chord, while the truck follows the tangent.
+function follow(track: readonly Arc[], hinges: Hinges, half: number, side: number): End {
+    const inner = hinges.link?.inner ?? 0, outer = hinges.link?.outer ?? half;
+    let start = -half, angle = 0, shift = 0;
     for (const arc of track) {
         const stop = start + arc.length;
         const from = Math.max(0, side * start), to = Math.max(0, side * stop);
-        const angle = (to - from) * arc.curvature;
-        cab += angle;
-        link += angle * (hinges.outer - (from + to) / 2);
+        const turn = (to - from) * arc.curvature;
+        angle += turn;
+        shift += turn * (outer - (from + to) / 2);
         start = stop;
     }
-    return end(hinges, side, cab, link / (hinges.outer - hinges.inner));
+    if (!angle && !shift) return straight;
+    const first = shift / (outer - inner), second = angle - first;
+    const section = around(fixed, side * inner, first);
+    const truck = around(section, side * outer, second);
+    // On Muni the cab spans the centre pin and the powered truck. On the
+    // 15G the outboard truck is fixed to the cab beyond a suspended link.
+    if (!hinges.link) return { ...straight, cab: section, truck };
+    return {
+        inner: around(fixed, side * inner, first / 2), link: section,
+        outer: around(section, side * outer, second / 2), cab: truck, truck,
+    };
 }
 
 export function bend(current: Articulation, hinges: Hinges | null, wheelbase: number, distance: number, yaw: number) {
@@ -93,7 +94,10 @@ export function bend(current: Articulation, hinges: Hinges | null, wheelbase: nu
     // steering there. Clipping a hinge afterwards makes the wheels skid.
     const half = wheelbase / 2;
     const reach = (pin: number) => (pin * pin + (half - pin) ** 2) / 2;
-    const limit = hinges.limit * (hinges.outer - hinges.inner) / Math.max(reach(hinges.inner), reach(hinges.outer));
+    const { link } = hinges;
+    const limit = link
+        ? hinges.limit * (link.outer - link.inner) / Math.max(reach(link.inner), reach(link.outer))
+        : hinges.limit / half;
     // The steering spring decays asymptotically. Ignore sub-millimetre
     // departures from a straight line over the length of the tram.
     const curvature = Math.abs(yaw / distance) < 1e-6 ? 0 : clamp(yaw / distance, -limit, limit);
@@ -104,16 +108,16 @@ export function bend(current: Articulation, hinges: Hinges | null, wheelbase: nu
         front: follow(track, hinges, half, 1),
         rear: follow(track, hinges, half, -1),
     } : unfolded;
-    // Steering changes the leading cab's world heading. Only the part
+    // Steering changes the leading truck's world heading. Only the part
     // of that turn reaching the centre rotates the chassis this step.
     const leading = distance > 0 ? 'front' : 'rear';
-    return { rig, yaw: current[leading].cab.heading + curvature * distance - rig[leading].cab.heading };
+    return { rig, yaw: current[leading].truck.heading + curvature * distance - rig[leading].truck.heading };
 }
 
 // Return a pose at the actual axle centre so terrain and tread samples
 // follow its path even when a cab rotates about a distant hinge.
-export function axlePose(cab: Pose, axle: { z: number }): Pose {
-    return { ...offset(cab, cab.heading, 0, -axle.z), heading: cab.heading };
+export function axlePose({ truck }: End, axle: { z: number }): Pose {
+    return { ...offset(truck, truck.heading, 0, -axle.z), heading: truck.heading };
 }
 
 // Pose of a cab's original model coordinates in world space. The
@@ -125,7 +129,7 @@ export function inWorld(car: Pose, part: Pose): Pose {
 }
 
 export function section(rig: Articulation, hinges: Hinges | null, forward: number) {
-    if (!hinges || Math.abs(forward) <= hinges.inner) return fixed;
+    if (!hinges || Math.abs(forward) <= (hinges.link?.inner ?? 0)) return fixed;
     const wing = forward > 0 ? rig.front : rig.rear;
-    return Math.abs(forward) <= hinges.outer ? wing.link : wing.cab;
+    return hinges.link && Math.abs(forward) <= hinges.link.outer ? wing.link : wing.cab;
 }

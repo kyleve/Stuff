@@ -76,7 +76,7 @@ export function tyreTracks(elevation: Elevation) {
             mesh.visible = false;
         }
         if (!winter) return;
-        const axle = inWorld(car, axlePose(car.rig.rear.cab, vehicles[car.vehicle].rear));
+        const axle = inWorld(car, axlePose(car.rig.rear, vehicles[car.vehicle].rear));
         last ??= axle;
         const length = distance(last, axle);
         if (length < 0.28) return;

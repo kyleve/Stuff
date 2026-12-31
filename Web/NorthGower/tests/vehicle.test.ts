@@ -15,45 +15,48 @@ import { home, laneStart } from '../src/world/starts.ts';
 const level = { elevation: () => 0, blocked };
 const throttle: Controls = { throttle: true, brake: false, left: false, right: false, handbrake: false };
 
-for (const sBend of [false, true]) {
-    void test('the rear tram axle follows the front in both directions through ' + (sBend ? 'an S bend' : 'a corner'), () => {
-        const { front, rear, wheelbase } = vehicles.gvb15g;
-        const clear = { ...level, blocked: () => false };
-        for (const reverse of [false, true]) {
-            const tram = parked({ x: 0, z: 0, heading: 0 }, 'gvb15g');
-            const axle = (back: boolean) => inWorld(tram, back
-                ? axlePose(tram.rig.rear.cab, rear)
-                : axlePose(tram.rig.front.cab, front));
-            const trail = [];
-            let i = 0;
-            for (let frame = 0; frame < 1800 && tram.trip < 44; frame++) {
-                const right = tram.trip < (sBend ? 9 : 18);
-                const left = sBend && !right && tram.trip < 18;
-                advance(tram, { ...throttle, throttle: !reverse, brake: reverse, right, left }, 1 / 120, clear);
-                const lead = axle(reverse), tail = axle(!reverse);
-                trail.push({ distance: tram.trip, lead });
-                if (tram.trip < wheelbase / 2) {
-                    assert.ok(Math.abs(tram.x) < 0.001);
-                    if (tram.trip > 4) assert.ok(Math.abs(lead.heading) > 0.15);
+const articulated = ['gvb15g', 'boeing', 'breda', 'siemens'] as const;
+for (const id of articulated) {
+    for (const sBend of [false, true]) {
+        void test(id + ' rear tram axle follows the front in both directions through ' + (sBend ? 'an S bend' : 'a corner'), () => {
+            const { front, rear, wheelbase } = vehicles[id];
+            const clear = { ...level, blocked: () => false };
+            for (const reverse of [false, true]) {
+                const tram = parked({ x: 0, z: 0, heading: 0 }, id);
+                const axle = (back: boolean) => inWorld(tram, back
+                    ? axlePose(tram.rig.rear, rear)
+                    : axlePose(tram.rig.front, front));
+                const trail = [];
+                let i = 0;
+                for (let frame = 0; frame < 1800 && tram.trip < 44; frame++) {
+                    const right = tram.trip < (sBend ? 9 : 18);
+                    const left = sBend && !right && tram.trip < 18;
+                    advance(tram, { ...throttle, throttle: !reverse, brake: reverse, right, left }, 1 / 120, clear);
+                    const lead = axle(reverse), tail = axle(!reverse);
+                    trail.push({ distance: tram.trip, lead });
+                    if (tram.trip < wheelbase / 2) {
+                        assert.ok(Math.abs(tram.x) < 0.001);
+                        if (tram.trip > 4) assert.ok(Math.abs(lead.heading) > 0.15);
+                    }
+                    if (tram.trip < wheelbase) {
+                        assert.ok(Math.abs(tail.x) < 0.05 && Math.abs(tail.heading) < 0.001);
+                        continue;
+                    }
+                    const at = tram.trip - wheelbase;
+                    while (trail[i + 1].distance < at) i++;
+                    const a = trail[i], b = trail[i + 1];
+                    const t = (at - a.distance) / (b.distance - a.distance);
+                    const earlier = mix(a.lead, b.lead, t);
+                    const lateral = (tail.x - earlier.x) * Math.cos(tail.heading) + (tail.z - earlier.z) * Math.sin(tail.heading);
+                    assert.ok(Math.abs(lateral) < 0.03);
+                    assert.ok(distance(tail, earlier) < 0.1);
+                    assert.ok(Math.abs(tail.heading - (a.lead.heading + t * (b.lead.heading - a.lead.heading))) < 0.004);
                 }
-                if (tram.trip < wheelbase) {
-                    assert.ok(Math.abs(tail.x) < 0.05 && Math.abs(tail.heading) < 0.001);
-                    continue;
-                }
-                const at = tram.trip - wheelbase;
-                while (trail[i + 1].distance < at) i++;
-                const a = trail[i], b = trail[i + 1];
-                const t = (at - a.distance) / (b.distance - a.distance);
-                const earlier = mix(a.lead, b.lead, t);
-                const lateral = (tail.x - earlier.x) * Math.cos(tail.heading) + (tail.z - earlier.z) * Math.sin(tail.heading);
-                assert.ok(Math.abs(lateral) < 0.03);
-                assert.ok(distance(tail, earlier) < 0.1);
-                assert.ok(Math.abs(tail.heading - (a.lead.heading + t * (b.lead.heading - a.lead.heading))) < 0.004);
+                assert.ok(tram.trip >= 44);
+                assert.equal(tram.rig, unfolded);
             }
-            assert.ok(tram.trip >= 44);
-            assert.equal(tram.rig, unfolded);
-        }
-    });
+        });
+    }
 }
 
 void test('the R68 keeps its full-size proportions and fits inside a lane', () => {
@@ -90,7 +93,7 @@ void test('both ends and the gap between the trucks can hit an obstacle', () => 
     }
 });
 
-for (const id of ['r68', 'gvb15g'] as const) {
+for (const id of ['r68', ...articulated] as const) {
     void test(id + ' starts clear on both lanes and can leave every road closure facing town', () => {
         for (const { pose, name } of starts) {
             const train = startAt(pose, id);

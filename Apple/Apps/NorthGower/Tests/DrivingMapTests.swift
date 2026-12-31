@@ -53,7 +53,7 @@ struct DrivingMapTests {
 
     @Test func bothEndsOfTheTrainClearSceneryAtEveryDestination() throws {
         let map = try sceneFiles().drivingMap()
-        for vehicle in [Vehicle.r68, .gvb15g] {
+        for vehicle in Vehicle.allCases where vehicle != .opel {
             #expect(map.fits(map.survey.home, vehicle: vehicle, rig: .straight))
             for start in map.survey.starts {
                 let pose = map.parkingPose(near: start.pose, for: vehicle)

@@ -12,8 +12,8 @@ void test('all four pins stay joined and within their stops through a tight S be
     for (let i = 0; i < 240; i++) {
         rig = bend(rig, hinges, wheelbase, 0.1, i < 90 ? 0.02 : -0.02).rig;
         for (const [sign, end] of [[1, rig.front], [-1, rig.rear]] as const) {
-            const a = sign * hinges.inner;
-            const b = sign * hinges.outer;
+            const a = sign * hinges.link.inner;
+            const b = sign * hinges.link.outer;
             for (const part of [end.inner, end.link]) {
                 assert.ok(distance(pivot(part, a), { x: 0, z: -a }) < 1e-9);
             }

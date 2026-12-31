@@ -459,15 +459,14 @@ export function ground(
         plane, decks: spans(deck, textures), turf: turf(textures, elevation, near, fields, far.span, year),
         follow(p: Car) {
             const { front, rear, length, width, hinges } = vehicles[p.vehicle];
-            if (hinges && p.rig !== unfolded) {
-                pivots.set(hinges.inner, hinges.outer);
+            const bent = hinges && p.rig !== unfolded;
+            if (bent) {
+                pivots.set(hinges.link?.inner ?? 0, hinges.link?.outer ?? 0);
                 turns(frontTurns, p.rig.front, 1);
                 turns(rearTurns, p.rig.rear, -1);
-            } else {
-                pivots.set(0, 0);
             }
             wheels.set(front.track / 2, front.halfWidth, rear.track / 2, rear.halfWidth);
-            footprint.set(width / 2 - 0.31, length / 2 - 0.5, rear.z, 0);
+            footprint.set(width / 2 - 0.31, length / 2 - 0.5, rear.z, bent ? 1 : 0);
             chassis.set(p.x, p.z, Math.cos(p.heading), Math.sin(p.heading));
             if (distance(origin, p) >= 24) {
                 origin = { x: Math.round(p.x / 16) * 16, z: Math.round(p.z / 16) * 16 };

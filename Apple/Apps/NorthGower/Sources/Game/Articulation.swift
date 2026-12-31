@@ -30,25 +30,46 @@ struct Articulation: Equatable {
     }
 
     struct End: Equatable {
-        let inner, link, outer, cab: Pose
+        let inner, link, outer, cab, truck: Pose
 
-        func axle(_ axle: VehicleSpec.Axle) -> Pose {
-            let point = cab.offset(right: 0, forward: -axle.z)
-            return Pose(x: point.x, z: point.y, heading: cab.heading)
+        fileprivate init() {
+            inner = .identity
+            link = .identity
+            outer = .identity
+            cab = .identity
+            truck = .identity
         }
 
-        /// The exported parts share straight chassis coordinates. Bisect
-        /// each angle for the bellows so adjacent sections share a pin.
-        init(inner: Float, outer: Float, first: Float, second: Float) {
-            self.inner = Pose.identity.turned(by: first / 2, around: inner)
-            link = Pose.identity.turned(by: first, around: inner)
-            self.outer = link.turned(by: second / 2, around: outer)
-            cab = link.turned(by: second, around: outer)
+        func axle(_ axle: VehicleSpec.Axle) -> Pose {
+            let point = truck.offset(right: 0, forward: -axle.z)
+            return Pose(x: point.x, z: point.y, heading: truck.heading)
+        }
+
+        /// The outboard truck follows the track tangent. On a single-joint
+        /// car the cab spans the two trucks, so it faces along their chord.
+        /// On the 15G the truck and cab move together after a suspended link.
+        init(pins: VehicleSpec.Hinges.Link?, half: Float, side: Float, angle: Float, shift: Float) {
+            let a = pins?.inner ?? 0
+            let b = pins?.outer ?? half
+            let first = shift / (b - a)
+            let second = angle - first
+            let section = Pose.identity.turned(by: first, around: side * a)
+            truck = section.turned(by: second, around: side * b)
+            if pins == nil {
+                inner = .identity
+                link = .identity
+                outer = .identity
+                cab = section
+            } else {
+                inner = Pose.identity.turned(by: first / 2, around: side * a)
+                link = section
+                outer = section.turned(by: second / 2, around: side * b)
+                cab = truck
+            }
         }
     }
 
-    private static let aligned = End(inner: 0, outer: 0, first: 0, second: 0)
-    static let straight = Articulation(track: [], front: aligned, rear: aligned)
+    static let straight = Articulation(track: [], front: End(), rear: End())
     private let track: [Arc]
     let front, rear: End
 
@@ -90,9 +111,9 @@ struct Articulation: Equatable {
         return arcs
     }
 
-    /// The cab follows the tangent at its axle. A heading change at distance s
-    /// from the centre shifts the outer pin sideways by about (outer - s)
-    /// times that angle. Divide by link length for the inner hinge's share.
+    /// A heading change at distance s from the centre shifts the outer
+    /// pivot sideways by about (pin - s) times that angle. The cab or
+    /// suspended link follows the chord between the two pivots.
     private func following(
         _ arcs: [Arc],
         hinges: VehicleSpec.Hinges,
@@ -100,24 +121,19 @@ struct Articulation: Equatable {
         side: Float,
     ) -> End {
         var start = -half
-        var cab: Float = 0
+        let pin = hinges.link?.outer ?? half
+        var turn: Float = 0
         var shift: Float = 0
         for arc in arcs {
             let stop = start + arc.length
             let from = max(0, side * start)
             let to = max(0, side * stop)
             let angle = (to - from) * arc.curvature
-            cab += angle
-            shift += angle * (hinges.outer - (from + to) / 2)
+            turn += angle
+            shift += angle * (pin - (from + to) / 2)
             start = stop
         }
-        let first = shift / (hinges.outer - hinges.inner)
-        return End(
-            inner: side * hinges.inner,
-            outer: side * hinges.outer,
-            first: first,
-            second: cab - first,
-        )
+        return End(pins: hinges.link, half: half, side: side, angle: turn, shift: shift)
     }
 
     func bending(spec: VehicleSpec, distance: Float, yaw: Float) -> Motion {
@@ -130,10 +146,11 @@ struct Articulation: Equatable {
         func reach(_ pin: Float) -> Float {
             (pin * pin + (half - pin) * (half - pin)) / 2
         }
-        let limit = hinges.limit * (hinges.outer - hinges.inner) / max(
-            reach(hinges.inner),
-            reach(hinges.outer),
-        )
+        let limit: Float = if let link = hinges.link {
+            hinges.limit * (link.outer - link.inner) / max(reach(link.inner), reach(link.outer))
+        } else {
+            hinges.limit / half
+        }
         // The steering spring decays asymptotically. Ignore sub-millimetre
         // departures from a straight line over the length of the tram.
         let straightThreshold: Float = 0.000001 // radians per metre
@@ -150,16 +167,20 @@ struct Articulation: Equatable {
             front: following(arcs, hinges: hinges, half: half, side: 1),
             rear: following(arcs, hinges: hinges, half: half, side: -1),
         ) : .straight
-        // Only the part of the leading cab's turn reaching the centre
+        // Only the part of the leading truck's turn reaching the centre
         // rotates the chassis. The rest stays in the leading joints.
         let before = distance > 0 ? front : rear
         let after = distance > 0 ? rig.front : rig.rear
-        return Motion(rig: rig, yaw: before.cab.heading + curvature * distance - after.cab.heading)
+        return Motion(
+            rig: rig,
+            yaw: before.truck.heading + curvature * distance - after.truck.heading,
+        )
     }
 
     func section(at forward: Float, hinges: VehicleSpec.Hinges) -> Pose {
-        guard abs(forward) > hinges.inner else { return .identity }
+        guard abs(forward) > (hinges.link?.inner ?? 0) else { return .identity }
         let end = forward > 0 ? front : rear
-        return abs(forward) <= hinges.outer ? end.link : end.cab
+        guard let link = hinges.link else { return end.cab }
+        return abs(forward) <= link.outer ? end.link : end.cab
     }
 }

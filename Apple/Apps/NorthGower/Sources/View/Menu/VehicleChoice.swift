@@ -17,8 +17,8 @@ struct VehicleChoice: View {
                     .frame(height: compact ? style.garage.compactHeight : style.garage
                         .previewHeight)
                     .shadow(color: .black.opacity(0.65), radius: 8, y: 8)
-                VehicleTitle(vehicle: vehicle, selected: selected)
-                Text(vehicle.detail).font(style.garage.detail).foregroundStyle(.secondary)
+                VehicleTitle(labels: vehicle.labels, selected: selected, compact: compact)
+                Text(vehicle.labels.detail).font(style.garage.detail).foregroundStyle(.secondary)
             }
             .multilineTextAlignment(.leading)
             .padding(compact ? style.panel.spacing : style.garage.spacing)
@@ -35,7 +35,7 @@ struct VehicleChoice: View {
             .contentShape(shape)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(vehicle.accessibleName))
+        .accessibilityLabel(Text(vehicle.labels.accessibleName))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
@@ -47,7 +47,7 @@ private struct VehiclePreview: View {
         if let image = UIImage(named: vehicle.rawValue + "-preview.webp") {
             Image(uiImage: image).resizable().scaledToFit()
         } else {
-            Image(systemSymbol: vehicle.symbol)
+            Image(systemSymbol: vehicle.labels.symbol)
                 .font(.largeTitle)
         }
     }
@@ -55,21 +55,21 @@ private struct VehiclePreview: View {
 
 private struct VehicleTitle: View {
     @Environment(\.gameStyle) private var style
-    let vehicle: Vehicle
+    let labels: VehicleLabels
     let selected: Bool
+    let compact: Bool
 
     var body: some View {
-        HStack(spacing: style.panel.spacing) {
-            Text(vehicle.name).textCase(.uppercase).font(style.garage.model)
-            switch vehicle {
-                case .opel: EmptyView()
-                case .r68: RouteBullet(size: 26)
-                case .gvb15g: LineFive(size: 26)
+        HStack(spacing: compact ? 4 : style.panel.spacing) {
+            Text(labels.name).textCase(.uppercase)
+                .font(compact ? style.garage.compactModel : style.garage.model)
+            if let route = labels.route {
+                RouteBullet(route: route, size: compact ? 20 : 26)
             }
-            Spacer(minLength: 4)
+            Spacer(minLength: 0)
             Image(systemSymbol: selected ? .checkmarkCircleFill : .circle)
                 .foregroundStyle(selected ? style.orange : style.hud.border)
-                .font(.title2)
+                .font(compact ? .body : .title2)
         }
     }
 }

@@ -12,7 +12,7 @@ final class EngineSound {
     private enum Motor {
         case opel(idle: AVAudioPlayer, running: AVAudioPlayer)
         case r68(compressor: AVAudioPlayer, traction: AVAudioPlayer, air: AVAudioPlayer)
-        case gvb15g(motor: AVAudioPlayer, air: AVAudioPlayer, gong: AVAudioPlayer)
+        case streetcar(motor: AVAudioPlayer, air: AVAudioPlayer, gong: AVAudioPlayer)
     }
 
     private var stopped = false
@@ -24,7 +24,7 @@ final class EngineSound {
         switch motor {
             case let .opel(idle, running): [idle, running, road]
             case let .r68(compressor, traction, air): [compressor, traction, air, road]
-            case let .gvb15g(motor, air, _): [motor, air, road]
+            case let .streetcar(motor, air, _): [motor, air, road]
         }
     }
 
@@ -38,7 +38,7 @@ final class EngineSound {
             return player
         }
         self.vehicle = vehicle
-        switch vehicle {
+        switch vehicle.family {
             case .opel:
                 motor = try .opel(idle: player("idle"), running: player("run"))
             case .r68:
@@ -47,8 +47,14 @@ final class EngineSound {
                     traction: player("traction"),
                     air: player("airbrake"),
                 )
+            case .muni:
+                motor = try .streetcar(
+                    motor: player(vehicle.rawValue),
+                    air: player("airbrake"),
+                    gong: player("munibell", loops: false),
+                )
             case .gvb15g:
-                motor = try .gvb15g(
+                motor = try .streetcar(
                     motor: player("tram"),
                     air: player("airbrake"),
                     gong: player("gong", loops: false),
@@ -65,7 +71,7 @@ final class EngineSound {
     }
 
     func pause() {
-        if case let .gvb15g(_, _, gong) = motor {
+        if case let .streetcar(_, _, gong) = motor {
             gong.stop()
         }
         for player in loops {
@@ -95,7 +101,7 @@ final class EngineSound {
                 set(traction, rate: 0.48 + speed * 0.066, volume: volume)
                 set(air, rate: 1, volume: car.brakes ? min(0.59, speed * 0.25) : 0)
                 set(road, rate: 0.48 + speed * 0.016, volume: max(speed * 0.008, car.impact * 0.83))
-            case let .gvb15g(motor, air, gong):
+            case let .streetcar(motor, air, gong):
                 // Arm only after a stop so enabling sound in motion stays quiet.
                 if speed == 0 {
                     stopped = true

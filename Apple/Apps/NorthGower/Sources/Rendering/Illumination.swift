@@ -108,7 +108,8 @@ struct Lighting {
         // The lamps pitch with their own cabs. Spray follows the trailing
         // axle in either direction, independent of suspension travel.
         result.inverseCar = chassis.inverse
-        result.spray = chassis * (car.speed > 0 ? rear : front)
+        let trailing = car.speed > 0 ? car.rig.rear : car.rig.front
+        result.spray = chassis * trailing.truck.transform
         result.front = body * front
         result.rear = body * rear
         result.inverseFront = result.front.inverse
@@ -121,7 +122,7 @@ struct Lighting {
                 return SIMD4(sin(inner), cos(inner), sin(outer), cos(outer))
             }
             result.joints = NGJoints(
-                pivots: SIMD4(pins.inner, pins.outer, 0, 0),
+                pivots: SIMD4(pins.link?.inner ?? 0, pins.link?.outer ?? 0, 1, 0),
                 front: turns(car.rig.front, side: 1),
                 rear: turns(car.rig.rear, side: -1),
             )
@@ -158,9 +159,9 @@ struct Lighting {
             spec.rear.track / 2,
             spec.rear.halfWidth,
         )
-        let markers = switch car.vehicle {
+        let markers = switch car.vehicle.family {
             case .opel: time.headlights
-            case .r68, .gvb15g: true
+            case .r68, .gvb15g, .muni: true
         }
         result.motion = SIMD4(
             drive.suspension.opening >= 1 ? 1 : 0,

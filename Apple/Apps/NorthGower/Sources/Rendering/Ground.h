@@ -43,7 +43,7 @@ inline float2 unfold(float2 p, float pivot, float2 turn) {
 }
 
 inline float2 vehicleDistance(float2 local, constant NGJoints &joints) {
-    if (joints.pivots.x == 0.0) return abs(local);
+    if (joints.pivots.z == 0.0) return abs(local);
     float4 turns = local.y < 0.0 ? joints.front : joints.rear;
     float2 link = unfold(float2(local.x, abs(local.y)), joints.pivots.x, turns.xy);
     return abs(unfold(link, joints.pivots.y, turns.zw));

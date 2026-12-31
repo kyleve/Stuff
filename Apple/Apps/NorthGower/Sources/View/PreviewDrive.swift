@@ -46,6 +46,11 @@
                     hinges: hinges,
                 )
             }
+            let streetcar = model(
+                length: 18,
+                axle: 6.1,
+                hinges: .init(link: nil, limit: 25 * .pi / 180),
+            )
             return Survey(
                 vehicles: Fleet(
                     opel: model(length: 4, axle: 1.2),
@@ -53,8 +58,11 @@
                     gvb15g: model(
                         length: 24,
                         axle: 8.096,
-                        hinges: .init(inner: 1.8, outer: 6.2096, limit: 0.335),
+                        hinges: .init(link: .init(inner: 1.8, outer: 6.2096), limit: 0.335),
                     ),
+                    boeing: streetcar,
+                    breda: streetcar,
+                    siemens: streetcar,
                 ),
                 home: car,
                 origin: Survey.Origin(

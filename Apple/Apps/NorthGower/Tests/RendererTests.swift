@@ -86,6 +86,28 @@ struct RendererTests {
             }
             #expect(blue > 1800, "Missing blue skirt on the 15G")
         }
+        // The Boeing's orange band and the later red stripes extend down
+        // both sides. Keep the patch larger than the lamps or route sign.
+        for vehicle in [Vehicle.boeing, .breda, .siemens] {
+            tram.selectVehicle(vehicle)
+            for back in [false, true] {
+                let view = try photograph(
+                    tram,
+                    renderer: renderer,
+                    width: 660,
+                    height: 360,
+                    backwards: back,
+                )
+                let stripe = view[(660 * 126) ..< (660 * 252)].count { pixel in
+                    let red = Int(pixel.z), green = Int(pixel.y), blue = Int(pixel.x)
+                    let warm = red > 83 && red * 2 > 3 * max(green, blue)
+                    let orange = 10 * green > 13 * blue
+                    return warm && (orange == (vehicle == .boeing))
+                }
+                #expect(stripe > 850, "Missing Muni livery on \(vehicle)")
+            }
+        }
+
         // Centre the chase camera to see the window above the lamps.
         // A single tail lamp is too small for this patch of illuminated red.
         var subway = drive

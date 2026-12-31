@@ -115,7 +115,7 @@ enum Joint: String, Decodable {
 
 extension Vehicle {
     var joints: Set<Joint> {
-        switch self {
+        switch family {
             case .opel:
                 [
                     .body,
@@ -127,6 +127,8 @@ extension Vehicle {
                     .rightLamp,
                     .steering,
                 ]
+            case .muni:
+                [.body, .frontCab, .rearCab, .frontTruck, .rearTruck]
             case .gvb15g:
                 [
                     .body,

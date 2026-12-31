@@ -11,9 +11,9 @@ struct Tachometer: View {
             case -1: String(localized: .gameGearReverse)
             case 0: String(localized: .gameGearNeutral)
             default:
-                switch instruments.vehicle {
+                switch instruments.vehicle.family {
                     case .opel: instruments.gear.formatted()
-                    case .r68, .gvb15g: String(localized: .gameGearForward)
+                    case .r68, .gvb15g, .muni: String(localized: .gameGearForward)
                 }
         }
     }
@@ -59,12 +59,12 @@ struct Tachometer: View {
         }
         let reading: Double
         let labelStep, increment: Int
-        switch instruments.vehicle {
+        switch instruments.vehicle.family {
             case .opel:
                 reading = Double(instruments.rpm) / 1000
                 labelStep = 5
                 increment = 1
-            case .r68, .gvb15g:
+            case .r68, .gvb15g, .muni:
                 reading = Double(instruments.speed) / 12.5
                 labelStep = 10
                 increment = 25

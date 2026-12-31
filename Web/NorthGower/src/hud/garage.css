@@ -101,6 +101,22 @@
     color: #101820;
 }
 
+#route[data-line="J"],
+.model-name [data-line="J"] {
+    background: #ff912e;
+    color: #181b20;
+}
+
+#route[data-line="N"],
+.model-name [data-line="N"] {
+    background: #1867ae;
+}
+
+#route[data-line="T"],
+.model-name [data-line="T"] {
+    background: #cc1e37;
+}
+
 @media (hover: hover) {
     .fleet button:hover {
         border-color: white;
@@ -126,61 +142,80 @@
     }
 }
 
-@media (width < 550px), (width < 640px) and (orientation: portrait) {
+@media (width < 660px) and (orientation: portrait) {
     .fleet {
-        grid-template-columns: minmax(0, 1fr);
-        gap: 12px;
-    }
-
-    .fleet img {
-        height: clamp(60px, 24dvh - 100px, 147px);
-        margin-bottom: 0;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 
-@media (width < 550px) and (height < 690px), (width < 640px) and (height < 690px) and (orientation: portrait) {
-    .fleet button {
-        grid-template-columns: minmax(0, 1fr) minmax(151px, 1.2fr);
-        align-items: center;
-        column-gap: 12px;
-        padding-block: 12px;
+@media (width < 660px), (height < 714px) {
+    #garage {
+        padding: 12px;
     }
 
-    .fleet img {
-        grid-row: span 2;
-        height: 62px;
-    }
-}
-
-@media (550px <= width < 640px) and (orientation: landscape) {
     .model-name {
-        font-size: 21px;
+        gap: 5px;
+        font-size: clamp(17px, 5.2vw, 24px);
+    }
+
+    .model-name b {
+        font-size: 14px;
+        width: 21px;
+        line-height: 21px;
+    }
+
+    .fleet {
+        gap: 8px;
+        margin-top: 10px;
     }
 
     .fleet button {
-        padding-inline: 9px;
+        padding: 8px 9px 11px;
+    }
+
+    .fleet .icon {
+        width: 20px;
+        height: 20px;
     }
 
     .fleet .description {
-        font-size: 14px;
-    }
-}
-
-@media (height < 440px) {
-    #garage {
-        padding: 13px 18px;
-    }
-
-    .fleet {
-        margin-top: 8px;
-    }
-
-    .fleet button {
-        padding: 6px 12px 12px;
+        font-size: clamp(12px, 3.56vw, 15px);
+        margin-top: 3px;
     }
 
     .fleet img {
-        height: min(28dvh, 111px);
-        margin-bottom: 4px;
+        height: clamp(55px, 28dvh - 88px, 108px);
+        margin-bottom: 5px;
+    }
+}
+
+@media (height < 570px) {
+    .fleet img {
+        height: clamp(37px, 42dvh - 103px, 93px);
+        margin-bottom: 2px;
+    }
+
+    .fleet button {
+        padding-block: 5px 7px;
+    }
+}
+
+@media (height < 360px), (width < 362px) {
+    #garage {
+        padding: 7px;
+    }
+
+    #garage h2 {
+        margin-inline-start: 4px;
+        font-size: 24px;
+    }
+
+    .fleet {
+        gap: 6px;
+        margin-top: 5px;
+    }
+
+    .fleet button {
+        padding: 5px 6px 7px;
     }
 }

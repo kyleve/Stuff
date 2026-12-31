@@ -15,7 +15,7 @@ interface DrivingSurface {
 export function wheelPlane(car: Pose & { vehicle: Vehicle; rig?: Articulation }, elevation: Elevation) {
     const { front, rear } = vehicles[car.vehicle];
     const { rig = unfolded } = car;
-    const a = axlePose(rig.front.cab, front), b = axlePose(rig.rear.cab, rear);
+    const a = axlePose(rig.front, front), b = axlePose(rig.rear, rear);
     const f = inWorld(car, a), r = inWorld(car, b);
     const contact = (p: Pose, right: number) => elevation(offset(p, p.heading, right));
     const fl = contact(f, -front.track / 2), fr = contact(f, front.track / 2);

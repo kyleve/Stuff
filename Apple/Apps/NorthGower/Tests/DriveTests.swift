@@ -168,13 +168,16 @@ struct DriveTests {
         }
     }
 
-    @Test(arguments: [false, true])
-    func trailingTramAxleFollowsTheLeadingAxleThroughTheCorner(sBend: Bool) throws {
+    @Test(arguments: [Vehicle.gvb15g, .boeing, .breda, .siemens], [false, true])
+    func trailingTramAxleFollowsTheLeadingAxleThroughTheCorner(
+        vehicle: Vehicle,
+        sBend: Bool,
+    ) throws {
         let map = try sceneFiles().drivingMap()
         // Open ground east of Michelangelo keeps the whole turn clear of obstacles.
         let start = Pose(x: 170, z: 30, heading: 0)
         for reverse in [false, true] {
-            var tram = Car(.gvb15g, parked: start, map: map)
+            var tram = Car(vehicle, parked: start, map: map)
             let spec = tram.spec
             func axle(rear: Bool) -> Pose {
                 let truck = rear ? tram.rig.rear.axle(spec.rear) : tram.rig.front.axle(spec.front)
@@ -222,6 +225,34 @@ struct DriveTests {
         #expect(backing.rig.bending(spec: spec, distance: -3, yaw: 0).rig == .straight)
     }
 
+    @Test(arguments: [Vehicle.boeing, .breda, .siemens])
+    func muniBodiesMeetOverTheCentreTruckWhileTheOuterTrucksSteer(_ vehicle: Vehicle) throws {
+        let files = try sceneFiles()
+        let map = try files.drivingMap()
+        let date = Date(timeIntervalSince1970: 0)
+        var drive = Drive(map: map, date: date)
+        drive.selectVehicle(vehicle)
+        drive.reset(to: Pose(x: 170, z: 30, heading: 0))
+        for _ in 0 ..< 120 {
+            drive.advance(1 / 60, input: DriverInput(turn: 1, throttle: 1), date: date)
+        }
+        let rig = drive.car.rig
+        #expect(rig.front.cab.heading > 0)
+        #expect(rig.front.truck.heading > rig.front.cab.heading)
+        #expect(rig.rear.cab == .identity)
+        #expect(rig.rear.truck == .identity)
+        let transforms = drive.transforms(joints: files.catalog.vehicles[vehicle].joints)
+        let body = try #require(transforms[.body])
+        for back in [false, true] {
+            let cab = try #require(transforms[back ? .rearCab : .frontCab])
+            let truck = try #require(transforms[back ? .rearTruck : .frontTruck])
+            let axle = back ? drive.car.spec.rear : drive.car.spec.front
+            let pivot = SIMD4<Float>(0, 0, axle.z, 1)
+            #expect(simd_distance(body.columns.3, cab.columns.3) < 0.001)
+            #expect(simd_distance(cab * pivot, truck * pivot) < 0.001)
+        }
+    }
+
     @Test func tramCabsShareTheirHingesAndStayInThePortraitView() throws {
         let files = try sceneFiles()
         let map = try files.drivingMap()
@@ -235,7 +266,7 @@ struct DriveTests {
         }
         #expect(drive.car.rig.front.cab.heading > 0.2)
         #expect(drive.car.rig.rear.cab == .identity)
-        let pins = try #require(drive.car.spec.hinges)
+        let pins = try #require(drive.car.spec.hinges?.link)
         let sections = drive.transforms(joints: files.catalog.vehicles.gvb15g.joints)
         let aspect = Float(390) / 844
         let body = try #require(sections[.body])

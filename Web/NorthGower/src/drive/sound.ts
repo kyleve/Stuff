@@ -1,3 +1,4 @@
+import { mapMuni } from '../muni/dimensions.ts';
 import { clamp } from '../world/roads.ts';
 import { transmission, type Car } from './car.ts';
 
@@ -74,10 +75,12 @@ function mixer() {
         };
     }
 
-    async function gvb15g(signal: AbortSignal, stopped: boolean) {
-        const [gong, { tram, airbrake, road }] = await Promise.all([
-            load('gong', signal), tracks(signal, 'tram', 'airbrake', 'road'),
+    async function streetcar(motor: string, chime: string, signal: AbortSignal, stopped: boolean) {
+        const [gong, loops] = await Promise.all([
+            load(chime, signal), tracks(signal, motor, 'airbrake', 'road'),
         ]);
+        const { airbrake, road } = loops;
+        const traction = loops[motor];
         let bell: AudioBufferSourceNode | undefined;
         signal.addEventListener('abort', () => bell?.stop());
         return (car: Car, throttle: boolean) => {
@@ -96,13 +99,17 @@ function mixer() {
                 }
             }
             const power = throttle || car.speed < 0 || car.brakes;
-            tram(0.62 + speed * 0.064, 0.12 + Math.min(1, speed / 2) * (power ? 0.68 : 0.36));
+            traction(0.62 + speed * 0.064, 0.12 + Math.min(1, speed / 2) * (power ? 0.68 : 0.36));
             airbrake(1.29, car.brakes ? Math.min(0.31, speed * 0.16) : 0);
             road(0.59 + speed * 0.023, Math.max(speed * 0.012, car.impact * 0.74));
         };
     }
 
-    const engines = { opel, r68, gvb15g };
+    const engines = {
+        opel, r68,
+        gvb15g: streetcar.bind(null, 'tram', 'gong'),
+        ...mapMuni(car => streetcar.bind(null, car.id, 'munibell')),
+    };
     return {
         close() { void context.close(); },
         mute(muted: boolean) {

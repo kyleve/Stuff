@@ -70,9 +70,9 @@ extension CameraMode {
         switch self {
             case .chase: .cameraChase
             case .driver:
-                switch vehicle {
+                switch vehicle.family {
                     case .opel: .cameraHood
-                    case .r68, .gvb15g: .cameraCab
+                    case .r68, .gvb15g, .muni: .cameraCab
                 }
             case .overhead: .cameraOverhead
         }
