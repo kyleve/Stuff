@@ -357,8 +357,14 @@ test('line 5 fits the phone chooser and plays the gong once per departure', asyn
     await expect(page.locator('#route')).toHaveText('5');
     await page.setViewportSize({ width: 390, height: 844 });
     const speaker = page.getByRole('button', { name: 'Vehicle sound' });
+    // The first trip can begin while the samples are still loading.
+    const samples = Promise.withResolvers<void>();
+    await page.route('**/sounds/gong.wav', async route => {
+        await samples.promise;
+        await route.continue();
+    });
     await speaker.tap();
-    await expect(speaker).toHaveAttribute('aria-pressed', 'true');
+    await expect(speaker).toBeDisabled();
     await expect(page.locator('body')).not.toHaveAttribute('data-bells');
     const hit = (await page.getByRole('button', { name: 'Accelerate' }).boundingBox())!;
     const client = await page.context().newCDPSession(page);
@@ -368,12 +374,26 @@ test('line 5 fits the phone chooser and plays the gong once per departure', asyn
         });
         await expect(page.locator('#gear')).toHaveText('F');
         await expect.poll(async () => Number(await page.locator('#speed').textContent())).toBeGreaterThan(8);
-        await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        if (count === 1) samples.resolve();
+        await expect(speaker).toHaveAttribute('aria-pressed', 'true');
         await expect(page.locator('body')).toHaveAttribute('data-bells', String(count));
-        await page.getByRole('button', { name: 'Pause and show map' }).tap();
-        await page.getByRole('button', { name: 'Return to start' }).tap();
-        await expect(page.locator('#gear')).toHaveText('N');
+        await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        if (count === 1) {
+            await page.getByRole('button', { name: 'Pause and show map' }).tap();
+            await page.getByRole('button', { name: 'Return to start' }).tap();
+            await expect(page.locator('#gear')).toHaveText('N');
+        }
     }
+    // Switching sound back on in motion is not another departure.
+    await speaker.tap();
+    await expect(speaker).toHaveAttribute('aria-pressed', 'false');
+    await page.keyboard.down('w');
+    await speaker.tap();
+    await expect(speaker).toHaveAttribute('aria-pressed', 'true');
+    const speed = async () => Number(await page.locator('#speed').textContent());
+    await expect.poll(speed).toBeGreaterThan(await speed() + 2);
+    await page.keyboard.up('w');
+    await expect(page.locator('body')).toHaveAttribute('data-bells', '2');
     await badge.tap();
     await expect(tram).toHaveAttribute('aria-pressed', 'true');
     await chooser.getByRole('button', { name: /Opel GT/ }).tap();

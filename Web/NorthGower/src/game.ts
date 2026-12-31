@@ -220,7 +220,7 @@ async function drive() {
     }
     async function setSound(enabled: boolean, switching = false) {
         audio.disabled = true;
-        const state = await engine.select(enabled ? car.vehicle : undefined);
+        const state = await engine.select(enabled ? car : undefined);
         if (!state || signal.aborted) return;
         audio.disabled = false;
         audio.setAttribute('aria-pressed', String(state === 'on'));

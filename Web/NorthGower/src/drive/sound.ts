@@ -1,4 +1,3 @@
-import type { Vehicle } from '../car/vehicles.ts';
 import { clamp } from '../world/roads.ts';
 import { transmission, type Car } from './car.ts';
 
@@ -75,11 +74,11 @@ function mixer() {
         };
     }
 
-    async function gvb15g(signal: AbortSignal) {
-        const gong = await load('gong', signal);
-        const { tram, airbrake, road } = await tracks(signal, 'tram', 'airbrake', 'road');
+    async function gvb15g(signal: AbortSignal, stopped: boolean) {
+        const [gong, { tram, airbrake, road }] = await Promise.all([
+            load('gong', signal), tracks(signal, 'tram', 'airbrake', 'road'),
+        ]);
         let bell: AudioBufferSourceNode | undefined;
-        let stopped = false;
         signal.addEventListener('abort', () => bell?.stop());
         return (car: Car, throttle: boolean) => {
             const speed = Math.abs(car.speed);
@@ -109,10 +108,11 @@ function mixer() {
         mute(muted: boolean) {
             output.gain.setTargetAtTime(muted ? 0 : 0.68, context.currentTime, 0.032);
         },
-        async start(vehicle: Vehicle, signal: AbortSignal) {
+        // A driver can already be moving by the time the audio has decoded.
+        async start({ vehicle, speed }: Car, signal: AbortSignal) {
             await context.resume();
             signal.throwIfAborted();
-            return engines[vehicle](signal);
+            return engines[vehicle](signal, speed === 0);
         },
     };
 }
@@ -128,10 +128,10 @@ export function sound(signal: AbortSignal) {
     });
     return {
         get enabled() { return !!active; },
-        async select(vehicle?: Vehicle) {
+        async select(car?: Car) {
             active?.abort();
             play = undefined;
-            if (!vehicle) {
+            if (!car) {
                 active = undefined;
                 audio?.mute(true);
                 return 'off';
@@ -140,7 +140,7 @@ export function sound(signal: AbortSignal) {
             active = request;
             try {
                 audio ??= mixer();
-                const update = await audio.start(vehicle, request.signal);
+                const update = await audio.start(car, request.signal);
                 if (request.signal.aborted) return;
                 play = update;
                 audio.mute(paused);
