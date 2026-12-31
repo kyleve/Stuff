@@ -54,7 +54,7 @@ private struct VehicleButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(.garageChange))
-        .accessibilityValue(Text(vehicle.accessibleName))
+        .accessibilityValue(Text(vehicle.labels.accessibleName))
         .help(Text(.garageChange))
     }
 }

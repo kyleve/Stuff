@@ -694,6 +694,72 @@
         }
       }
     },
+    "garage.boeing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Boeing"
+          }
+        }
+      }
+    },
+    "garage.boeing.description" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muni Boeing tram, J Church to 30th St"
+          }
+        }
+      }
+    },
+    "garage.boeing.number" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1221"
+          }
+        }
+      }
+    },
+    "garage.breda" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Breda"
+          }
+        }
+      }
+    },
+    "garage.breda.description" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muni Breda tram, N Judah to Ocean Beach"
+          }
+        }
+      }
+    },
+    "garage.breda.number" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1494"
+          }
+        }
+      }
+    },
     "garage.change" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -701,6 +767,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Change vehicle"
+          }
+        }
+      }
+    },
+    "garage.church" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muni · J Church"
           }
         }
       }
@@ -738,6 +815,28 @@
         }
       }
     },
+    "garage.j" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "J"
+          }
+        }
+      }
+    },
+    "garage.judah" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muni · N Judah"
+          }
+        }
+      }
+    },
     "garage.line" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -756,6 +855,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "R68"
+          }
+        }
+      }
+    },
+    "garage.n" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "N"
           }
         }
       }
@@ -782,6 +892,39 @@
         }
       }
     },
+    "garage.siemens" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siemens"
+          }
+        }
+      }
+    },
+    "garage.siemens.description" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muni Siemens tram, T Third to Chinatown"
+          }
+        }
+      }
+    },
+    "garage.siemens.number" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2001"
+          }
+        }
+      }
+    },
     "garage.sports" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -800,6 +943,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "R68 subway car, 1 line"
+          }
+        }
+      }
+    },
+    "garage.t" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "T"
+          }
+        }
+      }
+    },
+    "garage.third" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muni · T Third"
           }
         }
       }

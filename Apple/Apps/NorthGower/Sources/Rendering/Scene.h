@@ -30,7 +30,8 @@ typedef struct {
     NGVector tint;
 } NGInstance;
 
-// A straight vehicle has zero pivots. For each end, xy and zw are the
+// pivots.xy are distances along the body. pivots.z flags a bend even
+// when the only pivot is at the origin. For each end, xy and zw are the
 // sine and cosine of its inner and outer turns in outward coordinates.
 typedef struct {
     NGVector pivots;

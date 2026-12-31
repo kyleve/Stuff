@@ -8,7 +8,11 @@ struct MenuCommands: View {
         MenuLine(title: .mapHome, symbol: .arrowCounterclockwise) {
             session.perform(.reset, date: .now)
         }
-        MenuLine(title: .garageChange, symbol: .carFill, value: session.instruments.vehicle.name) {
+        MenuLine(
+            title: .garageChange,
+            symbol: .carFill,
+            value: session.instruments.vehicle.labels.name,
+        ) {
             session.perform(.garage, date: .now)
         }
         MenuLine(title: .conditionsOpen, symbol: .sunHorizon) {

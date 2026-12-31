@@ -1,43 +1,74 @@
 import Foundation
 import SFSafeSymbols
 
-extension Vehicle {
-    var name: LocalizedStringResource {
-        switch self {
-            case .opel: .gameModel
-            case .r68: .garageModel
-            case .gvb15g: .garageGvb
-        }
+struct VehicleLabels {
+    enum Route {
+        case one
+        case five
+        case church
+        case judah
+        case third
     }
 
-    var accessibleName: LocalizedStringResource {
-        switch self {
-            case .opel: .gameVehicle
-            case .r68: .garageSubway
-            case .gvb15g: .garageTram
-        }
-    }
+    let name, number, detail, accessibleName: LocalizedStringResource
+    let route: Route?
 
     var symbol: SFSymbol {
-        switch self {
-            case .opel: .carFill
-            case .r68, .gvb15g: .tramFill
-        }
+        route == nil ? .carFill : .tramFill
     }
+}
 
-    var number: LocalizedStringResource {
+extension Vehicle {
+    var labels: VehicleLabels {
         switch self {
-            case .opel: .gameYear
-            case .r68: .garageNumber
-            case .gvb15g: .garageFleet
-        }
-    }
-
-    var detail: LocalizedStringResource {
-        switch self {
-            case .opel: .garageSports
-            case .r68: .garageTrain
-            case .gvb15g: .garageAmsterdam
+            case .opel:
+                VehicleLabels(
+                    name: .gameModel,
+                    number: .gameYear,
+                    detail: .garageSports,
+                    accessibleName: .gameVehicle,
+                    route: nil,
+                )
+            case .r68:
+                VehicleLabels(
+                    name: .garageModel,
+                    number: .garageNumber,
+                    detail: .garageTrain,
+                    accessibleName: .garageSubway,
+                    route: .one,
+                )
+            case .gvb15g:
+                VehicleLabels(
+                    name: .garageGvb,
+                    number: .garageFleet,
+                    detail: .garageAmsterdam,
+                    accessibleName: .garageTram,
+                    route: .five,
+                )
+            case .boeing:
+                VehicleLabels(
+                    name: .garageBoeing,
+                    number: .garageBoeingNumber,
+                    detail: .garageChurch,
+                    accessibleName: .garageBoeingDescription,
+                    route: .church,
+                )
+            case .breda:
+                VehicleLabels(
+                    name: .garageBreda,
+                    number: .garageBredaNumber,
+                    detail: .garageJudah,
+                    accessibleName: .garageBredaDescription,
+                    route: .judah,
+                )
+            case .siemens:
+                VehicleLabels(
+                    name: .garageSiemens,
+                    number: .garageSiemensNumber,
+                    detail: .garageThird,
+                    accessibleName: .garageSiemensDescription,
+                    route: .third,
+                )
         }
     }
 }

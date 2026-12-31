@@ -202,6 +202,33 @@ test('a failed first model allocation keeps the current drive and can be retried
     expect(errors).toEqual([]);
 });
 
+test('the three generations of Muni retain their own line, destination and cab controls', async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.goto('/');
+    await waitForDrive(page);
+    const chooser = page.getByRole('dialog', { name: 'Choose a vehicle' });
+    for (const [name, line, destination] of [
+        ['Boeing', 'J', 'Church to 30th St'],
+        ['Breda', 'N', 'Judah to Ocean Beach'],
+        ['Siemens', 'T', 'Third to Chinatown'],
+    ]) {
+        await page.keyboard.press('g');
+        await chooser.getByRole('button', { name: new RegExp(name) }).click();
+        await expect(page.locator('#vehicle')).toHaveAccessibleName(
+            'Change vehicle, Muni ' + name + ' tram, ' + line + ' ' + destination);
+        await expect(page.locator('#route')).toHaveText(line);
+        await expect(page.locator('#speed')).toHaveText('0');
+        await page.keyboard.press('c');
+        await expect(page.locator('#toast')).toHaveText('Cab view');
+        await page.keyboard.down('w');
+        await expect.poll(async () => Number(await page.locator('#speed').textContent())).toBeGreaterThan(5);
+        await page.keyboard.up('w');
+        await page.keyboard.press('c');
+        await page.keyboard.press('c');
+    }
+    expect(errors).toEqual([]);
+});
+
 test('the garage swaps a moving GT for the 1 train, retains the trip and restores the GT', async ({ page }) => {
     const errors = trackErrors(page);
     await page.clock.setFixedTime(new Date('2026-06-21T14:00:00Z'));

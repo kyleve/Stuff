@@ -1,3 +1,4 @@
+import { type Carbody, gauge, jointLimit, lamps, mapMuni, scale } from '../muni/dimensions.ts';
 import { cabDepth, rail } from '../r68/dimensions.ts';
 import { nose, tram } from '../tram/dimensions.ts';
 import { front, rear, wheelbase } from './dimensions.ts';
@@ -18,7 +19,7 @@ const tramLamp = {
 // The map expands walls, trees and poles by about 0.8 m per probe.
 // Two overlapping rows keep the sides and both ends of a rail car
 // covered as the trucks turn. Bake these same local coordinates for Metal.
-function trainFootprint({ length, width, scale }: typeof rail | typeof tram) {
+function trainFootprint({ length, width, scale }: { length: number; width: number; scale: number }) {
     const end = length * scale / 2 - 0.68;
     const side = width * scale / 2 - 0.65;
     const steps = Math.ceil(end);
@@ -26,6 +27,35 @@ function trainFootprint({ length, width, scale }: typeof rail | typeof tram) {
         const forward = end * (i - steps) / steps;
         return [{ right: side, forward }, { right: -side, forward }];
     }).flat();
+}
+
+const traction = {
+    boeing: { thrust: 3.04, brake: 6.41 },
+    breda: { thrust: 3.31, brake: 6.78 },
+    siemens: { thrust: 3.65, brake: 7.24 },
+};
+
+function streetcar(c: Carbody) {
+    const axle = { track: gauge * scale, radius: c.radius * scale, halfWidth: 0.066 * scale };
+    const lamp = (front: boolean) => {
+        const { x, y, depth } = lamps(c, front);
+        return { x: x * scale, y: y * scale, z: (front ? -1 : 1) * depth * scale };
+    };
+    return {
+        // The powered trucks swivel under each cab. The single joint over
+        // the unpowered truck can take 25 degrees of total bend.
+        hinges: { link: null, limit: jointLimit },
+        probes: trainFootprint({ ...c, scale }),
+        handling: {
+            ...traction[c.id], reverse: 2.67, emergency: 8.97, lift: 0.37, maxSpeed: 80 / 3.6, maxReverse: 6,
+            lock: 0.53, steeringFalloff: 0.0042, steeringAxles: 2, lateral: 7.4,
+        },
+        front: { ...axle, z: -c.truck * scale }, rear: { ...axle, z: c.truck * scale },
+        wheelbase: 2 * c.truck * scale,
+        length: c.length * scale, width: c.width * scale, height: c.height * scale,
+        eye: { x: 0, y: 2.176 * scale, z: -(c.nose - 1.539) * scale },
+        head: lamp(true), tail: lamp(false),
+    };
 }
 
 export const vehicles = {
@@ -58,7 +88,7 @@ export const vehicles = {
         tail: { x: rail.markerX * rail.scale, y: rail.markerY * rail.scale, z: lampDepth },
     },
     gvb15g: {
-        hinges: { inner: tram.inner * tram.scale, outer: tram.outer * tram.scale, limit: 0.335 },
+        hinges: { link: { inner: tram.inner * tram.scale, outer: tram.outer * tram.scale }, limit: 0.335 },
         probes: trainFootprint(tram),
         // Keep the production 70 km/h limit. As for the R68, shorten
         // the stopping distance and allow small residential turns.
@@ -72,11 +102,15 @@ export const vehicles = {
         eye: { x: 0, y: 2.067 * tram.scale, z: -13.157 * tram.scale },
         head: { ...tramLamp, z: -tramLamp.z }, tail: tramLamp,
     },
+    ...mapMuni(streetcar),
 };
 export type Vehicle = keyof typeof vehicles;
 
+const muniMarkers = { plate: false, constant: true, spill: { down: 0.07, back: 0.16, power: 0.135 } };
+
 // The red end markers on the trains stay on in daylight.
 export const rearLighting = {
+    ...mapMuni(() => muniMarkers),
     opel: { plate: true, constant: false, spill: { down: 0.19, back: 0.51, power: 1 } },
     // Keep the small marker's reflection inside its surround. The GT's
     // wider pool of light would put a second red spot on the cab door.

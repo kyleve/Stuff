@@ -1,6 +1,6 @@
 # North Gower
 
-This standalone Astro workspace lets you drive a 1971 Opel GT, a New York subway car or an Amsterdam tram through the streets around Michelangelo Court in North Gower, Ontario. The [map notes](src/world/data/README.md) record the City of Ottawa data, coordinate conventions and approximations.
+This standalone Astro workspace lets you drive a 1971 Opel GT, a New York subway car, an Amsterdam tram or three generations of San Francisco light rail through the streets around Michelangelo Court in North Gower, Ontario. The [map notes](src/world/data/README.md) record the City of Ottawa data, coordinate conventions and approximations.
 
 The [car](src/car/opel.ts) is a custom metallic blue Three.js model with an ivory band following the wheel arches. The body leans under load, polished wheels turn on staggered tyres and both headlamps roll through 180 degrees. A red roll bar, exposed air cleaner and wood-rimmed steering wheel complete the custom build. [Opel GT 1900 dimensions](https://www.auto-motor-und-sport.de/test/opel-gt-1900/technische-daten/) guided the scale and 2.43 m wheelbase. The [model-year guide](https://opelgtsource.com/system/notes/files/000/000/007/original/07OpelGTModelIdentification.pdf) informed the badges and rear lamps. [Side and rear views](https://bringatrailer.com/listing/1971-opel-gt-13/), [open and closed headlamp views](https://bringatrailer.com/listing/1971-opel-gt-4/) and the [GT mechanism in the Opel service manual](https://opelgtforum.nl/downloads/service_manual.pdf#page=503) guided the shapes and movement. The game gives the car sportier handling than the original. It reaches 100 km/h in about six seconds, loses speed when you lift off the accelerator and straightens out quickly when you release a turn.
 
@@ -24,6 +24,24 @@ As with the R68, the game scales the body to 80% and adapts steering and braking
 
 ![Blue and white GVB tram 3048 on Michelangelo Court with the line 5 destination above the windscreen](docs/screenshots/gvb15g.jpg)
 
+## San Francisco Muni
+
+The garage spans [three generations of Muni Metro](https://www.sfmta.com/blog/muni-light-rail-through-years). The Boeing carries the [original J Church terminus at 30th Street](https://www.sfmta.com/blog/hooray-j-100-years-j-church). The Breda heads west on the [N Judah](https://www.sfmta.com/routes/n-judah) and the Siemens heads north on the [T Third](https://www.sfmta.com/routes/t-third-street). The signs set the scene. You can drive any route through North Gower.
+
+| Game car | Destination sign | Details from reference photos |
+| --- | --- | --- |
+| Boeing 1221 | J Church · 30th St | The [orange stripe](https://commons.wikimedia.org/wiki/File:J_Church_train_at_Powell_station%2C_February_2000.jpg) wraps around the tapered doorway. Round lamps sit below the white rollsign. |
+| Breda 1494 | N Judah · Ocean Beach | A [near-vertical windshield](https://commons.wikimedia.org/wiki/File:Muni_1436_at_Judah_and_La_Playa_loop%2C_July_2015.jpg) sits above a broad skirt. The doors have split windows. |
+| Siemens S200 SF 2001 | T Third · Chinatown | The [red frame](https://commons.wikimedia.org/wiki/File:Muni_2001_at_Muni_Metro_East%2C_July_2017.JPG) follows the swept windshield around the corners of the cab. |
+
+![Studio view of the game models with the Boeing, Breda and Siemens facing the same way](docs/screenshots/muni-cabs.jpg)
+
+The [Boeing layout drawing](https://commons.wikimedia.org/wiki/File:US_Standard_Light_Rail_Vehicle_plan.svg) and [Transbay design criteria, figure 12.1 and table 12-3](https://www.tjpa.org/media/36058/download#page=110) informed the lengths and truck spacing. The [body builder](src/muni/dimensions.ts) works at full size. The game scales each car to 80% for the road. The Boeing is 17.8 m long in the village and the other two are 18.3 m. The windshield angles of 4.4°, 3.5° and 14.1° from vertical are estimates fitted to photographs.
+
+Each car bends up to 25° at one joint above the centre truck. The [steering model](src/drive/articulation.ts) follows the leading truck’s path through the turn, including in reverse. Try the overhead camera and straighten the wheel halfway through a turn. The rear keeps turning until it reaches the same spot. Acceleration and braking differ by generation. All three top out at 80 km/h in the game.
+
+![The orange J Church Boeing on Michelangelo Court with the route badge at the upper left](docs/screenshots/muni.jpg)
+
 ## Lighting
 
 The game combines two kinds of light. [Two overlapping shadow maps](src/world/materials.md#moving-shadows) and a reflection camera follow the selected vehicle. The [ground](src/world/materials.md#ground-light-and-vegetation), [walls and roofs](src/world/materials.md#light-on-buildings) use ray-traced skylight and reflected light calculated ahead of time. Baked sunlight takes over as live shadows fade into the distance. The browser shades the result with WebGL 2. No dedicated ray tracing hardware is required.
@@ -40,7 +58,7 @@ The [loading screen](src/hud/loading.ts) counts scenery files as they finish loa
 
 Tap the vehicle name in the upper left, press **G** or choose **Change vehicle** on the map. Pick a different vehicle to stop and swap, keeping the trip distance and conditions. If the longer body would touch a building or road closure, the game looks for space along the same heading, then on the nearest street. Selecting the current vehicle or closing the chooser resumes the drive. The selection lasts through map jumps and resets until you reload.
 
-![The vehicle chooser with the Opel GT, the R68 and the GVB 15G](docs/screenshots/vehicles.jpg)
+![The six-vehicle chooser with the three Muni cars in the lower row](docs/screenshots/vehicles.jpg)
 
 ![R68 car 2924 on Michelangelo Court](docs/screenshots/r68.jpg)
 
@@ -81,7 +99,7 @@ On a touchscreen, hold a steering arrow and pedal together. Hold the round camer
 
 ![Holding the round camera button to look out the other cab on a phone](docs/screenshots/touch.jpg)
 
-Tap the map for the street selector and the speaker to hear your vehicle. Sound starts muted. The [effects](public/sounds/) were generated with OpenAI Sound and edited for continuous playback. The game loads sounds for the selected vehicle when you enable audio. The Opel blends idle, running and tyre sounds across four gears. The R68 has a compressor hum, speed-dependent traction whine and an air brake hiss. The 15G has electric motor and brake sounds. Its gong rings once when you pull away forward from a stop.
+Tap the map for the street selector and the speaker to hear your vehicle. Sound starts muted. The [effects](public/sounds/) were generated with OpenAI Sound and edited for continuous playback. The game loads sounds for the selected vehicle when you enable audio. The Opel blends idle, running and tyre sounds across four gears. The R68 has a compressor hum, speed-dependent traction whine and an air brake hiss. The 15G has electric motor and brake sounds. Each Muni car has its own traction sound. Listen for the 15G’s gong or the Muni bell when you pull away forward from a stop.
 
 ## Find a street
 
@@ -111,13 +129,13 @@ To share the build on your tailnet, check `tailscale serve status` for an unused
 
 ## Native assets
 
-The Apple app reads a local copy of the surveyed streets, terrain, all three vehicles and village geometry. It can build offline without installing Node or starting a server. After changing the models or their source data, start this workspace with `./prototype start Web/NorthGower` and use the port from `./prototype status Web/NorthGower` in the following command.
+The Apple app reads a local copy of the surveyed streets, terrain, all six vehicles and village geometry. It can build offline without installing Node or starting a server. After changing the models or their source data, start this workspace with `./prototype start Web/NorthGower` and use the port from `./prototype status Web/NorthGower` in the following command.
 
 ```sh
 mise exec -- ruby Web/NorthGower/export-apple.rb <port>
 ```
 
-The [exporter](export-apple.rb) runs the [game’s model builders](src/bake/native.ts) in Playwright Chromium. It also copies the vehicle previews and sound effects. It stages every download and texture before replacing changed resources together. Commit the updated files under [NorthGower/Resources](../../Apple/Apps/NorthGower/Resources/) with the source change. The [survey test](tests/bake.test.ts) checks the saved curves, obstacles, starts, handling, pivots, tram windscreen and lamps against the running game's inputs.
+The [exporter](export-apple.rb) runs the [game’s model builders](src/bake/native.ts) in Playwright Chromium. Catalog version 7 records a single pivot for Muni and the intermediate links for the five-section 15G. The exporter also copies the vehicle previews and sound effects. It stages every download and texture before replacing changed resources together. Commit the updated files under [NorthGower/Resources](../../Apple/Apps/NorthGower/Resources/) with the source change. The [survey test](tests/bake.test.ts) checks the saved curves, obstacles, starts, handling, pivots, windscreens and lamps against the running game’s inputs. It measures the glass at both ends of each Muni car and checks that the bellows still cover the joint at full lock.
 
 ## Validation
 
@@ -132,7 +150,7 @@ mise exec -- npm run test:browser --workspace stuff-north-gower
 
 The Node tests use the same surveyed streets, obstacles and vehicle simulation as the browser. They can run without a GPU. They check the North Gower sun, changes in road grip, winter access, tyre tracks, both traffic lanes, clearance for every vehicle at map starts, the route to each garage, the parking lot exits, the creek crossings and the timing of the signals.
 
-The browser suite uses the pinned Playwright Chromium shell and a fresh static build on loopback port 4373. It uses Metal on macOS and SwiftShader on other hosts. Install the shell once with `mise exec -- npx playwright install --only-shell chromium`. It covers the local clock from a different time zone, lighting and snow previews, wet driving without floating-point render targets, loading progress, a failed download, rotation during startup, keyboard input, two simultaneous touch contacts, interruption, graphics failure and recovery in the assembled game. A phone test delays the tram gong download until the first departure, then checks a second departure and a sound toggle in motion.
+The browser suite uses the pinned Playwright Chromium shell and a fresh static build on loopback port 4373. It uses Metal on macOS and SwiftShader on other hosts. Install the shell once with `mise exec -- npx playwright install --only-shell chromium`. It covers the local clock from a different time zone, lighting and snow previews, wet driving without floating-point render targets, loading progress, a failed download, rotation during startup, keyboard input, two simultaneous touch contacts, interruption, graphics failure and recovery in the assembled game. The keyboard test selects each Muni car, checks its route and switches cameras. A phone test delays the tram gong download until the first departure, then checks a second departure and a sound toggle in motion.
 
 In a browser, drive past the first bend, brake and reverse. Check the moving map, trip distance, speed, gear, headlights and camera changes. Pause while accelerating and release the key before resuming. Verify that the car coasts and that Reset returns it to the initial street. Check a narrow touch layout in portrait and landscape.
 

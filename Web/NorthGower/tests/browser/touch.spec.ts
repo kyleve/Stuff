@@ -348,9 +348,12 @@ test('line 5 fits the phone chooser and plays the gong once per departure', asyn
     await badge.tap();
     const chooser = page.getByRole('dialog', { name: 'Choose a vehicle' });
     const tram = chooser.getByRole('button', { name: /GVB 15G/ });
-    await expect(tram).toBeInViewport({ ratio: 1 });
-    await page.setViewportSize({ width: 568, height: 320 });
-    await expect(tram).toBeInViewport({ ratio: 1 });
+    const cards = chooser.locator('.fleet').getByRole('button');
+    await expect(cards).toHaveCount(6);
+    for (const [width, height] of [[390, 844], [320, 568], [1024, 600], [568, 320]]) {
+        await page.setViewportSize({ width, height });
+        for (const card of await cards.all()) await expect(card).toBeInViewport({ ratio: 1 });
+    }
     await tram.tap();
     await expect(badge).toHaveAccessibleName(/GVB 15G/);
     await expect(page.locator('#view')).toHaveAccessibleName(/Westergasfabriek/);

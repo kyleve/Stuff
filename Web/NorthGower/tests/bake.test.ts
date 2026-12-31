@@ -8,6 +8,7 @@ import type { bake } from '../src/bake/native.ts';
 import { survey } from '../src/bake/survey.ts';
 import { vehicles, type Vehicle } from '../src/car/vehicles.ts';
 import { rail } from '../src/r68/dimensions.ts';
+import { muni, scale } from '../src/muni/dimensions.ts';
 import { front, rear } from '../src/car/dimensions.ts';
 
 const resources = {
@@ -42,7 +43,7 @@ async function loadCatalog() {
 
 void test('the bundled streets and lane starts agree with the playable survey', async () => {
     const catalog = await loadCatalog();
-    assert.equal(catalog.version, 6);
+    assert.equal(catalog.version, 7);
     assert.deepEqual(Object.keys(catalog.vehicles).sort(), Object.keys(vehicles).sort());
     // Chromium and Node can differ in the last digit of a trig result.
     // Compare the single-precision coordinates Metal actually receives.
@@ -187,6 +188,24 @@ void test('both cabs carry the red rollsign with a white 1 inside the window', a
     assert.deepEqual(ends, new Set([-1, 1]));
 });
 
+// Measure the actual centre strip of glass from the exported triangles.
+// Both ends should lean back toward the hinge, even after welding.
+function windshield(bytes: Buffer, mesh: Mesh, glass: Mesh['draws'], end: string) {
+    const centre: { y: number; depth: number }[] = [];
+    for (const d of glass) {
+        for (let i = d.first; i < d.first + d.count; i++) {
+            const v = bytes.readUInt32LE(mesh.vertexCount * 28 + i * 4) * 28;
+            if (Math.abs(bytes.readFloatLE(v)) > 0.01) continue;
+            centre.push({ y: bytes.readFloatLE(v + 4), depth: bytes.readFloatLE(v + 8) * (end === 'Front' ? -1 : 1) });
+        }
+    }
+    centre.sort((a, b) => a.y - b.y);
+    const sill = centre[0], brow = centre.at(-1);
+    assert.ok(sill && brow && brow.depth > 0);
+    const height = brow.y - sill.y;
+    return { height, rake: Math.atan2(sill.depth - brow.depth, height) * 180 / Math.PI };
+}
+
 void test('both 15G cabs carry the line 5 display behind the raked windshield', async () => {
     const { vehicles: models, surfaces, decals } = await loadCatalog();
     const { mesh, shadow, joints } = models.gvb15g;
@@ -199,18 +218,8 @@ void test('both 15G cabs carry the line 5 display behind the raked windshield', 
     for (const end of ends) {
         const draws = mesh.draws.filter(d => d.joint === end + ' cab');
         const glass = draws.filter(d => surfaces[d.surface].role === 'glass');
-        const centre: { y: number; depth: number }[] = [];
-        for (const d of glass) {
-            for (let i = d.first; i < d.first + d.count; i++) {
-                const v = bytes.readUInt32LE(mesh.vertexCount * 28 + i * 4) * 28;
-                if (Math.abs(bytes.readFloatLE(v)) > 0.01) continue;
-                centre.push({ y: bytes.readFloatLE(v + 4), depth: Math.abs(bytes.readFloatLE(v + 8)) });
-            }
-        }
-        centre.sort((a, b) => a.y - b.y);
-        const sill = centre[0], brow = centre.at(-1);
-        assert.ok(sill && brow && brow.y - sill.y > 1.45);
-        const rake = Math.atan2(sill.depth - brow.depth, brow.y - sill.y) * 180 / Math.PI;
+        const { height, rake } = windshield(bytes, mesh, glass, end);
+        assert.ok(height > 1.45);
         assert.ok(rake > 18 && rake < 22, end + ' windshield angle ' + rake);
         const lit = draws.filter(d => surfaces[d.surface].role === 'illuminated');
         const sign = decals.find(d => d.height === 382 && lit.some(part => surfaces[part.surface].map === d.name));
@@ -220,6 +229,76 @@ void test('both 15G cabs carry the line 5 display behind the raked windshield', 
         const at = (y: number) => 4 * (y * sign.width + 399);
         assert.ok(image[at(66) + 1] > 2 * image[at(66)]);
         assert.ok(image[at(138)] > 2 * image[at(138) + 2] && image[at(138) + 1] > 120);
+    }
+});
+
+void test('each Muni generation keeps its windshield slope, signs and independent trucks at both ends', async () => {
+    const { vehicles: models, surfaces, decals } = await loadCatalog();
+    const village = await read('Village.ng');
+    const parts = new Set(['Body', 'Front cab', 'Rear cab', 'Front truck', 'Rear truck']);
+    const artwork = await read('Terrain.ng');
+    for (const [id, angle, route] of [['boeing', 4.4, 'J'], ['breda', 3.5, 'N'], ['siemens', 14.1, 'T']] as const) {
+        const { mesh, shadow, joints } = models[id];
+        assert.deepEqual(new Set(joints.map(j => j.name)), parts);
+        for (const model of [mesh, shadow]) assert.deepEqual(new Set(model.draws.map(d => d.joint)), parts);
+        const bytes = unpack(village, mesh.data);
+        for (const end of ['Front', 'Rear']) {
+            const cab = mesh.draws.filter(d => d.joint === end + ' cab');
+            const glass = cab.filter(d => surfaces[d.surface].role === 'glass');
+            const { height, rake } = windshield(bytes, mesh, glass, end);
+            assert.ok(height > 0.84 && Math.abs(rake - angle) < 0.7, id + ' ' + end + ' windshield ' + rake);
+            const lit = cab.filter(d => surfaces[d.surface].role === 'illuminated');
+            const direction = end === 'Front' ? -1 : 1;
+            const onFace = lit.find(draw => {
+                for (let i = draw.first; i < draw.first + draw.count; i++) {
+                    const v = bytes.readUInt32LE(mesh.vertexCount * 28 + i * 4) * 28;
+                    if (Math.abs(bytes.readFloatLE(v)) < 0.01 && bytes.readFloatLE(v + 4) > 2.1 &&
+                        bytes.readFloatLE(v + 8) * direction > 8) return true;
+                }
+                return false;
+            });
+            const sign = onFace && decals.find(d => d.name === surfaces[onFace.surface].map);
+            assert.ok(sign, id + ' ' + end + ' destination sign');
+            // Sample the vertical strokes across the middle of the route letter.
+            // J is lit on the right, T down the centre, N also on the left.
+            const image = unpack(artwork, sign.data);
+            const stroke = (centre: number) => {
+                let ink = 0;
+                for (let x = centre - 6; x < centre + 6; x++) {
+                    for (let y = 65; y < 118; y++) if (image[4 * (y * sign.width + x)] > 96) ink++;
+                }
+                return ink > 12 * 53 / 2;
+            };
+            assert.deepEqual([64, 105, 123].map(stroke), [route === 'N', route !== 'J', route === 'J'], id + ' ' + end);
+        }
+    }
+});
+
+void test('the outside folds still overlap each Muni cab at maximum bend', async () => {
+    const { vehicles: models } = await loadCatalog();
+    const village = await read('Village.ng');
+    for (const c of Object.values(muni)) {
+        const { mesh } = models[c.id];
+        const bytes = unpack(village, mesh.data);
+        const halfTurn = vehicles[c.id].hinges.limit / 2;
+        for (const side of [-1, 1]) {
+            for (const end of [-1, 1]) {
+                let reach = 0;
+                for (const d of mesh.draws) {
+                    if (d.joint !== 'Body') continue;
+                    for (let i = d.first; i < d.first + d.count; i++) {
+                        const v = bytes.readUInt32LE(mesh.vertexCount * 28 + i * 4) * 28;
+                        const x = side * bytes.readFloatLE(v), y = bytes.readFloatLE(v + 4);
+                        // Exclude the undercarriage and roof. Project the outside
+                        // pleats along the axis of the coach they connect to.
+                        if (x < 0.7 || y < 1 || y > 2.45) continue;
+                        const z = end * bytes.readFloatLE(v + 8);
+                        reach = Math.max(reach, z * Math.cos(halfTurn) - x * Math.sin(halfTurn));
+                    }
+                }
+                assert.ok(reach > c.gap * scale, c.name + ' bellows separate at full lock');
+            }
+        }
     }
 });
 

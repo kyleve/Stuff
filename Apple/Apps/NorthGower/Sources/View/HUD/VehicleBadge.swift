@@ -16,17 +16,17 @@ struct VehicleBadge: View {
     var body: some View {
         let small = layout != .standard
         HStack(spacing: small ? 5 : 10) {
-            switch vehicle {
-                case .opel: Blitz().frame(width: small ? 31 : 53, height: small ? 23 : 39)
-                case .r68: RouteBullet(size: small ? 23 : 36)
-                case .gvb15g: LineFive(size: small ? 23 : 36)
+            if let route = vehicle.labels.route {
+                RouteBullet(route: route, size: small ? 23 : 36)
+            } else {
+                Blitz().frame(width: small ? 31 : 53, height: small ? 23 : 39)
             }
             if layout != .emblem {
-                Text(vehicle.name).textCase(.uppercase)
+                Text(vehicle.labels.name).textCase(.uppercase)
                     .font(small ? style.hud.smallBadgeFont : style.hud.badgeFont)
             }
             if layout == .standard || layout == .compact {
-                Text(vehicle.number)
+                Text(vehicle.labels.number)
                     .font(small ? style.hud.smallYearFont : style.hud.yearFont)
                     .padding(.horizontal, small ? 5 : 8)
                     .background(style.orange, in: NumberPlate())
@@ -85,7 +85,7 @@ private struct NumberPlate: Shape {
             VehicleBadge(vehicle: .opel, layout: .standard)
             VehicleBadge(vehicle: .r68, layout: .compact)
             VehicleBadge(vehicle: .gvb15g, layout: .model)
-            VehicleBadge(vehicle: .gvb15g, layout: .emblem)
+            VehicleBadge(vehicle: .siemens, layout: .emblem)
         }.gameRoot()
     }
 #endif

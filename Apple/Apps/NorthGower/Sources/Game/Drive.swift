@@ -18,7 +18,7 @@ struct Suspension {
 
     mutating func update(car: Car, headlights: Bool, seconds: Float) {
         let rate, pitchResponse, rollResponse: Float
-        switch car.vehicle {
+        switch car.vehicle.family {
             case .opel:
                 rate = 7
                 pitchResponse = 0.0024
@@ -29,7 +29,7 @@ struct Suspension {
                 pitchResponse = 0.0013
                 rollResponse = 0.0041
                 preview(headlights: headlights)
-            case .gvb15g:
+            case .gvb15g, .muni:
                 rate = 4
                 pitchResponse = 0
                 rollResponse = 0

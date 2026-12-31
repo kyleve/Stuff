@@ -16,7 +16,7 @@ export function garage(canvas: HTMLCanvasElement, choose: (vehicle: Vehicle) => 
     return (vehicle: Vehicle) => {
         const spec = fleet[vehicle];
         for (const { id, button } of buttons) button.setAttribute('aria-pressed', String(id === vehicle));
-        badge.setAttribute('aria-label', 'Change vehicle, ' + spec.name);
+        badge.setAttribute('aria-label', 'Change vehicle, ' + spec.description);
         symbol.toggleAttribute('hidden', vehicle !== 'opel');
         route.hidden = !spec.line;
         route.dataset.line = spec.line ?? '';

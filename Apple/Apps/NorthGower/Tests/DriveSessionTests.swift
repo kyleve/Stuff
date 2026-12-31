@@ -227,17 +227,18 @@ struct DriveSessionTests {
         #expect(!gas.isSelected)
     }
 
-    @Test func theAmsterdamTramLoadsItsMotorAndGongFromTheBundle() throws {
+    @Test(arguments: [Vehicle.gvb15g, .boeing, .breda, .siemens])
+    func tramsLoadTheirMotorBellAndGaragePreviewFromTheBundle(_ vehicle: Vehicle) throws {
         let files = try sceneFiles()
-        let sound = try EngineSound(folder: files.folder, vehicle: .gvb15g)
-        #expect(sound.vehicle == .gvb15g)
+        let sound = try EngineSound(folder: files.folder, vehicle: vehicle)
+        #expect(sound.vehicle == vehicle)
         let session = try game()
         session.firstFrame()
         session.perform(.garage, date: date)
-        session.choose(.gvb15g)
-        #expect(session.instruments.vehicle == .gvb15g)
+        session.choose(vehicle)
+        #expect(session.instruments.vehicle == vehicle)
         #expect(session.screen == .driving)
-        #expect(UIImage(named: "gvb15g-preview.webp") != nil)
+        #expect(UIImage(named: vehicle.rawValue + "-preview.webp") != nil)
     }
 
     @Test func aMissingLoopPausesBeforePresentingTheSoundError() throws {

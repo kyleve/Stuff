@@ -36,7 +36,7 @@ vec2 unfold(vec2 p, float pivot, vec2 turn) {
 float contact(vec2 p) {
     vec2 local = mat2(chassis.z, -chassis.w, chassis.w, chassis.z) * (p - chassis.xy);
     vec2 d = abs(local);
-    if (pivots.x > 0.0) {
+    if (footprint.w > 0.0) {
         vec4 turns = local.y < 0.0 ? frontTurns : rearTurns;
         vec2 link = unfold(vec2(local.x, d.y), pivots.x, turns.xy);
         d = abs(unfold(link, pivots.y, turns.zw));

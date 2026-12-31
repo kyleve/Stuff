@@ -7,12 +7,9 @@ struct GaragePanel: View {
     let size: CGSize
 
     var body: some View {
-        let short = size.height < 510
-        let stacked = size.width < 540 || style.panel.stacked
-        let spacing = short ? style.panel.spacing : style.garage.spacing
-        let layout = stacked
-            ? AnyLayout(VStackLayout(spacing: spacing))
-            : AnyLayout(HStackLayout(spacing: spacing))
+        let columns = style.panel.stacked ? 1 : (size.width < 600 ? 2 : 3)
+        let compact = size.width < 820 || size.height < 690
+        let spacing = compact ? style.panel.spacing : style.garage.spacing
         VStack(spacing: spacing) {
             HStack {
                 Text(.garageTitle)
@@ -23,12 +20,15 @@ struct GaragePanel: View {
                 ToolbarAction(title: .garageClose, icon: .xmark, action: session.resume)
                     .buttonStyle(InstrumentStyle())
             }
-            let choices = layout {
+            let choices = LazyVGrid(
+                columns: Array(repeating: GridItem(.flexible(), spacing: spacing), count: columns),
+                spacing: spacing,
+            ) {
                 ForEach(Vehicle.allCases, id: \.self) { vehicle in
                     VehicleChoice(
                         vehicle: vehicle,
                         selected: session.instruments.vehicle == vehicle,
-                        compact: short || (stacked && size.height < 930) || size.width < 820,
+                        compact: compact,
                     ) {
                         session.choose(vehicle)
                     }
@@ -39,7 +39,7 @@ struct GaragePanel: View {
                 ScrollView { choices }
             }
         }
-        .padding(short ? style.panel.spacing : style.panel.margin)
+        .padding(compact ? style.panel.spacing : style.panel.margin)
         .frame(maxWidth: style.garage.width)
         .foregroundStyle(.white)
         .background(
@@ -47,7 +47,7 @@ struct GaragePanel: View {
             in: RoundedRectangle(cornerRadius: style.panel.radius * 1.5),
         )
         .shadow(color: .black.opacity(0.48), radius: 22)
-        .padding(short ? style.panel.spacing : style.garage.spacing)
+        .padding(compact ? style.panel.spacing : style.garage.spacing)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(style.panel.shade.ignoresSafeArea())
         .accessibilityAddTraits(.isModal)

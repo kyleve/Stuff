@@ -159,7 +159,12 @@ extension Drive {
                     parent = chassis
                     turn = .rotation(-car.travel / car.spec.rear.radius, axis: [1, 0, 0])
                 case .frontTruck, .rearTruck:
-                    transforms[joint.name] = truck(joint.name)
+                    if car.spec.hinges != nil {
+                        let end = joint.name == .frontTruck ? car.rig.front : car.rig.rear
+                        transforms[joint.name] = body * end.truck.transform
+                    } else {
+                        transforms[joint.name] = truck(joint.name)
+                    }
                     continue
                 case .frontLeading, .frontTrailing:
                     parent = truck(.frontTruck)
