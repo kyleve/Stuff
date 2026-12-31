@@ -68,6 +68,13 @@ export function driverInput(
             button.classList.add('held');
             wake();
         }, { signal });
+        // Assistive and keyboard activations can click an arrow without
+        // a pointer press. A real tap has already thrown the switch.
+        if (pedal === 'left' || pedal === 'right') {
+            button.addEventListener('click', event => {
+                if (event.detail === 0 && !menu.open) steer(pedal === 'left' ? -1 : 1);
+            }, { signal });
+        }
         button.addEventListener('lostpointercapture', event => {
             presses.delete(event.pointerId);
             if (![...presses.values()].includes(pedal)) button.classList.remove('held');

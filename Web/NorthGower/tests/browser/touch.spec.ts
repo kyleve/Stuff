@@ -219,6 +219,8 @@ test('a cable car can switch lines with a second finger on the approach', async 
     await expect(gas).toHaveClass(/held/);
     await client.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
     await expect(gas).not.toHaveClass(/held/);
+    await page.getByRole('button', { name: 'Switch right' }).press('Enter');
+    await expect(exit).toHaveText('Michelangelo Court');
     expect(errors).toEqual([]);
 });
 

@@ -6,7 +6,6 @@ import '../hud/dashboard.css';
 import '../hud/pause.css';
 import '../hud/switch.css';
 const controls = [
-    ['Drive and steer', 'W A S D', '↑ ↓ ← →'],
     ['Brake, then reverse', 'S', '↓'],
     ['Handbrake', 'Space'],
     ['Camera', 'C'],
@@ -87,7 +86,9 @@ const controls = [
                     <span id="beams" hidden><Icon name="lights"/></span>
                 </div>
                 <div id="hints" aria-hidden="true">
-                    <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Drive</span>
+                    <span data-steering><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Drive</span>
+                    <span data-tracks hidden><kbd>W</kbd><kbd>S</kbd> Drive</span>
+                    <span data-tracks hidden><kbd>A</kbd><kbd>D</kbd> Switch track</span>
                     <span><kbd>Space</kbd> Handbrake</span>
                     <span><kbd>G</kbd> Vehicles</span>
                     <span><kbd>R</kbd> Reset</span>
@@ -163,10 +164,12 @@ const controls = [
                             <span id="door-touch" hidden>At a stop, open the right doors. Close them to drive again.</span>
                         </p>
                         <dl>
+                            <div class="row" data-steering><dt>Drive and steer</dt><dd><kbd>W A S D</kbd><kbd>↑ ↓ ← →</kbd></dd></div>
+                            <div class="row" data-tracks hidden><dt>Drive</dt><dd><kbd>W S</kbd><kbd>↑ ↓</kbd></dd></div>
+                            <div class="row" data-tracks hidden><dt>Change track</dt><dd><kbd>A D</kbd><kbd>← →</kbd><kbd>X</kbd></dd></div>
                             {controls.map(([label, ...keys]) => (
                                 <div class="row"><dt>{label}</dt><dd>{keys.map(key => <kbd>{key}</kbd>)}</dd></div>
                             ))}
-                            <div class="row" id="switch-help" hidden><dt>Change track</dt><dd><kbd>A</kbd><kbd>D</kbd><kbd>X</kbd></dd></div>
                             <div class="row" id="bell-help" hidden><dt>Ring bell</dt><dd><kbd>E</kbd></dd></div>
                             <div class="row" id="door-help" hidden><dt>Right doors at a stop</dt><dd><kbd>O</kbd></dd></div>
                             <div class="row"><dt>Orbit and zoom</dt><dd>Drag and scroll</dd></div>

@@ -1,4 +1,4 @@
-import { vehicles, type Vehicle } from '../car/vehicles.ts';
+import { canFollowTracks, vehicles, type Vehicle } from '../car/vehicles.ts';
 import { board } from '../rail/journey.ts';
 import { runningGear } from '../rail/runningGear.ts';
 import { blocked } from '../world/neighbourhood.ts';
@@ -24,8 +24,8 @@ function clearSpace(pose: Pose, vehicle: Vehicle) {
 export type RailMode = 'tracks' | 'free';
 
 export function startAt(pose: Pose, vehicle: Vehicle, mode: RailMode): Car {
-    if (mode === 'tracks' && vehicle !== 'opel') {
-        const journey = board(pose, vehicles[vehicle].length / 2 + 0.5);
+    if (mode === 'tracks' && canFollowTracks[vehicle]) {
+        const journey = board(pose, vehicles[vehicle].length);
         const placement = runningGear(journey, vehicle);
         return { ...parked(placement.pose, vehicle), journey, rig: placement.rig };
     }
@@ -34,7 +34,7 @@ export function startAt(pose: Pose, vehicle: Vehicle, mode: RailMode): Car {
 }
 
 export function changeVehicle(car: Car, vehicle: Vehicle, mode: RailMode) {
-    const guided = mode === 'tracks' && vehicle !== 'opel';
+    const guided = mode === 'tracks' && canFollowTracks[vehicle];
     if (vehicle === car.vehicle && guided === !!car.journey) return car;
     const next = startAt(car, vehicle, mode);
     next.trip = car.trip;

@@ -1,6 +1,6 @@
-import { onboard, vehicles } from './car/vehicles.ts';
+import { canFollowTracks, onboard } from './car/vehicles.ts';
 import { changeVehicle, startAt, type RailMode } from './drive/placement.ts';
-import { nextSwitch, throwSwitch } from './rail/journey.ts';
+import { throwSwitch } from './rail/journey.ts';
 import { switchIndicator } from './hud/switch.ts';
 import { garage } from './hud/garage.ts';
 import { advance, parked } from './drive/car.ts';
@@ -232,15 +232,12 @@ async function drive() {
     function reset() { moveTo(home); }
     function points(step: -1 | 1 | 'cycle') {
         if (!car.journey || menu.open) return;
-        const half = vehicles[car.vehicle].length / 2;
-        const { exits, index } = nextSwitch(car.journey, half);
-        const by = step === 'cycle' ? (index === exits.length - 1 ? -index : 1) : step;
-        throwSwitch(car.journey, half, by);
+        throwSwitch(car.journey, step);
         showSwitch(car);
         wake();
     }
     function toggleRails() {
-        if (car.vehicle === 'opel') return;
+        if (!canFollowTracks[car.vehicle]) return;
         railMode = car.journey ? 'free' : 'tracks';
         car = changeVehicle(car, car.vehicle, railMode);
         scene.view.reset(car);

@@ -1,4 +1,4 @@
-import { vehicles } from '../car/vehicles.ts';
+import { canFollowTracks } from '../car/vehicles.ts';
 import type { Car } from '../drive/car.ts';
 import { nextSwitch } from '../rail/journey.ts';
 
@@ -21,7 +21,8 @@ export function switchIndicator() {
     const remaining = panel.querySelector('#remaining')!;
     const button = document.querySelector<HTMLButtonElement>('#rail-mode')!;
     const state = document.querySelector('#rail-state')!;
-    const help = document.querySelector<HTMLElement>('#switch-help')!;
+    const trackControls = document.querySelectorAll<HTMLElement>('[data-tracks]');
+    const steering = document.querySelectorAll<HTMLElement>('[data-steering]');
     const tip = document.querySelector('#steer-touch')!;
     const left = document.querySelector('#left')!;
     const right = document.querySelector('#right')!;
@@ -32,8 +33,10 @@ export function switchIndicator() {
         if (car !== last) {
             last = car;
             lastSelection = undefined;
-            panel.hidden = help.hidden = !run;
-            button.hidden = car.vehicle === 'opel';
+            panel.hidden = !run;
+            for (const tip of trackControls) tip.hidden = !run;
+            for (const tip of steering) tip.hidden = !!run;
+            button.hidden = !canFollowTracks[car.vehicle];
             button.setAttribute('aria-pressed', String(!!run));
             state.textContent = run ? 'On' : 'Off';
             tip.textContent = run ? 'Tap a steering arrow or the junction sign to switch tracks before you arrive.' : 'Hold the arrows to steer.';
@@ -41,7 +44,7 @@ export function switchIndicator() {
             right.setAttribute('aria-label', run ? 'Switch right' : 'Steer right');
         }
         if (!run) return;
-        const { exits, index, metres } = nextSwitch(run, vehicles[car.vehicle].length / 2);
+        const { exits, index, metres } = nextSwitch(run);
         const distance = Math.ceil(metres) + ' m';
         if (remaining.textContent !== distance) remaining.textContent = distance;
         const choice = exits[index];

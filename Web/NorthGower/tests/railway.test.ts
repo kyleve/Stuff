@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { vehicles, type Vehicle } from '../src/car/vehicles.ts';
+import { canFollowTracks, vehicles, type Vehicle } from '../src/car/vehicles.ts';
 import { advance, fits } from '../src/drive/car.ts';
 import { toggleDoors } from '../src/drive/doors.ts';
 import { changeVehicle, startAt } from '../src/drive/placement.ts';
-import { nextSwitch, onTrack, rollOnRails, throwSwitch, type Journey } from '../src/rail/journey.ts';
+import { activeTurn, nextSwitch, onTrack, rollOnRails, throwSwitch, type Journey } from '../src/rail/journey.ts';
 import { rails, wrapped } from '../src/rail/network.ts';
 import { runningGear } from '../src/rail/runningGear.ts';
 import { starts } from '../src/world/locations.ts';
@@ -12,7 +12,7 @@ import { blocked } from '../src/world/neighbourhood.ts';
 import { distance, nearestRoad } from '../src/world/roads.ts';
 import { home } from '../src/world/starts.ts';
 
-const railCars = (Object.keys(vehicles) as Vehicle[]).filter(v => v !== 'opel');
+const railCars = (Object.keys(vehicles) as Vehicle[]).filter(v => canFollowTracks[v]);
 const drive = { throttle: true, brake: false, left: false, right: false, handbrake: false };
 const level = { blocked, elevation: () => 0 };
 const russvern = starts.find(s => s.name === 'Russvern Drive')!.pose;
@@ -25,8 +25,8 @@ void test('a run, switch or terminal is reachable from both ends of every survey
         for (let i = 1; i < track.points.length; i++) assert.ok(track.points[i].metres > track.points[i - 1].metres);
         for (const reverse of [false, true]) {
             const cursor = { line, metres: reverse ? 0 : end, reverse };
-            const run = { cursor, backing: false, settings: new Map() };
-            const next = nextSwitch(run, 0);
+            const run = { cursor, backing: false, halfLength: 0, settings: new Map() };
+            const next = nextSwitch(run);
             choices.add(next.exits.length);
             assert.ok(Number.isFinite(next.metres));
             const exits = reverse ? track.start : track.end;
@@ -48,10 +48,10 @@ void test('all trucks clear the village, even when the middle of a rigid car cut
         const length = track.points.at(-1)!.metres;
         // Include the approaches to each connector. A cab can be in the
         // turn several metres before its centre reaches the switch.
-        const run: Journey = { cursor: { line, metres: 0, reverse: false }, settings: new Map(), backing: false };
+        const run: Journey = { cursor: { line, metres: 0, reverse: false }, settings: new Map(), backing: false, halfLength: 0 };
         const extra = track.street ? 0 : 10;
         for (let s = -extra; s <= length + extra; s += 0.8) {
-            const station = rollOnRails(run, s, 0).run;
+            const station = rollOnRails(run, s).run;
             for (const id of railCars) {
                 const { length: size, hinges } = vehicles[id];
                 if ((!track.start.length && s < size / 2) || (!track.end.length && length - s < size / 2)) continue;
@@ -81,7 +81,7 @@ void test('garage and map starts give every rail car a clear track while the GT 
             assert.equal(car.trip, 0);
         }
     }
-    const turn = nextSwitch(startAt(home, 'gvb15g', 'tracks').journey!, 12);
+    const turn = nextSwitch(startAt(home, 'gvb15g', 'tracks').journey!);
     assert.ok(turn.metres > 400 && turn.metres < 425);
     assert.deepEqual(turn.exits.map(e => e.street), ['Michelangelo Court', 'Russvern Drive']);
 });
@@ -98,8 +98,7 @@ void test('selecting the same vehicle only reboards when changing mode', () => {
 void test('selecting a branch before the points sends the whole train down that street', () => {
     for (const id of railCars) {
         const left = startAt(russvern, id, 'tracks'), right = startAt(russvern, id, 'tracks');
-        const half = vehicles[id].length / 2;
-        throwSwitch(right.journey!, half, 1);
+        throwSwitch(right.journey!, 1);
         for (const car of [left, right]) {
             for (let t = 0; t < 240 && car.trip < 79; t++) advance(car, drive, 0.1, level);
             assert.ok(car.trip > 78 && !car.impact);
@@ -113,19 +112,19 @@ void test('selecting a branch before the points sends the whole train down that 
 void test('a stopped, straddling tram cannot throw the switch underneath itself and retraces the same rails', () => {
     const car = startAt(russvern, 'gvb15g', 'tracks');
     const origin = car.journey!;
-    throwSwitch(origin, 12, 1);
+    throwSwitch(origin, 1);
     const poses = [onTrack(origin)];
     let run = origin;
     for (let i = 1; i <= 110; i++) {
-        run = rollOnRails(run, 1, 12).run;
+        run = rollOnRails(run, 1).run;
         if (i === 31) {
-            assert.notEqual(nextSwitch(run, 12).exits, nextSwitch(origin, 12).exits);
-            throwSwitch(run, 12, -1);
+            assert.notEqual(nextSwitch(run).exits, nextSwitch(origin).exits);
+            throwSwitch(run, -1);
         }
         poses.push(onTrack(run));
     }
     for (let i = 109; i >= 0; i--) {
-        run = rollOnRails(run, -1, 12).run;
+        run = rollOnRails(run, -1).run;
         assert.ok(distance(onTrack(run), poses[i]) < 0.0001);
         assert.ok(Math.abs(wrapped(onTrack(run).heading - poses[i].heading)) < 0.0001);
     }
@@ -140,10 +139,60 @@ void test('a stopped, straddling tram cannot throw the switch underneath itself 
     assert.equal(blockedCar.trip, 0);
 });
 
+void test('a next-lap choice on Craighurst cannot move a stopped cab on this lap', () => {
+    const pose = starts.find(s => s.name === 'Craighurst Drive')!.pose;
+    const first = startAt(pose, 'gvb15g', 'tracks').journey!;
+    throwSwitch(first, -1);
+    const stopped = rollOnRails(first, 46).run;
+    const lap = nextSwitch(stopped);
+    assert.ok(lap.metres > 500);
+    const light = activeTurn(stopped);
+    const gear = runningGear(stopped, 'gvb15g');
+    throwSwitch(stopped, 'cycle');
+    assert.equal(activeTurn(stopped), light);
+    assert.deepEqual(runningGear(stopped, 'gvb15g'), gear);
+    assert.notEqual(nextSwitch(stopped).index, lap.index);
+    const again = rollOnRails(stopped, lap.metres - 5).run;
+    assert.ok(Math.abs(nextSwitch(again).metres - 5) < 0.001);
+    assert.notEqual(activeTurn(again), light);
+    const backed = rollOnRails(stopped, -20).run;
+    const approach = rollOnRails(backed, 12).run;
+    assert.notEqual(activeTurn(approach), light);
+});
+
+void test('Fourth Line lights the Roger Stevens turn before the short approach locks', () => {
+    const car = startAt({ x: -480, z: 580, heading: 2.43 }, 'gvb15g', 'tracks');
+    const run = rollOnRails(car.journey!, 80).run;
+    const straight = activeTurn(run);
+    throwSwitch(run, -1);
+    const { exits, index, metres } = nextSwitch(run);
+    assert.ok(metres > 5 && metres < 8);
+    assert.equal(exits[index].street, 'Roger Stevens Drive');
+    assert.notEqual(straight, activeTurn(run));
+    assert.equal(activeTurn(run), exits[index].line);
+    const locked = rollOnRails(run, 10).run;
+    throwSwitch(locked, 1);
+    assert.equal(activeTurn(locked), exits[index].line);
+});
+
+void test('cruising on a curve does not chatter the air brake between slowdowns', () => {
+    const car = startAt(russvern, 'r68', 'tracks');
+    throwSwitch(car.journey!, 1);
+    let braking = false;
+    for (let i = 0; i < 720; i++) {
+        advance(car, drive, 1 / 60, level);
+        if (car.brakes) {
+            braking = true;
+            assert.ok(car.acceleration < -0.05);
+        }
+    }
+    assert.ok(braking);
+});
+
 void test('a last-second switch never weakens the emergency brake', () => {
     const car = startAt(starts.find(s => s.name.includes('Public School'))!.pose, 'gvb15g', 'tracks');
-    for (let i = 0; i < 1200 && nextSwitch(car.journey!, 12).metres > 2; i++) advance(car, drive, 1 / 30, level);
-    throwSwitch(car.journey!, 12, -1);
+    for (let i = 0; i < 1200 && nextSwitch(car.journey!).metres > 2; i++) advance(car, drive, 1 / 30, level);
+    throwSwitch(car.journey!, -1);
     const before = car.speed;
     assert.ok(before > 19);
     advance(car, { ...drive, handbrake: true }, 0.1, level);

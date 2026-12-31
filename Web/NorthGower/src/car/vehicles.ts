@@ -123,6 +123,10 @@ export const vehicles = {
 };
 export type Vehicle = keyof typeof vehicles;
 
+export const canFollowTracks = {
+    opel: false, r68: true, gvb15g: true, ...mapMuni(() => true), powell: true,
+} satisfies Record<Vehicle, boolean>;
+
 export const onboard = {
     opel: null, r68: 'doors', gvb15g: 'doors', ...mapMuni(() => 'doors' as const), powell: 'bell',
 } satisfies Record<Vehicle, 'doors' | 'bell' | null>;

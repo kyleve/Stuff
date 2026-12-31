@@ -5,9 +5,11 @@ import { at, rails, wrapped, type Direction, type Exit } from './network.ts';
 // end, never the orientation of the model in the world.
 interface Cursor extends Direction {
     metres: number;
+    locked?: { exits: Exit[]; index: number };
 }
 
 export interface Journey {
+    readonly halfLength: number;
     cursor: Cursor;
     backing: boolean;
     // The approach, not the street name, owns its switch. Remember the
@@ -19,7 +21,9 @@ function length(line: number) {
     return rails[line].points.at(-1)!.metres;
 }
 
-export function board(pose: Pose, overhang: number): Journey {
+export function board(pose: Pose, vehicleLength: number): Journey {
+    const halfLength = vehicleLength / 2;
+    const overhang = halfLength + 0.5;
     let best = Infinity;
     let cursor: Cursor | undefined;
     for (const [line, { street, points }] of rails.entries()) {
@@ -41,7 +45,7 @@ export function board(pose: Pose, overhang: number): Journey {
         }
     }
     if (!cursor) throw new Error('No track long enough for this vehicle');
-    return { cursor, settings: new Map(), backing: false };
+    return { cursor, halfLength, settings: new Map(), backing: false };
 }
 
 function approach(cursor: Cursor, backing: boolean) {
@@ -52,7 +56,8 @@ function approach(cursor: Cursor, backing: boolean) {
     return { exits, remaining, reverse };
 }
 
-function selected(settings: Journey['settings'], exits: Exit[]) {
+function selected(cursor: Cursor, settings: Journey['settings'], exits: Exit[]) {
+    if (cursor.locked?.exits === exits) return cursor.locked.index;
     return settings.get(exits) ?? exits.reduce((best, e, i) =>
         Math.abs(e.turn) < Math.abs(exits[best].turn) ? i : best, 0);
 }
@@ -61,7 +66,7 @@ function enter(exit: Exit, backing: boolean): Cursor {
     return { line: exit.line, reverse: exit.reverse !== backing, metres: exit.reverse ? length(exit.line) : 0 };
 }
 
-export function nextSwitch(run: Journey, overhang: number) {
+function junction(run: Journey, overhang: number) {
     let cursor = run.cursor;
     let metres = -overhang;
     for (let i = 0; i < rails.length; i++) {
@@ -70,20 +75,32 @@ export function nextSwitch(run: Journey, overhang: number) {
         // At the buffers even a sub-millimetre remainder would otherwise
         // be added to the trip on every tick of a held accelerator.
         if (!exits.length) return { exits, metres: metres < 0.001 ? 0 : metres, index: 0 };
-        const index = selected(run.settings, exits);
+        const index = selected(cursor, run.settings, exits);
         // The nose has already entered this turnout. Its blades cannot
         // move under a car. Look through simple bends to the next choice.
-        if (metres > 0 && exits.length > 1) return { exits, metres, index };
+        if ((metres > 0 || overhang === 0) && exits.length > 1) return { exits, metres, index };
         cursor = enter(exits[index], run.backing);
     }
     throw new Error('Unbroken circuit without a switch');
 }
 
-export function throwSwitch(run: Journey, overhang: number, step: number) {
-    const { exits, index } = nextSwitch(run, overhang);
+export function nextSwitch(run: Journey) {
+    return junction(run, run.halfLength);
+}
+
+export function throwSwitch(run: Journey, step: -1 | 1 | 'cycle') {
+    const { exits, index } = nextSwitch(run);
     if (exits.length < 2) return;
-    const target = clamp(index + step, 0, exits.length - 1);
-    if (target !== index) run.settings = new Map(run.settings).set(exits, target);
+    const target = step === 'cycle' ? (index + 1) % exits.length : clamp(index + step, 0, exits.length - 1);
+    if (target === index) return;
+    // A loop can bring the same approach back as the next choice.
+    // Save the occupied route on this visit only. A fresh cursor on
+    // the next lap will read the new setting.
+    const current = approach(run.cursor, run.backing);
+    if (!run.cursor.locked && current.exits === exits && current.remaining <= run.halfLength) {
+        run.cursor = { ...run.cursor, locked: { exits, index } };
+    }
+    run.settings = new Map(run.settings).set(exits, target);
 }
 
 // Moving the centre through a join sets the reciprocal points. Sampling a
@@ -97,11 +114,16 @@ function walk(run: Journey, delta: number, commit: boolean) {
         const { exits, remaining, reverse } = approach(cursor, backing);
         if (left <= remaining || !exits.length) {
             const metres = cursor.metres + (reverse ? -1 : 1) * Math.min(remaining, left);
-            return { cursor: { ...cursor, metres }, settings, backing };
+            const next = { ...cursor, metres };
+            if (next.locked) {
+                const gap = next.locked.exits === rails[next.line].start ? metres : length(next.line) - metres;
+                if (gap > run.halfLength) delete next.locked;
+            }
+            return { cursor: next, settings, backing, halfLength: run.halfLength };
         }
         left -= remaining;
         const last = cursor.line;
-        cursor = enter(exits[selected(settings, exits)], backing);
+        cursor = enter(exits[selected(cursor, settings, exits)], backing);
         if (commit) {
             const prior = approach(cursor, !backing).exits;
             if (prior.length > 1) settings = new Map(settings).set(prior, prior.findIndex(e => e.line === last));
@@ -118,16 +140,21 @@ export function onTrack(run: Journey, delta = 0): Pose {
 // Keep the lights on the committed branch until the vehicle passes
 // through, even after the driver can set the next switch.
 export function activeTurn(run: Journey) {
-    const { cursor, backing, settings } = run;
-    if (!rails[cursor.line].street) return cursor.line;
-    const { exits } = approach(cursor, backing);
-    return exits.length > 1 ? exits[selected(settings, exits)].line : undefined;
+    const { cursor, backing } = run;
+    if (!rails[cursor.line].street) {
+        const previous = enter(approach(cursor, !backing).exits[0], !backing);
+        if (approach(previous, backing).exits.length > 1) return cursor.line;
+    }
+    // A compulsory bend can end less than a cab length before the
+    // switch. Light the route while the driver still has a choice.
+    const { exits, index } = junction(run, 0);
+    return exits[index]?.line;
 }
 
-export function routePreview(run: Journey, overhang: number) {
+export function routePreview(run: Journey) {
     // Trace through the junction far enough to see which street it takes.
-    const fork = nextSwitch(run, overhang);
-    const reach = overhang + fork.metres + (fork.exits.length ? 75 : 0);
+    const fork = nextSwitch(run);
+    const reach = run.halfLength + fork.metres + (fork.exits.length ? 75 : 0);
     const steps = Math.ceil(reach / 5);
     return Array.from({ length: steps + 1 }, (_, i) =>
         onTrack(run, reach * i / steps * (run.backing ? -1 : 1)));
@@ -135,10 +162,11 @@ export function routePreview(run: Journey, overhang: number) {
 
 // Allow for braking before tight street curves. Inspect the selected
 // path instead of imposing a speed limit at every intersecting street.
-export function safeSpeed(run: Journey, overhang: number, speed: number) {
+export function safeSpeed(run: Journey, speed: number) {
+    const overhang = run.halfLength;
     if (!speed) return speed;
     const sign = Math.sign(speed);
-    const ahead = nextSwitch(run.backing === (speed < 0) ? run : { ...run, backing: speed < 0 }, overhang);
+    const ahead = nextSwitch(run.backing === (speed < 0) ? run : { ...run, backing: speed < 0 });
     // A minimum crawl lets the last step reach the exact buffer stop.
     let squared = Math.min(speed ** 2, ahead.exits.length ? Infinity : Math.max(0.25, 8 * ahead.metres));
     if (squared > 36) {
@@ -153,9 +181,9 @@ export function safeSpeed(run: Journey, overhang: number, speed: number) {
     return sign * Math.sqrt(squared);
 }
 
-export function rollOnRails(run: Journey, delta: number, overhang: number) {
+export function rollOnRails(run: Journey, delta: number) {
     const direction = delta < 0;
-    const approach = nextSwitch(direction === run.backing ? run : { ...run, backing: direction }, overhang);
+    const approach = nextSwitch(direction === run.backing ? run : { ...run, backing: direction });
     const stop = !approach.exits.length && approach.metres <= Math.abs(delta);
     const travel = stop ? Math.sign(delta) * approach.metres : delta;
     return { run: { ...walk(run, travel, true), backing: direction }, stop, travel };

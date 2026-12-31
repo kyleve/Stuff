@@ -1,4 +1,3 @@
-import { vehicles } from '../car/vehicles.ts';
 import { routePreview } from '../rail/journey.ts';
 import type { Car } from '../drive/car.ts';
 import type { Elevation } from '../world/elevation.ts';
@@ -155,7 +154,7 @@ function radarStreets(size: number, scale: number) {
 
 function traceRoute(ctx: CanvasRenderingContext2D, car: Car, width: number) {
     if (!car.journey) return;
-    const line = path(routePreview(car.journey, vehicles[car.vehicle].length / 2));
+    const line = path(routePreview(car.journey));
     ctx.save();
     ctx.lineCap = ctx.lineJoin = 'round';
     ctx.strokeStyle = '#271810';

@@ -117,14 +117,14 @@ function railMotion(car: Car, journey: Journey, speed: number, dt: number) {
         car.yawRate = 0;
         return { pose: car, rig: car.rig, run: journey, travel: 0, stop: false };
     }
-    const step = rollOnRails(journey, speed * dt, vehicles[car.vehicle].length / 2);
+    const step = rollOnRails(journey, speed * dt);
     const { pose, rig } = runningGear(step.run, car.vehicle);
     car.yawRate = wrapped(pose.heading - car.heading) / dt;
     return { pose, rig, ...step };
 }
 
 function drive(car: Car, input: Controls, dt: number, { blocked, elevation, grip = 1 }: DrivingSurface) {
-    const { handling, length } = vehicles[car.vehicle];
+    const { handling } = vehicles[car.vehicle];
     car.offRoad = !car.journey && !onHardSurface(car);
     car.pullingForward = false;
     if (car.doors !== 'closed') {
@@ -165,11 +165,14 @@ function drive(car: Car, input: Controls, dt: number, { blocked, elevation, grip
     }
     car.impact = Math.max(0, car.impact - 2.5 * dt);
     if (car.journey) {
-        const safe = safeSpeed(car.journey, length / 2, speed);
+        const safe = safeSpeed(car.journey, speed);
         if (Math.abs(safe) < Math.abs(speed)) {
             const automatic = approach(v, safe, handling.brake * dt);
             if (Math.abs(automatic) < Math.abs(speed)) speed = automatic;
-            car.brakes ||= Math.abs(speed) < Math.abs(v);
+            // Small variations in the sampled curve limit should never
+            // pulse the air brakes and marker lights at cruise.
+            const brakeThreshold = 0.1; // m/s²
+            car.brakes ||= Math.abs(v) - Math.abs(speed) > brakeThreshold * dt;
         }
     }
     const motion = car.journey ? railMotion(car, car.journey, speed, dt) : roadMotion(car, input, speed, grip, dt);
