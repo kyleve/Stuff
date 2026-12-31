@@ -1,18 +1,19 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { canFollowTracks, vehicles, type Vehicle } from '../src/car/vehicles.ts';
+import { vehicles, type Vehicle } from '../src/car/vehicles.ts';
+import { axlePose, inWorld } from '../src/drive/articulation.ts';
 import { advance, fits } from '../src/drive/car.ts';
 import { toggleDoors } from '../src/drive/doors.ts';
 import { changeVehicle, startAt } from '../src/drive/placement.ts';
-import { activeTurn, nextSwitch, onTrack, rollOnRails, throwSwitch, type Journey } from '../src/rail/journey.ts';
-import { rails, wrapped } from '../src/rail/network.ts';
+import { activeTurn, board, nextSwitch, onTrack, rollOnRails, throwSwitch, type Journey } from '../src/rail/journey.ts';
+import { at, rails, wrapped } from '../src/rail/network.ts';
 import { runningGear } from '../src/rail/runningGear.ts';
 import { starts } from '../src/world/locations.ts';
 import { blocked } from '../src/world/neighbourhood.ts';
 import { distance, nearestRoad } from '../src/world/roads.ts';
 import { home } from '../src/world/starts.ts';
 
-const railCars = (Object.keys(vehicles) as Vehicle[]).filter(v => canFollowTracks[v]);
+const railCars = (Object.keys(vehicles) as Vehicle[]).filter(v => v !== 'opel');
 const drive = { throttle: true, brake: false, left: false, right: false, handbrake: false };
 const level = { blocked, elevation: () => 0 };
 const russvern = starts.find(s => s.name === 'Russvern Drive')!.pose;
@@ -41,6 +42,44 @@ void test('a run, switch or terminal is reachable from both ends of every survey
         }
     }
     assert.deepEqual(choices, new Set([0, 2, 3]));
+});
+
+void test('the leading and trailing trucks sit tangent to the selected curve on Michelangelo Court', () => {
+    for (const id of railCars) {
+        const spec = vehicles[id];
+        const run = board(russvern, spec.length);
+        throwSwitch(run, 1);
+        const junction = nextSwitch(run);
+        const exit = junction.exits[junction.index];
+        const curve = rails[exit.line].points;
+        const length = curve.at(-1)!.metres;
+        const centre = junction.metres + spec.length / 2 + length / 2;
+        const { pose, rig } = runningGear(rollOnRails(run, centre).run, id);
+        // Sample the actual turnout independently of the offsets used to fit each car.
+        for (const end of ['front', 'rear'] as const) {
+            const axle = inWorld(pose, axlePose(rig[end], spec[end]));
+            let nearest = at(curve, 0);
+            for (let s = 0.01; s <= length; s += 0.01) {
+                const point = at(curve, s);
+                if (distance(axle, point) < distance(axle, nearest)) nearest = point;
+            }
+            const heading = nearest.heading + (exit.reverse ? Math.PI : 0);
+            assert.ok(distance(axle, nearest) < 0.01, id + ' ' + end);
+            assert.ok(Math.abs(wrapped(axle.heading - heading)) < 0.01, id + ' ' + end);
+        }
+    }
+});
+
+void test('cycling in reverse takes all three Fourth Line exits and wraps back to the left', () => {
+    const fourthLine = { x: -824.49, z: 188.8, heading: 2.434 };
+    const run = rollOnRails(board(fourthLine, vehicles.r68.length), -1).run;
+    for (const street of ['Fourth Line Road', 'Edward Kidd Crescent', 'Shellstar Drive']) {
+        const { exits, index, metres } = nextSwitch(run);
+        assert.equal(exits[index].street, street);
+        const beyond = rollOnRails(run, -metres - 45).run;
+        assert.equal(nearestRoad(onTrack(beyond)).road.name, street);
+        throwSwitch(run, 'cycle');
+    }
 });
 
 void test('all trucks clear the village, even when the middle of a rigid car cuts inside a bend', () => {

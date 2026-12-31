@@ -12,6 +12,8 @@ test('the Russvern switch changes the map at rest and routes a moving tram onto 
     await page.keyboard.press('m');
     await page.locator('#destinations').selectOption({ label: 'Russvern Drive' });
     await expect(sign).toHaveAccessibleName('Change track, Left to Russvern Drive');
+    await expect(sign).toHaveAccessibleDescription(/^\d+ m$/);
+    await expect(page.locator('#street')).toHaveText('Russvern Drive');
     const radar = page.locator('#radar');
     const route = await radar.evaluate((map: HTMLCanvasElement) => map.toDataURL());
     await page.keyboard.press('ArrowRight');
@@ -20,6 +22,7 @@ test('the Russvern switch changes the map at rest and routes a moving tram onto 
     await page.keyboard.press('x');
     await expect(page.locator('#branch')).toHaveText('Russvern Drive');
     await page.keyboard.down('w');
+    await expect(page.locator('#speed')).not.toHaveText('0');
     await page.keyboard.down('d');
     await expect(page.locator('#branch')).toHaveText('Michelangelo Court');
     await expect(page.locator('#street')).toHaveText('Michelangelo Court', { timeout: 45000 });
