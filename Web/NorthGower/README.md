@@ -1,6 +1,6 @@
 # North Gower
 
-This standalone Astro workspace lets you drive a 1971 Opel GT, a New York subway car, an Amsterdam tram or three generations of San Francisco light rail through the streets around Michelangelo Court in North Gower, Ontario. The [map notes](src/world/data/README.md) record the City of Ottawa data, coordinate conventions and approximations.
+This standalone Astro workspace lets you drive a 1971 Opel GT, a New York subway car, an Amsterdam tram, three generations of San Francisco light rail or a Powell–Hyde cable car through the streets around Michelangelo Court in North Gower, Ontario. The [map notes](src/world/data/README.md) record the City of Ottawa data, coordinate conventions and approximations.
 
 The [car](src/car/opel.ts) is a custom metallic blue Three.js model with an ivory band following the wheel arches. The body leans under load, polished wheels turn on staggered tyres and both headlamps roll through 180 degrees. A red roll bar, exposed air cleaner and wood-rimmed steering wheel complete the custom build. [Opel GT 1900 dimensions](https://www.auto-motor-und-sport.de/test/opel-gt-1900/technische-daten/) guided the scale and 2.43 m wheelbase. The [model-year guide](https://opelgtsource.com/system/notes/files/000/000/007/original/07OpelGTModelIdentification.pdf) informed the badges and rear lamps. [Side and rear views](https://bringatrailer.com/listing/1971-opel-gt-13/), [open and closed headlamp views](https://bringatrailer.com/listing/1971-opel-gt-4/) and the [GT mechanism in the Opel service manual](https://opelgtforum.nl/downloads/service_manual.pdf#page=503) guided the shapes and movement. The game gives the car sportier handling than the original. It reaches 100 km/h in about six seconds, loses speed when you lift off the accelerator and straightens out quickly when you release a turn.
 
@@ -42,6 +42,16 @@ Each car bends up to 25° at one joint above the centre truck. The [steering mod
 
 ![The orange J Church Boeing on Michelangelo Court with the route badge at the upper left](docs/screenshots/muni.jpg)
 
+## Powell–Hyde cable car 28
+
+Choose **Cable car** for the [outbound PH to Fisherman’s Wharf](https://www.sfmta.com/routes/schedule/PH). The [model](src/cable/powell.ts) uses the [Powell car dimensions](https://cablecarmuseum.org/archive/cars/C1.htm) at full size, 8.38 m long and 2.44 m across the running boards. [No. 28’s roster](https://www.streetcar.org/cablecars/28-no-28-muni-maroonlight-blue/) gives the 1.07 m track gauge and the 9.5 mph cable speed. Hold the accelerator to settle at about 15 km/h. The game lets you steer on the village streets and reverse with the grip released.
+
+![The open benches, maroon sides, raised roof and Hyde Street board of No. 28 on Michelangelo Court](docs/screenshots/powell.jpg)
+
+The [front](https://commons.wikimedia.org/wiki/File:SF_Cable_car_%2728%27_1301.jpg) and [platform side](https://commons.wikimedia.org/wiki/File:Powell-Mason_cable_car_28_at_Union_Square_20250521.jpg) guided the arched windows, centred headlight, running boards and scissor gate. The route boards and illustrated travel placards are drawn in [the game](src/cable/finish.ts). Truck spacing and platform lengths are estimates from the photos.
+
+Press **C** for the [gripman’s position](https://commons.wikimedia.org/wiki/File:SF_Cable_car_grip_control_1301.jpg). The [grip](https://www.cablecarmuseum.org/the-grip.html) pulls back as you take up the cable and the [track brake](https://cablecarmuseum.org/the-brakes.html) moves separately. Hold **B** to look out from the conductor’s platform. The curb side stays open. Tap **Ring bell** or press [**E**](docs/screenshots/powell-help.jpg) at rest or in motion. The first ring also turns on vehicle sound.
+
 ## Lighting
 
 The game combines two kinds of light. [Two overlapping shadow maps](src/world/materials.md#moving-shadows) and a reflection camera follow the selected vehicle. The [ground](src/world/materials.md#ground-light-and-vegetation), [walls and roofs](src/world/materials.md#light-on-buildings) use ray-traced skylight and reflected light calculated ahead of time. Baked sunlight takes over as live shadows fade into the distance. The browser shades the result with WebGL 2. No dedicated ray tracing hardware is required.
@@ -58,7 +68,7 @@ The [loading screen](src/hud/loading.ts) counts scenery files as they finish loa
 
 Tap the vehicle name in the upper left, press **G** or choose **Change vehicle** on the map. Pick a different vehicle to stop and swap, keeping the trip distance and conditions. If the longer body would touch a building or road closure, the game looks for space along the same heading, then on the nearest street. Selecting the current vehicle or closing the chooser resumes the drive. The selection lasts through map jumps and resets until you reload.
 
-![The six-vehicle chooser with the three Muni cars in the lower row](docs/screenshots/vehicles.jpg)
+![The seven vehicles in the chooser with the Powell–Hyde cable car selected](docs/screenshots/vehicles.jpg)
 
 At a full stop, tap **Open doors** below the badge or press **O**. The four trams slide their right doors out along the body. The R68 slides them into pockets in the wall. The left doors stay closed even when looking back. Tap again to reverse the movement. The vehicle stays parked until the doors have shut.
 
@@ -89,6 +99,7 @@ Try **Dusk**, **After rain** and **Autumn** at **Roger Stevens & Fourth Line**. 
 | W A S D or arrow keys | Accelerate, steer, brake and hold the brake for reverse |
 | Space | Handbrake |
 | G | Choose a vehicle |
+| E | Ring the cable car bell and enable sound |
 | O | Open or close the right passenger doors at a stop |
 | C | Switch between chase, hood or cab, and overhead views |
 | Drag and scroll | Orbit and zoom in chase view |
@@ -104,7 +115,7 @@ On a touchscreen, hold a steering arrow and pedal together. Hold the round camer
 
 ![Holding the round camera button to look out the other cab on a phone](docs/screenshots/touch.jpg)
 
-Tap the map for the street selector and the speaker to hear your vehicle. Sound starts muted. The [effects](public/sounds/) were generated with OpenAI Sound. The motors loop continuously. The door sounds follow the slide and latch, even when you reverse partway through. The game loads sounds for the selected vehicle when you enable audio. The Opel blends idle, running and tyre sounds across four gears. The R68 has a compressor hum, speed-dependent traction whine and an air brake hiss. The 15G has electric motor and brake sounds. Each Muni car has its own traction sound. Listen for the 15G’s gong or the Muni bell when you pull away forward from a stop.
+Tap the map for the street selector and the speaker to hear your vehicle. Sound starts muted. The cable car’s rolling sound follows wheel speed, and you control each bell strike. The [effects](public/sounds/) were generated with OpenAI Sound. The motors loop continuously. The door sounds follow the slide and latch, even when you reverse partway through. The game loads sounds for the selected vehicle when you enable audio. The Opel blends idle, running and tyre sounds across four gears. The R68 has a compressor hum, speed-dependent traction whine and an air brake hiss. The 15G has electric motor and brake sounds. Each Muni car has its own traction sound. Listen for the 15G’s gong or the Muni bell when you pull away forward from a stop.
 
 ## Find a street
 
@@ -134,13 +145,13 @@ To share the build on your tailnet, check `tailscale serve status` for an unused
 
 ## Native assets
 
-The Apple app reads a local copy of the surveyed streets, terrain, all six vehicles and village geometry. It can build offline without installing Node or starting a server. After changing the models or their source data, start this workspace with `./prototype start Web/NorthGower` and use the port from `./prototype status Web/NorthGower` in the following command.
+The Apple app reads a local copy of the surveyed streets, terrain, all seven vehicles and village geometry. It can build offline without installing Node or starting a server. After changing the models or their source data, start this workspace with `./prototype start Web/NorthGower` and use the port from `./prototype status Web/NorthGower` in the following command.
 
 ```sh
 mise exec -- ruby Web/NorthGower/export-apple.rb <port>
 ```
 
-The [exporter](export-apple.rb) runs the [game’s model builders](src/bake/native.ts) in Playwright Chromium. Catalog version 8 records how far each [door panel](src/car/doors.ts) moves across and along its section. The exporter applies the same scale and orientation to that travel as to the closed panel. This keeps each door and its shadow on the curb side when the rear sections turn. The exporter also copies the vehicle previews and sound effects. It stages every download and texture before replacing changed resources together. Commit the updated files under [NorthGower/Resources](../../Apple/Apps/NorthGower/Resources/) with the source change. The [survey test](tests/bake.test.ts) checks the saved curves, obstacles, starts, handling, pivots, windscreens and lamps against the running game’s inputs. It checks for a clear passage through all 19 right-side entrances in the vehicle and shadow meshes, measures the glass at both ends of each Muni car and checks that the bellows still cover the joint at full lock.
+The [exporter](export-apple.rb) runs the [game’s model builders](src/bake/native.ts) in Playwright Chromium. Catalog version 9 adds the Powell model with separate grip and brake pivots and a rear camera position. The catalog records how far each [door panel](src/car/doors.ts) moves across and along its section. The exporter applies the same scale and orientation to that travel as to the closed panel. This keeps each door and its shadow on the curb side when the rear sections turn. The exporter also copies the vehicle previews and sound effects. It stages every download and texture before replacing changed resources together. Commit the updated files under [NorthGower/Resources](../../Apple/Apps/NorthGower/Resources/) with the source change. The [survey test](tests/bake.test.ts) checks the saved curves, obstacles, starts, handling, pivots, windscreens and lamps against the running game’s inputs. It checks for a clear passage through all 19 right-side entrances in the vehicle and shadow meshes, measures the glass at both ends of each Muni car and checks that the bellows still cover the joint at full lock.
 
 ## Validation
 
