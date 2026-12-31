@@ -1,0 +1,106 @@
+{
+  "source": "pluscal",
+  "module": "CloudSyncKitEquivalence.tla",
+  "cases": [
+    {
+      "name": "small",
+      "config": "Small.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "display-only",
+      "config": "DisplayOnly.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant SameResolution is violated."
+    },
+    {
+      "name": "one-hidden",
+      "config": "OneHidden.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant SamePreview is violated."
+    },
+    {
+      "name": "forget-loss",
+      "config": "ForgetLoss.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant SameResolution is violated."
+    },
+    {
+      "name": "by-value",
+      "config": "ByValue.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant SameDates is violated."
+    },
+    {
+      "name": "reauthor",
+      "config": "Reauthor.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant SameProvenance is violated."
+    },
+    {
+      "name": "forget-choice",
+      "config": "ForgetChoice.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant SameResolution is violated."
+    },
+    {
+      "name": "forget-delete",
+      "config": "ForgetDelete.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant SameDeletion is violated."
+    },
+    {
+      "name": "forget-clock",
+      "config": "ForgetClock.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant SameDates is violated."
+    },
+    {
+      "name": "retry",
+      "config": "Retry.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoRetry is violated."
+    },
+    {
+      "name": "unseen",
+      "config": "Unseen.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoUnseen is violated."
+    },
+    {
+      "name": "return",
+      "config": "Return.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoReturn is violated."
+    },
+    {
+      "name": "losing-save",
+      "config": "LosingSave.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoLosingSave is violated."
+    },
+    {
+      "name": "explicit",
+      "config": "Explicit.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoExplicit is violated."
+    },
+    {
+      "name": "late-edit",
+      "config": "LateEdit.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoLateEdit is violated."
+    },
+    {
+      "name": "rollback",
+      "config": "Rollback.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoRollback is violated."
+    },
+    {
+      "name": "full",
+      "config": "Full.cfg",
+      "expect": "pass"
+    }
+  ]
+}

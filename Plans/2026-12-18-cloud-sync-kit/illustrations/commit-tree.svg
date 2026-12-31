@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="904" height="512" viewBox="0 0 904 512" role="img" aria-labelledby="title desc">
+  <title id="title">The same draft can have two different rollbacks</title>
+  <desc id="desc">Both editors start with France and a shared travel day of March 10. Both show Spain and March 12 after accepting a sheet. Rolling back the sheet leaves Spain in the first editor because the parent changed the region. It restores France in the second editor because the sheet changed the region. Both dates return to March 10.</desc>
+  <g font-family="-apple-system, system-ui, Helvetica, sans-serif" font-size="18" fill="#172f48">
+  <rect width="904" height="512" rx="12" fill="#f5f8fc"/>
+  <text x="30" y="40" font-size="27" font-weight="700">Same draft, different rollback</text>
+  <text x="30" y="70">Both editors start with France and a shared travel day of March 10.</text>
+  <g transform="translate(28,92)">
+    <rect width="414" height="244" rx="12" fill="#fff" stroke="#b3c2d5"/>
+    <text x="20" y="32" font-size="19" font-weight="600">The editor changes the region</text>
+    <text x="39" y="72" fill="#314eb5" font-weight="700">Destination → Spain</text>
+    <rect x="18" y="92" width="378" height="135" rx="9" fill="#e4f5ef" stroke="#75b8a6"/>
+    <text x="39" y="120" font-size="16" font-weight="650" fill="#146959">Sheet commit</text>
+    <text x="39" y="163">First departure → March 12</text>
+    <text x="39" y="198">Next arrival → March 12</text>
+    <text x="20" y="280" font-size="16" font-weight="600" fill="#435c75">After accepting the sheet</text>
+    <text x="20" y="310" font-size="21" font-weight="650">Spain · March 12 / 12</text>
+    <path d="M20 329H390" stroke="#c5d1de"/>
+    <text x="20" y="358" font-size="16" font-weight="600" fill="#435c75">After rolling back the sheet</text>
+    <text x="20" y="391" font-size="21" font-weight="650"><tspan fill="#314eb5" font-weight="700">Spain</tspan> · March 10 / 10</text>
+  </g>
+  <g transform="translate(462,92)">
+    <rect width="414" height="244" rx="12" fill="#fff" stroke="#b3c2d5"/>
+    <text x="20" y="32" font-size="19" font-weight="600">The sheet changes the region</text>
+    <rect x="18" y="51" width="378" height="176" rx="9" fill="#e4f5ef" stroke="#75b8a6"/>
+    <text x="39" y="79" font-size="16" font-weight="650" fill="#146959">Sheet commit</text>
+    <text x="39" y="128" fill="#314eb5" font-weight="700">Destination → Spain</text>
+    <text x="39" y="163">First departure → March 12</text>
+    <text x="39" y="198">Next arrival → March 12</text>
+    <text x="20" y="280" font-size="16" font-weight="600" fill="#435c75">After accepting the sheet</text>
+    <text x="20" y="310" font-size="21" font-weight="650">Spain · March 12 / 12</text>
+    <path d="M20 329H390" stroke="#c5d1de"/>
+    <text x="20" y="358" font-size="16" font-weight="600" fill="#435c75">After rolling back the sheet</text>
+    <text x="20" y="391" font-size="21" font-weight="650"><tspan fill="#314eb5" font-weight="700">France</tspan> · March 10 / 10</text>
+  </g>
+  </g>
+</svg>

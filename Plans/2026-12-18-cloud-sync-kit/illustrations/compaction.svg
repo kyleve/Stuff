@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="904" height="512" viewBox="0 0 904 512" role="img" aria-labelledby="title desc">
+  <title id="title">The tablet writes between submission and publication</title>
+  <desc id="desc">Both phones prepare the same checkpoint with commit A. The tablet publishes B. Checking before submission alone hides B. A conditional publication rejects the outdated checkpoint and preserves both commits.</desc>
+  <rect x="0" y="0" width="904" height="512" rx="12" fill="#f5f7fa"/>
+  <text x="30" y="43" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="30" fill="#12273c" font-weight="700" text-anchor="start">Can a checkpoint hide a new edit?</text>
+  <text x="30" y="76" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="19" fill="#475c70" font-weight="500" text-anchor="start">Illustrative replay of the same race in both designs</text>
+  <rect x="26" y="100" width="416" height="385" rx="12" fill="#ffffff"/>
+  <text x="234" y="140" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="23" fill="#19324b" font-weight="700" text-anchor="middle">Check only before sending</text>
+  <rect x="46" y="162" width="376" height="46" rx="12" fill="#edf2f7"/>
+  <text x="234" y="192" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="20" fill="#19324b" font-weight="500" text-anchor="middle">Phone submits a copy of A</text>
+  <path d="M234 209v10m-5 -4l5 5 5 -5" fill="none" stroke="#7f90a3" stroke-width="2"/>
+  <rect x="46" y="223" width="376" height="46" rx="12" fill="#dce8ff"/>
+  <text x="234" y="253" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="20" fill="#13498f" font-weight="700" text-anchor="middle">Tablet publishes B</text>
+  <path d="M234 270v10m-5 -4l5 5 5 -5" fill="none" stroke="#7f90a3" stroke-width="2"/>
+  <rect x="46" y="284" width="376" height="46" rx="12" fill="#edf2f7"/>
+  <text x="234" y="314" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="20" fill="#19324b" font-weight="500" text-anchor="middle">Phone’s request arrives</text>
+  <path d="M234 332v13m-6 -5l6 6 6 -6" fill="none" stroke="#9c351e" stroke-width="2"/>
+  <rect x="46" y="352" width="376" height="111" rx="12" fill="#ffe7df"/>
+  <text x="234" y="382" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="19" fill="#9c351e" font-weight="600" text-anchor="middle">Stale request accepted</text>
+  <text x="234" y="417" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="24" fill="#9c351e" font-weight="700" text-anchor="middle">Only A is reachable</text>
+  <text x="234" y="445" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="17" fill="#9c351e" font-weight="500" text-anchor="middle">The checkpoint hides B.</text>
+  <rect x="462" y="100" width="416" height="385" rx="12" fill="#ffffff"/>
+  <text x="670" y="140" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="23" fill="#19324b" font-weight="700" text-anchor="middle">Check at publication</text>
+  <rect x="482" y="162" width="376" height="46" rx="12" fill="#edf2f7"/>
+  <text x="670" y="192" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="20" fill="#19324b" font-weight="500" text-anchor="middle">Phone submits a copy of A</text>
+  <path d="M670 209v10m-5 -4l5 5 5 -5" fill="none" stroke="#7f90a3" stroke-width="2"/>
+  <rect x="482" y="223" width="376" height="46" rx="12" fill="#dce8ff"/>
+  <text x="670" y="253" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="20" fill="#13498f" font-weight="700" text-anchor="middle">Tablet publishes B</text>
+  <path d="M670 270v10m-5 -4l5 5 5 -5" fill="none" stroke="#7f90a3" stroke-width="2"/>
+  <rect x="482" y="284" width="376" height="46" rx="12" fill="#edf2f7"/>
+  <text x="670" y="314" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="20" fill="#19324b" font-weight="500" text-anchor="middle">Phone’s request arrives</text>
+  <path d="M670 332v13m-6 -5l6 6 6 -6" fill="none" stroke="#00694d" stroke-width="2"/>
+  <rect x="482" y="352" width="376" height="111" rx="12" fill="#d9f2e8"/>
+  <text x="670" y="382" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="19" fill="#00694d" font-weight="600" text-anchor="middle">Stale request rejected</text>
+  <text x="670" y="417" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="24" fill="#00694d" font-weight="700" text-anchor="middle">A + B remain available</text>
+  <text x="670" y="445" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="17" fill="#00694d" font-weight="500" text-anchor="middle">Rebuild from the newer history.</text>
+</svg>
