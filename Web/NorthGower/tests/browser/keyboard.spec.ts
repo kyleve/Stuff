@@ -1,6 +1,44 @@
 import { expect, test } from '@playwright/test';
 import { countBells, trackErrors, viewPixels, waitForDrive } from './start.ts';
 
+test('the Russvern switch changes the map at rest and routes a moving tram onto Michelangelo Court', async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.goto('/');
+    await waitForDrive(page);
+    const sign = page.locator('#switch');
+    await expect(sign).toBeHidden();
+    await page.keyboard.press('g');
+    await page.locator('#select-siemens').click();
+    await page.keyboard.press('m');
+    await page.locator('#destinations').selectOption({ label: 'Russvern Drive' });
+    await expect(sign).toHaveAccessibleName('Change track, Left to Russvern Drive');
+    const radar = page.locator('#radar');
+    const route = await radar.evaluate((map: HTMLCanvasElement) => map.toDataURL());
+    await page.keyboard.press('ArrowRight');
+    await expect(sign).toHaveAccessibleName('Change track, Right to Michelangelo Court');
+    await expect.poll(() => radar.evaluate((map: HTMLCanvasElement) => map.toDataURL())).not.toBe(route);
+    await page.keyboard.press('x');
+    await expect(page.locator('#branch')).toHaveText('Russvern Drive');
+    await page.keyboard.down('w');
+    await page.keyboard.down('d');
+    await expect(page.locator('#branch')).toHaveText('Michelangelo Court');
+    await expect(page.locator('#street')).toHaveText('Michelangelo Court', { timeout: 45000 });
+    await page.keyboard.up('d');
+    await page.keyboard.up('w');
+    await page.keyboard.press('m');
+    await page.locator('#rail-mode').click();
+    await expect(sign).toBeHidden();
+    await page.keyboard.press('r');
+    await expect(sign).toBeHidden();
+    await page.keyboard.press('m');
+    await page.locator('#rail-mode').click();
+    await expect(sign).toBeVisible();
+    await page.keyboard.press('g');
+    await page.locator('#select-opel').click();
+    await expect(sign).toBeHidden();
+    expect(errors).toEqual([]);
+});
+
 test('the static build drives, releases held controls on pause and recovers from context loss', async ({ page }) => {
     const errors = trackErrors(page);
     // Keep the paint sample and the initial H switch in daylight year-round.

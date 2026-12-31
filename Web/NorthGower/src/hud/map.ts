@@ -1,3 +1,5 @@
+import { vehicles } from '../car/vehicles.ts';
+import { routePreview } from '../rail/journey.ts';
 import type { Car } from '../drive/car.ts';
 import type { Elevation } from '../world/elevation.ts';
 import { structures, yard } from '../world/buildings.ts';
@@ -151,6 +153,20 @@ function radarStreets(size: number, scale: number) {
     };
 }
 
+function traceRoute(ctx: CanvasRenderingContext2D, car: Car, width: number) {
+    if (!car.journey) return;
+    const line = path(routePreview(car.journey, vehicles[car.vehicle].length / 2));
+    ctx.save();
+    ctx.lineCap = ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#271810';
+    ctx.lineWidth = width * 1.55;
+    ctx.stroke(line);
+    ctx.strokeStyle = '#ff9b43';
+    ctx.lineWidth = width;
+    ctx.stroke(line);
+    ctx.restore();
+}
+
 export function radar(elevation: Elevation) {
     const canvas = document.querySelector<HTMLCanvasElement>('#radar')!;
     const ctx = canvas.getContext('2d')!;
@@ -160,8 +176,11 @@ export function radar(elevation: Elevation) {
     const scale = canvas.width / 488;
     const streets = radarStreets(canvas.width, scale);
     let last: Pose = { x: Infinity, z: Infinity, heading: 0 };
-    return (car: Pose) => {
-        if (distance(car, last) < 0.55 && Math.abs(last.heading - car.heading) < 0.015) return;
+    let route: Car['journey'];
+    return (car: Car) => {
+        const changed = route?.settings !== car.journey?.settings || route?.backing !== car.journey?.backing;
+        if (!changed && distance(car, last) < 0.55 && Math.abs(last.heading - car.heading) < 0.015) return;
+        route = car.journey ? { ...car.journey } : undefined;
         last = { x: car.x, z: car.z, heading: car.heading };
         const current = locationName(car);
         if (current !== street.textContent) street.textContent = current;
@@ -171,6 +190,11 @@ export function radar(elevation: Elevation) {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         ctx.translate(middle, middle);
         streets(ctx, car);
+        ctx.save();
+        ctx.scale(scale, scale);
+        ctx.translate(-car.x, -car.z);
+        traceRoute(ctx, car, 8);
+        ctx.restore();
         arrow(ctx, { x: 0, z: 0, heading: car.heading }, 48);
         ctx.beginPath();
         ctx.arc(0, 16 - middle, 25, 0, Math.PI * 2);
@@ -234,7 +258,7 @@ export function streetMap(moveTo: (p: Pose) => void) {
         if (destination) moveTo(destination.pose);
         select.value = '';
     });
-    let car: Pose;
+    let car: Car;
     let scale = 1, x = 0, y = 0;
 
     // Lift markers off the road so the street underneath remains selectable.
@@ -266,6 +290,7 @@ export function streetMap(moveTo: (p: Pose) => void) {
         }
         ctx.stroke();
         drawStreets(ctx, scale, width > 460 ? 3.6 : 2.8, selected);
+        traceRoute(ctx, car, 3.5 / scale);
         labelRoads(ctx, scale);
         arrow(ctx, car, 19 / scale);
         for (const { name, pose, letter } of pins) {

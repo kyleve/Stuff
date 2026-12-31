@@ -140,6 +140,16 @@ void test('a stopped, straddling tram cannot throw the switch underneath itself 
     assert.equal(blockedCar.trip, 0);
 });
 
+void test('a last-second switch never weakens the emergency brake', () => {
+    const car = startAt(starts.find(s => s.name.includes('Public School'))!.pose, 'gvb15g', 'tracks');
+    for (let i = 0; i < 1200 && nextSwitch(car.journey!, 12).metres > 2; i++) advance(car, drive, 1 / 30, level);
+    throwSwitch(car.journey!, 12, -1);
+    const before = car.speed;
+    assert.ok(before > 19);
+    advance(car, { ...drive, handbrake: true }, 0.1, level);
+    assert.ok(before - car.speed >= 0.91 && car.brakes);
+});
+
 void test('a buffer stop holds the cab inside the village and lets the driver back out', () => {
     const last = rails.find(r => r.street === 'Carolin Court')!.points.at(-1)!;
     const car = startAt(last, 'r68', 'tracks');

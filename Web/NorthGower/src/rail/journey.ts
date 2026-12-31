@@ -115,6 +115,24 @@ export function onTrack(run: Journey, delta = 0): Pose {
     return { ...p, heading: wrapped(p.heading + (reverse ? Math.PI : 0)) };
 }
 
+// Keep the lights on the committed branch until the vehicle passes
+// through, even after the driver can set the next switch.
+export function activeTurn(run: Journey) {
+    const { cursor, backing, settings } = run;
+    if (!rails[cursor.line].street) return cursor.line;
+    const { exits } = approach(cursor, backing);
+    return exits.length > 1 ? exits[selected(settings, exits)].line : undefined;
+}
+
+export function routePreview(run: Journey, overhang: number) {
+    // Trace through the junction far enough to see which street it takes.
+    const fork = nextSwitch(run, overhang);
+    const reach = overhang + fork.metres + (fork.exits.length ? 75 : 0);
+    const steps = Math.ceil(reach / 5);
+    return Array.from({ length: steps + 1 }, (_, i) =>
+        onTrack(run, reach * i / steps * (run.backing ? -1 : 1)));
+}
+
 // Allow for braking before tight street curves. Inspect the selected
 // path instead of imposing a speed limit at every intersecting street.
 export function safeSpeed(run: Journey, overhang: number, speed: number) {

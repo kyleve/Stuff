@@ -191,6 +191,37 @@ test('rapid accelerator taps drive without triggering browser gestures', async (
     await expect(page.getByRole('dialog')).toBeVisible();
 });
 
+test('a cable car can switch lines with a second finger on the approach', async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.goto('/');
+    await waitForDrive(page);
+    await page.locator('#vehicle').tap();
+    await page.locator('#select-powell').tap();
+    await page.locator('#pause').tap();
+    await page.locator('#destinations').selectOption({ label: 'Russvern Drive' });
+    const exit = page.locator('#branch');
+    await expect(exit).toHaveText('Russvern Drive');
+    const gas = page.getByRole('button', { name: 'Accelerate' });
+    const left = page.getByRole('button', { name: 'Switch left' });
+    const sign = page.locator('#switch');
+    const [throttle, change, previous] = await Promise.all([gas, sign, left].map(async (button, id) => {
+        const rect = (await button.boundingBox())!;
+        return { id, x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    }));
+    const client = await page.context().newCDPSession(page);
+    await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [throttle] });
+    await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [throttle, change] });
+    await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [change] });
+    await expect(exit).toHaveText('Michelangelo Court');
+    await expect(gas).toHaveClass(/held/);
+    await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [throttle, previous] });
+    await expect(exit).toHaveText('Russvern Drive');
+    await expect(gas).toHaveClass(/held/);
+    await client.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+    await expect(gas).not.toHaveClass(/held/);
+    expect(errors).toEqual([]);
+});
+
 test('a steering finger and pedal finger can drive together and cancel safely', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));

@@ -212,11 +212,13 @@ dd {
     background: #ff975e;
 }
 
-#lamp-state {
+#lamp-state,
+#rail-state {
     color: #a8b0b4;
     margin-left: auto;
 }
 
+#rail-mode[aria-pressed="true"] :is(.icon, #rail-state),
 #headlights[aria-pressed="true"] :is(.icon, #lamp-state) {
     color: #9edfff;
 }

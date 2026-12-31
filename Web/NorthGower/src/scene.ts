@@ -5,6 +5,8 @@ import type { Vehicle } from './car/vehicles.ts';
 import { wheelPlane, type Car } from './drive/car.ts';
 import type { Conditions } from './drive/conditions.ts';
 import { drivingView } from './drive/view.ts';
+import { switchLights } from './rail/guide.ts';
+import { trackwork } from './rail/trackwork.ts';
 import { drivingResolution } from './resolution.ts';
 import { brush } from './world/brush.ts';
 import { campers } from './world/campers.ts';
@@ -101,9 +103,12 @@ export async function createScene(
     const fields = crops(textures, base, year.uniforms);
     const banks = snowbanks(base, textures.rockNormal);
     const tracks = tyreTracks(elevation);
+    const railway = trackwork(base);
+    const points = switchLights(base);
+    scene.add(points.group);
     const surroundings = [
         land.turf, sidewalks(textures, base, year), street, homes, forest(textures, base, year),
-        campers(base), fields, banks, brush(textures, base, year), ...Object.values(edge),
+        railway, campers(base), fields, banks, brush(textures, base, year), ...Object.values(edge),
     ];
     scene.add(chassis, lighting.group, land.plane, land.decks, water.group, intersection.group,
         atmosphere.veil, tracks.mesh, ...surroundings.map(s => s.group));
@@ -131,7 +136,9 @@ export async function createScene(
         edge.leaves.group.visible = conditions.season === 'summer' || conditions.season === 'autumn';
         edge.autumn.group.visible = year.uniforms.autumn.value;
         banks.group.visible = year.uniforms.winter.value;
-        tracks.follow(car, year.uniforms.winter.value);
+        railway.group.visible = !!car.journey;
+        points.follow(car.journey);
+        tracks.follow(car, !car.journey && year.uniforms.winter.value);
         fields.group.visible = !year.uniforms.winter.value;
         light.update(conditions);
         mirror.update(conditions, seconds);

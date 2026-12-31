@@ -4,6 +4,7 @@ import Garage from '../hud/Garage.astro';
 import Icon from '../hud/Icon.astro';
 import '../hud/dashboard.css';
 import '../hud/pause.css';
+import '../hud/switch.css';
 const controls = [
     ['Drive and steer', 'W A S D', '↑ ↓ ← →'],
     ['Brake, then reverse', 'S', '↓'],
@@ -56,6 +57,14 @@ const controls = [
                             <Icon name="pause"/>
                         </button>
                     </div>
+                    <button id="switch" type="button" hidden aria-keyshortcuts="X" title="Change track (A / D or X)">
+                        <svg viewBox="0 0 48 42" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+                            <path/><path/><path/><path class="chosen"/>
+                        </svg>
+                        <span><small><b id="turn"></b> <span id="remaining"></span></small>
+                            <strong id="branch"></strong></span>
+                        <kbd aria-hidden="true">X</kbd>
+                    </button>
                     <button id="bell" class="onboard" hidden type="button" aria-keyshortcuts="E" title="Ring the bell and enable sound (E)">
                         <Icon name="bell"/><span>Ring bell</span><kbd aria-hidden="true">E</kbd>
                     </button>
@@ -143,12 +152,13 @@ const controls = [
                         <button id="reset"><Icon name="reset"/>Return to start</button>
                         <button id="change-vehicle"><Icon name="garage"/>Change vehicle</button>
                         <button id="change-conditions"><Icon name="dusk"/>Driving conditions</button>
+                        <button id="rail-mode" hidden aria-pressed="true"><Icon name="switch"/>Follow tracks <span id="rail-state">On</span></button>
                         <button id="headlights" aria-pressed="false"><Icon name="lights"/>Headlights <span id="lamp-state">Off</span></button>
                     </div>
                     <section id="help" aria-label="Driving controls">
                         <h3>Controls</h3>
                         <p class="touch-help">
-                            Hold the arrows to steer, the round camera to look back or the brake to reverse. Drag to look around.
+                            <span id="steer-touch">Hold the arrows to steer.</span> Hold the round camera to look back or the brake to reverse. Drag to look around.
                             <span id="bell-touch" hidden>Tap Ring bell to sound the bell and turn on vehicle sound.</span>
                             <span id="door-touch" hidden>At a stop, open the right doors. Close them to drive again.</span>
                         </p>
@@ -156,6 +166,7 @@ const controls = [
                             {controls.map(([label, ...keys]) => (
                                 <div class="row"><dt>{label}</dt><dd>{keys.map(key => <kbd>{key}</kbd>)}</dd></div>
                             ))}
+                            <div class="row" id="switch-help" hidden><dt>Change track</dt><dd><kbd>A</kbd><kbd>D</kbd><kbd>X</kbd></dd></div>
                             <div class="row" id="bell-help" hidden><dt>Ring bell</dt><dd><kbd>E</kbd></dd></div>
                             <div class="row" id="door-help" hidden><dt>Right doors at a stop</dt><dd><kbd>O</kbd></dd></div>
                             <div class="row"><dt>Orbit and zoom</dt><dd>Drag and scroll</dd></div>

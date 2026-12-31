@@ -167,8 +167,9 @@ function drive(car: Car, input: Controls, dt: number, { blocked, elevation, grip
     if (car.journey) {
         const safe = safeSpeed(car.journey, length / 2, speed);
         if (Math.abs(safe) < Math.abs(speed)) {
-            speed = approach(v, safe, handling.brake * dt);
-            car.brakes = Math.abs(speed) < Math.abs(v);
+            const automatic = approach(v, safe, handling.brake * dt);
+            if (Math.abs(automatic) < Math.abs(speed)) speed = automatic;
+            car.brakes ||= Math.abs(speed) < Math.abs(v);
         }
     }
     const motion = car.journey ? railMotion(car, car.journey, speed, dt) : roadMotion(car, input, speed, grip, dt);

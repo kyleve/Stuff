@@ -1,5 +1,7 @@
-import { onboard } from './car/vehicles.ts';
-import { changeVehicle, startAt } from './drive/placement.ts';
+import { onboard, vehicles } from './car/vehicles.ts';
+import { changeVehicle, startAt, type RailMode } from './drive/placement.ts';
+import { nextSwitch, throwSwitch } from './rail/journey.ts';
+import { switchIndicator } from './hud/switch.ts';
 import { garage } from './hud/garage.ts';
 import { advance, parked } from './drive/car.ts';
 import { doorAction, toggleDoors } from './drive/doors.ts';
@@ -37,6 +39,8 @@ function unavailable(reason: string) {
 async function drive() {
     await loading.stage('files');
     let car = parked(home, 'opel');
+    let railMode: RailMode = 'tracks';
+    const showSwitch = switchIndicator();
     const settings = driveConditions();
     const [scene] = await Promise.all([
         createScene(canvas, car, settings.sample(0, Date.now()), loading),
@@ -64,7 +68,7 @@ async function drive() {
         for (const [key, element] of Object.entries(sections)) element.hidden = key !== section;
     }
     const showVehicle = garage(canvas, vehicle => {
-        const next = changeVehicle(car, vehicle, 'free');
+        const next = changeVehicle(car, vehicle, railMode);
         if (next !== car) {
             // A phone can run out of canvas memory while drawing decals.
             // Keep the current drive intact until the entire model is ready.
@@ -143,6 +147,7 @@ async function drive() {
             return;
         }
         showDoors(car);
+        showSwitch(car);
         if (controls.throttle && doorAction(car) === 'close') {
             if (doorPrompt === undefined) {
                 message('Close doors to drive');
@@ -175,6 +180,7 @@ async function drive() {
         canvas.focus({ preventScroll: true });
         clock.resume(performance.now());
         showDoors(car);
+        showSwitch(car);
         engine.pause(false);
         wake();
     }
@@ -217,13 +223,31 @@ async function drive() {
     function moveTo(pose: Pose) {
         input.release();
         engine.pause(true);
-        car = startAt(pose, car.vehicle, 'free');
+        car = startAt(pose, car.vehicle, railMode);
         scene.view.reset(car);
         engine.update(car, false);
         resume();
         message(locationName(car));
     }
     function reset() { moveTo(home); }
+    function points(step: -1 | 1 | 'cycle') {
+        if (!car.journey || menu.open) return;
+        const half = vehicles[car.vehicle].length / 2;
+        const { exits, index } = nextSwitch(car.journey, half);
+        const by = step === 'cycle' ? (index === exits.length - 1 ? -index : 1) : step;
+        throwSwitch(car.journey, half, by);
+        showSwitch(car);
+        wake();
+    }
+    function toggleRails() {
+        if (car.vehicle === 'opel') return;
+        railMode = car.journey ? 'free' : 'tracks';
+        car = changeVehicle(car, car.vehicle, railMode);
+        scene.view.reset(car);
+        engine.update(car, false);
+        resume();
+        message(car.journey ? 'On rails · Choose a track with the arrows' : 'Free drive');
+    }
     function camera() {
         message(scene.view.cycle() + ' view');
         wake();
@@ -265,24 +289,29 @@ async function drive() {
     const input = driverInput(canvas, scene.view, menu, {
         Escape: pause, KeyP: toggleMenu, KeyM: toggleMenu, KeyT: toggleConditions, KeyG: toggleGarage, KeyR: reset,
         KeyH: lamps, KeyO: doors, KeyE: ringBell, KeyC: camera, KeyF: () => { void expand(); },
+        KeyX: () => points('cycle'),
         KeyV: () => { dashboard.hidden = !dashboard.hidden; },
-    }, wake, signal);
+    }, points, wake, signal);
 
     fullscreen.hidden = !document.fullscreenEnabled;
     document.addEventListener('fullscreenchange', () => {
         fullscreen.setAttribute('aria-pressed', String(!!document.fullscreenElement));
     }, { signal });
     fullscreen.addEventListener('click', () => { void expand(); });
-    const bell = document.querySelector<HTMLButtonElement>('#bell')!;
-    bell.addEventListener('click', ringBell);
-    // With a thumb holding the accelerator the second contact never
-    // synthesizes a click. Handle the release and suppress a duplicate
-    // click on single taps. Sliding off the button cancels the strike.
-    bell.addEventListener('touchend', event => {
-        event.preventDefault();
-        const touch = event.changedTouches[0];
-        if (bell.contains(document.elementFromPoint(touch.clientX, touch.clientY))) ringBell();
-    }, { passive: false, signal });
+    // A second finger tapping while the throttle is down won't reliably
+    // synthesize a click. Cancel its duplicate on ordinary single taps.
+    function tapAction(id: string, action: () => void) {
+        const button = document.querySelector<HTMLButtonElement>(id)!;
+        button.addEventListener('click', action, { signal });
+        button.addEventListener('touchend', event => {
+            event.preventDefault();
+            const touch = event.changedTouches[0];
+            if (button.contains(document.elementFromPoint(touch.clientX, touch.clientY))) action();
+        }, { passive: false, signal });
+    }
+    tapAction('#bell', ringBell);
+    tapAction('#switch', () => points('cycle'));
+    document.querySelector('#rail-mode')!.addEventListener('click', toggleRails, { signal });
     audio.addEventListener('click', () => { void setSound(!engine.enabled); });
     document.querySelector('#vehicle')!.addEventListener('click', toggleGarage);
     document.querySelector('#change-vehicle')!.addEventListener('click', toggleGarage);

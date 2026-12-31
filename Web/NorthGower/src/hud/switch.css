@@ -1,0 +1,120 @@
+#switch {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 10px);
+    display: flex;
+    text-align: left;
+    justify-content: flex-start;
+    width: min(326px, 100% - 165px);
+    min-height: 64px;
+    gap: 11px;
+    background: linear-gradient(112deg, #10151af5, #17212be8);
+    border: 1px solid #ffffff52;
+    box-shadow: 0 3px 12px #0003;
+    padding: 9px 12px;
+    border-radius: 17px;
+    backdrop-filter: blur(12px);
+}
+
+#switch svg {
+    color: #78818b;
+    width: 42px;
+    flex: none;
+}
+
+#switch small {
+    display: flex;
+    align-items: baseline;
+    font-size: 14px;
+    gap: 7px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    color: #e0e3e9;
+}
+
+#switch b,
+#switch strong {
+    font: var(--headline);
+    text-transform: uppercase;
+    display: block;
+    line-height: 1.08;
+}
+
+#switch b {
+    font-size: 16px;
+}
+
+#switch strong {
+    margin-top: 3px;
+    font-size: 21px;
+}
+
+#switch .chosen,
+#switch b {
+    color: #ff9b47;
+}
+
+#switch kbd {
+    margin-left: auto;
+}
+
+#switch:disabled {
+    cursor: default;
+}
+
+#switch:enabled:active {
+    border-color: var(--accent);
+    background: #302519e8;
+}
+
+@media (width >= 1330px) and (pointer: fine) {
+    #switch {
+        top: 0;
+        right: calc(50% - 163px);
+    }
+}
+
+@media (width < 740px), (pointer: coarse), (height < 540px) {
+    #switch {
+        top: calc(100% + 4px);
+        min-height: 52px;
+        border-radius: 15px;
+        padding: 7px 10px;
+        gap: 7px;
+        width: min(220px, 100% - 140px);
+    }
+
+    #switch kbd {
+        display: none;
+    }
+
+    #switch svg {
+        width: 33px;
+    }
+
+    #switch strong {
+        font-size: 18px;
+    }
+}
+
+@media (width < 390px) {
+    #switch {
+        gap: 5px;
+        padding: 6px;
+        width: calc(100% - 129px);
+    }
+
+    #switch small {
+        gap: 5px;
+        font-size: 12px;
+    }
+
+    #switch b,
+    #switch strong {
+        font-size: 15px;
+    }
+
+    #switch svg {
+        width: 26px;
+    }
+}

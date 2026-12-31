@@ -15,6 +15,7 @@ export function driverInput(
     view: ReturnType<typeof drivingView>,
     menu: HTMLDialogElement,
     shortcuts: Record<string, () => void>,
+    steer: (step: -1 | 1) => void,
     wake: () => void,
     signal: AbortSignal,
 ) {
@@ -39,7 +40,11 @@ export function driverInput(
         event.preventDefault();
         if (event.repeat) return;
         if (shortcuts[key]) shortcuts[key]();
-        else keys.add(key);
+        else {
+            keys.add(key);
+            if (bindings[key] === 'left') steer(-1);
+            if (bindings[key] === 'right') steer(1);
+        }
         wake();
     }, { signal });
     window.addEventListener('keyup', event => {
@@ -58,6 +63,8 @@ export function driverInput(
             event.preventDefault();
             button.setPointerCapture(event.pointerId);
             presses.set(event.pointerId, pedal);
+            if (pedal === 'left') steer(-1);
+            if (pedal === 'right') steer(1);
             button.classList.add('held');
             wake();
         }, { signal });

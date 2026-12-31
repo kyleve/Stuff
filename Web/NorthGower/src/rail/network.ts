@@ -129,7 +129,10 @@ function network() {
     const runs = roads.filter(road => road.name !== 'Turn Lane');
     // The two staggered crossings on Fourth Line are closer than a tram
     // length. Give them one interlocked set of points.
-    const short = runs.filter(r => measure(r.points).at(-1)!.metres < 25);
+    const hasJunction = (p: Point) => junctions.some(j => distance(j, p) === 0 &&
+        j.approaches.filter(a => a.road.name !== 'Turn Lane').length > 1);
+    const short = runs.filter(r => measure(r.points).at(-1)!.metres < 25 &&
+        hasJunction(r.points[0]) && hasJunction(r.points.at(-1)!));
     const streets = runs.filter(r => !short.includes(r));
     for (const [line, road] of streets.entries()) {
         const center = measure(road.points);

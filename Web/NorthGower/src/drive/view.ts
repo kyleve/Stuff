@@ -55,7 +55,8 @@ export function drivingView(elevation: Elevation) {
 
     function reset(pose: Car) {
         profile = profiles[pose.vehicle];
-        const atHome = pose.x === home.x && pose.z === home.z && pose.heading === home.heading;
+        // Cars start in the lane. A guided cab is on the adjacent centre rail.
+        const atHome = distance(pose, home) < 2 && Math.cos(pose.heading - home.heading) > 0.99;
         if (profile.kind === 'rail') {
             showcase = mode === 'Chase' ? 1 : 0;
             // Check the arc between portrait and landscape once on arrival.
