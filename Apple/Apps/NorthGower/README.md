@@ -28,6 +28,10 @@ Tap the badge at the upper left, choose **Change vehicle** on the pause screen o
 
 ![The six-vehicle garage on iPhone with the Siemens T Third selected](Screenshots/vehicles.jpg)
 
+At a full stop in a tram or the R68, tap **Open doors** under the badge or press **O**. The doors open on the right, including on the rear sections. The chase camera turns toward the curb unless you have already adjusted it. Tap **Close doors** before pulling away. Another tap during the slide reverses the movement. You can find a reminder under [Controls in the pause menu](Screenshots/door-help.jpg).
+
+![The same stop on iPhone before and after opening the Siemens doors. Arrows mark the nearest doorway.](Screenshots/doors.jpg)
+
 The [R68 model and references](../../../Web/NorthGower/README.md) use the proportions of a 75-foot New York subway car. At 80% size it measures 18.29 metres over the couplers. Both trucks steer to make turns possible on village streets. The game gives it a full-width cab at each end and a fictional red **1** assignment.
 
 ![Car 2924 on Michelangelo Court in daylight](Screenshots/r68.jpg)
@@ -57,6 +61,7 @@ On Mac use the keyboard, then drag and scroll to adjust the chase camera. The in
 | W A S D or arrows | Accelerate, turn and brake or reverse |
 | Space | Handbrake |
 | G | Choose a vehicle |
+| O | Open or close the right passenger doors at a stop |
 | C or B | Cycle chase, hood or cab, and overhead cameras with C. Hold B to look back from the other end. |
 | H | Switch the headlights on or off |
 | V | Show or hide the instruments |
@@ -68,7 +73,7 @@ The cab camera sits behind the right-hand windscreen in the R68 and over the cen
 
 ![The operator’s view along Michelangelo Court](Screenshots/cab.jpg)
 
-Tap the speaker for the Opel’s engine, the R68’s compressor and air brakes, the 15G’s departure gong or each Muni car’s traction motors and bell. The sound, pedals and trip pause when the game loses focus. The loading bar follows actual preparation stages, including the first frame reaching the GPU.
+Tap the speaker for the Opel’s engine, the R68’s compressor and air brakes, the 15G’s departure gong or each Muni car’s traction motors and bell. On rail vehicles the speaker also enables the door sounds. Pausing during a slide freezes the motion and resuming picks up the sound at the same point. The sound, pedals and trip pause when the game loses focus. The loading bar follows actual preparation stages, including the first frame reaching the GPU.
 
 ![Starting the village and loading textures](Screenshots/loading.jpg)
 
@@ -98,7 +103,7 @@ Swift owns the simulation. The renderer consumes a snapshot of the drive, update
 
 The exporter writes a versioned catalog and independently compressed raw DEFLATE streams in little-endian order. The first four bytes of `Catalog.ng` give the decompressed JSON length. Its slices store file offset, compressed length and decompressed size in bytes.
 
-- `Village.ng` holds all six vehicles, scenery tiles, bridge decks, signals, water and tree templates. Each vehicle has its own full mesh and a lighter silhouette for both shadow maps. The detailed and shadow meshes share pivots, including the R68’s trucks and four wheelsets. Both meshes, cab views, lights and ground contacts follow the same moving sections. Catalog version 7 describes each Muni car with one central pivot. Only the 15G has intermediate links between its cabs and centre section. The catalog also records the dimensions, handling, camera and lamp locations and clearance probes used by each vehicle. Each mesh has 28-byte vertices followed by 32-bit indices. Draw offsets count indices.
+- `Village.ng` holds all six vehicles, scenery tiles, bridge decks, signals, water and tree templates. Each vehicle has its own full mesh and a lighter silhouette for both shadow maps. The detailed and shadow meshes share pivots, including the R68’s trucks and four wheelsets. Both meshes, cab views, lights and ground contacts follow the same moving sections. Catalog version 8 stores the door travel for each section in the detailed and shadow meshes. Metal applies that displacement before the section turns. Each Muni car has one central pivot. Only the 15G has intermediate links between its cabs and centre section. The catalog also records the dimensions, handling, camera and lamp locations and clearance probes used by each vehicle. Each mesh has 28-byte vertices followed by 32-bit indices. Draw offsets count indices.
 - `Terrain.ng` holds ground heights, planting sites, light-independent road masks, lane records, decals and the distant survey. A one-metre apron around each close road tile lets adjacent tiles filter across their shared edge.
 - `Groves.ng` holds transforms and colours for surveyed limbs and leaf clusters. Winter reuses those transforms for bare twigs. `Winter.ng` adds the plough banks.
 

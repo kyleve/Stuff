@@ -60,6 +60,10 @@ Tap the vehicle name in the upper left, press **G** or choose **Change vehicle**
 
 ![The six-vehicle chooser with the three Muni cars in the lower row](docs/screenshots/vehicles.jpg)
 
+At a full stop, tap **Open doors** below the badge or press **O**. The four trams slide their right doors out along the body. The R68 slides them into pockets in the wall. The left doors stay closed even when looking back. Tap again to reverse the movement. The vehicle stays parked until the doors have shut.
+
+![Siemens on Michelangelo Court with its right doors open, steps down to the road and the orange Close doors control](docs/screenshots/doors.jpg)
+
 ![R68 car 2924 on Michelangelo Court](docs/screenshots/r68.jpg)
 
 The game starts with a side view of the GT parked on Michelangelo Court. Drag to look around the car or press **H** to roll the lamps up or down. The camera swings behind the car as you accelerate. The high and low points of the drive around Michelangelo Court and Russvern Drive differ by about 3.6 m. The tyres and camera follow the terrain, and gravity affects acceleration on slopes. The number beside North Gower is the elevation in metres above sea level. Dashed green lines on the radar mark footpaths and sidewalks. The curb drops across driveways.
@@ -85,6 +89,7 @@ Try **Dusk**, **After rain** and **Autumn** at **Roger Stevens & Fourth Line**. 
 | W A S D or arrow keys | Accelerate, steer, brake and hold the brake for reverse |
 | Space | Handbrake |
 | G | Choose a vehicle |
+| O | Open or close the right passenger doors at a stop |
 | C | Switch between chase, hood or cab, and overhead views |
 | Drag and scroll | Orbit and zoom in chase view |
 | B | Hold to look back |
@@ -99,7 +104,7 @@ On a touchscreen, hold a steering arrow and pedal together. Hold the round camer
 
 ![Holding the round camera button to look out the other cab on a phone](docs/screenshots/touch.jpg)
 
-Tap the map for the street selector and the speaker to hear your vehicle. Sound starts muted. The [effects](public/sounds/) were generated with OpenAI Sound and edited for continuous playback. The game loads sounds for the selected vehicle when you enable audio. The Opel blends idle, running and tyre sounds across four gears. The R68 has a compressor hum, speed-dependent traction whine and an air brake hiss. The 15G has electric motor and brake sounds. Each Muni car has its own traction sound. Listen for the 15G’s gong or the Muni bell when you pull away forward from a stop.
+Tap the map for the street selector and the speaker to hear your vehicle. Sound starts muted. The [effects](public/sounds/) were generated with OpenAI Sound. The motors loop continuously. The door sounds follow the slide and latch, even when you reverse partway through. The game loads sounds for the selected vehicle when you enable audio. The Opel blends idle, running and tyre sounds across four gears. The R68 has a compressor hum, speed-dependent traction whine and an air brake hiss. The 15G has electric motor and brake sounds. Each Muni car has its own traction sound. Listen for the 15G’s gong or the Muni bell when you pull away forward from a stop.
 
 ## Find a street
 
@@ -107,7 +112,7 @@ Press **M** or tap the radar to pause. The orange arrow shows the car’s headin
 
 **Street View** opens [Google Maps](https://developers.google.com/maps/documentation/urls/get-started#street-view-action) with the car’s position and heading. **Look Around** opens [Apple Maps](https://developer.apple.com/documentation/mapkit/unified-map-urls) at the same position. The nearest available panorama may be on a different street. The game works offline and shares these coordinates only if you open a link.
 
-![The pause menu shows the connected streets, creeks, fields, parking pins, the destination picker and the driving controls](docs/screenshots/map.jpg)
+![The pause menu shows village streets, parking pins, the destination picker and the O shortcut for the right doors](docs/screenshots/map.jpg)
 
 - **Stevens Creek** is the teal wave on Roger Stevens Drive. Look along the creek, then accelerate to turn the camera back towards the road. Blue lines on the radar follow the water. The four Stevens Creek bridges and three Taylor Creek bridges carry the car above the banks.
 - **North Gower/Marlborough Public School** is the blue **S** on Church Street. Drive toward the covered entrance and follow the bend around the triangular lawn to the second exit.
@@ -135,7 +140,7 @@ The Apple app reads a local copy of the surveyed streets, terrain, all six vehic
 mise exec -- ruby Web/NorthGower/export-apple.rb <port>
 ```
 
-The [exporter](export-apple.rb) runs the [game’s model builders](src/bake/native.ts) in Playwright Chromium. Catalog version 7 records a single pivot for Muni and the intermediate links for the five-section 15G. The exporter also copies the vehicle previews and sound effects. It stages every download and texture before replacing changed resources together. Commit the updated files under [NorthGower/Resources](../../Apple/Apps/NorthGower/Resources/) with the source change. The [survey test](tests/bake.test.ts) checks the saved curves, obstacles, starts, handling, pivots, windscreens and lamps against the running game’s inputs. It measures the glass at both ends of each Muni car and checks that the bellows still cover the joint at full lock.
+The [exporter](export-apple.rb) runs the [game’s model builders](src/bake/native.ts) in Playwright Chromium. Catalog version 8 records how far each [door panel](src/car/doors.ts) moves across and along its section. The exporter applies the same scale and orientation to that travel as to the closed panel. This keeps each door and its shadow on the curb side when the rear sections turn. The exporter also copies the vehicle previews and sound effects. It stages every download and texture before replacing changed resources together. Commit the updated files under [NorthGower/Resources](../../Apple/Apps/NorthGower/Resources/) with the source change. The [survey test](tests/bake.test.ts) checks the saved curves, obstacles, starts, handling, pivots, windscreens and lamps against the running game’s inputs. It checks for a clear passage through all 19 right-side entrances in the vehicle and shadow meshes, measures the glass at both ends of each Muni car and checks that the bellows still cover the joint at full lock.
 
 ## Validation
 
