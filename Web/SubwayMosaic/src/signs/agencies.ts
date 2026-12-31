@@ -1,5 +1,5 @@
 import { cities } from '../streets/street.ts';
-import { newYorkStreets, streets } from '../streets/examples.ts';
+import { newYorkCorners, newYorkStreets, sanFranciscoCorners, streets } from '../streets/examples.ts';
 import { bartStyles } from './bart/bart.ts';
 import { bayFamilies, type BayFamily, type BaySign, type BayStyle } from './bay/bay-art.ts';
 import { lrvStyles } from './muni/muni-lrv.ts';
@@ -78,8 +78,8 @@ export function bayExample(style: BayStyle, example = style.examples[0]): BaySig
 }
 
 export function examplesFor(family: DesignFamily): ArtworkExample[] {
-    if (family === 'street') return streets;
-    if (family === 'nyStreet') return newYorkStreets;
+    if (family === 'street') return [...streets, ...sanFranciscoCorners];
+    if (family === 'nyStreet') return [...newYorkStreets, ...newYorkCorners];
     if (family === 'mosaic') return stations;
     if (!isBay(family)) return signExamples[family];
     return bayStyles.filter(style => style.family === family).flatMap(style =>

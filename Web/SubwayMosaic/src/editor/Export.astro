@@ -24,6 +24,13 @@ const icons = {
         </div>
         <div class="export-settings">
             <fieldset id="export-options" aria-label="File settings">
+                <label id="street-export" hidden>Save
+                    <select id="street-target">
+                        <option value="both">Full intersection</option>
+                        <option value="first">First street</option>
+                        <option value="second">Cross street</option>
+                    </select>
+                </label>
                 <div class="export-row">
                     <fieldset id="format">
                         <legend>File format</legend>

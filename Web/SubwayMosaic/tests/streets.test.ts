@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readStreet, streetLink } from '../src/streets/links.ts';
 import { streets } from '../src/streets/examples.ts';
-import { scott, streetEras, validateStreet, visibleStreet, type StreetSign } from '../src/streets/street.ts';
+import { scott, streetEras, validateStreet } from '../src/streets/street.ts';
 import { renderExample } from '../src/signs/agencies.ts';
+import { visibleStreet } from '../src/streets/draft.ts';
+import type { StreetArtwork } from '../src/streets/corner.ts';
 import { streetImage } from '../src/streets/render.ts';
 
 const base = 'https://example.org/Stuff/subway-tile/';
@@ -30,7 +32,7 @@ void test('street plates retain their proportions with and without the block num
     assert.equal(pair.height, 1170);
     assert.equal(pair.plates[1].width, 12);
     assert.equal(pair.plates[1].x, 10.5);
-    assert.doesNotMatch(pair.toSvg(), /<text|<image/);
+    assert.doesNotMatch(pair.svg!, /<text|<image/);
     assert.equal(draw('').height, 700);
     assert.equal(draw('').plates.length, 1);
 });
@@ -39,7 +41,7 @@ void test('every SF era supports 3D and Flat links without changing the vector p
     assert.deepEqual(new Set(streets.map(item => item.design.era)), new Set(Object.keys(streetEras)));
     for (const { design } of streets) {
         const sample = { ...design, wear: .67, lighting: 'sunset' as const };
-        const proof = (design: StreetSign) => streetImage({ design, wall: false, format: 'svg', width: 1360 })!.toSvg();
+        const proof = (design: StreetArtwork) => streetImage({ design, wall: false, format: 'svg', width: 1360 })!.svg!;
         const original = proof(sample);
         for (const view of ['3d', 'flat'] as const) {
             const rendered = renderExample(sample, view);
@@ -67,7 +69,7 @@ void test('blue plates omit hidden block data and reject ambiguous links or inva
     const plate = streetImage({ design: blue, wall: false, format: 'svg', width: 2200 })!;
     assert.equal(plate.plates.length, 1);
     assert.equal(plate.height, 500);
-    assert.doesNotMatch(plate.toSvg(), /<text|Q/);
+    assert.doesNotMatch(plate.svg!, /<text|Q/);
 });
 
 void test('wallpaper and exact street crops preserve the die and match the requested size', () => {

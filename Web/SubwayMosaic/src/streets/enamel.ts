@@ -39,8 +39,21 @@ export async function coat(plate: Plate, sign: StreetSign, scale: number, obsole
         }
         relief.putImageData(die, 0, 0);
     }
-    const { wear } = sign;
-    const ny = sign.city === 'nyc', oxidation = blue || sign.era === 'borough';
+    weather(image, plate, scale, {
+        wear: sign.wear, ny: sign.city === 'nyc', oxidation: blue || sign.era === 'borough', steel: blue || stamped,
+    });
+    color.putImageData(image, 0, 0);
+    return { ...plate, color: color.canvas, relief: relief.canvas };
+}
+
+// Keep the pixel loop independent of the async decode and the varying
+// shapes of street designs. Both faces can contain hundreds of thousands
+// of pixels, even on a phone.
+function weather(
+    image: ImageData, plate: Plate, scale: number,
+    { wear, ny, oxidation, steel }: { wear: number; ny: boolean; oxidation: boolean; steel: boolean },
+) {
+    const { width, height, data: rgb } = image;
     for (let row = 0, i = 0; row < height; row++) {
         const y = (row + .5) / scale;
         for (let col = 0; col < width; col++, i += 4) {
@@ -77,7 +90,6 @@ export async function coat(plate: Plate, sign: StreetSign, scale: number, obsole
                     b = b * stain + shine - loss * .28;
                 }
             } else if (chip > .42 || (wear > .1 && fleck + dirt * .3 > 1.284 - wear * .057)) {
-                const steel = blue || stamped;
                 r = 95 + dirt * 54;
                 g = r * (steel ? .63 : .95);
                 b = r * (steel ? .39 : .91);
@@ -94,6 +106,4 @@ export async function coat(plate: Plate, sign: StreetSign, scale: number, obsole
             rgb[i + 2] = b + glint;
         }
     }
-    color.putImageData(image, 0, 0);
-    return { ...plate, color: color.canvas, relief: relief.canvas };
 }

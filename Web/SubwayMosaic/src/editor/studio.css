@@ -1167,7 +1167,7 @@ main:has(#editor-panel:not([hidden]) #mosaic-controls:not([hidden]) #materials:n
         padding-inline: 1.5vw;
     }
 
-    :root:not(.immersive) main:has(#mosaic-controls:not([hidden])) {
+    :root:not(.immersive) main:has(#mosaic-controls:not([hidden]), #street-controls:not([hidden]) #street-pair:checked) {
         /* The two columns each get an inset on both sides. Cap the
            workspace width without cutting off the charcoal background. */
         --gutter: clamp(12px, 1.5vw, 27px);
@@ -1196,5 +1196,6 @@ main:has(#editor-panel:not([hidden]) #mosaic-controls:not([hidden]) #materials:n
         #wall-context { min-height: 58px; }
         .view-bar { margin-top: 9px; }
         #wall { aspect-ratio: 2.1; }
+        #wall.stacked { aspect-ratio: 1.55; }
     }
 }

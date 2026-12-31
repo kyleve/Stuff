@@ -24,14 +24,6 @@
     color: #fff;
 }
 
-.street-fields {
-    display: grid;
-    grid-template-columns: minmax(230px, 1.6fr) 2fr 1fr 1fr;
-    gap: 10px 14px;
-}
-
-.street-fields label { min-width: 0; }
-
 .street-note {
     font-size: 14px;
     font-weight: 400;
@@ -46,15 +38,87 @@
     font-weight: 700;
 }
 
-.street-fields:has(#street-block:disabled) {
-    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+.street-tools, #street-view {
+    display: flex;
+    gap: 12px;
+}
+
+.street-tools {
+    align-items: flex-end;
+    margin-bottom: 12px;
+}
+
+.street-fields label { min-width: 0; }
+
+.street-tools .sign-placements label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    flex: 1 0 auto;
+}
+
+.street-tools svg {
+    width: 20px;
+    height: 18px;
+    fill: currentcolor;
+}
+
+.street-fields {
+    display: grid;
+    grid-template-columns: 1.3fr minmax(208px, 1fr) 1fr 1fr;
+    gap: 10px 14px;
+}
+
+#street-view label {
+    flex: 1;
+    min-width: 0;
+}
+
+#street-view select { min-width: 170px; }
+
+#cross-face {
+    padding-top: 12px;
+    margin-top: 12px;
+    border-top: 1px solid var(--line);
+}
+
+.street-fields:has(#street-district:enabled, #cross-district:enabled) {
+    grid-template-columns: 1.1fr minmax(208px, 1fr) 1fr 1.55fr;
 }
 
 @container tools (width <= 800px) {
-    .street-fields, .street-fields:has(#street-block:disabled) { grid-template-columns: 1fr 1fr; }
+    .street-tools {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    #street-view select { min-width: 0; }
+
+    .street-fields, .street-fields:has(#street-district:enabled, #cross-district:enabled) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 
     .street-fields label:nth-child(-n+2),
-    .street-fields label:has(#street-district, #street-treatment, #street-borough, #street-cross) {
+    .street-fields label:has([id$="-district"], [id$="-treatment"], [id$="-borough"]) {
         grid-column: 1/-1;
     }
+}
+
+@container tools (width <= 325px) {
+    #street-view {
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    #street-view label {
+        display: grid;
+        grid-template-columns: 72px minmax(0, 1fr);
+        align-items: center;
+    }
+}
+
+@media (width <= 700px) {
+    :root:not(.immersive) #wall.stacked { aspect-ratio: 1.25; }
 }

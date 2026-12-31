@@ -1,4 +1,5 @@
-import { streetStyle, streetWords, validateStreet } from '../streets/street.ts';
+import { streetStyle } from '../streets/street.ts';
+import { describeStreets, renameStreet, validateStreets } from '../streets/corner.ts';
 import { backgroundFor, hasFullPlatform, plaqueText } from '../mosaic/walls/catalog.ts';
 import { isMuseumWall } from '../mosaic/walls/museum-catalog.ts';
 import { nameMatch, searchTerms } from '../archive/search.ts';
@@ -61,7 +62,7 @@ function description(design: Artwork) {
         if (design.tablet === 'inlaidArrow' || design.tablet === 'inlaidSerif') return 'Inlaid arrow';
         return styles[design.style].title;
     }
-    if (design.kind === 'street') return streetStyle(design);
+    if (design.kind === 'street') return 'second' in design ? 'Intersection' : streetStyle(design);
     if (design.kind === 'bay') return bayStyle(design.style).title;
     if (design.kind === 'station') return placements[design.placement];
     if (design.kind === 'wayfinding') return [...new Set(design.rows.map(row => rowTypes[row.type]))].join(' · ');
@@ -71,7 +72,7 @@ function description(design: Artwork) {
 function wording(design: Artwork) {
     if (!('kind' in design)) return [design.text, design.line2, plaqueText(backgroundFor(design)), ...(design.directions?.map(item => item.text) ?? [])];
     switch (design.kind) {
-        case 'street': return [...streetWords(design), 'Streets', design.city];
+        case 'street': return [...describeStreets(design), 'Streets', design.city];
         case 'bay': return [design.name, design.line, design.detail, design.option];
         case 'wayfinding': return design.rows.flatMap(row => [row.text, row.routes, ...row.routes]);
         case 'station': return [design.name, design.detail, design.routes, ...design.routes];
@@ -354,8 +355,8 @@ export function previewLettering(text: string) {
             };
         }
         if (design.kind === 'street') {
-            const sample = { ...design, name };
-            return validateStreet(sample) ? undefined : sample;
+            const sample = renameStreet(design, name);
+            return validateStreets(sample) ? undefined : sample;
         }
         if (design.kind === 'bay') {
             const sample = { ...design, name };

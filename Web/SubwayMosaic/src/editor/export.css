@@ -396,3 +396,19 @@
     background: transparent;
     cursor: zoom-out;
 }
+
+#street-export {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 10px;
+}
+
+#street-target {
+    flex: 1;
+    min-width: 0;
+    max-width: 100%;
+    font-weight: 400;
+}

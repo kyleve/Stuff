@@ -81,10 +81,14 @@ export function capture(
         // Keep the multisampled GPU buffer bounded even for 8192 px files.
         // Camera offsets select adjacent parts of one projection at full scale.
         const tile = 2048;
+        // An off-center street corner can span several export tiles.
+        // setViewOffset replaces the last crop, so retain its origin.
+        const originX = camera.view?.enabled ? camera.view.offsetX : 0;
+        const originY = camera.view?.enabled ? camera.view.offsetY : 0;
         for (let y = 0; y < height; y += tile) {
             for (let x = 0; x < width; x += tile) {
                 const w = Math.min(tile, width - x), h = Math.min(tile, height - y);
-                camera.setViewOffset(width, height, x, y - clock, w, h);
+                camera.setViewOffset(width, height, originX + x, originY + y - clock, w, h);
                 renderer.setSize(w, h, false);
                 renderer.render(scene, camera);
                 if (context.isContextLost() || context.drawingBufferWidth !== w || context.drawingBufferHeight !== h) return false;

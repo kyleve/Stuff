@@ -444,7 +444,15 @@ renderings('New York street plates', {
     greenNight: { id: 'nyStreet/Fulton St', lighting: 'night' },
 });
 
+renderings('Street intersections', {
+    scottCorner: 'street/Scott & O’Farrell',
+    haightCorner: 'street/Haight & Ashbury',
+    villageCorner: 'nyStreet/Cornelia St & Bleecker St',
+    eastVillage: 'nyStreet/E. 3rd St & 1st Ave',
+});
+
 renderings('Flat station and street signs', {
+    scottCorner: 'street/Scott & O’Farrell',
     platform: 'station/Times Sq · 42 St',
     raised: 'street/Scott',
     district: 'nyStreet/Cornelia St',

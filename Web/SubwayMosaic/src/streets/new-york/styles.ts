@@ -13,8 +13,6 @@ export const newYorkEras = {
     modern: 'Today · Mixed case',
 };
 
-export type NewYorkPlate = { name: string } & (
-    | { era: 'humpback'; cross: string }
-    | { era: 'borough'; borough: Borough }
-    | { era: 'modern'; district?: string }
-);
+type Printed = { era: 'borough'; borough: Borough } | { era: 'modern'; district?: string };
+export type NewYorkStyle = { era: 'humpback' } | Printed;
+export type NewYorkPlate = { name: string } & (Printed | { era: 'humpback'; cross: string });

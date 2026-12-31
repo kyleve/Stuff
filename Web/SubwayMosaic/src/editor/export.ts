@@ -1,3 +1,4 @@
+import { intersectionFaces } from '../streets/corner.ts';
 import { familyFor } from '../signs/agencies.ts';
 import { isFlat, type Artwork } from '../signs/signs.ts';
 import { modelSurface } from '../rendering/context.ts';
@@ -15,11 +16,13 @@ async function encodePng(canvas: HTMLCanvasElement, name: string) {
 
 async function createFile(job: StudioRequest, proof: HTMLCanvasElement | undefined, obsolete: () => boolean) {
     const { design } = job;
-    const title = 'kind' in design ? design.kind === 'wayfinding' ? design.rows[0].text : design.name
-        : design.tablet === 'panel' ? '72 St panel' : [design.text, design.line2].join(' ');
+    const pair = 'kind' in design && design.kind === 'street' && 'second' in design;
+    const title = !('kind' in design) ? design.tablet === 'panel' ? '72 St panel' : [design.text, design.line2].join(' ')
+        : pair ? design.first.name + ' and ' + design.second.name
+        : design.kind === 'wayfinding' ? design.rows[0].text : design.name;
     const slug = title.toLowerCase()
         .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'station';
-    const style = 'kind' in design && design.kind === 'street' ? design.city + '-' + design.era
+    const style = 'kind' in design && design.kind === 'street' ? design.city + '-' + (pair ? 'intersection' : design.era)
         : 'kind' in design && design.kind !== 'bay' ? design.kind : design.style;
     const name = slug + '-' + style + (isFlat(design) ? '-flat' : '');
     if (job.format === 'raster' && job.width === proofEdge && proof) {
@@ -64,6 +67,7 @@ export function setupExport(getDesign: () => Artwork) {
     const exact = byId<HTMLInputElement>('exact-size');
     const width = byId<HTMLInputElement>('export-width');
     const height = byId<HTMLInputElement>('export-height');
+    const streetTarget = byId<HTMLSelectElement>('street-target');
     const resolution = byId<HTMLFieldSetElement>('resolution');
     const download = byId<HTMLButtonElement>('download');
     const share = byId<HTMLButtonElement>('share-image');
@@ -233,6 +237,14 @@ export function setupExport(getDesign: () => Artwork) {
         prepared = undefined;
         error.textContent = '';
         const target = event.target;
+        if (target === streetTarget) {
+            const source = getDesign();
+            if ('kind' in source && source.kind === 'street' && 'second' in source) {
+                design = streetTarget.value === 'both' ? source : intersectionFaces(source)[streetTarget.value === 'first' ? 0 : 1];
+                void updateProof();
+            }
+            return;
+        }
         if (!(target instanceof HTMLInputElement)) return;
         if (target.name === 'device') {
             device = target.value as keyof typeof devices;
@@ -313,6 +325,13 @@ export function setupExport(getDesign: () => Artwork) {
     byId('export-button').onclick = () => {
         design = getDesign();
         const sign = 'kind' in design;
+        const pair = 'kind' in design && design.kind === 'street' && 'second' in design ? design : undefined;
+        byId('street-export').hidden = !pair;
+        if (pair) {
+            streetTarget.value = 'both';
+            streetTarget.options[1].text = 'First · ' + pair.first.name;
+            streetTarget.options[2].text = 'Cross · ' + pair.second.name;
+        }
         byId('frame-options').hidden = isFlat(design);
         byId('export-title').textContent = isFlat(design) ? 'Export flat sign' : sign ? 'Export sign' : 'Export mosaic';
         byId('art-frame').textContent = sign ? 'Sign' : 'Mosaic';
