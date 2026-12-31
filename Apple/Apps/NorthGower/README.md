@@ -24,7 +24,7 @@ The Catalyst product can inherit a newer minimum OS from the build SDK. For loca
 
 ![The Opel at the double garage on Michelangelo Court](Screenshots/garage.jpg)
 
-Tap the badge at the upper left, choose **Change vehicle** on the pause screen or press **G** on a keyboard. The vehicles share a trip counter and the same driving conditions. Changing vehicles stops you and releases the pedals. If the longer vehicle would hit a tree, a building or a barrier, the game looks for space nearby. Reset and map jumps keep the chosen vehicle and start a fresh trip.
+Tap the badge at the upper left, choose **Change vehicle** on the pause screen or press **G** on a keyboard. The vehicles share a trip counter and the same driving conditions. Changing vehicles stops you and releases the pedals. On tracks, you start on a nearby section with room for the whole vehicle. In free steering, if the longer vehicle would hit a tree, a building or a barrier, the game looks for space nearby. Reset and map jumps keep the chosen vehicle and start a fresh trip.
 
 ![The iPhone garage with the Powell–Hyde cable car selected](Screenshots/vehicles.jpg)
 
@@ -40,7 +40,7 @@ The [R68 model and references](../../../Web/NorthGower/README.md) use the propor
 
 ![Car 2924 on Michelangelo Court in daylight](Screenshots/r68.jpg)
 
-The [Amsterdam 15G](../../../Web/NorthGower/README.md#amsterdam-tram-3048) shows **5 Westergasfabriek**. Steer when the leading cab reaches the corner. Its five sections follow the curve in sequence, with the rear truck reaching the bend about 16 metres after the front. Stopping holds the bend. In reverse the other cab leads. On narrow screens, tap the **5** and its arrow to reopen the vehicle chooser.
+The [Amsterdam 15G](../../../Web/NorthGower/README.md#amsterdam-tram-3048) shows **5 Westergasfabriek**. With **Follow tracks** off, steer when the leading cab reaches the corner. Its five sections follow the curve in sequence, with the rear truck reaching the bend about 16 metres after the front. Stopping holds the bend. In reverse the other cab leads. On narrow screens, tap the **5** and its arrow to reopen the vehicle chooser.
 
 ![GVB tram 3048 on Michelangelo Court with the green and yellow 5 at the upper left](Screenshots/gvb15g.jpg)
 
@@ -52,7 +52,7 @@ The [San Francisco Muni cars](../../../Web/NorthGower/README.md#san-francisco-mu
 
 ![The Boeing, Breda and Siemens on the same stretch of Michelangelo Court in daylight on iPhone](Screenshots/muni.jpg)
 
-On iPhone, hold a steering arrow and a pedal together. The orange pedal accelerates. Hold the brake through a short stop to reverse. Hold the round camera button to look back. The other round button sets the handbrake. With VoiceOver, double-tap a pedal or steering button once to hold and again to release. Drag the view to orbit, then pinch to zoom. With the train parked, drag upwards to lower the view to platform height. The camera follows the vehicle when you pull away.
+On iPhone, hold a pedal and tap an arrow to change tracks. For free steering, hold the arrow. The orange pedal accelerates. Hold the brake through a short stop to reverse. Hold the round camera button to look back. The other round button sets the handbrake. With VoiceOver, double-tap the route sign to change tracks. Double-tap a pedal or free steering button once to hold and again to release. Drag the view to orbit, then pinch to zoom. With the train parked, drag upwards to lower the view to platform height. The camera follows the vehicle when you pull away.
 
 ![The iPhone controls as the Opel heads down Michelangelo Court](Screenshots/driving.jpg)
 
@@ -62,7 +62,9 @@ On Mac use the keyboard, then drag and scroll to adjust the chase camera. The in
 
 | Keys | Action |
 | --- | --- |
-| W A S D or arrows | Accelerate, turn and brake or reverse |
+| W / S or up / down | Accelerate or brake. Hold the brake to reverse. |
+| A / D or left / right | Tap to move the switch one exit left or right. Hold to steer when off the tracks. |
+| X | Cycle through exits, including the straight route at a crossroads |
 | Space | Handbrake |
 | G | Choose a vehicle |
 | E | Ring the cable car bell and enable sound |
@@ -82,9 +84,23 @@ Tap the speaker for the Opel’s engine, the R68’s compressor and air brakes, 
 
 ![Starting the village and loading textures](Screenshots/loading.jpg)
 
+## Switch tracks
+
+The R68, Amsterdam tram, three Muni cars and Powell–Hyde cable car start on fictional rails through North Gower. Try **Siemens**, tap the radar and choose **Russvern Drive**. Switch to the cab camera for a view of the first fork.
+
+Tap the route sign or press **X** before the distance reaches zero. The sign cycles through the available exits. You can also tap a left or right arrow to move one exit at a time. The amber lights and orange line on the map show which way you’ll go.
+
+![The same iPhone cab five metres before the switch. Left stays on Russvern Drive. Right takes Michelangelo Court.](Screenshots/switches.jpg)
+
+When your cab reaches a switch, the sign advances to the next junction. The rest of the vehicle follows the cab through the turn. The vehicle slows for sharp curves and stops at the end of a line. Hold the brake to back out. The sign now shows choices for the other end.
+
+You can turn off **Follow tracks** in Pause. Changing modes stops you and keeps the trip counter. The Opel always steers freely.
+
+![The iPhone pause map shows the orange route and the Follow tracks control below Change vehicle.](Screenshots/track-map.jpg)
+
 ## Explore
 
-Tap the radar, then tap a road or choose a destination to start a fresh trip in the correct lane. The map includes Stevens Creek, North Gower/Marlborough Public School, Mulligan’s parking lot and the recreation centre. **Street View** and **Look Around** send the simulated position to Google or Apple only when you open the corresponding link. Availability varies by street.
+Tap the radar, then tap a road or choose a destination to start a fresh trip on the nearest suitable track or in the correct lane. The map includes Stevens Creek, North Gower/Marlborough Public School, Mulligan’s parking lot and the recreation centre. **Street View** and **Look Around** send the simulated position to Google or Apple only when you open the corresponding link. Availability varies by street.
 
 ![Roads, streams, parking pins and the destination picker](Screenshots/map.jpg)
 
@@ -102,13 +118,13 @@ Run `./test NorthGowerTests` for the survey, driving, input and rendering checks
 
 If **Drive unavailable** appears, use **Try again** to start a new loading attempt. A [missing village or car](Screenshots/retry.jpg) on every attempt can indicate an incomplete bundle. Check that the exported catalog and scene files are present, then rebuild the app.
 
-Swift owns the simulation. The renderer consumes a snapshot of the drive, updates nearby scenery and renders the car, shadows, road and water reflections into a Metal surface. Only that surface changes resolution during sustained slow frames. The instruments and controls keep their native resolution. The map and vehicle chooser stop the frame loop. At rest a clear or wet scene can hold the last image, letting the wind settle. The camera, signals, local sun, open water and active weather can still trigger fresh frames. A conditions preview finishes its reflections and holds until a selection, local minute or window size changes. Loading and driving both wait for a drawable.
+Swift owns the simulation. The renderer consumes a snapshot of the drive, updates nearby scenery and renders the car, shadows, road and water reflections into a Metal surface. Only that surface changes resolution during sustained slow frames. The instruments and controls keep their native resolution. The map and vehicle chooser stop the frame loop. At rest a clear or wet scene can hold the last image, letting the wind settle. The camera, signals, local sun, open water and active weather can still trigger fresh frames. Changing the selected track also redraws a parked cab so its switch lights stay in sync with the map. A conditions preview finishes its reflections and holds until a selection, local minute or window size changes. Loading and driving both wait for a drawable.
 
 ## Local scene files
 
-The exporter writes a versioned catalog and independently compressed raw DEFLATE streams in little-endian order. The first four bytes of `Catalog.ng` give the decompressed JSON length. Its slices store file offset, compressed length and decompressed size in bytes.
+The exporter writes a versioned catalog and independently compressed raw DEFLATE streams in little-endian order. The first four bytes of `Catalog.ng` give the decompressed JSON length. Its slices store file offset, compressed length and decompressed size in bytes. Catalog version 10 includes the [web game’s street tracks](../../../Web/NorthGower/src/rail/network.ts) and junction exits in approach order. [RailJourney](Sources/Game/RailJourney.swift) remembers switches in both directions while driving. [RunningGear](Sources/Game/RunningGear.swift) fits each vehicle to the same curves used by the map.
 
-- `Village.ng` holds all seven vehicles, scenery tiles, bridge decks, signals, water and tree templates. Each vehicle has its own full mesh and a lighter silhouette for both shadow maps. The detailed and shadow meshes share pivots, including the R68’s trucks and four wheelsets. Both meshes, cab views, lights and ground contacts follow the same moving sections. Catalog version 9 adds the cable car’s grip and brake pivots and separate conductor’s view. The catalog also stores the door travel for each section in the detailed and shadow meshes. Metal applies that displacement before the section turns. Each Muni car has one central pivot. Only the 15G has intermediate links between its cabs and centre section. The catalog also records the dimensions, handling, camera and lamp locations and clearance probes used by each vehicle. Each mesh has 28-byte vertices followed by 32-bit indices. Draw offsets count indices.
+- `Village.ng` holds all seven vehicles, scenery tiles, rails, switch lights, bridge decks, signals, water and tree templates. Each vehicle has its own full mesh and a lighter silhouette for both shadow maps. The detailed and shadow meshes share pivots, including the R68’s trucks and four wheelsets. Both meshes, cab views, lights and ground contacts follow the same moving sections. The cable car has grip and brake pivots and a separate conductor’s view. The catalog also stores the door travel for each section in the detailed and shadow meshes. Metal applies that displacement before the section turns. Each Muni car has one central pivot. Only the 15G has intermediate links between its cabs and centre section. The catalog also records the dimensions, handling, camera and lamp locations and clearance probes used by each vehicle. Each mesh has 28-byte vertices followed by 32-bit indices. Draw offsets count indices.
 - `Terrain.ng` holds ground heights, planting sites, light-independent road masks, lane records, decals and the distant survey. A one-metre apron around each close road tile lets adjacent tiles filter across their shared edge.
 - `Groves.ng` holds transforms and colours for surveyed limbs and leaf clusters. Winter reuses those transforms for bare twigs. `Winter.ng` adds the plough banks.
 

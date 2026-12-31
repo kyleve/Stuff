@@ -20,7 +20,7 @@ The [GVB and CAF fact sheet](https://over.gvb.nl/content/uploads/2018/08/Factshe
 
 The [profile of 3049](https://commons.wikimedia.org/wiki/File:Amsterdam_Centraal_Station_Trams_2028_and_3049_%2852549905954%29.jpg) and [front of 3065](https://commons.wikimedia.org/wiki/File:%28NLD-North_Holland%29_GVB_CAF_Urbos_100_No.3065_19_2025-06-02.jpg) guided both cabs. The windscreen leans back about 20° from vertical. The outer tips of the lamps span about 62% of the body width. Those proportions are estimates from photographs. The [other end of a line 5 tram](https://commons.wikimedia.org/wiki/File:GVB_15G_op_lijn_5_-_Kopeindpunt_Marnixstraat.jpg) shows the marker lights. The [cab photographs](https://vervoerregio.nl/artikel/20240715-trambestuurder-louis-henning-lijn-25-is-een-vroeg-ke) guided the desk and controls. The screens on the desk are static artwork. Use the speedometer in the corner for live readings.
 
-As with the R68, the game scales the body to 80% and adapts steering and braking for roads. The tram is 24 m long in the village and can reach 70 km/h. Steer when the leading cab reaches the corner. The [four joints](src/drive/articulation.ts) follow the curve as the tram rolls through it. The rear truck reaches the same bend about 16 m later. Stopping holds the shape of the tram. In reverse, the other cab leads and the sections roll back through the bend. The lights, cameras and clearance checks follow each section.
+As with the R68, the game scales the body to 80% and adapts steering and braking for roads. The tram is 24 m long in the village and can reach 70 km/h. With **Follow tracks** off, steer when the leading cab reaches the corner. The [four joints](src/drive/articulation.ts) follow the curve as the tram rolls through it. The rear truck reaches the same bend about 16 m later. Stopping holds the shape of the tram. In reverse, the other cab leads and the sections roll back through the bend. The lights, cameras and clearance checks follow each section.
 
 ![Blue and white GVB tram 3048 on Michelangelo Court with the line 5 destination above the windscreen](docs/screenshots/gvb15g.jpg)
 
@@ -38,7 +38,7 @@ The garage spans [three generations of Muni Metro](https://www.sfmta.com/blog/mu
 
 The [Boeing layout drawing](https://commons.wikimedia.org/wiki/File:US_Standard_Light_Rail_Vehicle_plan.svg) and [Transbay design criteria, figure 12.1 and table 12-3](https://www.tjpa.org/media/36058/download#page=110) informed the lengths and truck spacing. The [body builder](src/muni/dimensions.ts) works at full size. The game scales each car to 80% for the road. The Boeing is 17.8 m long in the village and the other two are 18.3 m. The windshield angles of 4.4°, 3.5° and 14.1° from vertical are estimates fitted to photographs.
 
-Each car bends up to 25° at one joint above the centre truck. The [steering model](src/drive/articulation.ts) follows the leading truck’s path through the turn, including in reverse. Try the overhead camera and straighten the wheel halfway through a turn. The rear keeps turning until it reaches the same spot. Acceleration and braking differ by generation. All three top out at 80 km/h in the game.
+Each car bends up to 25° at one joint above the centre truck. The [steering model](src/drive/articulation.ts) follows the leading truck’s path through the turn, including in reverse. In free steering, try the overhead camera and straighten the wheel halfway through a turn. The rear keeps turning until it reaches the same spot. Acceleration and braking differ by generation. All three top out at 80 km/h in the game.
 
 ![The orange J Church Boeing on Michelangelo Court with the route badge at the upper left](docs/screenshots/muni.jpg)
 
@@ -66,7 +66,7 @@ The [loading screen](src/hud/loading.ts) counts scenery files as they finish loa
 
 ![The Opel GT above a progress bar showing 58% while the scenery loads](docs/screenshots/loading.jpg)
 
-Tap the vehicle name in the upper left, press **G** or choose **Change vehicle** on the map. Pick a different vehicle to stop and swap, keeping the trip distance and conditions. If the longer body would touch a building or road closure, the game looks for space along the same heading, then on the nearest street. Selecting the current vehicle or closing the chooser resumes the drive. The selection lasts through map jumps and resets until you reload.
+Tap the vehicle name in the upper left, press **G** or choose **Change vehicle** on the map. Pick a different vehicle to stop and swap, keeping the trip distance and conditions. Rail vehicles start on a nearby stretch of track with room for both ends. When steering freely, if the longer body would touch a building or road closure, the game looks for space along the same heading, then on the nearest street. Selecting the current vehicle or closing the chooser resumes the drive. The selection lasts through map jumps and resets until you reload.
 
 ![The seven vehicles in the chooser with the Powell–Hyde cable car selected](docs/screenshots/vehicles.jpg)
 
@@ -96,7 +96,9 @@ Try **Dusk**, **After rain** and **Autumn** at **Roger Stevens & Fourth Line**. 
 
 | Control | Action |
 | --- | --- |
-| W A S D or arrow keys | Accelerate, steer, brake and hold the brake for reverse |
+| W / S or up / down | Accelerate or brake. Hold the brake to reverse. |
+| A / D or left / right | Tap to move the switch one exit left or right. Hold to steer when off the tracks. |
+| X | Cycle through exits, including the straight route at a crossroads |
 | Space | Handbrake |
 | G | Choose a vehicle |
 | E | Ring the cable car bell and enable sound |
@@ -111,11 +113,23 @@ Try **Dusk**, **After rain** and **Autumn** at **Roger Stevens & Fourth Line**. 
 | F | Toggle full screen in supported browsers |
 | V | Hide or restore the instruments |
 
-On a touchscreen, hold a steering arrow and pedal together. Hold the round camera button to look back or see out through the other cab. Drag the scene to orbit, then pinch to zoom. With a mouse, drag and scroll. To see the R68 at platform height, drag up until the camera drops below the roof.
+On a touchscreen, hold a pedal and tap an arrow to change tracks. For free steering, hold the arrow. Hold the round camera button to look back or see out through the other cab. Drag the scene to orbit, then pinch to zoom. With a mouse, drag and scroll. To see the R68 at platform height, drag up until the camera drops below the roof.
 
 ![Holding the round camera button to look out the other cab on a phone](docs/screenshots/touch.jpg)
 
 Tap the map for the street selector and the speaker to hear your vehicle. Sound starts muted. The cable car’s rolling sound follows wheel speed, and you control each bell strike. The [effects](public/sounds/) were generated with OpenAI Sound. The motors loop continuously. The door sounds follow the slide and latch, even when you reverse partway through. The game loads sounds for the selected vehicle when you enable audio. The Opel blends idle, running and tyre sounds across four gears. The R68 has a compressor hum, speed-dependent traction whine and an air brake hiss. The 15G has electric motor and brake sounds. Each Muni car has its own traction sound. Listen for the 15G’s gong or the Muni bell when you pull away forward from a stop.
+
+## Switch tracks
+
+The R68, all four trams and the cable car follow fictional rails laid along the village streets. Try **Siemens** and choose **Russvern Drive** on the map. Press **C** for the cab. The first fork is 27 metres ahead. Keep left for Russvern or tap the sign to swing right onto **Michelangelo Court**.
+
+![The Siemens approaching a fork on Russvern Drive with six metres left to change the switch. Amber lights lead right to Michelangelo Court.](docs/screenshots/switch.jpg)
+
+The sign counts down to the switch. Tap it or press **X** to cycle through the exits. The orange line on the map and the amber lights between the rails show the selected route. When the leading end enters the junction, the sign moves on to the next choice. The rear follows through the same turn even if you set the next switch immediately.
+
+The vehicle slows for tight bends and stops at the end of the track. Hold the brake to reverse. You can set switches while backing up. Turn off **Follow tracks** in Pause to steer freely. Changing modes stops the vehicle and keeps your trip distance. The Opel always steers freely.
+
+![The pause map highlights the route in orange and shows Follow tracks switched on.](docs/screenshots/track-map.jpg)
 
 ## Find a street
 
@@ -151,7 +165,7 @@ The Apple app reads a local copy of the surveyed streets, terrain, all seven veh
 mise exec -- ruby Web/NorthGower/export-apple.rb <port>
 ```
 
-The [exporter](export-apple.rb) runs the [game’s model builders](src/bake/native.ts) in Playwright Chromium. Catalog version 9 adds the Powell model with separate grip and brake pivots and a rear camera position. The catalog records how far each [door panel](src/car/doors.ts) moves across and along its section. The exporter applies the same scale and orientation to that travel as to the closed panel. This keeps each door and its shadow on the curb side when the rear sections turn. The exporter also copies the vehicle previews and sound effects. It stages every download and texture before replacing changed resources together. Commit the updated files under [NorthGower/Resources](../../Apple/Apps/NorthGower/Resources/) with the source change. The [survey test](tests/bake.test.ts) checks the saved curves, obstacles, starts, handling, pivots, windscreens and lamps against the running game’s inputs. It checks for a clear passage through all 19 right-side entrances in the vehicle and shadow meshes, measures the glass at both ends of each Muni car and checks that the bellows still cover the joint at full lock.
+The [exporter](export-apple.rb) runs the [game’s model builders](src/bake/native.ts) in Playwright Chromium. Catalog version 10 includes the [street tracks](src/rail/network.ts), ordered junction exits, rail meshes and switch lights. The [journey](src/rail/journey.ts) and the Apple game use the same measured curves to position the [trucks](src/rail/runningGear.ts) and draw the route. The Powell model has separate grip and brake pivots and a rear camera position. The catalog records how far each [door panel](src/car/doors.ts) moves across and along its section. The exporter applies the same scale and orientation to that travel as to the closed panel. This keeps each door and its shadow on the curb side when the rear sections turn. The exporter also copies the vehicle previews and sound effects. It stages every download and texture before replacing changed resources together. Commit the updated files under [NorthGower/Resources](../../Apple/Apps/NorthGower/Resources/) with the source change. The [survey test](tests/bake.test.ts) checks the saved curves, obstacles, starts, handling, pivots, windscreens and lamps against the running game’s inputs. It checks for a clear passage through all 19 right-side entrances in the vehicle and shadow meshes, measures the glass at both ends of each Muni car and checks that the bellows still cover the joint at full lock.
 
 ## Validation
 
