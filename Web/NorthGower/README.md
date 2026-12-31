@@ -1,6 +1,6 @@
 # North Gower
 
-This standalone Astro workspace lets you drive a 1971 Opel GT or a New York subway car through the streets around Michelangelo Court in North Gower, Ontario. The [map notes](src/world/data/README.md) record the City of Ottawa data, coordinate conventions and approximations.
+This standalone Astro workspace lets you drive a 1971 Opel GT, a New York subway car or an Amsterdam tram through the streets around Michelangelo Court in North Gower, Ontario. The [map notes](src/world/data/README.md) record the City of Ottawa data, coordinate conventions and approximations.
 
 The [car](src/car/opel.ts) is a custom metallic blue Three.js model with an ivory band following the wheel arches. The body leans under load, polished wheels turn on staggered tyres and both headlamps roll through 180 degrees. A red roll bar, exposed air cleaner and wood-rimmed steering wheel complete the custom build. [Opel GT 1900 dimensions](https://www.auto-motor-und-sport.de/test/opel-gt-1900/technische-daten/) guided the scale and 2.43 m wheelbase. The [model-year guide](https://opelgtsource.com/system/notes/files/000/000/007/original/07OpelGTModelIdentification.pdf) informed the badges and rear lamps. [Side and rear views](https://bringatrailer.com/listing/1971-opel-gt-13/), [open and closed headlamp views](https://bringatrailer.com/listing/1971-opel-gt-4/) and the [GT mechanism in the Opel service manual](https://opelgtforum.nl/downloads/service_manual.pdf#page=503) guided the shapes and movement. The game gives the car sportier handling than the original. It reaches 100 km/h in about six seconds, loses speed when you lift off the accelerator and straightens out quickly when you release a turn.
 
@@ -11,6 +11,20 @@ The game puts a full-width operating cab at both ends. The [head-on](https://com
 For this fictional assignment, the B Division car carries the [1 line’s terminals](https://www.mta.info/maps/subway-line-maps/1-line) on its side rollsign and a red 1 in both end windows. It runs at 80% scale (18.29 m long and 2.44 m wide) to fit a lane. The two trucks steer in opposite directions so it can turn at road intersections. Choose **Cab** with **C**, then hold **B** to look out the other cab.
 
 ![The end of car 2924 with the red 1, recessed door, chains and markers](docs/screenshots/cab-end.jpg)
+
+## Amsterdam tram 3048
+
+The [GVB 15G](src/tram/tram.ts) carries the blue and white livery of [3048 on line 5 at the Concertgebouw](https://commons.wikimedia.org/wiki/File:Amsterdam_Concertgebouw_GVB_3048_lijn_5_Jordaan_%2851456943606%29.jpg). The end and side displays read **5 Westergasfabriek**. The green and yellow route marker appears above the destination and on the vehicle badge.
+
+The [GVB and CAF fact sheet](https://over.gvb.nl/content/uploads/2018/08/FactsheetGVBCAF15Gtram_NL-DEF.pdf) and [Traminfo dimensions](https://www.traminfo.nl/tramserie140.html) give the full-size tram a length of 30 m, width of 2.40 m and body height of 3.405 m. The [model dimensions](src/tram/dimensions.ts) place the first single door 2.89 m from the nose and the next double door 8.3125 m farther back. Each side has four openings. The 48 seats are split across five sections, with the raised pantograph on the first suspended section.
+
+The [profile of 3049](https://commons.wikimedia.org/wiki/File:Amsterdam_Centraal_Station_Trams_2028_and_3049_%2852549905954%29.jpg) and [front of 3065](https://commons.wikimedia.org/wiki/File:%28NLD-North_Holland%29_GVB_CAF_Urbos_100_No.3065_19_2025-06-02.jpg) guided both cabs. The windscreen leans back about 20° from vertical. The outer tips of the lamps span about 62% of the body width. Those proportions are estimates from photographs. The [other end of a line 5 tram](https://commons.wikimedia.org/wiki/File:GVB_15G_op_lijn_5_-_Kopeindpunt_Marnixstraat.jpg) shows the marker lights. The [cab photographs](https://vervoerregio.nl/artikel/20240715-trambestuurder-louis-henning-lijn-25-is-een-vroeg-ke) guided the desk and controls. The screens on the desk are static artwork. Use the speedometer in the corner for live readings.
+
+As with the R68, the game scales the body to 80% and adapts steering and braking for roads. The tram is 24 m long in the village and can reach 70 km/h. The [four joints](src/drive/articulation.ts) bend as the tram travels. The cabs, lights, cameras and clearance checks follow the same turns in forward and reverse. Turning the wheel at rest leaves the ends in place.
+
+![Blue and white GVB tram 3048 on Michelangelo Court with the line 5 destination above the windscreen](docs/screenshots/gvb15g.jpg)
+
+## Lighting
 
 The game combines two kinds of light. [Two overlapping shadow maps](src/world/materials.md#moving-shadows) and a reflection camera follow the selected vehicle. The [ground](src/world/materials.md#ground-light-and-vegetation), [walls and roofs](src/world/materials.md#light-on-buildings) use ray-traced skylight and reflected light calculated ahead of time. Baked sunlight takes over as live shadows fade into the distance. The browser shades the result with WebGL 2. No dedicated ray tracing hardware is required.
 
@@ -26,7 +40,7 @@ The [loading screen](src/hud/loading.ts) counts scenery files as they finish loa
 
 Tap the vehicle name in the upper left, press **G** or choose **Change vehicle** on the map. Pick a different vehicle to stop and swap, keeping the trip distance and conditions. If the longer body would touch a building or road closure, the game looks for space along the same heading, then on the nearest street. Selecting the current vehicle or closing the chooser resumes the drive. The selection lasts through map jumps and resets until you reload.
 
-![The vehicle chooser with previews of both models](docs/screenshots/vehicles.jpg)
+![The vehicle chooser with the Opel GT, the R68 and the GVB 15G](docs/screenshots/vehicles.jpg)
 
 ![R68 car 2924 on Michelangelo Court](docs/screenshots/r68.jpg)
 
@@ -67,7 +81,7 @@ On a touchscreen, hold a steering arrow and pedal together. Hold the round camer
 
 ![Holding the round camera button to look out the other cab on a phone](docs/screenshots/touch.jpg)
 
-Tap the map for the street selector and the speaker to hear your vehicle. Sound starts muted. The [effects](public/sounds/) were generated with OpenAI Sound and edited for continuous playback. The game loads sounds for the selected vehicle when you enable audio. The Opel blends idle, running and tyre sounds across four gears. The R68 has a compressor hum, speed-dependent traction whine and an air brake hiss.
+Tap the map for the street selector and the speaker to hear your vehicle. Sound starts muted. The [effects](public/sounds/) were generated with OpenAI Sound and edited for continuous playback. The game loads sounds for the selected vehicle when you enable audio. The Opel blends idle, running and tyre sounds across four gears. The R68 has a compressor hum, speed-dependent traction whine and an air brake hiss. The 15G has electric motor and brake sounds. Its gong rings once when you pull away forward from a stop.
 
 ## Find a street
 
@@ -97,13 +111,13 @@ To share the build on your tailnet, check `tailscale serve status` for an unused
 
 ## Native assets
 
-The Apple app reads a local copy of the surveyed streets, terrain, both vehicles and village geometry. It can build offline without installing Node or starting a server. After changing the models or their source data, start this workspace with `./prototype start Web/NorthGower` and use the port from `./prototype status Web/NorthGower` in the following command.
+The Apple app reads a local copy of the surveyed streets, terrain, all three vehicles and village geometry. It can build offline without installing Node or starting a server. After changing the models or their source data, start this workspace with `./prototype start Web/NorthGower` and use the port from `./prototype status Web/NorthGower` in the following command.
 
 ```sh
 mise exec -- ruby Web/NorthGower/export-apple.rb <port>
 ```
 
-The [exporter](export-apple.rb) runs the [game’s model builders](src/bake/native.ts) in Playwright Chromium. It also copies the vehicle previews and sound loops. It stages every download and texture before replacing changed resources together. Commit the updated files under [NorthGower/Resources](../../Apple/Apps/NorthGower/Resources/) with the source change. The [survey test](tests/bake.test.ts) checks the saved curves, obstacles, starts, handling, wheel and truck pivots against the running game's inputs.
+The [exporter](export-apple.rb) runs the [game’s model builders](src/bake/native.ts) in Playwright Chromium. It also copies the vehicle previews and sound effects. It stages every download and texture before replacing changed resources together. Commit the updated files under [NorthGower/Resources](../../Apple/Apps/NorthGower/Resources/) with the source change. The [survey test](tests/bake.test.ts) checks the saved curves, obstacles, starts, handling, pivots, tram windscreen and lamps against the running game's inputs.
 
 ## Validation
 
@@ -116,9 +130,9 @@ mise exec -- npm run test:unit --workspace stuff-north-gower
 mise exec -- npm run test:browser --workspace stuff-north-gower
 ```
 
-The Node tests use the same surveyed streets, obstacles and vehicle simulation as the browser. They can run without a GPU. They check the North Gower sun, changes in road grip, winter access, tyre tracks, both traffic lanes, clearance for both vehicles at map starts, the route to each garage, the parking lot exits, the creek crossings and the timing of the signals.
+The Node tests use the same surveyed streets, obstacles and vehicle simulation as the browser. They can run without a GPU. They check the North Gower sun, changes in road grip, winter access, tyre tracks, both traffic lanes, clearance for every vehicle at map starts, the route to each garage, the parking lot exits, the creek crossings and the timing of the signals.
 
-The browser suite uses the pinned Playwright Chromium shell and a fresh static build on loopback port 4373. It uses Metal on macOS and SwiftShader on other hosts. Install the shell once with `mise exec -- npx playwright install --only-shell chromium`. It covers the local clock from a different time zone, lighting and snow previews, wet driving without floating-point render targets, loading progress, a failed download, rotation during startup, keyboard input, two simultaneous touch contacts, interruption, graphics failure and recovery in the assembled game.
+The browser suite uses the pinned Playwright Chromium shell and a fresh static build on loopback port 4373. It uses Metal on macOS and SwiftShader on other hosts. Install the shell once with `mise exec -- npx playwright install --only-shell chromium`. It covers the local clock from a different time zone, lighting and snow previews, wet driving without floating-point render targets, loading progress, a failed download, rotation during startup, keyboard input, two simultaneous touch contacts, interruption, graphics failure and recovery in the assembled game. A phone test delays the tram gong download until the first departure, then checks a second departure and a sound toggle in motion.
 
 In a browser, drive past the first bend, brake and reverse. Check the moving map, trip distance, speed, gear, headlights and camera changes. Pause while accelerating and release the key before resuming. Verify that the car coasts and that Reset returns it to the initial street. Check a narrow touch layout in portrait and landscape.
 
