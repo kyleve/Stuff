@@ -13,9 +13,11 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-**December 31, 2026.** The owner requested [08.8 refinement](08.8-native-resources.md) on [#896](https://github.com/kyleve/Stuff/pull/896). The [reviewed plan](#reviewing-native-resource-ownership) is ready. It includes [ordinary Apple documentation](#q-114) and [activation after local proof](#q-115). No selector change yet. When implementation is requested, start with [the folder check](08.8-native-resources.md#1-check-folder-expansion-before-trusting-absence).
+**December 31, 2026.** [08.7a · Ownership validation](08.7a-ownership-validation.md) is [ready for the owner’s review](#reviewing-ownership-validation) in [#896](https://github.com/kyleve/Stuff/pull/896). The owner asked to stop after refinement. Review the [staged and CI checks](08.7a-ownership-validation.md#what-would-a-contributor-see) and [exception policy](08.7a-ownership-validation.md#when-can-a-commit-proceed). No changes to hooks, CI or selection. [Implementation](08.7a-ownership-validation.md#resume-point) awaits a separate request.
 
 ### Earlier checkpoints
+
+**December 31, 2026.** The owner requested [08.8 refinement](https://github.com/kyleve/Stuff/blob/040e7f46ef69448a2e8814f577cab040c6286479/Plans/2026-12-23-repository-boundaries/08.8-native-resources.md) on [#896](https://github.com/kyleve/Stuff/pull/896). The [reviewed plan](#reviewing-native-resource-ownership) is ready. It includes [ordinary Apple documentation](#q-114) and [activation after local proof](#q-115). No selector change yet. When implementation is requested, start with [the folder check](https://github.com/kyleve/Stuff/blob/040e7f46ef69448a2e8814f577cab040c6286479/Plans/2026-12-23-repository-boundaries/08.8-native-resources.md#1-check-folder-expansion-before-trusting-absence).
 
 **December 31, 2026.** At the owner’s request, [#896](https://github.com/kyleve/Stuff/pull/896) records [three outlines](#q-111). We [replayed the two image cases](#which-images-do-native-targets-read) and [checked the first reduced PR](#what-did-the-markdown-only-run-cost). Next, discuss [08.8 · Native resources](08.8-native-resources.md#refinement-trigger-and-resume-point) and [Q-112](#q-112). No new skips or implementation requested.
 
@@ -180,6 +182,7 @@ December 25. The owner requested execution of [04a](04a-signing-and-publication.
 | R-27 | For the first rollout, enable iOS reductions only on eligible bottom PRs. Preserve the required check and all non-iOS work. Prove zero builds explicitly. Keep uncertain work and manual runs full. R-28 updates main after 08.6. Restore full execution on demand. | US-01, US-05 | [08.6](08.6-ios-selection.md) |
 | R-28 | Select iOS work on the entire main push and on the proposed bottom PR merge, without requiring previous success on main. Run all validation daily unless the exact revision already passed in full. | US-01, US-05 | [08.7](08.7-main-validation.md) |
 | R-29 | Trust the producer’s actual declarations, including overly broad ones. Accept an absent native reader for [ordinary content](#q-114) only after checking all input paths on both sides. Keep the other checks. | US-01–03, US-05 | [08.8](08.8-native-resources.md) |
+| R-30 | Catch visible ownership errors in the staged tree. Validate the proposed checkout independently of test selection. Limit exceptions to [specific defects](#q-118) and keep a local escape hatch. | US-01–03, US-05 | [08.7a](08.7a-ownership-validation.md), [08.8](08.8-native-resources.md) |
 
 ## Not required and explicitly avoided
 
@@ -211,7 +214,7 @@ Before [06a.2](06a.2-signing-operations.md#why-did-setup-enter-the-command-twice
 
 In [08.3](08.3-repository-structure.md#what-would-justify-more-prework) a registration edit broke a file test that never ran the Swift method. Moving an API in a fixture left both commands green even though one silently dropped coverage. A third dependency appears before tests run. [Importing a distribution test](08.3-repository-structure.md#why-can-an-unrelated-app-stop-test-discovery) reads every enrolled app’s settings.
 
-[Where and Mr Review](#who-uses-the-two-app-icons) both supply website artwork. Where also bundles its primary icon. A directory rule for installer art could hide an actual app change, and an extension rule alone would miss [other ways into a test](#which-images-do-native-targets-read). [08.8](08.8-native-resources.md) first checks whether a resource declaration can silently lose a tracked file.
+[Where and Mr Review](#who-uses-the-two-app-icons) both supply website artwork. Where also bundles its primary icon. A directory rule for installer art could hide an actual app change, and an extension rule alone would miss [other ways into a test](#which-images-do-native-targets-read). [08.7a](08.7a-ownership-validation.md) first checks whether a resource declaration can silently lose a tracked file.
 
 ### When does a green PR describe the wrong work?
 
@@ -240,6 +243,8 @@ Trace an ordinary command from setup to the result someone uses. Ask what inform
 **Each check owns its inputs. The selector follows those definitions. CI decides where to run the work.** On December 29 the owner chose [native builds and tests first](#q-98). Being required to compile a shared library for one app does not make every other app a consumer of the edit. [08.5](08.5-native-selection.md#why-can-where-stay-out-of-a-mr-review-build) separates these two decisions.
 
 **If a declaration includes too much, fix it at the producer.** An unused image still changes the bundle if the target copies it. Honor that dependency until the declaration changes. The owner confirmed this for [app artwork](#q-112) on December 31. Apply it to generated inputs too. Avoid exceptions in the selector for particular apps or filenames.
+
+**A full test run cannot validate a missing dependency.** A misplaced Swift file can sit outside every target and never compile. [Fail validation](#q-116) for a broken declaration on the proposed revision. If valid inputs leave the comparison uncertain, run the full suite.
 
 Aim to run everything on very few ordinary bottom PRs. [Explain the exceptions](08-affected-checks.md#what-can-invalidate-a-check) so a missing input can be fixed without weakening coverage. [Check the whole main tip daily when needed](08.7-main-validation.md#when-can-the-daily-run-be-skipped). Manual validation always runs in full. Changing a root command still [predicts full validation](08-affected-checks.md#what-if-a-root-command-changes).
 
@@ -441,7 +446,34 @@ All 96 Markdown files under `Apple/`, including 52 agent guides and 34 READMEs, 
 
 On the planning Mac, a disposable directory contained one tracked path supplied to [the reader](../../Tools/Apple/ios_inputs.py#L365-L380), `Product/Resources/Examples/example.png`. The exact directory matched the file. `Product/resources` existed on disk too, yet yielded zero children because the Git prefix comparison is case sensitive. A checkout-root reference (`.`) also yielded zero. This exercised the lookup directly.
 
-We repeated the filesystem check with a lowercased `__snapshots__` directory. The [spelling Swift uses](../../Apple/Shared/SnapshotKitTesting/Sources/SnapshotReferenceURL.swift#L18-L23) opened the same file, but the [Git name check](../../Tools/Apple/ios_inputs.py#L524-L531) missed the directory. All six declared snapshot roots and their current references matched on main. We found no such failure in the current exports. [08.8 starts here](08.8-native-resources.md#1-check-folder-expansion-before-trusting-absence) so a failed lookup cannot authorize an omission.
+We repeated the filesystem check with a lowercased `__snapshots__` directory. The [spelling Swift uses](../../Apple/Shared/SnapshotKitTesting/Sources/SnapshotReferenceURL.swift#L18-L23) opened the same file, but the [Git name check](../../Tools/Apple/ios_inputs.py#L524-L531) missed the directory. All six declared snapshot roots and their current references matched on main. We found no such failure in the current exports. [08.7a checks the expansion](08.7a-ownership-validation.md#1-establish-ownership-from-the-existing-declarations) so a failed lookup cannot authorize an omission.
+
+### Which files lack an iOS consumer?
+
+On [the reviewed checkout](https://github.com/kyleve/Stuff/commit/040e7f46ef69448a2e8814f577cab040c6286479), we applied the [existing path policy](../../Tools/CI/ios.py#L55-L85) under `Apple/` and `Tools/SnapshotTests/`. We followed each candidate through [the evaluated graph](../../Tools/Apple/ios_inputs.py#L468-L531) to simulator products. **44 paths, including seven Swift files, reached none.** Today [an edit to one alone](../../Tools/CI/ios.py#L128-L136) requests full iOS. That tells us which test plan CI chooses. It cannot tell us whether the file belongs where it is.
+
+| Paths | What owns them | How to check |
+| ---: | --- | --- |
+| 27 | RegionKit’s generator inputs and records | The module’s [tool data](../../Apple/Apps/Where/RegionKit/README.md#source-data-not-bundled) includes 21 Europe geometry files, five JSON files and a Python requirements file. They live under the module’s `Tools/`. [Region checks](../../.circleci/continue.yml#L519-L526) cover the generator. SwiftPM separately [copies the shipped resources](../../Package.swift#L178-L181). |
+| 8 | InstallerKit’s product registrations | Follow [the enrollment list](../../.installerkit/apps.json) through [settings, signing and declared artwork](../../Tools/InstallerKit/installer_apps.py#L101-L134). Six settings files and two Mr Review icons have no simulator consumer. [Where’s icon](#who-uses-the-two-app-icons) also has an app reader and falls outside this count. |
+| 4 | Periscope’s Mac tests | Keep [the SwiftPM test target](../../Package.swift#L286-L317) as the source owner. [The host job](../../.circleci/continue.yml#L552-L555) runs these tests separately. |
+| 3 | CreditKit’s attribution inputs | [`./attribution --list`](../../Apple/Shared/CreditKit/Tools/command.py#L12-L37) identifies Where’s configuration. Its tool tests read [a sample Swift manifest](../../Apple/Shared/CreditKit/Tools/Tests/Host/test_manifest.py#L17) and [sample pins](../../Apple/Shared/CreditKit/Tools/Tests/Commands/test_attribution.py#L27) under `Tools/Tests/Fixtures/`. The sample manifest is test data. |
+| 2 | A standalone benchmark | Ask SwiftPM for sources of [JournalBenchmark](../../Apple/Shared/Periscope/Prototypes/JournalBenchmark/Package.swift) with `swift package --package-path <package> describe --type json`. A `Prototypes/` path alone proves nothing. |
+
+These are **five reasons to check a different declaration or role**. They suggest we can start without exceptions. [08.7a](08.7a-ownership-validation.md#what-must-have-an-owner) still has to verify that on the real checkout. Keep these counts as discovery evidence only. A new native reader always counts, even for a tool’s input.
+
+### How much work belongs in pre-commit?
+
+We compared two read-only probes on the same prepared Mac at [`040e7f46e`](https://github.com/kyleve/Stuff/commit/040e7f46ef69448a2e8814f577cab040c6286479). They measured different checks.
+
+| Work | Local observation | What remains unmeasured |
+| --- | --- | --- |
+| Read 5,334 index paths, load the staged test manifest and match native references against six declared roots | 48.56 ms median over nine runs, including Git and Python startup | The complete hook, exception handling and validation of suite membership |
+| Evaluate [one native export](../../Tools/Apple/ios_inputs.py#L572-L599) with packages already available | 1.41–2.39 seconds over three runs for 3,391 input paths | A cold package install, added CI time and the complete validator |
+
+The path probe used `git ls-files --cached -z`, `git show :Tests/Project.swift` and the [existing root reader](../../Tools/Testing/snapshot_shards.py#L51-L82) on staged text. All 1,026 native references matched. A separate check found neighboring suite files for all of them. We excluded 226 browser references. A neighboring file alone cannot prove that an active target compiles it.
+
+In a temporary Git index, a reference outside the declared root failed the path check even after an unstaged repair to the manifest. Staging that repair and undoing it in the working tree passed. The wrong case for `__Snapshots__` failed. These probes used paths alone. [08.7a’s acceptance checks](08.7a-ownership-validation.md#acceptance-and-verification) still need the real hook and CI route.
 
 ### Which revisions should 08.8 replay?
 
@@ -1495,7 +1527,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 
 ## Execution order and planning horizon
 
-**Current horizon.** [08.8](08.8-native-resources.md) is [ready](#reviewing-native-resource-ownership). The [observed fallbacks](#which-images-do-native-targets-read) and [scope decisions](#q-114) make it possible to specify the proof before widening selection. [08.9](08.9-web-and-tool-checks.md) and [08.10](08.10-installer-consumers.md) remain outlines. Continue [adoption checks](#post-merge-cleanup-and-verification) as real runs arrive.
+**Current horizon.** Review [08.7a](08.7a-ownership-validation.md) first. The [44 files](#which-files-lack-an-ios-consumer) show why ownership and eligibility for smaller runs are separate decisions. [08.8](08.8-native-resources.md) depends on those checks. [08.9](08.9-web-and-tool-checks.md) and [08.10](08.10-installer-consumers.md) remain outlines. Continue [adoption checks](#post-merge-cleanup-and-verification) as real runs arrive.
 
 [01](01-run-every-test.md), [02](02-boundary-trials.md), [02a](02a-normalize-layout.md), [03](03-installer-handoff.md), [03a](03a-flyover-trial.md) and [04](04-tools-and-delivery.md) are complete. [04.1](04.1-python-boundaries.md), [04.2](04.2-python-fixtures.md#outcome) and [04a](04a-signing-and-publication.md#outcome) are also complete. [05](05-flyover-and-pages.md#outcome), [05.1](05.1-installer-and-editor.md#outcome) and [05.2](05.2-offline-assembly.md#outcome) complete the Pages work. [06](06-region-release.md#outcome) completed the RegionKit work. [06a](06a-command-ownership.md) completed the [command split](06a-command-ownership.md#outcome). [06a.1](06a.1-fastlane-gem.md#outcome) completed the Fastlane boundary. [06a.2](06a.2-signing-operations.md#outcome) completed the signing command and temporary keychain migration. [06a.3](06a.3-python-tools.md#outcome) completed the four tool migrations. [06a.4](06a.4-agent-bootstrap.md#outcome) separated setup from workspace generation and moved agent tools to Python. [06a.5](06a.5-ruby-scope.md#outcome) separated general tests from Fastlane. [06b](06b-web-tooling.md#outcome) gave each workspace its own browser suite and verified the [worker inputs and results](06b-web-tooling.md#4-discover-suites-and-check-their-results) for [07](07-circleci-macos.md). [07.1](07.1-measure-ci.md#outcome) completed the survey and measured the first full run after #819 merged. [07.2](07.2-test-performance.md#outcome) completed the search for a quick win. [07.3](07.3-ci-layouts.md#outcome) compared three layouts. [07.4](07.4-ci-modes.md#outcome) completed the schedule comparison. [07](07-circleci-macos.md#outcome) settled the layout. [07a](07a-ci-migration.md#outcome) delivered the migration. The [rollout checklist](#post-merge-cleanup-and-verification) tracks remaining observations. [08.1](08.1-estimate-savings.md#execution-record) estimated savings on the adopted layout. [05a](05a-pages-deployment.md) is superseded.
 
@@ -1533,8 +1565,9 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 | [08.5 · Native selection](08.5-native-selection.md) | [Complete](08.5-native-selection.md#outcome) in [#885](https://github.com/kyleve/Stuff/pull/885). [Measured](08.5-native-selection.md#5-what-did-each-schedule-cost) the same 529 cases on full and focused builds. See [the small-run result](#q-100). |
 | [08.6 · iOS selection](08.6-ios-selection.md) | [Delivered in #885](08.6-ios-selection.md#outcome). Keep [adoption evidence](#post-merge-cleanup-and-verification) separate from [the comparison](08.6-ios-selection.md#which-workers-should-run). |
 | [08.7 · Main validation](08.7-main-validation.md) | [Delivered in #890](08.7-main-validation.md#outcome). Select on PRs and main pushes. Check full coverage at the daily trigger. |
-| [08 · Cross-language checks](08-affected-checks.md) | Shared rules and comparisons for the three steps below. |
-| [08.8 · Native resources](08.8-native-resources.md) | [Ready](08.8-native-resources.md#review-focus). Check folder expansion, then allow verified content changes to omit iOS builds. Keep the other checks. |
+| [08 · Cross-language checks](08-affected-checks.md) | Shared rules for validation and the three selection steps below. |
+| [08.7a · Ownership validation](08.7a-ownership-validation.md) | [Ready for review](08.7a-ownership-validation.md#review-focus). Catch broken ownership in the index and CI. Keep the current selection scope. |
+| [08.8 · Native resources](08.8-native-resources.md) | [Ready](08.8-native-resources.md#review-focus) after 08.7a. Then allow verified content changes to omit iOS builds. Keep the other checks. |
 | [08.9 · Web and tool checks](08.9-web-and-tool-checks.md) | Compare [a plan edit](#what-did-the-markdown-only-run-cost) with a Station Type change. Account for every required result. |
 | [08.10 · InstallerKit consumers](08.10-installer-consumers.md) | Revisit [the two installer edits](08-affected-checks.md#would-a-smaller-run-help) using the preceding results. |
 
@@ -1889,7 +1922,7 @@ On December 29 the owner clarified that a minute or two of extra wait matters li
 
 #### Which results must remain when a website or tool suite is unnecessary?
 
-**Deferred.** R-07, R-25–28. The [first reduced PR](#what-did-the-markdown-only-run-cost) still paid for both large jobs. After 08.8 separates missing input information from an unaffected product, [08.9](08.9-web-and-tool-checks.md) must trace each required result to its producer and verifier. A plan edit must still check agent guidance and detect omitted CI checks. This blocks a smaller web or tool run, without changing the current iOS rule.
+**Deferred.** R-07, R-25–28, R-30. The [first reduced PR](#what-did-the-markdown-only-run-cost) still paid for both large jobs. After 08.8 separates missing input information from an unaffected product, [08.9](08.9-web-and-tool-checks.md) must trace each required result to its producer and verifier. A plan edit must still check agent guidance, [validate ownership](#q-116) and detect omitted CI checks. This blocks a smaller web or tool run, without changing the current iOS rule.
 
 ### Q-114
 
@@ -1902,6 +1935,24 @@ On December 29 the owner clarified that a minute or two of extra wait matters li
 #### Should verified cases take effect in the implementation PR?
 
 **Closed.** R-21, R-25–29. On December 31 the owner chose [local proof and ordinary CI](08.8-native-resources.md#acceptance-and-verification) with no extra paid trials. Enable verified cases in that change. The change itself must run in full. Confirm [the first eligible run](#post-merge-cleanup-and-verification) after adoption. This answers [Q-89](#q-89) for these cases only. Implementation still needs a separate request. [Reviewed](#reviewing-native-resource-ownership).
+
+### Q-116
+
+#### When should an unresolved owner fail validation?
+
+**Closed.** R-12, R-29–30. On December 31 the owner agreed to [check the proposed checkout independently](08.7a-ownership-validation.md#what-must-have-an-owner). A source outside every target can escape even a full run. Fail structural validation when a required owner is missing. Keep full iOS for an uncertain comparison. [These five groups](#which-files-lack-an-ios-consumer) show why the absence of an iOS consumer alone cannot be an error. [Reviewed](#reviewing-ownership-validation).
+
+### Q-117
+
+#### How much of the check belongs in pre-commit?
+
+**Closed.** R-21, R-30. On December 31 the owner requested early feedback and agreed to the [split between the final Git index and complete lint](08.7a-ownership-validation.md#what-would-a-contributor-see). Keep the staged check offline and portable. [The cost difference](#how-much-work-belongs-in-pre-commit) supports leaving the evaluated graph to the prepared Mac and required CI lint. [Reviewed](#reviewing-ownership-validation).
+
+### Q-118
+
+#### How can contributors work through an existing defect?
+
+**Closed.** R-25, R-30. On December 31 the owner requested an escape hatch and a way to record existing defects. [The proposed controls](08.7a-ownership-validation.md#when-can-a-commit-proceed) separate a local one-commit bypass from an auditable exception for one defect. Keep complete lint mandatory, reject stale exceptions and require full iOS for an affected path. Start with no exceptions. [Reviewed](#reviewing-ownership-validation).
 
 ## Plan review
 
@@ -2601,6 +2652,14 @@ December 31, 2026. Reviewed [08.8](08.8-native-resources.md), the shared [select
 - **Technical.** The independent reviewer identified the [snapshot directory spelling](#when-can-an-empty-folder-lookup-be-wrong), a direct graph test that could bypass the Git check, and the need for full commit IDs and a separate PR sample. We reproduced the spelling gap and rechecked the [revised controls](08.8-native-resources.md#acceptance-and-verification), three tree pairs, inventories and #893 costs. No coordination protocol changes.
 - **Limits.** All 39 existing selection, handoff, coverage and InstallerKit checks we ran passed, as did agent guidance and snapshot shard validation. Checked the local links and all 39 plans for dependency cycles. Implementation, the deliberate app failure and the first eligible CI observation remain ahead. [08.9](08.9-web-and-tool-checks.md) and [08.10](08.10-installer-consumers.md) remain outlines.
 
+### Reviewing ownership validation
+
+December 31, 2026. Reviewed [08.7a](08.7a-ownership-validation.md), the revised [08.8](08.8-native-resources.md), [shared rules](08-affected-checks.md) and later outlines against [main](https://github.com/kyleve/Stuff/commit/dd8493ab494204429142a4159b38497dc629e507) and [the preceding proposal](https://github.com/kyleve/Stuff/blob/040e7f46ef69448a2e8814f577cab040c6286479/Plans/2026-12-23-repository-boundaries/08.8-native-resources.md). Independent architecture and performance reviews separated staged checks from evaluated membership. [The probes](#how-much-work-belongs-in-pre-commit) support scanning the index without running a native export per commit.
+
+- **Readability.** An independent reader initially interpreted the 44 paths as errors and InstallerKit registration as a native reader. They rechecked [the Mac test and two icons](08.8-native-resources.md#how-it-works), the [Linux-only constraint](08-affected-checks.md#could-a-documentation-only-pr-avoid-starting-a-mac), local and CI inputs, and the effect of one matching exception.
+- **Technical.** A separate reviewer identified how an intent-to-add placeholder, a changed pin or a pre-existing failure could mislead validation. We revised and rechecked [the controls](08.7a-ownership-validation.md#acceptance-and-verification) for those cases, a repair on a broken base, and an exception where an app already reads the file. [Review establishes whether the defect predates the change](08.7a-ownership-validation.md#when-can-a-commit-proceed). The reviewer also verified replay tree IDs and reference counts. No coordination protocol changes.
+- **Limits.** Agent guidance, shard inventory, plan links and dependencies across all 40 numbered plans checked out. The staged hook, lint, CI preparation cost and failure controls await an implementation request. No new CI trials.
+
 ## Review and delivery
 
 Revision `6f1f72e0-a81f-455c-9fd7-27ae8f5392a9` began in [the reviewed plan](https://github.com/kyleve/Stuff/commit/fcc478d6ba4799ba765a4ef4c7d57801a4627b0d). [PR #819](https://github.com/kyleve/Stuff/pull/819) delivers 01 and 02. The [first verified head](https://github.com/kyleve/Stuff/tree/95005b342c42ccafa4a69abc844c18e290f707e8) contains the reset and proposal. The PR stays open as a base for further work. [STU-407](https://linear.app/kve/issue/STU-407) remains In Review because selective execution is still an open problem.
@@ -2718,3 +2777,5 @@ Revision `1113929b-c730-4cd2-9a2c-5278cc7f2894` in [#890](https://github.com/kyl
 Revision `555355d0-0b09-47db-b278-0bea10984fd8` in [#896](https://github.com/kyleve/Stuff/pull/896) follows [#890](https://github.com/kyleve/Stuff/pull/890). It records [the first reduced PR](#what-did-the-markdown-only-run-cost) and the outlines for [08.8](08.8-native-resources.md), [08.9](08.9-web-and-tool-checks.md) and [08.10](08.10-installer-consumers.md). CI behavior is unchanged.
 
 Revision `e26af85c-ec01-4237-9da8-2e1116a8b4f3` in [#896](https://github.com/kyleve/Stuff/pull/896) refines [08.8](08.8-native-resources.md) after [the original outlines](https://github.com/kyleve/Stuff/commit/2bb8e2fda99d271fb71e20ffc3e189412c2debfe). [The rollout decision](#q-115) applies when the owner requests implementation.
+
+Revision `ebb9b5fd-b2aa-4e76-bb44-a63c438a133b` in [#896](https://github.com/kyleve/Stuff/pull/896) adds [08.7a](08.7a-ownership-validation.md) before [08.8](08.8-native-resources.md). It moves the folder check from [the previous proposal](https://github.com/kyleve/Stuff/blob/040e7f46ef69448a2e8814f577cab040c6286479/Plans/2026-12-23-repository-boundaries/08.8-native-resources.md#1-check-folder-expansion-before-trusting-absence) into validation. The owner asked to review this revision before implementation.
