@@ -1,16 +1,31 @@
 ---
-import { streetEras } from './street.ts';
+import { boroughs } from './new-york/styles.ts';
 import './street.css';
 ---
 <div id="street-controls" hidden>
     <div class="street-fields">
         <label>Era
-            <select id="street-era">
-                {Object.entries(streetEras).map(([id, title]) => <option value={id}>{title}</option>)}
-            </select>
+            <select id="street-era"></select>
         </label>
         <label>Street name
             <input type="text" id="street-name" maxlength="24" autocomplete="off" spellcheck="false" aria-describedby="validation" />
+        </label>
+        <label hidden>Borough
+            <select id="street-borough">
+                {Object.entries(boroughs).map(([id, title]) => <option value={id}>{title}</option>)}
+            </select>
+        </label>
+        <label hidden>Sign type
+            <select id="street-treatment">
+                <option value="green">Standard green</option>
+                <option value="district">Historic district</option>
+            </select>
+        </label>
+        <label hidden>District heading
+            <input type="text" id="street-district" maxlength="56" autocomplete="off" spellcheck="false" aria-describedby="validation" />
+        </label>
+        <label hidden>Cross street
+            <input type="text" id="street-cross" maxlength="24" autocomplete="off" spellcheck="false" aria-describedby="validation" />
         </label>
         <label>Block number
             <input type="text" id="street-block" maxlength="5" inputmode="numeric" placeholder="None" autocomplete="off" aria-describedby="validation" />

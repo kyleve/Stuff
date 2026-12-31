@@ -8,7 +8,7 @@ import { bayLink } from '../../src/signs/bay/bay-links.ts';
 import { modern, original } from '../../src/signs/bart/lettering.ts';
 import { setLine } from '../../src/signs/lettering.ts';
 import { signLink } from '../../src/signs/sign-links.ts';
-import { streetLink } from '../../src/streets/street.ts';
+import { streetLink } from '../../src/streets/links.ts';
 import type { Lighting } from '../../src/rendering/lighting.ts';
 import { interactionPreview, limitPreview } from './preview.ts';
 
@@ -435,7 +435,21 @@ renderings('San Francisco street plates', {
     modernNight: { id: 'street/Hickory', lighting: 'night' },
 });
 
+renderings('New York street plates', {
+    cornelia: 'nyStreet/Cornelia St',
+    nyHumpback: 'nyStreet/E. 3rd St',
+    broadway: 'nyStreet/Broadway',
+    nyMetropolitan: 'nyStreet/Metropolitan Av',
+    districtNight: { id: 'nyStreet/Cornelia St', lighting: 'night' },
+    greenNight: { id: 'nyStreet/Fulton St', lighting: 'night' },
+});
+
 renderings('Flat station and street signs', {
     platform: 'station/Times Sq · 42 St',
     raised: 'street/Scott',
+    district: 'nyStreet/Cornelia St',
+    nyWebb: 'nyStreet/Webb Av',
+    nyColden: 'nyStreet/Colden St',
+    nySheepshead: 'nyStreet/Sheepshead Bay Rd',
+    nyRichmond: 'nyStreet/Richmond Av',
 }, 'flat');

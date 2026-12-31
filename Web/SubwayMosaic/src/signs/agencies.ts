@@ -1,4 +1,5 @@
-import { streets } from '../streets/street.ts';
+import { cities } from '../streets/street.ts';
+import { newYorkStreets, streets } from '../streets/examples.ts';
 import { bartStyles } from './bart/bart.ts';
 import { bayFamilies, type BayFamily, type BaySign, type BayStyle } from './bay/bay-art.ts';
 import { lrvStyles } from './muni/muni-lrv.ts';
@@ -10,9 +11,18 @@ import { stations } from '../mosaic/stations.ts';
 
 export const agencies = { mta: 'MTA', muni: 'Muni', bart: 'BART' };
 export type Agency = keyof typeof agencies;
-export const systems = { ...agencies, sf: 'San Francisco' };
-export const allFamilies = { ...families, ...bayFamilies, street: 'Street names' };
-export type DesignFamily = Family | BayFamily | 'street';
+export const systems = { ...agencies, ...cities };
+// 'street' is the key in existing San Francisco favorites.
+const streetSystems = { street: 'sf', nyStreet: 'nyc' } as const;
+export const allFamilies = { ...families, ...bayFamilies, street: cities.sf, nyStreet: cities.nyc };
+export type DesignFamily = Family | BayFamily | keyof typeof streetSystems;
+export function isStreetFamily(family: string): family is keyof typeof streetSystems {
+    return Object.hasOwn(streetSystems, family);
+}
+
+export function isCity(system: string): system is keyof typeof cities {
+    return Object.hasOwn(cities, system);
+}
 export const familyKeys = Object.keys(allFamilies) as DesignFamily[];
 
 const bayAgencies: Record<BayFamily, Agency> = {
@@ -25,7 +35,7 @@ export function isBay(family: DesignFamily): family is BayFamily {
 }
 
 export function systemFor(family: DesignFamily): keyof typeof systems {
-    if (family === 'street') return 'sf';
+    if (isStreetFamily(family)) return streetSystems[family];
     return isBay(family) ? bayAgencies[family] : 'mta';
 }
 
@@ -38,6 +48,7 @@ export function bayStyle(id: string) {
 
 export function familyFor(design: Artwork): DesignFamily {
     if (!('kind' in design)) return 'mosaic';
+    if (design.kind === 'street') return design.city === 'sf' ? 'street' : 'nyStreet';
     return design.kind === 'bay' ? bayStyle(design.style).family : design.kind;
 }
 
@@ -68,6 +79,7 @@ export function bayExample(style: BayStyle, example = style.examples[0]): BaySig
 
 export function examplesFor(family: DesignFamily): ArtworkExample[] {
     if (family === 'street') return streets;
+    if (family === 'nyStreet') return newYorkStreets;
     if (family === 'mosaic') return stations;
     if (!isBay(family)) return signExamples[family];
     return bayStyles.filter(style => style.family === family).flatMap(style =>

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readStreet, scott, streetLink, streets, streetEras, validateStreet, visibleStreet } from '../src/streets/street.ts';
+import { readStreet, streetLink } from '../src/streets/links.ts';
+import { streets } from '../src/streets/examples.ts';
+import { scott, streetEras, validateStreet, visibleStreet, type StreetSign } from '../src/streets/street.ts';
 import { renderExample } from '../src/signs/agencies.ts';
 import { streetImage } from '../src/streets/render.ts';
 
@@ -37,7 +39,7 @@ void test('every SF era supports 3D and Flat links without changing the vector p
     assert.deepEqual(new Set(streets.map(item => item.design.era)), new Set(Object.keys(streetEras)));
     for (const { design } of streets) {
         const sample = { ...design, wear: .67, lighting: 'sunset' as const };
-        const proof = (design: typeof scott) => streetImage({ design, wall: false, format: 'svg', width: 1360 })!.toSvg();
+        const proof = (design: StreetSign) => streetImage({ design, wall: false, format: 'svg', width: 1360 })!.toSvg();
         const original = proof(sample);
         for (const view of ['3d', 'flat'] as const) {
             const rendered = renderExample(sample, view);

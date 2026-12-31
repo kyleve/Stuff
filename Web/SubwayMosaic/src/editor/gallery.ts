@@ -5,7 +5,7 @@ import { routePicker } from '../archive/routes.ts';
 import type { LibraryActions } from './library.ts';
 import { previews } from './previews.ts';
 import { byId } from '../rendering/painting.ts';
-import { systems, type DesignFamily } from '../signs/agencies.ts';
+import { isStreetFamily, systems, type DesignFamily } from '../signs/agencies.ts';
 import type { Artwork } from '../signs/signs.ts';
 import { collections, series, type Collection, type Entry } from './catalog.ts';
 
@@ -95,7 +95,9 @@ export function setupGallery({ load, render }: LibraryActions, currentName: () =
         const link = node.querySelector('a')!;
         if (entry.source) {
             link.href = entry.source;
-            link.setAttribute('aria-label', 'Photo of ' + entry.name + ' · ' + entry.detail);
+            const street = isStreetFamily(entry.family);
+            if (street) link.textContent = 'Reference ↗';
+            link.setAttribute('aria-label', (street ? 'Style reference for ' : 'Photo of ') + entry.name + ' · ' + entry.detail);
         } else {
             link.replaceWith('Imagined design');
         }
@@ -216,7 +218,7 @@ export function setupGallery({ load, render }: LibraryActions, currentName: () =
         if (presentation !== next) clearCards();
         presentation = next;
         const count = choices.length + (mosaics ? ' mosaic' : ' design') + (choices.length === 1 ? '' : 's');
-        byId('library-title').textContent = ['street', 'sf'].includes(family.value) ? 'Street library' : 'Station library';
+        byId('library-title').textContent = isStreetFamily(family.value) ? 'Street library' : 'Station library';
         const note = flatUnavailable ? 'Switch to 3D to see all sign types.'
             : skipped ? skipped + ' hidden because the lettering doesn’t fit.'
             : group?.note;

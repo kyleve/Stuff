@@ -1,4 +1,4 @@
-import { random } from '../rendering/geometry.ts';
+import { noise } from './grain.ts';
 import { drawSvg } from '../signs/sign-render.ts';
 import type { Plate } from './plates.ts';
 import type { StreetSign } from './street.ts';
@@ -11,27 +11,19 @@ function surface(width: number, height: number) {
     return canvas.getContext('2d', { willReadFrequently: true })!;
 }
 
-// Keep corrosion tied to physical positions on the plate as the resolution
-// changes. Use a finer field over the same patches for broken enamel edges.
-const seed = random(1946);
-const grain = Float32Array.from({ length: 256 * 256 }, seed);
-function noise(x: number, y: number) {
-    const col = Math.floor(x), row = Math.floor(y);
-    const a = col & 255, b = (col + 1) & 255;
-    const top = (row & 255) * 256, bottom = ((row + 1) & 255) * 256;
-    const u = x - col, v = y - row;
-    return (grain[top + a] * (1 - u) + grain[top + b] * u) * (1 - v) +
-        (grain[bottom + a] * (1 - u) + grain[bottom + b] * u) * v;
-}
-
 export async function coat(plate: Plate, sign: StreetSign, scale: number, obsolete?: () => boolean): Promise<PlateTexture | null> {
     const width = Math.max(1, Math.round(plate.width * scale));
     const height = Math.max(1, Math.round(plate.height * scale));
     const color = surface(width, height);
-    const blue = sign.era === 'blue', stamped = sign.era === 'embossed' || sign.era === 'highway';
+    const blue = sign.era === 'blue' || sign.era === 'humpback', stamped = sign.era === 'embossed' || sign.era === 'highway';
     color.fillStyle = blue ? '#111942' : '#fff';
     color.fillRect(0, 0, width, height);
-    await drawSvg(color, `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${plate.width} ${plate.height}" preserveAspectRatio="none">${plate.face}</svg>`);
+    try {
+        await drawSvg(color, `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${plate.width} ${plate.height}" preserveAspectRatio="none">${plate.face}</svg>`);
+    } catch (error) {
+        color.canvas.width = 0;
+        throw error;
+    }
     if (obsolete?.()) {
         color.canvas.width = 0;
         return null;
@@ -48,6 +40,7 @@ export async function coat(plate: Plate, sign: StreetSign, scale: number, obsole
         relief.putImageData(die, 0, 0);
     }
     const { wear } = sign;
+    const ny = sign.city === 'nyc', oxidation = blue || sign.era === 'borough';
     for (let row = 0, i = 0; row < height; row++) {
         const y = (row + .5) / scale;
         for (let col = 0; col < width; col++, i += 4) {
@@ -55,18 +48,42 @@ export async function coat(plate: Plate, sign: StreetSign, scale: number, obsole
             const edge = Math.min(x, y, plate.width - x, plate.height - y);
             const dirt = noise(x * 1.7, y * 1.7);
             const fleck = noise(x * 27, y * 27);
-            const mottling = (dirt * 9 + fleck * 16 + noise(x * 7, y * 7) * 8) * wear;
-            const chip = (dirt * .4 + fleck * .34 + noise(x * 9, y * 9) * .26) * (wear + .32) - edge * 1.5;
+            const speck = noise(x * 7, y * 7);
+            const mottling = (dirt * 9 + fleck * 16 + speck * 8) * wear;
+            // The weighted noise never exceeds one. Only the narrow band
+            // near the edge can expose metal through a chip.
+            const chip = edge * 1.5 >= wear + .32 ? 0
+                : (dirt * .4 + fleck * .34 + noise(x * 9, y * 9) * .26) * (wear + .32) - edge * 1.5;
             let r = rgb[i], g = rgb[i + 1], b = rgb[i + 2];
-            const paper = r / 255;
-            if (chip > .42 || (wear > .1 && fleck + dirt * .3 > 1.284 - wear * .057)) {
+            if (ny) {
+                // Larger pits along the rolled seams of the older sheet
+                // metal. Broken enamel exposes the rusted iron beneath.
+                const seam = Math.min(y, plate.height - y);
+                const bite = Math.max(0, 1 - Math.min(edge * 2.7, Math.abs(seam - .8) * 4));
+                const pit = dirt * .37 + fleck * .37 + speck * .26 + bite * .17;
+                const contrast = (fleck - .5) * 16 + (dirt - .52) * 8;
+                const loss = .58 * mottling + wear * 46 * Math.max(0, pit - .52);
+                const speckle = Math.max(0, (pit - .77) * 8) * wear;
+                const shine = contrast * (.4 + wear) - (chip > .32 ? 19 : 0);
+                const exposed = pit > 1.08 - wear * .28;
+                if (exposed) {
+                    r = (oxidation ? 66 : 113) + dirt * 66;
+                    g = r * (oxidation ? .61 : .94);
+                    b = r * (oxidation ? .37 : .96);
+                } else {
+                    const stain = 1 - loss / 255 - speckle * .55;
+                    r = r * stain + shine;
+                    g = g * stain + shine - loss * .08;
+                    b = b * stain + shine - loss * .28;
+                }
+            } else if (chip > .42 || (wear > .1 && fleck + dirt * .3 > 1.284 - wear * .057)) {
                 const steel = blue || stamped;
                 r = 95 + dirt * 54;
                 g = r * (steel ? .63 : .95);
                 b = r * (steel ? .39 : .91);
             } else {
                 const stain = Math.max(0, chip - .23) * 220;
-                const loss = (mottling + stain * wear) * paper;
+                const loss = (mottling + stain * wear) * (r / 255);
                 r -= loss;
                 g -= loss * 1.22;
                 b -= loss * 1.48;

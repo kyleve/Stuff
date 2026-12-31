@@ -42,7 +42,7 @@ export function selectDesigns({ family, group, query, route, feature, mode, lett
         // A favorite or search can return just the original panel. Let it
         // take lettering too, but avoid two identical previews together.
         if (hasAdaptation && !('kind' in entry.design) && entry.design.tablet === 'panel') continue;
-        if (mode === 'flat' && (entry.system !== 'mta' && entry.system !== 'sf' || entry.family === 'mosaic')) {
+        if (mode === 'flat' && (!('kind' in entry.design) || entry.design.kind === 'bay')) {
             flatUnavailable = true;
             continue;
         }

@@ -1,10 +1,12 @@
 import type { View } from '../mosaic/layout.ts';
 import { escapeText } from '../signs/bay/bay-art.ts';
 import { enamelLetters } from './letters.ts';
+import { newYorkPlate } from './new-york/plate.ts';
 import type { StreetSign } from './street.ts';
 
 export interface Plate extends View {
     radius: number;
+    nonReflectiveHeader?: number;
     face: string;
 }
 
@@ -34,6 +36,7 @@ function blank(width: number, height: number, radius: number, artwork: string, m
 // The 1946 name and block were stamped on separate blanks. Keep their
 // positions in inches for the vector, both renderers and every crop.
 export function platesFor(sign: StreetSign): Plate[] {
+    if (sign.city === 'nyc') return [newYorkPlate(sign)];
     const { era, name, block } = sign;
     if (era === 'blue') {
         return [{

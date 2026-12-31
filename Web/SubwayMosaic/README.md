@@ -6,9 +6,23 @@ Open the design menu with the down arrow beside the agency or design name in the
 
 Designs open in **3D**. Every [mosaic](#choose-a-mosaic-look) has an **Illustration** and a **Realistic** look. Some screenshots show earlier navigation, 2D previews and lighting controls. See [Preview and export](#preview-and-export-a-design) for **Flat** and WebGL requirements.
 
+## New York street signs
+
+Choose **Streets → New York** in the design menu. Start at [Cornelia and Bleecker](https://www.urbanhikerguide.com/destinations/cornelia-street). Enter the street type with the name. Change **Era** to see how the same words fit three kinds of plates. Returning to an era brings back its settings.
+
+![Cornelia St with the Greenwich Village Historic District heading, control panel and metal bracket](docs/screenshots/cornelia.jpg)
+
+- **Today** starts with the brown historic district plate. Edit the heading or switch **Sign type** to **Standard green**. Try Metropolitan Av for a second line. Compare the [city drawings for standard signs](https://a856-cityrecord.nyc.gov/Search/GetFile?documentId=27932&requestId=20200707101&requestStatus=Archived&sectionId=6#page=52) with the [district layouts](https://a856-cityrecord.nyc.gov/Search/GetFile?documentId=27932&requestId=20200707101&requestStatus=Archived&sectionId=6#page=59).
+- **1960s** uses [four palettes across five boroughs](https://forgotten-ny.com/2000/06/color-coded-signs-of-the-60s-the-late-lamented-dot-street-signs-get-their-own-page/). Manhattan and Staten Island share black on yellow. Choose Brooklyn for white on black, the Bronx for white on blue and Queens for blue on white.
+- **Early 1900s** puts the cross street in a raised crest. Compare the stops and underlined ordinals in [the enamel examples](https://forgotten-ny.com/2016/02/manhattan-bronx-classic-humpback-street-signs/) with **E. 3rd St** in the library.
+
+![New York street library with district, enamel, borough and green street signs](docs/screenshots/new-york-streets.jpg)
+
+The library links to style references. The eras describe the designs. Trying Cornelia in each style illustrates a change in lettering without dating an installation. The letter paths, finishes, hardware and streetscape are reconstructions. **Surface wear** changes the face and edges in 3D. Use **Flat** or export an SVG for clean outlines.
+
 ## San Francisco street signs
 
-Choose **Streets** in the design menu to start with Scott at O’Farrell. Enter the name as it should appear on the plate. Change the number or arrow, or clear the number to hide the small plate. The **Library** includes both faces of [the corner in 1952](https://opensfhistory.org/Display/wnp28.2826.jpg). Choose **Back to transit** in the menu to return to your last transit design.
+Choose **Streets → San Francisco** in the design menu to start with Scott at O’Farrell. Enter the name as it should appear on the plate. Change the number or arrow, or clear the number to hide the small plate. The **Library** includes both faces of [the corner in 1952](https://opensfhistory.org/Display/wnp28.2826.jpg). Choose **Back to transit** in the menu to return to your last transit design.
 
 ![Scott in fog with a separate 1400 block plate in the street editor](docs/screenshots/scott-enamel.jpg)
 
@@ -36,7 +50,7 @@ On a wide screen the mosaic stays beside the editing tools. On a phone the tabs 
 
 ![Prince Street in Illustration with lettering and palette controls beside the preview](docs/screenshots/editor-wide.jpg)
 
-<img src="docs/screenshots/editor-phone.jpg" width="255" alt="Prince Street on a phone with the lettering, frame, palette and weathering in view"> <img src="docs/screenshots/design-menu.jpg" width="255" alt="The MTA · Mosaic menu open with every transit design and San Francisco Streets"> <img src="docs/screenshots/materials-phone.jpg" width="255" alt="Materials on a phone with eight tile colors, lighting and painting controls">
+<img src="docs/screenshots/editor-phone.jpg" width="255" alt="Prince Street on a phone with the lettering, frame, palette and weathering in view"> <img src="docs/screenshots/design-menu.jpg" width="255" alt="The MTA · Mosaic menu open with transit designs and both street sign cities"> <img src="docs/screenshots/materials-phone.jpg" width="255" alt="Materials on a phone with eight tile colors, lighting and painting controls">
 
 Above a mosaic, select the station name or **Map** to see its platform on the [NYC map](#browse-the-nyc-map). Turn on **Full platform** to see more of the setting where a wider view is available. Changing the wall can change both the station and the available framing.
 
@@ -70,7 +84,7 @@ To compare two crops, open **Steinway St · 34 Av left** and set **Overhead ligh
 
 ## Change the lighting
 
-For signs and vehicles, use the sun menu below the preview. Try **Station** (**Fog** on street signs), **Daylight**, **Golden hour**, **Night** or **Studio**. Each draft keeps its choice. The menu disappears in **Flat** mode.
+For signs and vehicles, use the sun menu below the preview. Try **Station** (**Fog** in San Francisco Streets and **Overcast** in New York Streets), **Daylight**, **Golden hour**, **Night** or **Studio**. Each draft keeps its choice. The menu disappears in **Flat** mode.
 
 ![The same K Ingleside destination and crop in Station light, Daylight, Golden hour and Night. Daylight reflects the platform across the glass and Night leaves the illuminated letters bright.](docs/screenshots/lighting.jpg)
 
@@ -762,7 +776,7 @@ While an edit renders, the last finished mosaic stays in place. After 150 ms an 
 
 Links with brush strokes on the two 72 St frames, the cast Columbus Circle tablet, the close-set Canarsie frame, the monarch or the stockade now record the new cuts. Earlier links for those layouts open with a notice and keep the name, colors and settings. They skip the old strokes because the tile numbers now refer to different pieces.
 
-Mosaic links (version 1) save the visible look as `look=illustration` or `look=realistic`. A link without a look uses the wall’s suggestion. The earlier mosaic lighting parameter `env` has no effect. Modern New York signs use version 2. Muni and BART use version 3. Streets use version 4. A link opens the corresponding section and sign style. An invalid link opens the original Prince St mosaic with a notice.
+Mosaic links (version 1) save the visible look as `look=illustration` or `look=realistic`. A link without a look uses the wall’s suggestion. The earlier mosaic lighting parameter `env` has no effect. Modern New York transit signs use version 2. Muni and BART use version 3. Both street editors use version 4. A green street sign link omits the district heading and cross street kept in the draft. A link opens the corresponding section and sign style. An invalid link opens the original Prince St mosaic with a notice.
 
 **Export** previews the entire composition even when the editor is zoomed in. Use **Wall margin** or **Background margin** to adjust the surrounding tile from zero to six rows in half-row steps. The default is one row. A row measures one background tile’s height on all four sides.
 
@@ -785,7 +799,7 @@ Try **Bushwick Av · Pillar** at **8,192 × 1,680** with **Wall margin** set to 
 ### File formats
 
 - **PNG** keeps the selected look, including glaze, weathering, grout and light. Removing the wall keeps the tablet on a transparent background. Choose a long edge of 1,024, 2,048 or 4,096 pixels, enter a custom length or specify both dimensions. **Share PNG** opens the system share sheet on browsers that support file sharing.
-- **SVG** saves the same editable tile polygons in drawing order for either look. The preview simplifies shading and omits photographic effects. On tall wallpapers the broad panels above the grilles and arches share one coat of paint. You can still edit each panel separately. Signs use editable text and vector shapes. The blue and raised enamel street lettering, Breda segments and emblems are drawn as paths. Other lettering uses local fonts, including Helvetica and Frutiger where available. SVG files omit font data. Save a PNG to preserve the exact lettering you see.
+- **SVG** saves the same editable tile polygons in drawing order for either look. The preview simplifies shading and omits photographic effects. On tall wallpapers the broad panels above the grilles and arches share one coat of paint. You can still edit each panel separately. Signs use editable text and vector shapes. New York street names, blue and raised San Francisco enamel letters, Breda segments and emblems use paths. Other lettering uses local fonts, including Helvetica and Frutiger where available. SVG files omit font data. Save a PNG to preserve the exact lettering you see.
 
 ![Prince Street in the SVG export preview with its editable tiles and wall margin setting](docs/screenshots/mosaic-svg.jpg)
 

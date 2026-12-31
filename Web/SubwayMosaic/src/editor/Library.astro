@@ -1,5 +1,5 @@
 ---
-import { systems, systemFor, allFamilies, familyKeys } from '../signs/agencies.ts';
+import { agencies, isStreetFamily, systemFor, allFamilies, familyKeys } from '../signs/agencies.ts';
 import { collections, series } from './catalog.ts';
 import './library.css';
 import '../archive/routes.css';
@@ -40,7 +40,7 @@ import Archive from '../archive/Archive.astro';
                 <span>Design type</span>
                 <select id="library-family" aria-label="Browse by agency or sign type">
                     <option value="all">All designs</option>
-                    {Object.entries(systems).map(([key, title]) => (
+                    {Object.entries(agencies).map(([key, title]) => (
                         <optgroup label={title}>
                             <option value={key}>All {title}</option>
                             {familyKeys.filter(family => systemFor(family) === key).map(family => (
@@ -48,6 +48,11 @@ import Archive from '../archive/Archive.astro';
                             ))}
                         </optgroup>
                     ))}
+                    <optgroup label="Streets">
+                        {familyKeys.filter(isStreetFamily).map(family => (
+                            <option value={family}>{allFamilies[family]} streets</option>
+                        ))}
+                    </optgroup>
                 </select>
             </label>
             <label class="library-filter">

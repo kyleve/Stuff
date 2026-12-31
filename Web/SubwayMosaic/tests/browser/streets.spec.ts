@@ -51,7 +51,7 @@ test('street library examples, editable links and vector exports use the same pl
     await page.goto('./');
     await chooseDesign(page, 'street');
     await page.getByRole('button', { name: 'Street library', exact: true }).click();
-    await page.locator('#library-family').selectOption('sf');
+    await page.locator('#library-family').selectOption('street');
     await expect(page.locator('#library-title')).toHaveText('Street library');
     await page.getByRole('button', { name: /^Use O’Farrell/ }).click();
     await page.locator('#street-arrow').selectOption('left');
@@ -169,4 +169,70 @@ test('Scott keeps the block through a 3D failure, retry and return to Flat', { t
         canvas.getContext('2d')!.getImageData(3, 3, 1, 1).data[3]);
     expect(alpha).toBe(0);
     await expect(page.locator('#frame-options')).toBeHidden();
+});
+
+test('New York restores unfinished era choices independently of San Francisco and Transit', async ({ page }) => {
+    await page.goto('./');
+    const name = page.locator('#street-name'), era = page.locator('#street-era');
+    await chooseDesign(page, 'street');
+    await name.fill('Market');
+    await chooseDesign(page, 'nyStreet');
+    await expect(name).toHaveValue('Cornelia St');
+    await page.locator('#street-district').fill('NoHo Historic District');
+    await name.fill('Great Jones St');
+    await era.selectOption('borough');
+    await page.locator('#street-borough').selectOption('brooklyn');
+    await era.selectOption('humpback');
+    await page.locator('#street-cross').clear();
+    await expect(page.locator('#copy-link')).toBeDisabled();
+    await chooseDesign(page, 'transit');
+    await expect(page.locator('#name')).toHaveValue('PRINCE ST');
+    await chooseDesign(page, 'street');
+    await expect(name).toHaveValue('Market');
+    await chooseDesign(page, 'nyStreet');
+    await expect(page.locator('#street-cross')).toHaveValue('');
+    await expect(page.locator('#export-button')).toBeDisabled();
+    await era.selectOption('borough');
+    await expect(page.locator('#street-borough')).toHaveValue('brooklyn');
+    await expect(page.locator('#copy-link')).toBeEnabled();
+    await page.locator('#reset').click();
+    await expect(name).toHaveValue('Cornelia St');
+    await page.locator('#reset').click();
+    await expect(name).toHaveValue('Great Jones St');
+    await era.selectOption('modern');
+    await expect(page.locator('#street-district')).toHaveValue('NoHo Historic District');
+    await page.locator('#street-treatment').selectOption('green');
+    await expect(page.locator('#street-district')).toBeHidden();
+    await expect(page.locator('#sign')).toHaveAccessibleName(/New York, Standard green, Great Jones St/);
+});
+
+test('a Flat street design reopens with an edited district and exports New York paths', async ({ page }) => {
+    await page.goto('./');
+    await chooseDesign(page, 'nyStreet');
+    await page.locator('#flat-mode').check();
+    await page.locator('#library-button').click();
+    await expect(page.locator('#library-title')).toHaveText('Street library');
+    await expect(page.getByRole('link', { name: /^Style reference for Bleecker St/ })).toBeVisible();
+    await page.getByRole('button', { name: /^Use Bleecker St/ }).click();
+    await page.locator('#street-district').fill('South Village Historic District');
+    await page.evaluate(() => {
+        Object.defineProperty(navigator, 'clipboard', {
+            value: { writeText: (link: string) => { document.body.dataset.link = link; } },
+        });
+    });
+    await page.locator('#copy-link').click();
+    const link = (await page.locator('body').getAttribute('data-link'))!;
+    await page.goto('about:blank');
+    await page.goto(link);
+    await expect(page.locator('#flat-mode')).toBeChecked();
+    await expect(page.locator('#street-district')).toHaveValue('South Village Historic District');
+    await page.locator('#export-button').click();
+    await page.locator('input[value=svg]').check();
+    const pending = page.waitForEvent('download');
+    await page.locator('#download').click();
+    const file = await pending;
+    expect(file.suggestedFilename()).toBe('bleecker-st-nyc-modern-flat.svg');
+    const svg = await readFile(await file.path(), 'utf8');
+    expect(svg).toContain('<path');
+    expect(svg).not.toMatch(/<image|<text/);
 });

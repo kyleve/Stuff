@@ -1,4 +1,4 @@
-import { streetEras, validateStreet } from '../streets/street.ts';
+import { streetStyle, streetWords, validateStreet } from '../streets/street.ts';
 import { backgroundFor, hasFullPlatform, plaqueText } from '../mosaic/walls/catalog.ts';
 import { isMuseumWall } from '../mosaic/walls/museum-catalog.ts';
 import { nameMatch, searchTerms } from '../archive/search.ts';
@@ -61,7 +61,7 @@ function description(design: Artwork) {
         if (design.tablet === 'inlaidArrow' || design.tablet === 'inlaidSerif') return 'Inlaid arrow';
         return styles[design.style].title;
     }
-    if (design.kind === 'street') return streetEras[design.era];
+    if (design.kind === 'street') return streetStyle(design);
     if (design.kind === 'bay') return bayStyle(design.style).title;
     if (design.kind === 'station') return placements[design.placement];
     if (design.kind === 'wayfinding') return [...new Set(design.rows.map(row => rowTypes[row.type]))].join(' · ');
@@ -71,7 +71,7 @@ function description(design: Artwork) {
 function wording(design: Artwork) {
     if (!('kind' in design)) return [design.text, design.line2, plaqueText(backgroundFor(design)), ...(design.directions?.map(item => item.text) ?? [])];
     switch (design.kind) {
-        case 'street': return [design.name, design.block, 'Streets SF'];
+        case 'street': return [...streetWords(design), 'Streets', design.city];
         case 'bay': return [design.name, design.line, design.detail, design.option];
         case 'wayfinding': return design.rows.flatMap(row => [row.text, row.routes, ...row.routes]);
         case 'station': return [design.name, design.detail, design.routes, ...design.routes];
@@ -120,7 +120,7 @@ export const collections: Collection[] = [
     {
         name: 'Bleecker Street',
         note: 'NoHo · Compare the double line of the early tablet with the modern entrance sign.',
-        includes: item => item.name.startsWith('Bleecker St'),
+        includes: item => item.stop === '637',
     },
     {
         name: 'Grand Central',
