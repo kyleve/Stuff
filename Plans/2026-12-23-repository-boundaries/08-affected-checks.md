@@ -6,11 +6,13 @@
 
 ## Summary
 
-Even a web edit can require an iOS test. After [08.6](08.6-ios-selection.md), uncertain web inputs still trigger full iOS.
+A web edit can require an iOS test. A plan edit can avoid every iOS build and still pay for every website. Use [three steps](README.md#q-111) to decide which checks each change needs.
 
-1. **Trace two InstallerKit edits through their consumers.** For each edit, decide whether to compare [the same two-bundle and four-bundle requests](#would-a-smaller-run-help). Cover whole site workspaces and tool package suites. Keep uncertain consumers together.
-2. **Explain how much more could be avoided.** Include [file rules and permanent checks](#what-can-invalidate-a-check) alongside the graph. Keep [the same division of responsibilities](#how-many-macs-should-run-the-same-request) for any new checks.
-3. **Prove each further reduction against full controls.** Check predictions against deliberately introduced failures. Enabling reductions beyond [the iOS rollout](08.6-ios-selection.md#5-rehearse-choose-layouts-and-activate) requires another decision.
+1. **[08.8 · Ask the build which files it includes.](08.8-native-resources.md)** Find out when the selector can distinguish an unused plan image from a bundled resource or a test input.
+2. **[08.9 · Account for the web and tool jobs.](08.9-web-and-tool-checks.md)** Compare a plan edit with a Station Type change. Keep [file rules and permanent checks](#what-can-invalidate-a-check) visible alongside dependency edges.
+3. **[08.10 · Trace InstallerKit across languages.](08.10-installer-consumers.md)** Use [two edits](#would-a-smaller-run-help) to decide which readers must stay together.
+
+Use the [same separation of selection, scheduling and verification](#how-many-macs-should-run-the-same-request) throughout. Keep the current checks running. Any new class of skips needs evidence against full controls and a separate decision.
 
 ## What can invalidate a check?
 
@@ -40,7 +42,7 @@ For a PR like [#860](08.1-estimate-savings.md#what-if-860-needed-no-ios-build), 
 
 The iOS build and tests accounted for **$5.21** of the [run’s $7.21](https://app.circleci.com/workflow/83537577-6a1c-474f-b474-709fe08da3e0). The target was still running CI, which would also have required full iOS before [#890](08.7-main-validation.md#which-revisions-do-we-compare). Replaying the [same 49 files](https://github.com/kyleve/Stuff/compare/de00f5117ca54d6f0fa1ba86f862bd1f3a81bdf0...ace3593f0a08620fd26429ecff5d6b41162d4c3d) locally after #890 reproduced the PNG fallback. When we let just that PNG follow the SVG rule, both Swift checks passed and the selector requested zero iOS builds. Net savings remain unmeasured.
 
-**Try the same rule for regular, non-executable PNGs under `Plans/<series>/illustrations/`.** Replay the whole change and retain all other checks. Extend the [SVG example](../../Tools/CI/Tests/test_ios.py#L243-L253) with a sample PNG. With no native readers in either tree, the image alone should add no iOS work. If either tree uses it as an app resource, select the app or widen coverage. Keep full iOS when ownership is uncertain.
+The first idea was to give ordinary PNGs in `Plans/<series>/illustrations/` the SVG rule. That would leave [Station Type’s photos and data](README.md#which-images-do-native-targets-read) unexplained. [08.8](08.8-native-resources.md) compares the narrow rule with using the build’s own resource declarations. Keep the original control. Give the same image an app reader on either side and require that app or wider coverage.
 
 ## How many Macs should run the same request?
 
@@ -66,7 +68,7 @@ The [verifier](../../Tools/CI/ios_coverage.py) derives the expected reports from
 
 **Choose by estimated PR wait and cost.** For small requests, favor the cheapest layout expected to finish [within about a minute or two](README.md#q-100) of the fastest when the saving is meaningful. Keep the [overall PR time goals](README.md#how-should-we-group-ci-checks). Any future fast or eco preference would affect only scheduling.
 
-[08.6](08.6-ios-selection.md#which-workers-should-run) compared the three placements on one WhereUI request. Three Macs finished first. One Mac cost $0.51 less and finished within two minutes of three. [The scheduler](../../Tools/CI/ios_schedule.py) therefore compares one with six. The [decision rule](README.md#q-102) includes setup, queues, transfers, verification and other jobs that may finish last.
+[08.6](08.6-ios-selection.md#which-workers-should-run) compared all three on a WhereUI change. Three Macs finished first. One cost $0.51 less and finished within the agreed two minutes. Six still serve large requests and uncertain timings. No measured workload justified keeping three under [that preference](README.md#q-102), so [the scheduler](../../Tools/CI/ios_schedule.py) compares one with six.
 
 ## Which checks could a template edit affect?
 
@@ -153,11 +155,11 @@ A file can affect a check through compilation, a resource, generated data, comma
 
 ## A bounded trial
 
-This section describes the **later InstallerKit trial**. [08.5](08.5-native-selection.md#2-what-did-the-predictor-request) covered iOS inputs. Tuist could see the script that prepares site fixtures, but the script's web inputs still need to be accounted for.
+These are the controls for [08.10](08.10-installer-consumers.md). [08.5](08.5-native-selection.md#2-what-did-the-predictor-request) saw the script that prepares site fixtures. The [current graph](../../Tools/InstallerKit/Examples/fixture_files.py) also includes files available to the script. Check which outputs and readers those files can affect.
 
 A prediction trial is a dry run. Before looking at outcomes, a prototype lists the checks it would request and the reason for each. Run full validation anyway. If the [new reader](#could-a-flyover-color-change-break-installerkit) fails and the list omits its suite, reject that prediction even if every listed check passed.
 
-Only predict obligations for the installer family. Use the other families below as controls for missed inputs. They gain no selection logic. Use the [controlled cases](experiments.md) and [#814's replay examples](https://github.com/kyleve/Stuff/blob/234062e862f356d2603dbcf98a566bffca14488d/Plans/2026-12-22-repository-ownership/README.md#what-exactly-should-the-replay-check). A green comparison alone is weak evidence. A forced failure shows whether the proposed checks would have caught it.
+Limit new predictions in this comparison to the installer family. Keep the [web and tool checks from 08.9](08.9-web-and-tool-checks.md) in view and use other families as controls for missed inputs. Use the [controlled cases](experiments.md) and [#814's replay examples](https://github.com/kyleve/Stuff/blob/234062e862f356d2603dbcf98a566bffca14488d/Plans/2026-12-22-repository-ownership/README.md#what-exactly-should-the-replay-check). A green comparison alone is weak evidence. A forced failure shows whether the proposed checks would have caught it.
 
 Use the [fifth InstallerKit test](#could-a-flyover-color-change-break-installerkit) and the other probes below to check the predictions.
 
@@ -181,9 +183,9 @@ Use the [fifth InstallerKit test](#could-a-flyover-color-change-break-installerk
 
 [08.4](08.4-test-inputs-and-commands.md#which-native-tests-can-see-the-original-edits) confirmed the [08.3 findings](08.3-repository-structure.md#does-this-change-the-two-versus-four-comparison) for [the original edits](08.1-estimate-savings.md#which-changes-are-we-comparing). [08.4a](08.4a-test-fixtures.md#outcome) completed [the remaining fixture work](README.md#q-97).
 
-Use [the iOS execution path and measurements](08.6-ios-selection.md#outcome) to discuss [the two InstallerKit edits](#would-a-smaller-run-help) under [Q-14](README.md#questions-and-resolutions). Which build would the two fixed requests share? Which generator inputs reach WebKit, the Swift reader or both? Keep [the reader added on the target](08.5-native-selection.md#3-which-mistakes-did-the-controls-expose) as a control. Include planning cost on both trees. Use [the root command costs](#what-if-a-root-command-changes) from the 08.6 replay.
+Start with [08.8’s resource question](08.8-native-resources.md#refinement-trigger-and-resume-point). Include [#893’s plan illustration](#why-did-a-plan-illustration-trigger-full-ios) when reviewing ordinary PRs that still run full iOS. Then use [08.9](08.9-web-and-tool-checks.md) to measure which checks remain outside iOS. Include planning cost on both trees and the [root command costs](#what-if-a-root-command-changes) from 08.6.
 
-When reviewing ordinary PRs that still run full iOS, include [#893’s plan illustration](#why-did-a-plan-illustration-trigger-full-ios). Keep that replay separate from the InstallerKit comparison.
+Keep [08.10’s InstallerKit comparison](08.10-installer-consumers.md#refinement-trigger-and-resume-point) separate. Use [the iOS measurements](08.6-ios-selection.md#outcome) to revisit [Q-14](README.md#questions-and-resolutions). Keep [the reader added on the target](08.5-native-selection.md#3-which-mistakes-did-the-controls-expose) as a control.
 
 During an approved prediction trial, replay the **same** inputs with the simplest command that runs the whole family and with an existing runner. Keep existing obligations in force and use an explicit full control on the same input. Count installation, declaration upkeep, special cases, Mac allocations, transfer time and end-to-end cost. Reject a candidate on any missed required consumer. Cut scope if another parser or provider-specific discovery service appears.
 
