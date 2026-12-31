@@ -1,4 +1,5 @@
 import { Group } from 'three';
+import { rigidTrucks } from '../car/trucks.ts';
 import { rail } from './dimensions.ts';
 import { block, disc, ring, sides, trim, weld } from '../car/parts.ts';
 import type { Finishes } from './finish.ts';
@@ -82,26 +83,5 @@ export function undercarriage(root: Group, body: Group, m: Finishes) {
         attach(body, boxes);
         block(body, m.iron, [s * 1.256, 0.913, 0], [0.137, 0.089, 21.66]);
     }
-    const wheel = wheelset(m);
-    const frame = truckFrame(m);
-    const trucks = sides.map(s => {
-        const truck = frame.clone();
-        truck.name = s < 0 ? 'Front truck' : 'Rear truck';
-        truck.position.set(0, rail.radius, s * rail.truck);
-        const axles = sides.map(t => {
-            const axle = wheel.clone();
-            axle.name = truck.name + (t < 0 ? ' leading' : ' trailing');
-            axle.position.z = t * rail.axle;
-            truck.add(axle);
-            return axle;
-        });
-        root.add(truck);
-        return { truck, axles, s };
-    });
-    return (steer: number, travel: number) => {
-        for (const { truck, axles, s } of trucks) {
-            truck.rotation.y = s * steer;
-            for (const axle of axles) axle.rotation.x = -travel / (rail.radius * rail.scale);
-        }
-    };
+    return rigidTrucks(root, rail, truckFrame(m), wheelset(m));
 }
