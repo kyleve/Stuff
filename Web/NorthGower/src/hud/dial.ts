@@ -1,7 +1,11 @@
 import { transmission, type Car } from '../drive/car.ts';
 import { fleet } from './fleet.ts';
 
-function gauge(ctx: CanvasRenderingContext2D, reading: number, train: boolean) {
+type Scale = (typeof fleet)[keyof typeof fleet]['gauge'];
+
+function gauge(ctx: CanvasRenderingContext2D, reading: number, scale: Scale) {
+    const train = scale !== 'rpm';
+    const increment = scale === 'cable' ? 0.5 : 2.5;
     const mid = ctx.canvas.width / 2;
     const angle = (mark: number) => Math.PI * (0.748 + mark * 0.188);
     ctx.setTransform(1, 0, 0, 1, mid, mid);
@@ -13,7 +17,7 @@ function gauge(ctx: CanvasRenderingContext2D, reading: number, train: boolean) {
         ctx.arc(0, 0, mid - 17, angle(start), angle(end));
         ctx.stroke();
     };
-    const mark = train ? reading / 12.5 : reading / 1000;
+    const mark = train ? reading / (increment * 5) : reading / 1000;
     band(0, 6, 5, '#ffffff64');
     band(6, 8, 8, '#fa4f3a');
     band(0, mark, 10, '#ff792e');
@@ -31,7 +35,7 @@ function gauge(ctx: CanvasRenderingContext2D, reading: number, train: boolean) {
         ctx.moveTo(x * inner, y * inner);
         ctx.lineTo(x * 224, y * 224);
         ctx.stroke();
-        if (bold && (!train || i % 10 === 0)) ctx.fillText(String(train ? i * 2.5 : i / 5), x * 169, y * 169);
+        if (bold && (!train || i % 10 === 0)) ctx.fillText(String(train ? i * increment : i / 5), x * 169, y * 169);
     }
     ctx.rotate(angle(mark));
     ctx.fillStyle = '#ff782e';
@@ -47,17 +51,18 @@ export function instruments() {
     const gear = document.querySelector('#gear')!;
     const speed = document.querySelector('#speed')!;
     let lastReading = -1;
-    let lastTrain = false;
+    let lastScale: Scale | undefined;
     return (car: Car) => {
-        const train = fleet[car.vehicle].gauge === 'speed';
+        const scale = fleet[car.vehicle].gauge;
+        const train = scale !== 'rpm';
         const state = transmission(car.speed);
         const digits = String(Math.round(Math.abs(car.speed) * 3.6));
         const label = state.gear === 0 ? 'N' : state.gear === -1 ? 'R' : train ? 'F' : String(state.gear);
         if (digits !== speed.textContent) speed.textContent = digits;
         if (label !== gear.textContent) gear.textContent = label;
         const reading = train ? Number(digits) : Math.round(state.rpm / 20) * 20;
-        if (lastReading !== reading || lastTrain !== train) gauge(dial, reading, train);
+        if (lastReading !== reading || lastScale !== scale) gauge(dial, reading, scale);
         lastReading = reading;
-        lastTrain = train;
+        lastScale = scale;
     };
 }

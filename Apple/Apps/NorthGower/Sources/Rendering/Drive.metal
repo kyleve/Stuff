@@ -289,6 +289,8 @@ fragment MeshPixel meshFragment(Pixel in [[stage_in]], constant NGFrame &f [[buf
         if (m.kind == NG_TAIL) color += float3(1, 0.008, 0.002) * (0.82 + 2.3 * f.motion.z);
         if (m.kind == NG_ILLUMINATED) color += 0.88 * albedo;
         if (m.kind == NG_INTERIOR) color += 0.66 * albedo;
+        if (m.kind == NG_GLOBE) color += f.motion.x * float3(3.0, 1.85, 0.72);
+        if (m.kind == NG_LAMPLIT) color += f.motion.x * float3(0.33, 0.21, 0.1) * albedo;
         if (m.kind == NG_DIAL) color += albedo * f.motion.y * 1.6;
         if (m.kind == NG_GLASS) {
             float edge = pow(1.0 - saturate(dot(n, eye)), 3.0);

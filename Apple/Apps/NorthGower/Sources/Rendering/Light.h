@@ -82,7 +82,8 @@ inline float3 artificialLight(constant NGFrame &f, constant NGLamp *lamps, float
         if (p.z < f.headlamp.z && f.motion.x > 0.0) {
             float forward = f.headlamp.z - p.z;
             float reach = 1.0 - smoothstep(27.0, 70.0, forward);
-            for (int i = -1; i <= 1; i += 2) {
+            int first = f.headlamp.x == 0.0 ? 0 : -1;
+            for (int i = first; i <= 1; i += 2) {
                 float3 ray = p - float3(f.headlamp.x * i, f.headlamp.y, f.headlamp.z);
                 float2 cone = (ray.xy + float2(-0.025 * i, 0.045) * forward)
                             / (float2(0.31, 0.152) * forward + 0.21);

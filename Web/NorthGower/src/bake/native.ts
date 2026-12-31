@@ -5,6 +5,7 @@ import { buildVehicle } from '../car/model.ts';
 import type { Vehicle } from '../car/vehicles.ts';
 import { mapMuni } from '../muni/dimensions.ts';
 import type { Finishes as MuniFinishes } from '../muni/finish.ts';
+import type { Finishes as CableFinishes } from '../cable/finish.ts';
 import type { Finishes } from '../r68/finish.ts';
 import type { Finishes as TramFinishes } from '../tram/finish.ts';
 import { parked } from '../drive/car.ts';
@@ -63,10 +64,19 @@ const muniFinish = {
     a: 'detail', b: 'detail', sideNumber: 'detail', warning: 'detail', operator: 'detail',
 } satisfies Record<keyof MuniFinishes, string>;
 
+const cableFinish = {
+    wine: 'paint', ivory: 'paint', blue: 'paint', canvas: 'detail',
+    oak: 'detail', lamplit: 'lamplit', rail: 'detail', mahogany: 'detail', boards: 'interior',
+    gold: 'alloy', silver: 'chrome', iron: 'detail', black: 'black', glass: 'glass',
+    beam: 'beam', red: 'tail', bulb: 'globe',
+    front: 'detail', rear: 'detail', line: 'detail', operator: 'detail', sideNumber: 'detail', advert: 'detail',
+} satisfies Record<keyof CableFinishes, string>;
+
 const muniRole = (name: string) => muniFinish[name as keyof MuniFinishes];
 
 const materialRole = {
     ...mapMuni(() => muniRole),
+    powell: (name: string) => cableFinish[name as keyof CableFinishes],
     opel: (name: string) => name,
     r68: (name: string) => subwayFinish[name as keyof Finishes],
     gvb15g: (name: string) => tramFinish[name as keyof TramFinishes],
@@ -226,10 +236,11 @@ export async function bake() {
     const vehicles = {
         opel, r68: await railVehicle('r68'), gvb15g: await railVehicle('gvb15g'),
         boeing: await railVehicle('boeing'), breda: await railVehicle('breda'), siemens: await railVehicle('siemens'),
+        powell: await railVehicle('powell'),
     } satisfies Record<Vehicle, typeof opel>;
     const decals = await writer.decals(archive);
     const catalog = {
-        version: 8, survey: survey(), vehicles, maps, models, canopies, trees,
+        version: 9, survey: survey(), vehicles, maps, models, canopies, trees,
         heights, sites, shapes, leaf, verges: roots, blocks, stationary, lights,
         surfaces: writer.surfaces, banks: ploughBanks, snow: snow.surfaces, decals,
         textures: Object.entries(textures).map(([name, value]) => ({ name, srgb: value.colorSpace === 'srgb' })),

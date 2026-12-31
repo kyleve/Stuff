@@ -33,9 +33,9 @@ struct DrivingHUD: View {
         VStack(spacing: compact ? 10 : 18) {
             VStack(alignment: .leading, spacing: compact ? 5 : 10) {
                 DriveToolbar(session: session, compact: compact)
-                if let action = session.instruments.doorAction {
-                    DoorButton(action: action) {
-                        session.perform(.doors, date: .now)
+                if let action = session.instruments.onboardAction {
+                    OnboardButton(action: action) {
+                        session.perform(action.command, date: .now)
                     }
                 }
             }

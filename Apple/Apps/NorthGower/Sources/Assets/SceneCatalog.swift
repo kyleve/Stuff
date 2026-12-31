@@ -90,6 +90,8 @@ struct SceneCatalog: Decodable {
 
 enum Joint: String, Decodable {
     case body = "Body"
+    case grip = "Grip"
+    case trackBrake = "Track brake"
     case frontLeft = "Front left"
     case frontRight = "Front right"
     case rearLeft = "Rear left"
@@ -114,6 +116,16 @@ enum Joint: String, Decodable {
 }
 
 extension Vehicle {
+    private static let rigidJoints: Set<Joint> = [
+        .body,
+        .frontTruck,
+        .rearTruck,
+        .frontLeading,
+        .frontTrailing,
+        .rearLeading,
+        .rearTrailing,
+    ]
+
     var joints: Set<Joint> {
         switch family {
             case .opel:
@@ -141,16 +153,8 @@ extension Vehicle {
                     .rearOuter,
                     .rearCab,
                 ]
-            case .r68:
-                [
-                    .body,
-                    .frontTruck,
-                    .rearTruck,
-                    .frontLeading,
-                    .frontTrailing,
-                    .rearLeading,
-                    .rearTrailing,
-                ]
+            case .r68: Self.rigidJoints
+            case .powell: Self.rigidJoints.union([.grip, .trackBrake])
         }
     }
 }
@@ -207,6 +211,8 @@ struct Finish: Decodable {
         case solid
         case illuminated
         case interior
+        case lamplit
+        case globe
         case tail
         case lens
         case detail

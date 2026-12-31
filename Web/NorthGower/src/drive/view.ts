@@ -16,6 +16,7 @@ const rail = { kind: 'rail', homeOrbit: -0.64, parked: 3.92, driver: 'Cab', chas
 const up = new Vector3(0, 1, 0);
 const profiles = {
     opel: { kind: 'sportsCar', driver: 'Hood', chase: 2.77, reset: 2.53, drag: 0.014, low: 0.5, high: 5.8 },
+    powell: { ...rail, homeOrbit: 2.39, parked: 2.69, chase: 4.65, reset: 4.65 },
     r68: rail, ...mapMuni(() => rail),
     gvb15g: { ...rail, homeOrbit: -0.43, parked: 2.87, chase: 8.4, reset: 8.4 },
 } as const;
@@ -99,9 +100,10 @@ export function drivingView(elevation: Elevation) {
         // The desk moves with the body. Even a small amount of dive
         // over the long wheelbase can push it through a fixed camera.
         camera.quaternion.setFromEuler(orientation).multiply(suspension);
-        const { x, y, z } = vehicles[car.vehicle].eye;
+        const eye = vehicles[car.vehicle].eye;
+        const z = backwards && 'rearZ' in eye ? eye.rearZ : side * eye.z;
         const { cab } = backwards ? car.rig.rear : car.rig.front;
-        camera.position.set(side * x, y, side * z).applyAxisAngle(up, -cab.heading);
+        camera.position.set(side * eye.x, eye.y, z).applyAxisAngle(up, -cab.heading);
         camera.position.x += cab.x;
         camera.position.z += cab.z;
         camera.position.applyQuaternion(camera.quaternion);
@@ -113,10 +115,14 @@ export function drivingView(elevation: Elevation) {
         camera.fov = 64 + Math.min(6, Math.abs(car.speed) * 0.28);
     }
 
+    function startsAtFront() {
+        return profile.kind === 'rail' && Math.abs(profile.homeOrbit) > Math.PI / 2;
+    }
+
     // Portrait narrows the orbit to keep both cabs visible. A complete
     // turn is 2π in the displayed angle, before converting back to orbit.
     function orbitScale() {
-        return profile.kind === 'rail' ? 1 + 0.46 * (clamp(1.32 / camera.aspect, 1, 2.7) - 1) : 1;
+        return profile.kind === 'rail' && !startsAtFront() ? 1 + 0.46 * (clamp(1.32 / camera.aspect, 1, 2.7) - 1) : 1;
     }
 
     function shortestTurn(angle: number) {
@@ -145,8 +151,11 @@ export function drivingView(elevation: Elevation) {
         const angle = follow + swing + look;
         camera.fov = (high ? 51 : 43) + Math.min(8, Math.abs(car.speed) * 0.34) + (portrait - 1) * 8;
         const halfWidth = camera.aspect * Math.tan(camera.fov * Math.PI / 360);
-        const parked = (half + 4.93 + Math.max(2.19, half * 0.209) / halfWidth) * zoom;
-        const chase = half + (high ? 4 : 11.92 * zoom + (portrait - 1) * 1.55);
+        const distance = half + Math.min(4.93, half) + Math.max(2.19, half * 0.209) / halfWidth;
+        // A front three-quarter start swings through a full side view
+        // during departure. Leave enough width for that turn on phones.
+        const parked = (startsAtFront() ? Math.max(distance, (half + 1.4) / halfWidth) : distance) * zoom;
+        const chase = half + (high ? 4 : Math.min(11.92, half * 2.14) * zoom + (portrait - 1) * 1.55);
         // At full zoom the nearest cab still fits the short edge of
         // the screen, including a narrow phone held in portrait.
         const close = half + Math.max(3.96, 1.34 / halfWidth);

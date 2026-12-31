@@ -1,3 +1,4 @@
+import { onboard } from './car/vehicles.ts';
 import { changeVehicle, startAt } from './drive/placement.ts';
 import { garage } from './hud/garage.ts';
 import { advance, parked } from './drive/car.ts';
@@ -232,6 +233,11 @@ async function drive() {
         showDoors(car);
         wake();
     }
+    function ringBell() {
+        if (onboard[car.vehicle] !== 'bell') return;
+        if (!engine.enabled) void setSound(true);
+        engine.ring();
+    }
     function lamps() {
         const epoch = Date.now();
         const state = settings.toggleLights(clock.seconds(performance.now()), epoch);
@@ -258,7 +264,7 @@ async function drive() {
     }
     const input = driverInput(canvas, scene.view, menu, {
         Escape: pause, KeyP: toggleMenu, KeyM: toggleMenu, KeyT: toggleConditions, KeyG: toggleGarage, KeyR: reset,
-        KeyH: lamps, KeyO: doors, KeyC: camera, KeyF: () => { void expand(); },
+        KeyH: lamps, KeyO: doors, KeyE: ringBell, KeyC: camera, KeyF: () => { void expand(); },
         KeyV: () => { dashboard.hidden = !dashboard.hidden; },
     }, wake, signal);
 
@@ -267,6 +273,16 @@ async function drive() {
         fullscreen.setAttribute('aria-pressed', String(!!document.fullscreenElement));
     }, { signal });
     fullscreen.addEventListener('click', () => { void expand(); });
+    const bell = document.querySelector<HTMLButtonElement>('#bell')!;
+    bell.addEventListener('click', ringBell);
+    // With a thumb holding the accelerator the second contact never
+    // synthesizes a click. Handle the release and suppress a duplicate
+    // click on single taps. Sliding off the button cancels the strike.
+    bell.addEventListener('touchend', event => {
+        event.preventDefault();
+        const touch = event.changedTouches[0];
+        if (bell.contains(document.elementFromPoint(touch.clientX, touch.clientY))) ringBell();
+    }, { passive: false, signal });
     audio.addEventListener('click', () => { void setSound(!engine.enabled); });
     document.querySelector('#vehicle')!.addEventListener('click', toggleGarage);
     document.querySelector('#change-vehicle')!.addEventListener('click', toggleGarage);

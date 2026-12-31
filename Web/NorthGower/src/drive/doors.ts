@@ -1,4 +1,4 @@
-import type { Vehicle } from '../car/vehicles.ts';
+import { onboard, type Vehicle } from '../car/vehicles.ts';
 import type { Car } from './car.ts';
 import { clamp } from '../world/roads.ts';
 
@@ -6,7 +6,7 @@ export type Doors = 'closed' | 'open' | { motion: 'opening' | 'closing'; progres
 export const doorSeconds = 1.45;
 
 export function hasPassengerDoors(vehicle: Vehicle) {
-    return vehicle !== 'opel';
+    return onboard[vehicle] === 'doors';
 }
 
 export function doorAction(car: Car) {

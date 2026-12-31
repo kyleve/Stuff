@@ -80,6 +80,7 @@ struct Car {
     private(set) var travel: Float = 0
     private(set) var trip: Float = 0
     private(set) var acceleration: Float = 0
+    private(set) var pullingForward = false
     private(set) var brakes = false
     private(set) var offRoad = false
     private(set) var impact: Float = 0
@@ -123,6 +124,7 @@ struct Car {
     }
 
     private mutating func step(_ input: DriverInput, dt: Float, map: DrivingMap, grip: Float) {
+        pullingForward = false
         offRoad = !map.isPaved(pose.position)
         if doors != .closed {
             doors.advance(seconds: dt)
@@ -159,6 +161,7 @@ struct Car {
         pose = next
         acceleration = (velocity - speed) / dt
         speed = velocity
+        pullingForward = input.throttle > 0 && !brakes && velocity > 0
         travel += velocity * dt
         trip += abs(velocity) * dt
     }

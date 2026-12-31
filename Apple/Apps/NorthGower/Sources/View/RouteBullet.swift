@@ -9,6 +9,7 @@ struct RouteBullet: View {
         switch route {
             case .one: circle(.garageRoute, background: style.garage.route, ink: .white)
             case .five: LineFive(size: size)
+            case .powell: HydeSign(size: size)
             case .church: circle(.garageJ, background: style.garage.church, ink: style.ink)
             case .judah: circle(.garageN, background: style.garage.judah, ink: .white)
             case .third: circle(.garageT, background: style.garage.third, ink: .white)
@@ -36,6 +37,22 @@ private struct RouteCircle: View {
             .frame(width: size, height: size)
             .foregroundStyle(ink)
             .background(background, in: Circle())
+            .accessibilityHidden(true)
+    }
+}
+
+private struct HydeSign: View {
+    @Environment(\.gameStyle) private var style
+    let size: CGFloat
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: size * 0.18)
+        Text(.garagePh)
+            .font(.system(size: size * 0.65, weight: .bold))
+            .frame(width: size * 1.39, height: size)
+            .foregroundStyle(style.garage.gold)
+            .background(style.garage.maroon, in: shape)
+            .overlay(shape.strokeBorder(style.garage.gold, lineWidth: 1))
             .accessibilityHidden(true)
     }
 }

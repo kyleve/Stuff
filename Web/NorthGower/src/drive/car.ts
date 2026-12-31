@@ -70,7 +70,7 @@ export function fits(pose: Pose, vehicle: Vehicle, blocked: DrivingSurface['bloc
 export function parked({ x, z, heading }: Pose, vehicle: Vehicle) {
     return {
         x, z, heading, vehicle, doors: 'closed' as Doors, rig: unfolded, speed: 0, steer: 0, yawRate: 0, slip: 0, travel: 0, trip: 0,
-        acceleration: 0, brakes: false, reverseDelay: 0, offRoad: false, impact: 0,
+        acceleration: 0, pullingForward: false, brakes: false, reverseDelay: 0, offRoad: false, impact: 0,
     };
 }
 export type Car = ReturnType<typeof parked>;
@@ -89,6 +89,7 @@ function approach(value: number, target: number, amount: number) {
 function drive(car: Car, input: Controls, dt: number, { blocked, elevation, grip = 1 }: DrivingSurface) {
     const { handling, wheelbase, hinges } = vehicles[car.vehicle];
     car.offRoad = !onHardSurface(car);
+    car.pullingForward = false;
     if (car.doors !== 'closed') {
         car.doors = advanceDoors(car.doors, dt);
         car.brakes = true;
@@ -156,6 +157,7 @@ function drive(car: Car, input: Controls, dt: number, { blocked, elevation, grip
     car.z = next.z;
     car.heading = heading;
     car.speed = speed;
+    car.pullingForward = input.throttle && !car.brakes && speed > 0;
     car.acceleration = (speed - v) / dt;
     car.travel += speed * dt;
     car.trip += Math.abs(speed) * dt;

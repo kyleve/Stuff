@@ -25,6 +25,8 @@ vertex Particle lampVertex(uint id [[vertex_id]], uint i [[instance_id]],
         bool front = i < 2;
         float side = (i % 2 == 0 ? -1 : 1);
         float3 local = front ? f.headlamp.xyz : f.marker.xyz;
+        // The Powell car has only one lamp at each end.
+        if (local.x == 0 && side < 0) uv = float2(0);
         local.x *= side;
         float z = ((front ? f.inverseFront : f.inverseRear) * float4(f.eye.xyz, 1)).z;
         float brightness = front ? f.motion.x * smoothstep(0.0, 1.6, local.z - z)

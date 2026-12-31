@@ -5,12 +5,13 @@ import gvb15g from './gvb15g-preview.webp';
 import boeing from './boeing-preview.webp';
 import breda from './breda-preview.webp';
 import siemens from './siemens-preview.webp';
+import powell from './powell-preview.webp';
 import { choices, fleet } from './fleet.ts';
 import type { Vehicle } from '../car/vehicles.ts';
 import Icon from './Icon.astro';
 import './garage.css';
 
-const preview = { opel, r68, gvb15g, boeing, breda, siemens } satisfies Record<Vehicle, ImageMetadata>;
+const preview = { opel, r68, gvb15g, boeing, breda, siemens, powell } satisfies Record<Vehicle, ImageMetadata>;
 ---
 <section id="garage" hidden>
     <div class="row">

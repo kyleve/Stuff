@@ -24,7 +24,7 @@ struct Suspension {
                 pitchResponse = 0.0024
                 rollResponse = 0.0032
                 opening = (opening + (headlights ? 2.5 : -2.5) * seconds).clamped(0, 1)
-            case .r68:
+            case .r68, .powell:
                 rate = 4
                 pitchResponse = 0.0013
                 rollResponse = 0.0041

@@ -138,6 +138,16 @@ final class DriveSession {
             case .lights:
                 drive.toggleLights(date: date)
                 refresh()
+            case .bell:
+                guard screen == .driving, drive.car.vehicle.onboardControl == .bell else { return }
+                if motor == nil {
+                    toggleSound()
+                }
+                do {
+                    try motor?.ringBell()
+                } catch {
+                    soundFailed(error)
+                }
             case .doors:
                 guard screen == .driving else { return }
                 drive.toggleDoors()

@@ -17,6 +17,7 @@ enum DriverCommand {
     case camera
     case lights
     case doors
+    case bell
     case instruments
     case sound
     case dismiss
@@ -38,6 +39,7 @@ private enum DrivingKey: Equatable {
             case .keyboardC: self = .command(.camera)
             case .keyboardR: self = .command(.reset)
             case .keyboardH: self = .command(.lights)
+            case .keyboardE: self = .command(.bell)
             case .keyboardO: self = .command(.doors)
             case .keyboardM, .keyboardP: self = .command(.map)
             case .keyboardT: self = .command(.conditions)

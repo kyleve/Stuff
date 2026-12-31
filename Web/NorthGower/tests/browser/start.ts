@@ -6,6 +6,19 @@ export async function waitForDrive(page: Page) {
     await expect(page.locator('#dashboard')).toBeVisible({ timeout: 45000 });
 }
 
+// Count actual one-shot starts. A successful decode or a lit speaker icon
+// alone can't tell us if the first requested strike reached the audio graph.
+export async function countBells(page: Page) {
+    await page.addInitScript(() => {
+        let bells = 0;
+        const start: AudioBufferSourceNode['start'] = Reflect.get(AudioBufferSourceNode.prototype, 'start');
+        AudioBufferSourceNode.prototype.start = function (this: AudioBufferSourceNode, ...args: Parameters<typeof start>) {
+            if (!this.loop) document.body.dataset.bells = String(++bells);
+            start.apply(this, args);
+        };
+    });
+}
+
 export function trackErrors(page: Page) {
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));

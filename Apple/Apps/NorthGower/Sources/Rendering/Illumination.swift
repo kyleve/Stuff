@@ -161,7 +161,7 @@ struct Lighting {
         )
         let markers = switch car.vehicle.family {
             case .opel: time.headlights
-            case .r68, .gvb15g, .muni: true
+            case .r68, .gvb15g, .muni, .powell: true
         }
         result.motion = SIMD4(
             drive.suspension.opening >= 1 ? 1 : 0,

@@ -227,8 +227,8 @@ struct DriveSessionTests {
         #expect(!gas.isSelected)
     }
 
-    @Test(arguments: [Vehicle.gvb15g, .boeing, .breda, .siemens])
-    func tramsLoadTheirMotorBellAndGaragePreviewFromTheBundle(_ vehicle: Vehicle) throws {
+    @Test(arguments: [Vehicle.gvb15g, .boeing, .breda, .siemens, .powell])
+    func tramsLoadTheirRunningSoundsBellAndGaragePreviewFromTheBundle(_ vehicle: Vehicle) throws {
         let files = try sceneFiles()
         let sound = try EngineSound(folder: files.folder, vehicle: vehicle)
         #expect(sound.vehicle == vehicle)
@@ -239,6 +239,34 @@ struct DriveSessionTests {
         #expect(session.instruments.vehicle == vehicle)
         #expect(session.screen == .driving)
         #expect(UIImage(named: vehicle.rawValue + "-preview.webp") != nil)
+    }
+
+    @Test func onlyTheCableCarCanRingTheBellAndItCannotRingFromTheMenu() throws {
+        let session = try game()
+        session.firstFrame()
+        session.perform(.bell, date: date)
+        #expect(!session.soundEnabled)
+        session.perform(.garage, date: date)
+        session.choose(.powell)
+        #expect(session.instruments.onboardAction == .bell)
+        session.perform(.doors, date: date)
+        #expect(session.drive.car.doors == .closed)
+        session.perform(.map, date: date)
+        #expect(!session.press(.keyboardE, date: date))
+        session.perform(.bell, date: date)
+        #expect(!session.soundEnabled)
+        session.resume()
+        #expect(session.press(.keyboardE, date: date))
+        #expect(session.release(.keyboardE))
+        #expect(session.soundEnabled)
+        #expect(!session.reportAudioError)
+        session.perform(.sound, date: date)
+        #expect(!session.soundEnabled)
+        session.perform(.garage, date: date)
+        session.choose(.siemens)
+        #expect(session.instruments.onboardAction == .doors(.open))
+        session.perform(.bell, date: date)
+        #expect(!session.soundEnabled)
     }
 
     @Test func aMissingLoopPausesBeforePresentingTheSoundError() throws {
@@ -293,11 +321,11 @@ struct DriveSessionTests {
         session.perform(.garage, date: date)
         session.choose(.siemens)
         let closed = try #require(sample(0))
-        #expect(session.instruments.doorAction == .open)
+        #expect(session.instruments.onboardAction == .doors(.open))
         #expect(session.press(.keyboardO, date: date))
         #expect(session.press(.keyboardO, date: date))
         #expect(session.release(.keyboardO))
-        #expect(session.instruments.doorAction == .close)
+        #expect(session.instruments.onboardAction == .doors(.close))
         #expect(session.frameRate == 60)
         #expect(sample(0.1) == nil)
         let opening = session.drive.car.doors
@@ -322,7 +350,7 @@ struct DriveSessionTests {
         session.perform(.doors, date: date)
         session.perform(.garage, date: date)
         session.choose(.gvb15g)
-        #expect(session.instruments.doorAction == .open)
+        #expect(session.instruments.onboardAction == .doors(.open))
         #expect(session.drive.car.doors == .closed)
     }
 

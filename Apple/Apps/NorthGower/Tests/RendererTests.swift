@@ -127,6 +127,21 @@ struct RendererTests {
         }
         #expect(changed > 1000, "The Siemens steps did not appear")
 
+        // The nearest globe hangs above the grip. Its light and the warm
+        // reflection on the handles should both follow the light switch.
+        var cable = drive
+        cable.selectVehicle(.powell)
+        cable.camera.cycle()
+        cable.select(.time(.night), date: date)
+        let lampsOn = try photograph(cable, renderer: renderer, width: 480, height: 288)
+        cable.toggleLights(date: date)
+        cable.advance(0.1, input: DriverInput(), date: date)
+        let lampsOff = try photograph(cable, renderer: renderer, width: 480, height: 288)
+        let canopy = zip(lampsOn.prefix(480 * 86), lampsOff.prefix(480 * 86))
+        #expect(canopy.count { $0.0.y > 185 && $0.1.y < 95 } > 60)
+        let seats = zip(lampsOn.suffix(480 * 100), lampsOff.suffix(480 * 100))
+        #expect(seats.count { Int($0.0.z) > Int($0.1.z) + 50 } > 1000)
+
         // Centre the chase camera to see the window above the lamps.
         // A single tail lamp is too small for this patch of illuminated red.
         var subway = drive

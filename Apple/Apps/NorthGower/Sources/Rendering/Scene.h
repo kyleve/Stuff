@@ -119,5 +119,7 @@ typedef struct {
 #define NG_ILLUMINATED 17u
 #define NG_INTERIOR 18u
 #define NG_TAIL 19u
+#define NG_LAMPLIT 20u
+#define NG_GLOBE 21u
 
 #endif

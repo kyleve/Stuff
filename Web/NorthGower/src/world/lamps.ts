@@ -77,17 +77,20 @@ export function lamps(camera: Camera, streets: Set<Fixture>, homes: Set<Fixture>
         const tailLights = headlights || constant;
         plate.intensity = headlights && hasPlate ? 0.035 : 0;
         for (const { side, head, tail, front, rear } of beams) {
+            // A centred fitting uses just one of the two light sources.
+            const lit = ready && (beam.x !== 0 || side > 0);
+            const markerPresent = marker.x !== 0 || side > 0;
             // A small bias along the sight line clears the lens without
             // creating a second bright spot at oblique viewing angles.
             front.position.set(beam.x * side, beam.y, beam.z).lerp(eye, 0.009);
             rear.position.set(marker.x * side, marker.y, marker.z).lerp(rearEye, 0.009);
             head.position.set(beam.x * side, beam.y, beam.z - 0.24);
-            head.target.position.set(1.47 * side + 0.47, 0.205, beam.z - 19);
+            head.target.position.set(beam.x === 0 ? 0 : 1.47 * side + 0.47, 0.205, beam.z - 19);
             tail.position.set(marker.x * side, marker.y - reflection.down, marker.z + reflection.back);
-            head.intensity = ready ? (season === 'winter' ? 66 : 147) : 0;
-            tail.intensity = (car.brakes ? 0.46 : tailLights ? 0.152 : 0) * reflection.power;
-            front.visible = ready && eye.z < beam.z - 0.22;
-            rear.visible = (car.brakes || tailLights) && rearEye.z > marker.z + 0.06;
+            head.intensity = lit ? (season === 'winter' ? 66 : 147) : 0;
+            tail.intensity = markerPresent ? (car.brakes ? 0.46 : tailLights ? 0.152 : 0) * reflection.power : 0;
+            front.visible = lit && eye.z < beam.z - 0.22;
+            rear.visible = markerPresent && (car.brakes || tailLights) && rearEye.z > marker.z + 0.06;
             front.material.opacity = 0.44;
             rear.material.opacity = car.brakes ? 0.32 : 0.163;
         }

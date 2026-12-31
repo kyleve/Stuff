@@ -13,7 +13,7 @@ struct Tachometer: View {
             default:
                 switch instruments.vehicle.family {
                     case .opel: instruments.gear.formatted()
-                    case .r68, .gvb15g, .muni: String(localized: .gameGearForward)
+                    case .r68, .gvb15g, .muni, .powell: String(localized: .gameGearForward)
                 }
         }
     }
@@ -68,6 +68,10 @@ struct Tachometer: View {
                 reading = Double(instruments.speed) / 12.5
                 labelStep = 10
                 increment = 25
+            case .powell:
+                reading = Double(instruments.speed) / 2.5
+                labelStep = 10
+                increment = 5
         }
         context.stroke(arc(0, 6), with: .color(style.gauge.arc.opacity(0.41)), lineWidth: 0.017)
         context.stroke(arc(6, 8), with: .color(style.gauge.warning), lineWidth: 0.024)

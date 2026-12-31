@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { trackErrors, viewPixels, waitForDrive } from './start.ts';
+import { countBells, trackErrors, viewPixels, waitForDrive } from './start.ts';
 
 test('the static build drives, releases held controls on pause and recovers from context loss', async ({ page }) => {
     const errors = trackErrors(page);
@@ -288,6 +288,53 @@ test('door sound follows the live slide across pause, reversal and reset', async
     expect(await offset()).toBeGreaterThan(0.85);
     await page.keyboard.press('r');
     await expect(page.locator('body')).not.toHaveAttribute('data-slide');
+    expect(errors).toEqual([]);
+});
+
+test('Powell–Hyde rings on demand while moving and never opens doors', async ({ page }) => {
+    const errors = trackErrors(page);
+    await countBells(page);
+    await page.goto('/');
+    await waitForDrive(page);
+    const bell = page.getByRole('button', { name: 'Ring bell' });
+    await expect(bell).toBeHidden();
+    await page.keyboard.press('g');
+    await page.getByRole('button', { name: /Powell–Hyde/ }).click();
+    await expect(page.locator('#view')).toHaveAccessibleName(/Fisherman’s Wharf/);
+    await expect(page.locator('#route')).toHaveText('PH');
+    await expect(bell).toBeVisible();
+    await expect(page.locator('#doors')).toBeHidden();
+
+    // A tap can start decoding the sample. Pausing before the download
+    // finishes must not let that request ring later on resume.
+    const download = Promise.withResolvers<void>();
+    await page.route('**/sounds/cablebell.wav', async route => {
+        await download.promise;
+        await route.continue();
+    });
+    await page.keyboard.press('e');
+    await expect(page.locator('#audio')).toBeDisabled();
+    await page.keyboard.press('p');
+    await expect(page.locator('#bell-help')).toBeVisible();
+    download.resolve();
+    await expect(page.locator('#audio')).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('p');
+    await page.keyboard.press('o');
+    await page.keyboard.down('w');
+    await expect(page.locator('#speed')).toHaveText('15');
+    await expect(page.locator('body')).not.toHaveAttribute('data-bells');
+    await page.keyboard.press('e');
+    await expect(page.locator('body')).toHaveAttribute('data-bells', '1');
+    await bell.click();
+    await expect(page.locator('body')).toHaveAttribute('data-bells', '2');
+    await page.keyboard.up('w');
+
+    await page.keyboard.press('g');
+    await page.locator('#select-r68').click();
+    await expect(bell).toBeHidden();
+    await expect(page.locator('#doors')).toBeVisible();
+    await page.keyboard.press('e');
+    await expect(page.locator('body')).toHaveAttribute('data-bells', '2');
     expect(errors).toEqual([]);
 });
 

@@ -30,6 +30,7 @@ struct DrivingCamera {
             self = switch vehicle.family {
                 case .opel: .coupe
                 case .r68, .muni: .rail(orbit: -0.64, parked: 3.92, chase: 7.55)
+                case .powell: .rail(orbit: 2.39, parked: 2.69, chase: 4.65)
                 case .gvb15g: .rail(orbit: -0.43, parked: 2.87, chase: 8.4)
             }
         }
@@ -151,10 +152,15 @@ struct DrivingCamera {
         dragging = false
     }
 
+    private var startsAtFront: Bool {
+        guard case let .rail(angle, _, _) = framing else { return false }
+        return abs(angle) > .pi / 2
+    }
+
     /// A full turn spans 2π in the displayed angle. Account for the
     /// narrower orbit in portrait before choosing a path back to the curb.
     private var orbitScale: Float {
-        guard case .rail = framing, let previousAspect else { return 1 }
+        guard case .rail = framing, !startsAtFront, let previousAspect else { return 1 }
         return 1 + 0.46 * ((1.32 / previousAspect).clamped(1, 2.7) - 1)
     }
 
@@ -334,7 +340,8 @@ struct DrivingCamera {
                 // over the long wheelbase can push it through a fixed camera.
                 let end = backwards ? car.rig.rear : car.rig.front
                 let cab = car.body(on: suspension) * end.cab.transform
-                let origin = cab * SIMD4<Float>(eye.x * side, eye.y, eye.z * side, 1)
+                let z = backwards ? (eye.rearZ ?? -eye.z) : eye.z
+                let origin = cab * SIMD4<Float>(eye.x * side, eye.y, z, 1)
                 let tilt: Float = 0.154
                 let direction = cab * SIMD4<Float>(0, -sin(tilt), -side * cos(tilt), 0)
                 let up = cab * SIMD4<Float>(0, cos(tilt), -side * sin(tilt), 0)
@@ -354,8 +361,10 @@ struct DrivingCamera {
         let angle = follow + swing + look
         let degrees = (high ? 51 : 43) + min(8, speed * 0.34) + portrait * 8
         let halfWidth = aspect * tan(degrees * .pi / 360)
-        let parked = (half + 4.93 + max(2.19, half * 0.209) / halfWidth) * zoom
-        let chase = half + (high ? 4 : 11.92 * zoom + portrait * 1.55)
+        let distance = half + min(4.93, half) + max(2.19, half * 0.209) / halfWidth
+        // A front three-quarter start swings through a full side view during departure.
+        let parked = (startsAtFront ? max(distance, (half + 1.4) / halfWidth) : distance) * zoom
+        let chase = half + (high ? 4 : min(11.92, half * 2.14) * zoom + portrait * 1.55)
         // At full zoom the nearest cab still fits the short edge of
         // the screen, including a narrow phone held in portrait.
         let close = half + max(3.96, 1.34 / halfWidth)

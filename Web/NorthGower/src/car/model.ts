@@ -1,3 +1,4 @@
+import { powellCar } from '../cable/powell.ts';
 import type { Car } from '../drive/car.ts';
 import { mapMuni } from '../muni/dimensions.ts';
 import { lightRail } from '../muni/muni.ts';
@@ -10,7 +11,7 @@ import { castShadows } from './shadows.ts';
 import type { Vehicle } from './vehicles.ts';
 
 const builders = {
-    opel, r68, gvb15g,
+    opel, r68, gvb15g, powell: powellCar,
     ...mapMuni(car => () => lightRail(car)),
 };
 

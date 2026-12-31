@@ -137,7 +137,7 @@ h1 {
     border-radius: 8px;
 }
 
-#doors {
+.onboard {
     position: absolute;
     left: 0;
     top: calc(100% + 10px);
@@ -164,7 +164,7 @@ h1 {
     color: #151719;
 }
 
-#doors:enabled:active {
+.onboard:enabled:active {
     transform: scale(0.96);
 }
 
@@ -499,7 +499,7 @@ kbd {
 }
 
 @media (hover: hover) {
-    #doors:enabled:hover {
+    .onboard:enabled:hover {
         border-color: white;
     }
 
@@ -538,7 +538,7 @@ kbd {
         --safe: 16px;
     }
 
-    #doors {
+    .onboard {
         top: calc(100% + 4px);
         font-size: 14px;
         gap: 7px;
@@ -622,7 +622,7 @@ kbd {
 }
 
 @media (width < 660px) {
-    #dashboard:has(#doors:not([hidden])) #toast {
+    #dashboard:has(.onboard:not([hidden])) #toast {
         left: auto;
         right: var(--right);
         max-width: calc(100% - var(--left) - var(--right) - 164px);
@@ -670,7 +670,7 @@ kbd {
 
 @media (pointer: coarse), (any-pointer: coarse) {
     #hints,
-    #doors kbd {
+    .onboard kbd {
         display: none;
     }
 

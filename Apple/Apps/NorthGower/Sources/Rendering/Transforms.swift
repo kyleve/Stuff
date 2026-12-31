@@ -175,6 +175,13 @@ extension Drive {
                 case .leftLamp, .rightLamp:
                     parent = body
                     turn = .rotation(.pi * (suspension.opening - 1), axis: joint.axis)
+                case .grip:
+                    parent = body
+                    let pull = car.pullingForward ? car.speed / car.spec.handling.maxSpeed : 0
+                    turn = .rotation(0.43 * pull, axis: [1, 0, 0])
+                case .trackBrake:
+                    parent = body
+                    turn = .rotation(car.brakes ? 0.38 : 0, axis: [1, 0, 0])
                 case .steering:
                     parent = body
                     turn = .rotation(-car.steer * 12, axis: joint.axis)

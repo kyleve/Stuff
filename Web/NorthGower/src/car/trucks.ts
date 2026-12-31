@@ -1,4 +1,5 @@
 import type { Group } from 'three';
+import type { Car } from '../drive/car.ts';
 import { sides } from './parts.ts';
 
 interface TruckGeometry {
@@ -7,6 +8,14 @@ interface TruckGeometry {
     // Distances from vehicle centre to truck, then from truck to axle.
     truck: number;
     axle: number;
+}
+
+// On a rigid car the sprung body can pitch and roll while both trucks
+// stay planted. Match the same response in the Metal suspension.
+export function suspendBody(body: Group, car: Car, dt: number, preview: boolean) {
+    const damp = preview ? 1 : 1 - Math.exp(-4 * dt);
+    body.rotation.x += (car.acceleration * 0.0013 - body.rotation.x) * damp;
+    body.rotation.z += (car.yawRate * car.speed * 0.0041 - body.rotation.z) * damp;
 }
 
 // The two trucks counter-steer beneath a single rigid body. Metal uses

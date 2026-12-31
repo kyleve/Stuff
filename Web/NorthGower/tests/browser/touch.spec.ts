@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { trackErrors, viewPixels, waitForDrive } from './start.ts';
+import { countBells, trackErrors, viewPixels, waitForDrive } from './start.ts';
 
 async function brightness(page: Page) {
     const pixels = await viewPixels(page, [0, 0, 100, 100]);
@@ -370,16 +370,43 @@ test('holding the round camera looks through the opposite cab until the finger l
     expect(errors).toEqual([]);
 });
 
+test('the cable car gives the curb control to the bell, even on a small phone', async ({ page }) => {
+    const errors = trackErrors(page);
+    await countBells(page);
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto('/');
+    await waitForDrive(page);
+    await page.locator('#vehicle').tap();
+    await page.locator('#select-powell').tap();
+    const bell = page.getByRole('button', { name: 'Ring bell' });
+    await expect(bell).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('#doors')).toBeHidden();
+    const client = await page.context().newCDPSession(page);
+    const gas = page.getByRole('button', { name: 'Accelerate' });
+    const [pedal, strike] = await Promise.all([gas, bell].map(async (button, id) => {
+        const rect = (await button.boundingBox())!;
+        return { id, x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    }));
+    await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [pedal] });
+    await expect(page.locator('#gear')).toHaveText('F');
+    await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [pedal, strike] });
+    await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [strike] });
+    await expect(page.locator('#audio')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('body')).toHaveAttribute('data-bells', '1');
+    await expect(gas).toHaveClass(/held/);
+    await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await bell.tap();
+    await expect(page.locator('body')).toHaveAttribute('data-bells', '2');
+    await page.locator('#vehicle').tap();
+    await page.locator('#select-opel').tap();
+    await expect(bell).toBeHidden();
+    await expect(page.locator('#doors')).toBeHidden();
+    expect(errors).toEqual([]);
+});
+
 test('line 5 fits the phone chooser and plays the gong once per departure', async ({ page }) => {
     const errors = trackErrors(page);
-    await page.addInitScript(() => {
-        let bells = 0;
-        const start: AudioBufferSourceNode['start'] = Reflect.get(AudioBufferSourceNode.prototype, 'start');
-        AudioBufferSourceNode.prototype.start = function (this: AudioBufferSourceNode, ...args: Parameters<typeof start>) {
-            if (!this.loop) document.body.dataset.bells = String(++bells);
-            start.apply(this, args);
-        };
-    });
+    await countBells(page);
     await page.goto('/');
     await waitForDrive(page);
     const badge = page.getByRole('button', { name: /Change vehicle/ });
@@ -387,7 +414,7 @@ test('line 5 fits the phone chooser and plays the gong once per departure', asyn
     const chooser = page.getByRole('dialog', { name: 'Choose a vehicle' });
     const tram = chooser.getByRole('button', { name: /GVB 15G/ });
     const cards = chooser.locator('.fleet').getByRole('button');
-    await expect(cards).toHaveCount(6);
+    await expect(cards).toHaveCount(7);
     for (const [width, height] of [[390, 844], [320, 568], [1024, 600], [568, 320]]) {
         await page.setViewportSize({ width, height });
         for (const card of await cards.all()) await expect(card).toBeInViewport({ ratio: 1 });

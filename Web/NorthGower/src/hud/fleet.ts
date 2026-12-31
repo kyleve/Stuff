@@ -1,3 +1,4 @@
+import { powell } from '../cable/dimensions.ts';
 import type { Vehicle } from '../car/vehicles.ts';
 import { type Carbody, mapMuni } from '../muni/dimensions.ts';
 
@@ -13,6 +14,10 @@ export const fleet = {
     r68: { line: '1', name: 'R68', number: '2924', gauge: 'speed', detail: 'NYC Subway · 2924', description: 'R68 subway car' },
     gvb15g: { line: '5', name: 'GVB 15G', number: '3048', gauge: 'speed', detail: 'Amsterdam · 3048', description: 'GVB 15G tram to Westergasfabriek' },
     ...mapMuni(streetcar),
-} satisfies Record<Vehicle, { line: string | null; name: string; number: string; gauge: 'rpm' | 'speed'; detail: string; description: string }>;
+    powell: {
+        line: 'PH', name: 'Cable car', number: powell.number, gauge: 'cable', detail: 'SF · Powell–Hyde',
+        description: 'Powell–Hyde cable car to Fisherman’s Wharf',
+    },
+} satisfies Record<Vehicle, { line: string | null; name: string; number: string; gauge: 'rpm' | 'speed' | 'cable'; detail: string; description: string }>;
 
 export const choices = Object.keys(fleet) as Vehicle[];

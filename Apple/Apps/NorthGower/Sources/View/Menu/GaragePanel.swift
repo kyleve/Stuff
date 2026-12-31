@@ -7,33 +7,16 @@ struct GaragePanel: View {
     let size: CGSize
 
     var body: some View {
-        let columns = style.panel.stacked ? 1 : (size.width < 600 ? 2 : 3)
-        let compact = size.width < 820 || size.height < 690
+        let compact = size.width < 960 || size.height < 690
         let spacing = compact ? style.panel.spacing : style.garage.spacing
         VStack(spacing: spacing) {
-            HStack {
-                Text(.garageTitle)
-                    .textCase(.uppercase)
-                    .font(style.title)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 4)
-                ToolbarAction(title: .garageClose, icon: .xmark, action: session.resume)
-                    .buttonStyle(InstrumentStyle())
-            }
-            let choices = LazyVGrid(
-                columns: Array(repeating: GridItem(.flexible(), spacing: spacing), count: columns),
-                spacing: spacing,
-            ) {
-                ForEach(Vehicle.allCases, id: \.self) { vehicle in
-                    VehicleChoice(
-                        vehicle: vehicle,
-                        selected: session.instruments.vehicle == vehicle,
-                        compact: compact,
-                    ) {
-                        session.choose(vehicle)
-                    }
-                }
-            }
+            GarageHeader(close: session.resume)
+            let choices = VehicleGrid(
+                size: size,
+                compact: compact,
+                selection: session.instruments.vehicle,
+                choose: session.choose,
+            )
             ViewThatFits(in: .vertical) {
                 choices.fixedSize(horizontal: false, vertical: true)
                 ScrollView { choices }
@@ -52,6 +35,23 @@ struct GaragePanel: View {
         .background(style.panel.shade.ignoresSafeArea())
         .accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape) { session.resume() }
+    }
+}
+
+private struct GarageHeader: View {
+    @Environment(\.gameStyle) private var style
+    let close: () -> Void
+
+    var body: some View {
+        HStack {
+            Text(.garageTitle)
+                .textCase(.uppercase)
+                .font(style.title)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 4)
+            ToolbarAction(title: .garageClose, icon: .xmark, action: close)
+                .buttonStyle(InstrumentStyle())
+        }
     }
 }
 

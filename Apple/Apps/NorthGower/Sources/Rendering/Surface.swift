@@ -28,6 +28,8 @@ extension Finish.Role {
             case .tail: NG_TAIL
             case .illuminated: NG_ILLUMINATED
             case .interior: NG_INTERIOR
+            case .lamplit: NG_LAMPLIT
+            case .globe: NG_GLOBE
             case .gauges: NG_DIAL
             case .maple: NG_MAPLE
             case .spruce: NG_SPRUCE

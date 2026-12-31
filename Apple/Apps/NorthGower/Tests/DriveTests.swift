@@ -391,6 +391,40 @@ struct DriveTests {
         #expect(drive.car.vehicle == .gvb15g)
     }
 
+    @Test func powellHasSeparatePlatformsAndPullsTheGripAtCableSpeed() throws {
+        let files = try sceneFiles()
+        let date = Date(timeIntervalSince1970: 1_782_060_060)
+        var drive = try Drive(map: files.drivingMap(), date: date)
+        drive.selectVehicle(.powell)
+        let joints = files.catalog.vehicles.powell.joints
+        drive.camera.cycle()
+        let body = try #require(drive.transforms(joints: joints)[.body])
+        for backwards in [false, true] {
+            let view = drive.viewpoint(aspect: 0.46, backwards: backwards, dt: 0)
+            let eye = body.inverse * SIMD4(view.eye, 1)
+            let expected: ClosedRange<Float> = backwards ? 3.1 ... 4 : -2.5 ... -0.7
+            #expect(expected.contains(eye.z))
+        }
+
+        // Measure the handgrips relative to the body to remove the road
+        // grade and suspension. Positive Z is a pull towards the gripman.
+        func pull(_ joint: Joint, on drive: Drive) throws -> Float {
+            let pose = drive.transforms(joints: joints)
+            let transform = try #require(pose[.body]).inverse * #require(pose[joint])
+            return (transform * SIMD4<Float>(0, 1, 0, 0)).z
+        }
+        #expect(try abs(pull(.grip, on: drive)) < 0.001)
+        for _ in 0 ..< 50 {
+            drive.advance(0.1, input: DriverInput(throttle: 1), date: date)
+        }
+        #expect(abs(drive.car.speed / 0.44704 - 9.5) < 0.02)
+        #expect(try pull(.grip, on: drive) > 0.4)
+        #expect(try abs(pull(.trackBrake, on: drive)) < 0.001)
+        drive.advance(0.1, input: DriverInput(brake: 1), date: date)
+        #expect(try pull(.trackBrake, on: drive) > 0.35)
+        #expect(try abs(pull(.grip, on: drive)) < 0.001)
+    }
+
     @Test func theCameraRidesWithTheDeskInBothCabs() throws {
         let files = try sceneFiles()
         let date = Date(timeIntervalSince1970: 0)

@@ -12,6 +12,7 @@ final class EngineSound {
     private enum Motor {
         case opel(idle: AVAudioPlayer, running: AVAudioPlayer)
         case r68(compressor: AVAudioPlayer, traction: AVAudioPlayer, air: AVAudioPlayer)
+        case cable(rolling: AVAudioPlayer, bell: AVAudioPlayer)
         case streetcar(motor: AVAudioPlayer, air: AVAudioPlayer, gong: AVAudioPlayer)
     }
 
@@ -65,6 +66,7 @@ final class EngineSound {
         switch motor {
             case let .opel(idle, running): [idle, running, road]
             case let .r68(compressor, traction, air): [compressor, traction, air, road]
+            case let .cable(rolling, _): [rolling, road]
             case let .streetcar(motor, air, _): [motor, air, road]
         }
     }
@@ -87,6 +89,11 @@ final class EngineSound {
                     compressor: player("compressor"),
                     traction: player("traction"),
                     air: player("airbrake"),
+                )
+            case .powell:
+                motor = try .cable(
+                    rolling: player("cable"),
+                    bell: player("cablebell", loops: false),
                 )
             case .muni:
                 motor = try .streetcar(
@@ -115,10 +122,17 @@ final class EngineSound {
         }
     }
 
+    func ringBell() throws {
+        guard case let .cable(_, bell) = motor else { return }
+        bell.currentTime = 0
+        guard bell.play() else { throw PlaybackError.unavailable("cablebell") }
+    }
+
     func stopEffects() {
         doors?.stop()
-        if case let .streetcar(_, _, gong) = motor {
-            gong.stop()
+        switch motor {
+            case let .streetcar(_, _, gong), let .cable(_, gong): gong.stop()
+            case .opel, .r68: break
         }
     }
 
@@ -152,6 +166,12 @@ final class EngineSound {
                 set(traction, rate: 0.48 + speed * 0.066, volume: volume)
                 set(air, rate: 1, volume: car.brakes ? min(0.59, speed * 0.25) : 0)
                 set(road, rate: 0.48 + speed * 0.016, volume: max(speed * 0.008, car.impact * 0.83))
+            case let .cable(rolling, _):
+                let pace = speed / car.spec.handling.maxSpeed
+                let rumble = min(1, pace * 4) * (0.36 + pace * 0.36)
+                set(rolling, rate: 0.54 + pace * 0.46, volume: rumble)
+                let noise = pace * (car.brakes ? 0.33 : 0.062)
+                set(road, rate: 0.45 + pace * 0.24, volume: max(noise, car.impact * 0.8))
             case let .streetcar(motor, air, gong):
                 // Arm only after a stop so enabling sound in motion stays quiet.
                 if speed == 0 {

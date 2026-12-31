@@ -1,3 +1,4 @@
+import { powell } from '../cable/dimensions.ts';
 import { type Carbody, gauge, jointLimit, lamps, mapMuni, scale } from '../muni/dimensions.ts';
 import { cabDepth, rail } from '../r68/dimensions.ts';
 import { nose, tram } from '../tram/dimensions.ts';
@@ -8,6 +9,7 @@ const truck = {
     track: rail.gauge * rail.scale, radius: rail.radius * rail.scale, halfWidth: 0.068 * rail.scale,
 };
 
+const cableTruck = { track: powell.gauge, radius: powell.radius, halfWidth: 0.053 };
 const tramTruck = {
     track: tram.gauge * tram.scale, radius: tram.radius * tram.scale, halfWidth: 0.066 * tram.scale,
 };
@@ -103,14 +105,34 @@ export const vehicles = {
         head: { ...tramLamp, z: -tramLamp.z }, tail: tramLamp,
     },
     ...mapMuni(streetcar),
+    powell: {
+        hinges: null, probes: trainFootprint(powell),
+        // Keep the Powell cable's real top speed. Like our other rail
+        // vehicles, this one can back up and steer on the local roads.
+        handling: {
+            thrust: 2.87, reverse: 2.23, brake: 5.4, emergency: 7.25, lift: 0.51, maxSpeed: powell.cableSpeed, maxReverse: 2.9,
+            lock: 0.46, steeringFalloff: 0.007, steeringAxles: 2, lateral: 6.9,
+        },
+        front: { ...cableTruck, z: -powell.truck }, rear: { ...cableTruck, z: powell.truck },
+        wheelbase: 2 * powell.truck,
+        length: powell.length, width: powell.width, height: powell.height,
+        // The rear view is from the conductor's platform beyond the saloon.
+        eye: { x: 0, y: 2.205, z: -1.685, rearZ: 3.224 },
+        head: powell.head, tail: powell.tail,
+    },
 };
 export type Vehicle = keyof typeof vehicles;
+
+export const onboard = {
+    opel: null, r68: 'doors', gvb15g: 'doors', ...mapMuni(() => 'doors' as const), powell: 'bell',
+} satisfies Record<Vehicle, 'doors' | 'bell' | null>;
 
 const muniMarkers = { plate: false, constant: true, spill: { down: 0.07, back: 0.16, power: 0.135 } };
 
 // The red end markers on the trains stay on in daylight.
 export const rearLighting = {
     ...mapMuni(() => muniMarkers),
+    powell: { plate: false, constant: true, spill: { down: 0, back: 0.118, power: 0.052 } },
     opel: { plate: true, constant: false, spill: { down: 0.19, back: 0.51, power: 1 } },
     // Keep the small marker's reflection inside its surround. The GT's
     // wider pool of light would put a second red spot on the cab door.

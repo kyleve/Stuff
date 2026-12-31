@@ -265,6 +265,28 @@
         }
       }
     },
+    "control.bell" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ring bell"
+          }
+        }
+      }
+    },
+    "control.bellHint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ring the bell and turn on vehicle sound."
+          }
+        }
+      }
+    },
     "control.brake" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -815,6 +837,39 @@
         }
       }
     },
+    "garage.cable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cable car"
+          }
+        }
+      }
+    },
+    "garage.cable.description" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Powell–Hyde cable car 28 to Fisherman’s Wharf"
+          }
+        }
+      }
+    },
+    "garage.cable.number" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "28"
+          }
+        }
+      }
+    },
     "garage.change" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -932,6 +987,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "2924"
+          }
+        }
+      }
+    },
+    "garage.ph" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PH"
+          }
+        }
+      }
+    },
+    "garage.powell" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SF · Powell–Hyde"
           }
         }
       }

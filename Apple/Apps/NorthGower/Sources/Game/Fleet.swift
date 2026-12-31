@@ -7,6 +7,7 @@ enum Vehicle: String, CaseIterable {
     case boeing
     case breda
     case siemens
+    case powell
 
     /// The individual car selects its model, route, motor and tuning. Cars
     /// in a family share the same joint layout and driving presentation.
@@ -15,13 +16,24 @@ enum Vehicle: String, CaseIterable {
         case r68
         case gvb15g
         case muni
+        case powell
+    }
+
+    enum OnboardControl {
+        case doors
+        case bell
+    }
+
+    var onboardControl: OnboardControl? {
+        switch family {
+            case .opel: nil
+            case .r68, .gvb15g, .muni: .doors
+            case .powell: .bell
+        }
     }
 
     var hasPassengerDoors: Bool {
-        switch family {
-            case .opel: false
-            case .r68, .gvb15g, .muni: true
-        }
+        onboardControl == .doors
     }
 
     var family: Family {
@@ -30,6 +42,7 @@ enum Vehicle: String, CaseIterable {
             case .r68: .r68
             case .gvb15g: .gvb15g
             case .boeing, .breda, .siemens: .muni
+            case .powell: .powell
         }
     }
 }
@@ -41,6 +54,7 @@ struct Fleet<Element> {
     let r68: Element
     let gvb15g: Element
     let boeing, breda, siemens: Element
+    let powell: Element
 
     subscript(vehicle: Vehicle) -> Element {
         switch vehicle {
@@ -50,6 +64,7 @@ struct Fleet<Element> {
             case .boeing: boeing
             case .breda: breda
             case .siemens: siemens
+            case .powell: powell
         }
     }
 
@@ -61,6 +76,7 @@ struct Fleet<Element> {
             boeing: transform(boeing),
             breda: transform(breda),
             siemens: transform(siemens),
+            powell: transform(powell),
         )
     }
 }
@@ -82,6 +98,12 @@ struct VehicleSpec: Decodable {
         let x, y, z: Float
     }
 
+    struct Eye: Decodable {
+        let x, y, z: Float
+        /// A single-ended car has a separate conductor's platform.
+        let rearZ: Float?
+    }
+
     struct Hinges: Decodable {
         struct Link: Decodable {
             let inner, outer: Float
@@ -100,7 +122,8 @@ struct VehicleSpec: Decodable {
 
     let front, rear: Axle
     let wheelbase, length, width, height: Float
-    let eye, head, tail: Point
+    let eye: Eye
+    let head, tail: Point
     let probes: [Probe]
     let handling: Handling
     let hinges: Hinges?

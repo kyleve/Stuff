@@ -12,11 +12,13 @@ function run(car: Car, frames: number, held: Partial<Controls> = {}) {
     for (let i = 0; i < frames; i++) advance(car, { ...idle, ...held }, 1 / 60, road);
 }
 
-void test('only stopped rail vehicles accept door commands, even at a displayed zero', () => {
-    const opel = parked(home, 'opel');
-    assert.equal(doorAction(opel), undefined);
-    toggleDoors(opel);
-    assert.equal(opel.doors, 'closed');
+void test('only stopped vehicles with powered doors accept door commands, even at a displayed zero', () => {
+    for (const id of ['opel', 'powell'] as const) {
+        const car = parked(home, id);
+        assert.equal(doorAction(car), undefined);
+        toggleDoors(car);
+        assert.equal(car.doors, 'closed');
+    }
     for (const speed of [-1, -0.02, 0.02, 1]) {
         const train = parked(home, 'r68');
         train.speed = speed;

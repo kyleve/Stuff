@@ -8,6 +8,7 @@ struct VehicleLabels {
         case church
         case judah
         case third
+        case powell
     }
 
     let name, number, detail, accessibleName: LocalizedStringResource
@@ -15,6 +16,20 @@ struct VehicleLabels {
 
     var symbol: SFSymbol {
         route == nil ? .carFill : .tramFill
+    }
+}
+
+struct OnboardLabels {
+    let command, hint: LocalizedStringResource
+    let key: String
+}
+
+extension Vehicle.OnboardControl {
+    var labels: OnboardLabels {
+        switch self {
+            case .doors: OnboardLabels(command: .controlDoors, hint: .controlDoorHint, key: "O")
+            case .bell: OnboardLabels(command: .controlBell, hint: .controlBellHint, key: "E")
+        }
     }
 }
 
@@ -44,6 +59,14 @@ extension Vehicle {
                     detail: .garageAmsterdam,
                     accessibleName: .garageTram,
                     route: .five,
+                )
+            case .powell:
+                VehicleLabels(
+                    name: .garageCable,
+                    number: .garageCableNumber,
+                    detail: .garagePowell,
+                    accessibleName: .garageCableDescription,
+                    route: .powell,
                 )
             case .boeing:
                 VehicleLabels(

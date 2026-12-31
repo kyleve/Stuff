@@ -1,3 +1,5 @@
+import { powell } from '../cable/dimensions.ts';
+import { onboard } from '../car/vehicles.ts';
 import { mapMuni } from '../muni/dimensions.ts';
 import { clamp } from '../world/roads.ts';
 import { transmission, type Car } from './car.ts';
@@ -76,14 +78,40 @@ function mixer() {
         };
     }
 
+    function bell(buffer: AudioBuffer, signal: AbortSignal) {
+        let source: AudioBufferSourceNode | undefined;
+        function stop() { source?.stop(); }
+        signal.addEventListener('abort', stop);
+        return {
+            stop,
+            ring(delay = 0) {
+                stop();
+                source = context.createBufferSource();
+                source.buffer = buffer;
+                source.connect(output);
+                source.start(context.currentTime + delay);
+            },
+        };
+    }
+
+    async function cableCar(signal: AbortSignal) {
+        const { cable, road } = await tracks(signal, 'cable', 'road');
+        return (car: Car) => {
+            const speed = Math.abs(car.speed) / powell.cableSpeed;
+            // There is no onboard motor. The rumble follows the wheels
+            // as the car coasts, even with the grip released.
+            cable(0.54 + speed * 0.46, Math.min(1, speed * 4) * (0.36 + speed * 0.36));
+            road(0.45 + speed * 0.24, Math.max(speed * (car.brakes ? 0.33 : 0.062), car.impact * 0.8));
+        };
+    }
+
     async function streetcar(motor: string, chime: string, signal: AbortSignal, stopped: boolean) {
         const [gong, loops] = await Promise.all([
             load(chime, signal), tracks(signal, motor, 'airbrake', 'road'),
         ]);
         const { airbrake, road } = loops;
         const traction = loops[motor];
-        let bell: AudioBufferSourceNode | undefined;
-        signal.addEventListener('abort', () => bell?.stop());
+        const chimePlayer = bell(gong, signal);
         return (car: Car, throttle: boolean) => {
             const speed = Math.abs(car.speed);
             // Ring once on a forward departure. Enabling sound mid-trip
@@ -91,13 +119,7 @@ function mixer() {
             if (!speed) stopped = true;
             if (stopped && speed > 0.45) {
                 stopped = false;
-                if (car.speed > 0 && throttle) {
-                    bell?.stop();
-                    bell = context.createBufferSource();
-                    bell.buffer = gong;
-                    bell.connect(output);
-                    bell.start();
-                }
+                if (car.speed > 0 && throttle) chimePlayer.ring();
             }
             const power = throttle || car.speed < 0 || car.brakes;
             traction(0.62 + speed * 0.064, 0.12 + Math.min(1, speed / 2) * (power ? 0.68 : 0.36));
@@ -143,7 +165,7 @@ function mixer() {
     }
 
     const engines = {
-        opel, r68,
+        opel, r68, powell: cableCar,
         gvb15g: streetcar.bind(null, 'tram', 'gong'),
         ...mapMuni(car => streetcar.bind(null, car.id, 'munibell')),
     };
@@ -156,11 +178,12 @@ function mixer() {
         async start({ vehicle, speed }: Car, signal: AbortSignal) {
             await context.resume();
             signal.throwIfAborted();
-            const [update, doors] = await Promise.all([
+            const [update, doors, gong] = await Promise.all([
                 engines[vehicle](signal, speed === 0),
                 hasPassengerDoors(vehicle) ? doorSounds(signal) : undefined,
+                onboard[vehicle] === 'bell' ? load('cablebell', signal) : undefined,
             ]);
-            return { update, doors };
+            return { update, doors, bell: gong && bell(gong, signal) };
         },
     };
 }
@@ -172,6 +195,7 @@ export function sound(signal: AbortSignal) {
     let active: AbortController | undefined;
     let play: Awaited<ReturnType<Mixer['start']>> | undefined;
     let paused = false;
+    let pendingBell = false;
     signal.addEventListener('abort', () => {
         active?.abort();
         audio?.close();
@@ -181,6 +205,7 @@ export function sound(signal: AbortSignal) {
         async select(car?: Car) {
             active?.abort();
             play = undefined;
+            pendingBell = false;
             if (!car) {
                 active = undefined;
                 audio?.mute(true);
@@ -194,6 +219,10 @@ export function sound(signal: AbortSignal) {
                 if (request.signal.aborted) return;
                 play = update;
                 audio.mute(paused);
+                // Let the output fade up before the first attack. A pause
+                // or vehicle change cancels a tap made during decoding.
+                if (pendingBell) play.bell?.ring(0.045);
+                pendingBell = false;
                 return 'on';
             } catch {
                 if (request.signal.aborted) return;
@@ -202,9 +231,18 @@ export function sound(signal: AbortSignal) {
                 return 'unavailable';
             }
         },
+        ring() {
+            if (!active || paused) return;
+            if (play) play.bell?.ring();
+            else pendingBell = true;
+        },
         pause(value: boolean) {
             paused = value;
-            if (paused) play?.doors?.stop();
+            if (paused) {
+                pendingBell = false;
+                play?.doors?.stop();
+                play?.bell?.stop();
+            }
             if (play) audio?.mute(paused);
         },
         update(car: Car, throttle: boolean) {

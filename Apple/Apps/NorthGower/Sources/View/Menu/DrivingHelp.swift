@@ -11,8 +11,8 @@ struct DrivingHelp: View {
                 KeyReference(vehicle: vehicle)
             #else
                 Text(.controlTouchHint).font(.footnote)
-                if vehicle.hasPassengerDoors {
-                    Text(.controlDoorHint).font(.footnote)
+                if let control = vehicle.onboardControl {
+                    Text(control.labels.hint).font(.footnote)
                 }
             #endif
             Text(.mapInstructions).font(.footnote).foregroundStyle(.secondary)
@@ -31,8 +31,8 @@ private struct KeyReference: View {
         KeyRow(label: .controlCamera, keys: "C")
         KeyRow(label: .controlLookBack, keys: "B")
         KeyRow(label: .controlLights, keys: "H")
-        if vehicle.hasPassengerDoors {
-            KeyRow(label: .controlDoors, keys: "O")
+        if let control = vehicle.onboardControl {
+            KeyRow(label: control.labels.command, keys: control.labels.key)
         }
         KeyRow(label: .conditionsTitle, keys: "T")
         KeyRow(label: .controlHide, keys: "V")

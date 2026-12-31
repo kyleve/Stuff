@@ -6,19 +6,26 @@ struct VehicleChoice: View {
     let vehicle: Vehicle
     let selected: Bool
     let compact: Bool
+    let horizontal: Bool
+    let previewHeight: CGFloat
     let choose: () -> Void
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: style.panel.radius)
+        let layout = horizontal ? AnyLayout(HStackLayout(spacing: style.panel.spacing))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: style.panel.spacing))
         Button(action: choose) {
-            VStack(alignment: .leading, spacing: style.panel.spacing) {
+            layout {
                 VehiclePreview(vehicle: vehicle)
                     .frame(maxWidth: .infinity)
-                    .frame(height: compact ? style.garage.compactHeight : style.garage
-                        .previewHeight)
+                    .frame(height: previewHeight)
                     .shadow(color: .black.opacity(0.65), radius: 8, y: 8)
-                VehicleTitle(labels: vehicle.labels, selected: selected, compact: compact)
-                Text(vehicle.labels.detail).font(style.garage.detail).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: style.panel.spacing) {
+                    VehicleTitle(labels: vehicle.labels, selected: selected, compact: compact)
+                    Text(vehicle.labels.detail).font(style.garage.detail)
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .multilineTextAlignment(.leading)
             .padding(compact ? style.panel.spacing : style.garage.spacing)
@@ -76,6 +83,13 @@ private struct VehicleTitle: View {
 
 #if DEBUG
     #Preview {
-        VehicleChoice(vehicle: .r68, selected: true, compact: false, choose: {}).gameRoot()
+        VehicleChoice(
+            vehicle: .powell,
+            selected: true,
+            compact: false,
+            horizontal: false,
+            previewHeight: 154,
+            choose: {},
+        ).gameRoot()
     }
 #endif

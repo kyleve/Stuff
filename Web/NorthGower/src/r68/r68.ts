@@ -1,4 +1,5 @@
 import { Group, Mesh, type BufferGeometry } from 'three';
+import { suspendBody } from '../car/trucks.ts';
 import { weld } from '../car/parts.ts';
 import { rail } from './dimensions.ts';
 import type { Car } from '../drive/car.ts';
@@ -53,9 +54,7 @@ export function r68() {
     brushedSteel(body, m);
 
     function update(car: Car, headlights: boolean, dt: number, preview: boolean) {
-        const damp = preview ? 1 : 1 - Math.exp(-4 * dt);
-        body.rotation.x += (car.acceleration * 0.0013 - body.rotation.x) * damp;
-        body.rotation.z += (car.yawRate * car.speed * 0.0041 - body.rotation.z) * damp;
+        suspendBody(body, car, dt, preview);
         trucks(car.steer, car.travel);
         m.beam.emissiveIntensity = headlights ? 9.4 : 0;
         m.red.emissiveIntensity = car.brakes ? 18 : 6;

@@ -94,7 +94,7 @@ void test('both ends and the gap between the trucks can hit an obstacle', () => 
     }
 });
 
-for (const id of ['r68', ...articulated] as const) {
+for (const id of ['r68', 'powell', ...articulated] as const) {
     void test(id + ' starts clear on both lanes and can leave every road closure facing town', () => {
         for (const { pose, name } of starts) {
             const train = startAt(pose, id);
@@ -119,8 +119,11 @@ for (const id of ['r68', ...articulated] as const) {
             for (let i = 0; i < 10; i++) advance(train, throttle, 0.1, level);
             assert.ok(distance(end, train) > start + 1);
             train.heading += Math.PI;
-            train.speed = 15;
-            for (let i = 0; i < 2; i++) advance(train, { ...throttle, throttle: false }, 0.1, level);
+            train.speed = Math.min(15, vehicles[id].handling.maxSpeed);
+            // The shorter cable car starts farther from the gate and tops
+            // out at 9.5 mph. Budget five metres of run-up at each speed.
+            const frames = Math.ceil(5 / (train.speed * 0.1));
+            for (let i = 0; i < frames && !train.impact; i++) advance(train, { ...throttle, throttle: false }, 0.1, level);
             assert.equal(train.speed, 0);
             assert.ok(train.impact > 0);
         }
@@ -365,6 +368,40 @@ void test('the operator stays at the same height above the desk as the body pitc
         eye.applyAxisAngle(new Vector3(0, 1, 0), train.heading).applyQuaternion(slope.clone().invert());
         assert.ok(Math.abs(eye.y - vehicles.r68.eye.y) < 0.001);
     }
+});
+
+void test('the Powell car holds cable speed and puts the conductor behind the saloon', () => {
+    const car = parked(home, 'powell');
+    const view = drivingView(level.elevation);
+    const plane = wheelPlane(car, level.elevation);
+    view.reset(car);
+    for (const aspect of [390 / 844, 1280 / 720, 844 / 390]) {
+        view.resize(aspect);
+        view.update(car, 0, false, plane);
+        checkFrame(view, car);
+        const leaving = parked(home, 'powell');
+        for (let i = 0; i < 60; i++) {
+            advance(leaving, throttle, 1 / 60, level);
+            view.update(leaving, 1 / 60, false, plane);
+            checkFrame(view, leaving);
+        }
+        view.reset(car);
+    }
+    view.cycle();
+    for (const backwards of [false, true]) {
+        view.update(car, 0, backwards, plane);
+        const eye = view.camera.position.clone().sub(new Vector3(car.x, 0, car.z));
+        eye.applyAxisAngle(new Vector3(0, 1, 0), car.heading);
+        assert.ok(backwards ? eye.z > 3.1 && eye.z < 4 : eye.z > -2.5 && eye.z < -0.7);
+    }
+    for (let i = 0; i < 50; i++) advance(car, throttle, 0.1, level);
+    assert.ok(Math.abs(car.speed / 0.44704 - 9.5) < 0.02);
+    assert.equal(car.rig, unfolded);
+    assert.ok(car.pullingForward);
+    advance(car, { ...throttle, throttle: false }, 0.1, level);
+    assert.ok(car.speed > 0 && !car.pullingForward && !car.brakes);
+    advance(car, { ...throttle, throttle: false, brake: true }, 0.1, level);
+    assert.ok(car.speed > 0 && !car.pullingForward && car.brakes);
 });
 
 void test('portrait, landscape and chase frame both ends of the R68, cab view faces out of each end', () => {

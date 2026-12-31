@@ -83,7 +83,7 @@ struct SceneFiles {
         let contents = try JSONDecoder().decode(SceneCatalog.self, from: json)
         let maps = contents.maps
         let survey = contents.survey
-        guard contents.version == 8, maps.span == 3584, maps.side == 128, maps.resolution == 520,
+        guard contents.version == 9, maps.span == 3584, maps.side == 128, maps.resolution == 520,
               maps.patches.count == (maps.span / maps.side) * (maps.span / maps.side),
               maps.columns > 0, maps.columns <= 16384,
               maps.records.size.isMultiple(of: 16 * maps.columns),
@@ -129,7 +129,8 @@ extension SceneCatalog {
                       pins.outer < -spec.front.z else { return false }
             }
         }
-        guard spec.wheelbase > 0, spec.front.radius > 0, spec.rear.radius > 0,
+        guard spec.handling.maxSpeed > 0, spec.wheelbase > 0, spec.front.radius > 0,
+              spec.rear.radius > 0,
               spec.front.track > 0, spec.rear.track > 0,
               -spec.front.z < spec.length / 2, spec.rear.z < spec.length / 2,
               abs(spec.rear.z - spec.front.z - spec.wheelbase) < 0.0001,

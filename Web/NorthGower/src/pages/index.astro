@@ -24,7 +24,7 @@ const controls = [
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <meta name="theme-color" content="#18191b" />
-        <meta name="description" content="Drive a 1971 Opel GT, a New York R68 subway car, an Amsterdam GVB 15G tram or three generations of San Francisco Muni light rail through the streets of North Gower, Ontario, in this Three.js driving game." />
+        <meta name="description" content="Drive a 1971 Opel GT, a New York R68 subway car, an Amsterdam GVB 15G tram, three generations of Muni light rail or a San Francisco Powell–Hyde cable car through the streets of North Gower, Ontario, in this Three.js driving game." />
         <link rel="icon" type="image/svg+xml" href={import.meta.env.BASE_URL + 'gt.svg'} />
         <title>North Gower · Opel GT, R68, GVB 15G &amp; Muni</title>
     </head>
@@ -56,7 +56,10 @@ const controls = [
                             <Icon name="pause"/>
                         </button>
                     </div>
-                    <button id="doors" type="button" hidden aria-keyshortcuts="O">
+                    <button id="bell" class="onboard" hidden type="button" aria-keyshortcuts="E" title="Ring the bell and enable sound (E)">
+                        <Icon name="bell"/><span>Ring bell</span><kbd aria-hidden="true">E</kbd>
+                    </button>
+                    <button class="onboard" id="doors" type="button" hidden aria-keyshortcuts="O">
                         <Icon name="doors"/><span>Open doors</span><kbd aria-hidden="true">O</kbd>
                     </button>
                 </header>
@@ -146,12 +149,14 @@ const controls = [
                         <h3>Controls</h3>
                         <p class="touch-help">
                             Hold the arrows to steer, the round camera to look back or the brake to reverse. Drag to look around.
+                            <span id="bell-touch" hidden>Tap Ring bell to sound the bell and turn on vehicle sound.</span>
                             <span id="door-touch" hidden>At a stop, open the right doors. Close them to drive again.</span>
                         </p>
                         <dl>
                             {controls.map(([label, ...keys]) => (
                                 <div class="row"><dt>{label}</dt><dd>{keys.map(key => <kbd>{key}</kbd>)}</dd></div>
                             ))}
+                            <div class="row" id="bell-help" hidden><dt>Ring bell</dt><dd><kbd>E</kbd></dd></div>
                             <div class="row" id="door-help" hidden><dt>Right doors at a stop</dt><dd><kbd>O</kbd></dd></div>
                             <div class="row"><dt>Orbit and zoom</dt><dd>Drag and scroll</dd></div>
                         </dl>

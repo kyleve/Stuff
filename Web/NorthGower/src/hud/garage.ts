@@ -1,4 +1,4 @@
-import type { Vehicle } from '../car/vehicles.ts';
+import { onboard, type Vehicle } from '../car/vehicles.ts';
 import { choices, fleet } from './fleet.ts';
 
 export function garage(canvas: HTMLCanvasElement, choose: (vehicle: Vehicle) => void) {
@@ -7,6 +7,7 @@ export function garage(canvas: HTMLCanvasElement, choose: (vehicle: Vehicle) => 
     const route = document.querySelector<HTMLElement>('#route')!;
     const name = document.querySelector<HTMLElement>('#model')!;
     const number = document.querySelector<HTMLElement>('#number')!;
+    const bellControls = document.querySelectorAll<HTMLElement>('#bell, #bell-help, #bell-touch');
     const buttons = choices.map(id => {
         const button = document.querySelector<HTMLButtonElement>('#select-' + id)!;
         button.addEventListener('click', () => choose(id));
@@ -15,6 +16,7 @@ export function garage(canvas: HTMLCanvasElement, choose: (vehicle: Vehicle) => 
 
     return (vehicle: Vehicle) => {
         const spec = fleet[vehicle];
+        for (const control of bellControls) control.hidden = onboard[vehicle] !== 'bell';
         for (const { id, button } of buttons) button.setAttribute('aria-pressed', String(id === vehicle));
         badge.setAttribute('aria-label', 'Change vehicle, ' + spec.description);
         symbol.toggleAttribute('hidden', vehicle !== 'opel');
