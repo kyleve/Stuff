@@ -2,7 +2,7 @@
 
 [Open Station Type](https://kyleve.github.io/Stuff/subway-tile/) · [Find a design](#choose-a-starting-point) · [Explore the subway map](#browse-the-nyc-map) · [Station index](STATIONS.md) · [Run locally](#run-locally)
 
-Open the design menu with the down arrow beside the agency or design name in the header. Choose a station mosaic, platform sign or vehicle display under **Transit**, or choose **Streets** for a single sign or an [intersection](#two-streets-on-one-pole). Each design keeps its draft, including unfinished fields, until you reload the page. Use **Copy link** to open a design again.
+Open the design menu with the down arrow beside the agency or design name in the header. Choose a station mosaic, platform sign or vehicle display under **Transit**, or choose **Streets** for a single sign, an [intersection](#two-streets-on-one-pole) or the [street map](#browse-the-street-map). Each design keeps its draft, including unfinished fields, until you reload the page. Use **Copy link** to open a design again.
 
 Designs open in **3D**. Every [mosaic](#choose-a-mosaic-look) has an **Illustration** and a **Realistic** look. Some screenshots show earlier navigation, 2D previews and lighting controls. See [Preview and export](#preview-and-export-a-design) for **Flat** and WebGL requirements.
 
@@ -38,7 +38,7 @@ The 3D model uses the letter and border outlines to raise the steel face. Try **
 
 ## Two streets on one pole
 
-Choose **Intersection** in either street editor. The library has four examples. Try **Scott & O’Farrell** to put a pair of stamped signs on a capped post, or **Haight & Ashbury** to see [the broad pole with metal bands](https://www.kqed.org/news/11748384/corner-of-haight-and-ashbury-in-san-francisco-declared-national-treasure). Clearing a number removes just that street’s block plate.
+Choose **Intersection** in either street editor. The **Designs** tab has four examples. Try **Scott & O’Farrell** to put a pair of stamped signs on a capped post, or **Haight & Ashbury** to see [the broad pole with metal bands](https://www.kqed.org/news/11748384/corner-of-haight-and-ashbury-in-san-francisco-declared-national-treasure). Clearing a number removes just that street’s block plate.
 
 ![Scott and O’Farrell with separate block numbers and two sets of controls](docs/screenshots/scott-corner.jpg)
 
@@ -51,6 +51,47 @@ In 3D, **Support** changes the hardware and **Camera** turns toward either stree
 **Export → Save** starts on the full intersection. Choose either street for a front view. A 3D PNG of both keeps the viewing angle, even if you turn off the background and support. Flat and SVG arrange the two signs one above the other at the same scale for printing.
 
 ![Saving a PNG of the full Greenwich Village intersection with a choice of individual signs](docs/screenshots/corner-save.jpg)
+
+## Browse the street map
+
+In either street editor, choose **Street map** beside the style reference or open **Library → Street map**. Switch between New York and San Francisco. The archive has 23 photographs at 21 locations, 12 in New York and nine in San Francisco. Pins show where the signs belong on today’s streets. Amsterdam Avenue uses the approximate camera position. A pair of loose plates can establish two names without telling us how they were mounted.
+
+<img src="docs/screenshots/street-map.jpg" width="676" alt="A map of all five boroughs with East 61st Street selected"> <img src="docs/screenshots/evans-detail.jpg" width="184" alt="The 1938 photograph zoomed in to read Second Avenue on the crest">
+
+Choose a numbered group to see its corners. Drag to move, pinch or use **+** and **−** to zoom and choose **Fit** to see the matching locations. The arrow keys, **+**, **−** and **Home** work on the map. The panel icon hides the photograph when you need more room. **List** offers the same locations without a map gesture.
+
+Try **Adler Place**, the [former name of Jack Kerouac Alley](https://www.sfgate.com/bayarea/article/san-francisco-kerouac-alley-has-face-lift-2605999.php). Choose either end of the block. At Haight and Ashbury, **Compare** shows the narrow post in [1969](https://commons.wikimedia.org/wiki/File:1969,_the_year_after..._-_panoramio.jpg) and the bands around the wider pole in [2003](https://commons.wikimedia.org/wiki/File:Junction_of_Haight_and_Ashbury.jpg). Pick a date to change the starting hardware. The date belongs to the photograph. A decade or **Undated** reflects the available evidence.
+
+Open a photograph and tap the sign to see the detail at 3×. Scroll to inspect another part and tap again to see the whole frame. In **Compare**, each photo zooms independently. Check **Reconstruction** for details we had to estimate, such as a bracket hidden by the plate.
+
+![Haight and Ashbury on a capped post in 1969 and on a wider pole with steel bands in 2003](docs/screenshots/haight-comparison.jpg)
+
+The comparison shows photographs by [Paul Dober](https://commons.wikimedia.org/wiki/File:1969,_the_year_after..._-_panoramio.jpg) ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)) and [Nancy](https://commons.wikimedia.org/wiki/File:Junction_of_Haight_and_Ashbury.jpg) ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)).
+
+**Edit a copy** opens the selected sign or pair. The original stays in the archive. If you had work in that city, **Undo copy** brings it back before your next edit, even if you started in another city. Closing the map without copying leaves both drafts alone.
+
+![The 2003 pair in the editor with Undo copy above the controls and Source photo below them](docs/screenshots/street-source.jpg)
+
+Change Haight to your own street. **Source photo · 2003** returns to the same observation. **Copy link** includes the photo key alongside your design. If the record goes away, the words and settings still open. A reset or a different gallery design clears the source.
+
+If a photo fails to load, **Source** opens the publisher’s page. A missing street file still leaves the pins and list available. Reopen the map to retry. If the browser cannot reload the map code, use **Copy link** to save your current design before refreshing. Other drafts live only in the current tab.
+
+### Map data
+
+The [city files](public/streets/) contain local drawing paths and label positions derived from the U.S. Census Bureau’s [2024 TIGER/Line](https://www2.census.gov/geo/tiger/TIGER2024/) data. They load one city at a time. No tile server or geocoding service is required.
+
+- Start with ROADS for counties 36005, 36047, 36061, 36081 and 36085 in New York, and 06075 in California. Intersect named centerlines to locate each corner. Compare the actual caption or camera position before choosing between nearby streets.
+- Use COUNTY and AREAWATER for land. Dissolve the district boundaries and subtract water. Keep the neighboring shore at lower detail. Clip park and recreation shapes from AREALM to city land.
+- Apply [the city projection](src/streets/archive/geography.ts). One degree of latitude is 100,000 units. Round to whole units. Simplify streets at 3 units, city shore at 6, parks at 5 and the neighboring shore at 42. Combine connected lines by class. The trunk layer uses S1100. The main layer combines S1200 with selected boulevards and avenues. Other local streets use S1400.
+- Each layer is an SVG path string consumed by Canvas. Labels store x, y, the road angle in degrees and the street name. Denser street labels are sampled near the collection. Verify positions at both neighborhood and city scales.
+
+## Street photograph credits
+
+The [New York](src/streets/archive/new-york.ts) and [San Francisco](src/streets/archive/san-francisco.ts) records give the photographer, date, source and applicable [license](src/streets/archive/places.ts) for each observation. Match the photograph ID to its [local JPEG](public/streets/photos/). The files retain their original licenses. They are unchanged display copies from Wikimedia Commons with one exception.
+
+[East 61st Street in summer 1938](https://www.loc.gov/item/2017732867/) is a public-domain photograph by Walker Evans. Credit the Library of Congress, Prints & Photographs Division, Farm Security Administration/Office of War Information Black-and-White Negatives.
+
+Five other images stay with their publishers. The [Fog City Type field guide](https://www.fogcitytype.com/stories/sf-street-sign-field-guide) includes OpenSFHistory wnp27.1201 and wnp28.2826. [Urban Hiker Guide](https://www.urbanhikerguide.com/destinations/cornelia-street) shows Cornelia Street. Forgotten New York documents the [two loose enamel plates](https://forgotten-ny.com/2016/02/manhattan-bronx-classic-humpback-street-signs/) and the [Queens sign on Jamaica Avenue](https://forgotten-ny.com/2017/04/last-queens-color-coded-street-signs/). The editor uses procedural lettering and hardware. No photo is part of a sign download.
 
 ## Transit
 
@@ -124,9 +165,9 @@ For a more specific search, choose **Mosaic**, enter **Queens**, select **Arrows
 
 <img src="docs/screenshots/search-library.jpg" width="416" alt="A High St search brings the Brooklyn designs to the top of the gallery"> <img src="docs/screenshots/search-walls.jpg" width="416" alt="The 2021 close-up selected among the High St walls">
 
-Choose a card to edit it. Reopen the library to return to your place, or use **Back to editor** to leave without choosing. If you replace an edited mosaic, **Undo switch** in **Design** restores the previous fields and tool, including unfinished text. Use it before the next edit. To keep a design across reloads, use **Copy link**.
+Choose a card to edit it. Reopen the library to return to your place, or use **Back to editor** to leave without choosing. If you replace an edited mosaic, **Undo switch** above the fields restores the previous fields and tool, including unfinished text. Use it before the next edit. To keep a design across reloads, use **Copy link**.
 
-![Undo switch beside the station name after choosing Columbus Circle](docs/screenshots/undo.jpg)
+![Undo switch above the station name after choosing Columbus Circle](docs/screenshots/undo.jpg)
 
 ## Browse the NYC map
 

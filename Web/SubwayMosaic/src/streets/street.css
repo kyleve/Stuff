@@ -25,12 +25,28 @@
 }
 
 .street-note {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 18px;
     font-size: 14px;
     font-weight: 400;
     letter-spacing: normal;
     color: var(--quiet);
     margin: 6px 0;
 }
+
+#street-map {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--accent);
+    background: var(--switch);
+    padding: 0 11px;
+    min-height: 36px;
+    gap: 7px;
+}
+
+#street-map:hover { text-decoration: underline; }
 
 .street-note a {
     margin-left: .3em;

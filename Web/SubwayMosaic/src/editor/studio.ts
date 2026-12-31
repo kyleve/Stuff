@@ -1,8 +1,8 @@
 import { modelSurface } from '../rendering/context.ts';
 import { setupStreetControls } from '../streets/controls.ts';
-import { readStreet, streetLink } from '../streets/links.ts';
+import { readStreetLink, streetLink } from '../streets/links.ts';
 import { describeStreets, streetLayout, streetName, validateStreets } from '../streets/corner.ts';
-import { visibleStreet, type StreetDraft } from '../streets/draft.ts';
+import { streetDraft, visibleStreet, type StreetDraft } from '../streets/draft.ts';
 import { systems, systemFor, allFamilies, bayExample, bayStyle, examplesFor, familyFor, isBay, isCity, isStreetFamily, modelView, renderExample, type Agency, type DesignFamily, type Rendering } from '../signs/agencies.ts';
 import type { BaySign } from '../signs/bay/bay-art.ts';
 import { setupBayControls, visibleBay } from './bay-controls.ts';
@@ -579,7 +579,7 @@ for (const id of ['mosaic-controls', 'sign-controls', 'bay-controls', 'street-co
     // Shuffle, route rows and vehicle choices can change a design without
     // firing input. Keep those drafts when carrying text between agencies.
     controls.addEventListener('click', event => {
-        if (event.target instanceof Element && event.target.closest('button:not(#guide-button, #wall-map, #undo-switch)')) {
+        if (event.target instanceof Element && event.target.closest('button:not(#guide-button, #wall-map, #street-map, #undo-switch)')) {
             changed.add(currentFamily());
         }
     });
@@ -643,11 +643,11 @@ function switchAgency(agency: Agency, choice?: DesignFamily) {
 
 for (const button of agencyButtons) button.onclick = () => switchAgency(button.dataset.agency as Agency);
 
-function load(next: Artwork | StreetDraft, stop?: string) {
+function load(next: Artwork | StreetDraft, origin?: { stop?: string; photo?: StreetDraft['photo'] }) {
     if ('kind' in next && next.kind === 'street') {
         show(visibleStreet(next));
         signLight.value = next.lighting ?? 'station';
-        populateStreet(next);
+        populateStreet(origin?.photo ? { ...streetDraft(next), photo: origin.photo } : next);
         return;
     }
     show(next);
@@ -662,7 +662,7 @@ function load(next: Artwork | StreetDraft, stop?: string) {
         return;
     }
     paint.checked = false;
-    mosaicStop = sharedWallStop(next, stop);
+    mosaicStop = sharedWallStop(next, origin?.stop);
     design = { ...next };
     // Keep a legacy panel’s implicit Broadway courses when adding lettering.
     if (next.tablet === 'panel') design.background = backgroundFor(next);
@@ -787,6 +787,11 @@ byId('shuffle').onclick = () => {
 function offerUndo(next?: Recovery) {
     recovery = next;
     undoSwitch.hidden = next?.kind !== 'switch';
+    if (!undoSwitch.hidden) {
+        const street = isStreetFamily(currentFamily());
+        undoSwitch.title = street ? 'Restore your previous street design' : 'Restore your previous mosaic';
+        undoSwitch.querySelector('span')!.textContent = street ? 'Undo copy' : 'Undo switch';
+    }
     const undoReset = next?.kind === 'reset';
     const action = undoReset ? 'Undo reset' : 'Reset';
     reset.toggleAttribute('data-recover', undoReset);
@@ -810,7 +815,7 @@ function rememberDraft(family: DesignFamily) {
     const vehicle = populateBay.rememberVehicle();
     return () => {
         history.replaceState(null, '', address);
-        load(draft, stop);
+        load(draft, { stop });
         if (wasEdited) changed.add(family);
         else changed.delete(family);
         if ('kind' in draft) {
@@ -840,14 +845,16 @@ reset.onclick = () => {
 undoSwitch.onclick = () => {
     if (recovery?.kind !== 'switch') return;
     recovery.restore();
-    document.querySelector<HTMLButtonElement>('#mosaic-tabs [aria-selected="true"]')!.focus();
+    if (isStreetFamily(currentFamily())) byId('street-name').focus();
+    else document.querySelector<HTMLButtonElement>('#mosaic-tabs [aria-selected="true"]')!.focus();
 };
 
 let copyFeedback: number | undefined;
 async function shareLink() {
     const current = active;
+    const draft = drafts.get(currentFamily());
     const url = !('kind' in current) ? editableLink(current, location.href, mosaicStop)
-        : current.kind === 'street' ? streetLink(current, location.href)
+        : current.kind === 'street' ? streetLink(current, location.href, draft?.kind === 'street' ? draft.photo?.id : undefined)
         : current.kind === 'bay' ? bayLink(current, location.href) : signLink(current, location.href);
     try {
         await navigator.clipboard.writeText(url);
@@ -879,10 +886,11 @@ function openLink() {
     // Browser history can restore another design under a modal. Invalidate
     // the old file, preview and manual-copy link before switching walls.
     for (const dialog of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) dialog.close();
-    const other = readStreet(location.hash) ?? readBay(location.hash) ?? readSign(location.hash);
+    const street = readStreetLink(location.hash);
+    const other = street?.design ?? readBay(location.hash) ?? readSign(location.hash);
     const mosaic = other ? undefined : readMosaicLink(location.hash);
     const shared = other ?? mosaic?.design;
-    load(shared ?? princeStreet, mosaic?.stop);
+    load(shared ?? princeStreet, street ?? mosaic);
     if (shared) changed.add(currentFamily());
     if (mosaic?.paintReset) notice.textContent = 'The tile shapes have changed. This design opened without its old brush strokes.';
     if (location.hash && !shared) notice.textContent = 'This link could not be read. Showing the original design.';
@@ -894,8 +902,11 @@ const { selectPanel, updateWall, sharedWallStop } = setupPickers(() => design, b
 });
 setupLibrary({
     load(example, entry) {
-        const restore = entry.family === 'mosaic' && changed.has('mosaic') ? rememberDraft('mosaic') : undefined;
-        load(example, entry.stop);
+        // A street map can cross cities. Protect the draft that would be
+        // overwritten, even if that city's controls are currently hidden.
+        const replacing = entry.family === 'mosaic' || isStreetFamily(entry.family);
+        const restore = replacing && changed.has(entry.family) ? rememberDraft(entry.family) : undefined;
+        load(example, entry);
         changed.add(currentFamily());
         if (restore) offerUndo({ kind: 'switch', restore });
     },

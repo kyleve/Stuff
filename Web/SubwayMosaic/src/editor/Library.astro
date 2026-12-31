@@ -4,6 +4,7 @@ import { collections, series } from './catalog.ts';
 import './library.css';
 import '../archive/routes.css';
 import Archive from '../archive/Archive.astro';
+import StreetArchive from '../streets/archive/StreetArchive.astro';
 ---
 <dialog id="library" aria-labelledby="library-title" autofocus>
     <div class="library-heading">
@@ -16,7 +17,7 @@ import Archive from '../archive/Archive.astro';
                 </button>
                 <button id="archive-toggle" aria-controls="archive" aria-pressed="false">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5l6-3 6 3 6-3v17l-6 3-6-3-6 3zM9 2v17m6-14v17"/></svg>
-                    NYC map
+                    <span id="map-label">NYC map</span>
                 </button>
             </div>
             <button id="library-saved" aria-label="Favorites" aria-pressed="false" hidden>
@@ -99,6 +100,7 @@ import Archive from '../archive/Archive.astro';
         </div>
     </div>
     <Archive />
+    <StreetArchive />
     <template id="library-card">
         <div class="station">
             <button class="station-choice"><canvas aria-hidden="true"></canvas><span></span></button>

@@ -1,6 +1,6 @@
 # Street signs after San Francisco
 
-Choose a New York street, try the same name on signs from different years, then pair it with a cross street. Eventually a reader should be able to find the photographed corner and open either sign for editing.
+Choose a New York street, try the same name on signs from different years, then pair it with a cross street. Find a photographed corner and open its sign or pair for editing.
 
 ## Planning checkpoint
 
@@ -10,7 +10,9 @@ Initial outline revision `b48a56d6-bde4-408c-aa60-2c5a737b0f38` covers 03, 04 an
 
 On 2026-12-30 the owner approved the Cornelia St study and a stack of three PRs, one for each step. Start from `c843774d5`. [STU-420](https://linear.app/kve/issue/STU-420) covers the New York plates, [STU-421](https://linear.app/kve/issue/STU-421) the intersections and [STU-422](https://linear.app/kve/issue/STU-422) the street archive. The owner handles merging.
 
-[03](03-new-york.md#execution) is complete at `2e41cfc9a` in [#892](https://github.com/kyleve/Stuff/pull/892), revision `3320285e-18e2-4a0e-916c-6d9c84f3eab4`. The current horizon is [04](04-intersections.md), revision `1707049f-9cfa-4473-927a-bf9588ff4ea5`. The [editor, export and camera checks](04-intersections.md#execution) are complete. Publish the intersection PR above #892 and refine 05 against the two-city editor. 05 is still an outline.
+[03](03-new-york.md#execution) is complete at `2e41cfc9a` in [#892](https://github.com/kyleve/Stuff/pull/892), revision `3320285e-18e2-4a0e-916c-6d9c84f3eab4`. [04](04-intersections.md#execution) is complete at `043e00295` in [#893](https://github.com/kyleve/Stuff/pull/893), revision `1707049f-9cfa-4473-927a-bf9588ff4ea5`. [05](05-archive.md#execution) is complete at `a8643cadc` in [#895](https://github.com/kyleve/Stuff/pull/895), revision `ab7508ee-396b-44f6-aab8-8a69d3c2b51a`.
+
+All three steps are ready for owner review in [stack #894](https://github.com/kyleve/Stuff/stack/894). Review in order from New York signs to intersections to the photographic archive. The issues stay In Review until the corresponding changes merge and acceptance is verified.
 
 ## Order and scope
 
@@ -20,7 +22,7 @@ On 2026-12-30 the owner approved the Cornelia St study and a stack of three PRs,
 | [04 Intersections](04-intersections.md) | US-04 Recreate a corner | R-04 Edit two independently readable signs, their support and the camera angle in either city. |
 | [05 Archive](05-archive.md) | US-05 Find a documented example | R-05 Browse a map of both cities, compare dated photographs, inspect sources and edit a copy. |
 
-X-01 preserves existing transit and single-sign links. X-02 excludes a claim of complete city inventories. Refine 04 once the New York plates can be measured. Refine 05 when a corner can be edited.
+X-01 preserves existing transit and single-sign links. X-02 excludes a claim of complete city inventories. 04 builds on the measured New York plates. 05 builds on the editable corner.
 
 ## Evidence and decisions
 
@@ -61,7 +63,7 @@ The first architecture and performance passes on 03 identified two constraints. 
 
 #### How should uncertain dates and renamed streets appear?
 
-**Deferred** for R-05 until the corner editor exists. [Test a small catalog](05-archive.md#refinement) to choose map filters. Blocks 05.
+**Closed** for R-05 on 2026-12-30 after deferral in #786. [The sample](05-archive.md#refinement) includes a former name and an undated photograph. Search both current and former names and show the precision of the source. Use dates at the corner so a year filter cannot hide undated examples. The 05 review confirmed these cases and the need for two different Lombard pins.
 
 ## Plan review
 
@@ -72,3 +74,5 @@ On 2026-12-30 early architecture and rendering reviews of `c843774d5` identified
 For 03, plates_read identified two ambiguities. The revised text shows how Metropolitan Ave wraps and limits the district heading to Modern. Rereading the example and table confirms Cornelia stays on one line. The independent plates_technical pass checked the source, tests, drawings and whole series at `c843774d5`. It led to specific checks for Flat, file names, source labels and draft retention, and explicit angle and map outcomes in 04–05. Rechecking the revisions and relative links cleared the plan on 2026-12-30. These reviews cover design only.
 
 For 04 at `2e41cfc9a` on 2026-12-30, corner_read found the link between styles, single export framing and camera steps ambiguous. Rechecked the revised Cornelia example, explicit three presets and target behavior against the narrow illustration. The independent corner_tech pass through the series and editor identified grazing light, the difference between an SVG proof and a fast browser fixture, and matching versus identical independent styles. The checks now cover those cases plus offset tiles and late decodes. Rechecked the table, all 47 links and the figure at 360 pixels. Both passes covered the design only. The existing preview and proof queues own cancellation. No new coordination protocol is planned.
+
+For 05 at `043e00295` on 2026-12-30, archive_early_arch and archive_early_perf checked the handoff from the gallery, the cost of drawing a street network and how to protect a draft. The independent atlas_read pass found Undo ambiguous. The reader rechecked [both cities after copying](05-archive.md#which-draft-does-undo-bring-back), and the summary now gives the edit boundary. The independent atlas_tech pass over the series confirmed the mounts in both Haight photos. It identified the hidden mosaic Undo button, untouched cities, source tracking and map load failures. Rechecked the revised behavior against the editor and included these cases in acceptance. All 66 local links resolved before this review entry. The angle figure remained readable at 360 and 936 pixels. This was design review only.

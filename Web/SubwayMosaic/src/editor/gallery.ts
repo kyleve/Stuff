@@ -27,7 +27,7 @@ function favorites() {
     return new Set<string>();
 }
 
-export function setupGallery({ load, render }: LibraryActions, currentName: () => string) {
+export function setupGallery({ load, render }: LibraryActions, currentName: () => string, showFamily: (family: string) => void) {
     const gallery = byId('gallery');
     const template = byId<HTMLTemplateElement>('library-card');
     const grid = byId('library-grid');
@@ -218,7 +218,7 @@ export function setupGallery({ load, render }: LibraryActions, currentName: () =
         if (presentation !== next) clearCards();
         presentation = next;
         const count = choices.length + (mosaics ? ' mosaic' : ' design') + (choices.length === 1 ? '' : 's');
-        byId('library-title').textContent = isStreetFamily(family.value) ? 'Street library' : 'Station library';
+        showFamily(family.value);
         const note = flatUnavailable ? 'Switch to 3D to see all sign types.'
             : skipped ? skipped + ' hidden because the lettering doesn’t fit.'
             : group?.note;
@@ -289,6 +289,7 @@ export function setupGallery({ load, render }: LibraryActions, currentName: () =
     };
 
     return {
+        filter: () => family.value,
         show(resetTo?: DesignFamily) {
             gallery.hidden = saved.hidden = false;
             if (resetTo) {

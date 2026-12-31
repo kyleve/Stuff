@@ -71,7 +71,14 @@ import './street.css';
         <input type="range" id="street-wear" min="0" max="100" />
         <output for="street-wear"></output>
     </div>
-    <p class="street-note"><span id="street-hint"></span>
-        <a href="https://opensfhistory.org/Display/wnp28.2826.jpg" target="_blank" rel="noreferrer">Scott at O’Farrell ↗</a>
-    </p>
+    <div class="street-note">
+        <button id="street-map">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5l6-3 6 3 6-3v17l-6 3-6-3-6 3zM9 2v17m6-14v17"/></svg>
+            <span>Street map</span>
+        </button>
+        <span>
+            <span id="street-hint"></span>
+            <a href="https://opensfhistory.org/Display/wnp28.2826.jpg" target="_blank" rel="noreferrer">Scott at O’Farrell ↗</a>
+        </span>
+    </div>
 </div>

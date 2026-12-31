@@ -1,3 +1,4 @@
+import { observation } from './archive/places.ts';
 import { readLighting } from '../rendering/lighting.ts';
 import { angles, mounts, validateStreets, type CameraAngle, type NewYorkFace, type SecondSanFrancisco, type StreetArtwork } from './corner.ts';
 import { visibleStreet } from './draft.ts';
@@ -31,9 +32,11 @@ function streetFields(sign: StreetArtwork) {
     return fields;
 }
 
-export function streetLink(sign: StreetArtwork, base: string) {
+export function streetLink(sign: StreetArtwork, base: string, photo?: string) {
     const url = new URL(base);
-    url.hash = streetFields(visibleStreet(sign)).toString();
+    const fields = streetFields(visibleStreet(sign));
+    if (photo) fields.set('photo', photo);
+    url.hash = fields.toString();
     return url.href;
 }
 
@@ -76,7 +79,11 @@ function readDesign(fields: URLSearchParams, name: string, surface: Surface): St
     }
 }
 
-export function readStreet(hash: string): StreetArtwork | undefined {
+export function readStreet(hash: string) {
+    return readStreetLink(hash)?.design;
+}
+
+export function readStreetLink(hash: string) {
     const fields = new URLSearchParams(hash.replace(/^#/, ''));
     const name = fields.get('name'), view = fields.get('view'), lighting = readLighting(fields);
     if (fields.get('v') !== '4' || !name || (view !== null && view !== 'flat' && view !== 'model') || lighting === null) return;
@@ -93,7 +100,10 @@ export function readStreet(hash: string): StreetArtwork | undefined {
     // hidden options such as a borough attached to a modern district.
     const allowed = streetFields(sign);
     for (const key of fields.keys()) {
-        if (!allowed.has(key) || fields.getAll(key).length !== 1) return;
+        if ((key !== 'photo' && !allowed.has(key)) || fields.getAll(key).length !== 1) return;
     }
-    return sign;
+    // Source keys can disappear as the collection is corrected. The
+    // shared artwork remains self-contained, even without that photograph.
+    const id = fields.get('photo');
+    return { design: sign, photo: id ? observation(sign.city, id)?.photo : undefined };
 }

@@ -69,13 +69,15 @@ export function setupStreetControls(edit: (design: StreetDraft) => void) {
     const pair = byId<HTMLInputElement>('street-pair');
     const mount = byId<HTMLSelectElement>('street-mount'), angle = byId<HTMLSelectElement>('street-angle');
     const wear = byId<HTMLInputElement>('street-wear');
-    const photo = document.querySelector<HTMLAnchorElement>('.street-note a')!;
+    const map = byId('street-map');
+    const referenceLink = document.querySelector<HTMLAnchorElement>('.street-note a')!;
     const hint = byId('street-hint');
     let city: StreetDraft['city'];
+    let photo: StreetDraft['photo'];
 
     function read(): StreetDraft {
         const layout = pair.checked ? 'intersection' : 'single';
-        const shared = { kind: 'street', layout, angle: angle.value as CameraAngle, wear: Number(wear.value) / 100 } as const;
+        const shared = { kind: 'street', layout, photo, angle: angle.value as CameraAngle, wear: Number(wear.value) / 100 } as const;
         if (city === 'sf') return {
             ...shared, city, mount: mount.value as keyof typeof mounts.sf,
             first: { ...first.sf(), era: first.era.value as Era },
@@ -95,8 +97,8 @@ export function setupStreetControls(edit: (design: StreetDraft) => void) {
         const visible = visibleStreet(draft);
         const sign = 'second' in visible ? intersectionFaces(visible)[0] : visible;
         const [reference, url] = styleReference(sign);
-        photo.href = url;
-        photo.textContent = reference + ' ↗';
+        referenceLink.href = url;
+        referenceLink.textContent = reference + ' ↗';
         hint.textContent = city === 'nyc' || pair.checked ? 'Style reference' : sign.era === 'blue' ? 'Include the street type, as in Coso Ave.'
             : 'Clear the block number to remove the upper plate.';
         showPercentage(wear);
@@ -106,6 +108,11 @@ export function setupStreetControls(edit: (design: StreetDraft) => void) {
     return (design: StreetArtwork | StreetDraft) => {
         const draft = streetDraft(design);
         city = draft.city;
+        photo = draft.photo;
+        if (photo) map.dataset.photo = photo.id;
+        else delete map.dataset.photo;
+        map.querySelector('span')!.textContent = photo ? 'Source photo · ' + photo.date : 'Street map';
+        map.title = photo ? 'Open the original photograph on the street map' : 'Find a photographed corner';
         options(mount, mounts[city]);
         mount.value = draft.mount;
         angle.value = draft.angle;

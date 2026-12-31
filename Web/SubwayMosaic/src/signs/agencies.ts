@@ -13,7 +13,7 @@ export const agencies = { mta: 'MTA', muni: 'Muni', bart: 'BART' };
 export type Agency = keyof typeof agencies;
 export const systems = { ...agencies, ...cities };
 // 'street' is the key in existing San Francisco favorites.
-const streetSystems = { street: 'sf', nyStreet: 'nyc' } as const;
+export const streetSystems = { street: 'sf', nyStreet: 'nyc' } as const;
 export const allFamilies = { ...families, ...bayFamilies, street: cities.sf, nyStreet: cities.nyc };
 export type DesignFamily = Family | BayFamily | keyof typeof streetSystems;
 export function isStreetFamily(family: string): family is keyof typeof streetSystems {

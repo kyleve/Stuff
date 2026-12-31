@@ -1,3 +1,4 @@
+import type { Photo } from './archive/places.ts';
 import { sanFranciscoFace, scottCorner, villageCorner, type CameraAngle, type mounts, type NewYorkFace, type SecondSanFrancisco, type StreetArtwork } from './corner.ts';
 import type { Borough, NewYorkStyle } from './new-york/styles.ts';
 import { cornelia, surfaceOf, type SanFranciscoFace, type Surface } from './street.ts';
@@ -12,7 +13,11 @@ interface NewYorkFields {
 }
 
 type NewYorkDraft = NewYorkFields & { era: NewYorkStyle['era'] };
-export type StreetDraft = Surface & { layout: 'single' | 'intersection'; angle: CameraAngle } & (
+export type StreetDraft = Surface & {
+    layout: 'single' | 'intersection';
+    angle: CameraAngle;
+    photo?: Pick<Photo, 'id' | 'date'>;
+} & (
     | { city: 'nyc'; mount: keyof typeof mounts.nyc; first: NewYorkDraft; second: NewYorkFields & { era: NewYorkStyle['era'] | 'same' } }
     | { city: 'sf'; mount: keyof typeof mounts.sf; first: SanFranciscoFace; second: SecondSanFrancisco }
 );
@@ -69,13 +74,15 @@ function omitBlock<T extends SecondSanFrancisco>(face: T): T {
 export function visibleStreet(design: StreetDraft | StreetArtwork): StreetArtwork {
     const draft = streetDraft(design);
     if (draft.city === 'sf') {
-        const { first, second, layout, mount, angle, ...surface } = draft;
+        const { first, second, layout, mount, angle, city } = draft;
+        const surface = { ...surfaceOf(draft), city };
         const street = first.era === 'blue' ? omitBlock(first) : first;
         if (layout === 'single') return { ...surface, ...street };
         const era = second.era === 'same' ? first.era : second.era;
         return { ...surface, mount, angle, first: street, second: era === 'blue' ? omitBlock(second) : second };
     }
-    const { first, second, layout, mount, angle, ...surface } = draft;
+    const { first, second, layout, mount, angle, city } = draft;
+    const surface = { ...surfaceOf(draft), city };
     const street = visibleFace(first);
     if (layout === 'single') {
         return street.era === 'humpback' ? { ...surface, ...street, cross: second.name } : { ...surface, ...street };
