@@ -97,7 +97,7 @@ vertex Particle stormVertex(uint id [[vertex_id]], uint i [[instance_id]],
         height = rain ? 0.16 + 0.23 * seed : width;
         alpha = fade * (rain ? 0.24 : 0.83);
         float3 local = (f.inverseFront * float4(p,1)).xyz;
-        float2 dHull = f.joints.z == 0.0 ? abs(local.xz)
+        float2 dHull = f.joints.pivots.x == 0.0 ? abs(local.xz)
             : vehicleDistance((f.inverseCar * float4(p, 1)).xz, f.joints);
         if (all(dHull < f.hull.xy - float2(0.1, 0.24)) && local.y < f.hull.z) alpha = 0;
         float forward = f.headlamp.z - local.z;

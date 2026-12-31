@@ -42,10 +42,11 @@ inline float2 unfold(float2 p, float pivot, float2 turn) {
     return float2x2(turn.y, turn.x, -turn.x, turn.y) * q + float2(0, pivot);
 }
 
-inline float2 vehicleDistance(float2 local, float4 joints) {
-    if (joints.z == 0.0) return abs(local);
-    float2 link = unfold(float2(local.x, abs(local.y)), joints.x, joints.zw);
-    return abs(unfold(link, joints.y, joints.zw));
+inline float2 vehicleDistance(float2 local, constant NGJoints &joints) {
+    if (joints.pivots.x == 0.0) return abs(local);
+    float4 turns = local.y < 0.0 ? joints.front : joints.rear;
+    float2 link = unfold(float2(local.x, abs(local.y)), joints.pivots.x, turns.xy);
+    return abs(unfold(link, joints.pivots.y, turns.zw));
 }
 
 // Apply contact darkening directly to the sloping surface. A flat

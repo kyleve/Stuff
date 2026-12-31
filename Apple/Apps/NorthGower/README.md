@@ -32,9 +32,13 @@ The [R68 model and references](../../../Web/NorthGower/README.md) use the propor
 
 ![Car 2924 on Michelangelo Court in daylight](Screenshots/r68.jpg)
 
-The [Amsterdam 15G](../../../Web/NorthGower/README.md#amsterdam-tram-3048) shows **5 Westergasfabriek**. Its five sections bend at four joints when you take a corner. Watch the far cab swing as you turn. On narrow screens, tap the **5** and its arrow to reopen the vehicle chooser.
+The [Amsterdam 15G](../../../Web/NorthGower/README.md#amsterdam-tram-3048) shows **5 Westergasfabriek**. Steer when the leading cab reaches the corner. Its five sections follow the curve in sequence, with the rear truck reaching the bend about 16 metres after the front. Stopping holds the bend. In reverse the other cab leads. On narrow screens, tap the **5** and its arrow to reopen the vehicle chooser.
 
 ![GVB tram 3048 on Michelangelo Court with the green and yellow 5 at the upper left](Screenshots/gvb15g.jpg)
+
+Use the overhead camera to watch the rear clear a corner. Here the driver turns from Michelangelo Court onto Russvern Drive. The distances include the approach. At 43 metres the front is straight, but the rear is still rounding the bend.
+
+![Four overhead views of the tram entering the turn, crossing the junction and straightening out on Russvern Drive](Screenshots/tram-turn.jpg)
 
 On iPhone, hold a steering arrow and a pedal together. The orange pedal accelerates. Hold the brake through a short stop to reverse. Hold the round camera button to look back. The other round button sets the handbrake. With VoiceOver, double-tap a pedal or steering button once to hold and again to release. Drag the view to orbit, then pinch to zoom. With the train parked, drag upwards to lower the view to platform height. The camera follows the vehicle when you pull away.
 

@@ -30,6 +30,14 @@ typedef struct {
     NGVector tint;
 } NGInstance;
 
+// A straight vehicle has zero pivots. For each end, xy and zw are the
+// sine and cosine of its inner and outer turns in outward coordinates.
+typedef struct {
+    NGVector pivots;
+    NGVector front;
+    NGVector rear;
+} NGJoints;
+
 typedef struct {
     NGMatrix projection;
     NGMatrix inverseProjection;
@@ -43,7 +51,7 @@ typedef struct {
     NGMatrix front;
     NGMatrix inverseRear;
     NGMatrix rear;
-    NGVector joints;     // inner and outer pivots, sine and cosine of the turn per hinge
+    NGJoints joints;
     NGVector eye;        // camera position, seconds
     NGVector sun;        // direction, slope of sky panorama
     NGVector light;      // direction, shadow texel size

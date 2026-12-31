@@ -269,7 +269,7 @@ struct DrivingMap {
         var right = origin.heading.offset(right: 1, forward: 0)
         for probe in spec.probes {
             // Neighbouring probes usually share the same section and basis.
-            if rig.angle != 0, let hinges = spec.hinges {
+            if !rig.isStraight, let hinges = spec.hinges {
                 let next = rig.section(at: probe.forward, hinges: hinges)
                 if next != part {
                     part = next

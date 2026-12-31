@@ -23,13 +23,19 @@ struct WheelPlane {
         let fr = map.height(at: leading.offset(right: front.track / 2, forward: 0))
         let rl = map.height(at: trailing.offset(right: -rear.track / 2, forward: 0))
         let rr = map.height(at: trailing.offset(right: rear.track / 2, forward: 0))
-        // A bend shortens the wheelbase and moves both trucks to one
-        // side. Return the grade to the chassis centre on banked roads.
+        // The trucks can face different ways. Solve for both slopes from
+        // the rise between axles and the combined rise across the tracks.
+        let dx = a.x - b.x
         let span = b.z - a.z
-        let track = (front.track + rear.track) * cos(a.heading)
-        let slope = (fr + rr - fl - rl) / track
-        height = (fl + fr + rl + rr) / 4 - slope * a.x
-        pitch = atan((fl + fr - rl - rr) / (2 * span))
+        let across = front.track * cos(a.heading) + rear.track * cos(b.heading)
+        let back = front.track * sin(a.heading) + rear.track * sin(b.heading)
+        let rise = (fl + fr - rl - rr) / 2
+        let bank = fr + rr - fl - rl
+        let area = across * span + back * dx
+        let slope = (bank * span + rise * back) / area
+        let grade = (rise * across - bank * dx) / area
+        height = (fl + fr + rl + rr) / 4 - slope * (a.x + b.x) / 2 + grade * (a.z + b.z) / 2
+        pitch = atan(grade)
         roll = atan(slope)
     }
 }
@@ -104,21 +110,24 @@ struct Car {
         offRoad = !map.isPaved(pose.position)
         let velocity = accelerate(input, dt: dt, pitch: plane.pitch, grip: grip)
         turn(input, dt: dt, velocity: velocity, grip: grip)
-        let yaw = velocity == 0 ? 0 : yawRate * dt
-        let heading = pose.heading + yaw
-        let candidate = rig.bending(spec: spec, distance: velocity * dt, yaw: yaw)
-        let position = pose.position + (heading - slip).offset(right: 0, forward: velocity * dt)
+        let distance = velocity * dt
+        let motion = rig.bending(spec: spec, distance: distance, yaw: yawRate * dt)
+        let heading = pose.heading + motion.yaw
+        // The tram follows the track tangent halfway through this step.
+        // Applying the leading cab's slip here would swing the tail out.
+        let direction = heading - (spec.hinges == nil ? slip : motion.yaw / 2)
+        let position = pose.position + direction.offset(right: 0, forward: distance)
         let next = Pose(x: position.x, z: position.y, heading: heading)
         impact = max(0, impact - 2.5 * dt)
-        guard map.fits(next, vehicle: vehicle, rig: candidate) else {
+        guard map.fits(next, vehicle: vehicle, rig: motion.rig) else {
             impact = max(impact, min(1, abs(velocity) / 9))
             speed = 0
             acceleration = 0
             yawRate = 0
             return
         }
-        if pose != next || candidate.angle != rig.angle {
-            rig = candidate
+        if distance != 0 {
+            rig = motion.rig
             plane = WheelPlane(pose: next, rig: rig, spec: spec, map: map)
         }
         pose = next

@@ -303,8 +303,8 @@ struct DrivingCamera {
         // the screen, including a narrow phone held in portrait.
         let close = half + max(3.96, 1.34 / halfWidth)
         let radius = high ? chase : max(close, chase + (parked - chase) * showcase)
-        // Both cabs swing to the same side. In portrait the nearest end
-        // can leave the frame unless the orbit follows it into the bend.
+        // Each cab reaches the corner separately. Follow the nearer one
+        // so its sign stays in frame on a narrow phone.
         let cab = backwards ? car.rig.front.cab : car.rig.rear.cab
         let shift = cab.offset(right: 0, forward: backwards ? half : -half).x
         let center = pose.offset(right: shift * (high ? 0.5 : 0.74), forward: 0)

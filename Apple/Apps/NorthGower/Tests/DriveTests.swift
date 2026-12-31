@@ -154,17 +154,72 @@ struct DriveTests {
         }
         let ground = Elevation(span: 32, heights: heights, bridges: [])
         let map = DrivingMap(survey: survey, elevation: ground, trees: [])
-        for turn in [Float(-1), 1] {
-            let rig = Articulation.straight.bending(spec: spec, distance: 12, yaw: turn * 2)
-            let reverse = Articulation.straight.bending(spec: spec, distance: -12, yaw: -turn * 2)
-            #expect(rig == reverse)
-            #expect(rig.bending(spec: spec, distance: 0, yaw: 1) == rig)
-            #expect(rig.angle * turn > 0.3)
+        for metres: Float in [-18, -10, -5, 0, 5, 10, 18] {
+            let rig = Articulation.straight.bending(
+                spec: spec,
+                distance: metres,
+                yaw: metres * 0.1,
+            ).rig
+            #expect(rig.bending(spec: spec, distance: 0, yaw: 1).rig == rig)
             let plane = WheelPlane(pose: .identity, rig: rig, spec: spec, map: map)
             #expect(abs(plane.height - 90) < 0.001)
             #expect(abs(tan(plane.roll) - 0.10) < 0.001)
             #expect(abs(tan(plane.pitch) - 0.06) < 0.001)
         }
+    }
+
+    @Test(arguments: [false, true])
+    func trailingTramAxleFollowsTheLeadingAxleThroughTheCorner(sBend: Bool) throws {
+        let map = try sceneFiles().drivingMap()
+        // Open ground east of Michelangelo keeps the whole turn clear of obstacles.
+        let start = Pose(x: 170, z: 30, heading: 0)
+        for reverse in [false, true] {
+            var tram = Car(.gvb15g, parked: start, map: map)
+            let spec = tram.spec
+            func axle(rear: Bool) -> Pose {
+                let truck = rear ? tram.rig.rear.axle(spec.rear) : tram.rig.front.axle(spec.front)
+                return tram.pose.placing(truck)
+            }
+            func drive(to metres: Float) throws {
+                for _ in 0 ..< 1500 {
+                    if tram.trip >= metres {
+                        break
+                    }
+                    let turn: Float = sBend && tram.trip >= 9 ? -1 : 1
+                    let input = DriverInput(
+                        turn: tram.trip < 18 ? turn : 0,
+                        throttle: reverse ? 0 : 1,
+                        brake: reverse ? 1 : 0,
+                    )
+                    tram.advance(input: input, seconds: 1 / 120, map: map, grip: 1)
+                }
+                try #require(tram.trip >= metres)
+            }
+
+            try drive(to: sBend ? 3.1 : 5)
+            let entry = axle(rear: reverse)
+            #expect(abs(entry.heading) > 0.15)
+            #expect(abs(tram.pose.heading) < 0.001)
+            #expect(abs(axle(rear: !reverse).position.x - start.x) < 0.01)
+            try drive(to: tram.trip + spec.wheelbase)
+            let tail = axle(rear: !reverse)
+            #expect(simd_distance(tail.position, entry.position) < 0.14)
+            let right = entry.heading.offset(right: 1, forward: 0)
+            #expect(abs(simd_dot(tail.position - entry.position, right)) < 0.03)
+            #expect(abs(tail.heading - entry.heading) < 0.01)
+            try drive(to: 42)
+            #expect(tram.rig.isStraight)
+        }
+    }
+
+    @Test func reversingMidCornerRollsTheBendBackOutWithoutSwingingTheOtherCab() throws {
+        let spec = try sceneFiles().catalog.survey.vehicles.gvb15g
+        let entry = Articulation.straight.bending(spec: spec, distance: 5, yaw: 0.3)
+        let backing = entry.rig.bending(spec: spec, distance: -2, yaw: 0)
+        #expect(abs(backing.rig.front.cab.heading - 0.18) < 0.001)
+        #expect(backing.rig.rear.cab == .identity)
+        #expect(abs(backing.yaw) < 0.001)
+        #expect(backing.rig.bending(spec: spec, distance: -3, yaw: 0).rig == .straight)
     }
 
     @Test func tramCabsShareTheirHingesAndStayInThePortraitView() throws {
@@ -178,7 +233,8 @@ struct DriveTests {
         for _ in 0 ..< 120 {
             drive.advance(1 / 60, input: DriverInput(turn: 1, throttle: 1), date: date)
         }
-        #expect(drive.car.rig.angle > 0.2)
+        #expect(drive.car.rig.front.cab.heading > 0.2)
+        #expect(drive.car.rig.rear.cab == .identity)
         let pins = try #require(drive.car.spec.hinges)
         let sections = drive.transforms(joints: files.catalog.vehicles.gvb15g.joints)
         let aspect = Float(390) / 844

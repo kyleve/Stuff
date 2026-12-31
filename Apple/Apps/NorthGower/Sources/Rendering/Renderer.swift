@@ -224,7 +224,7 @@ struct StreetReflection {
     let conditions: Conditions
     let sun, lights: SIMD3<Float>
     private let inverseCar, inverseFront, inverseRear: simd_float4x4
-    private let joints: SIMD4<Float>
+    private let joints: NGJoints
     let signal: SignalPhase
 
     init(frame: NGFrame, vehicle: Vehicle, conditions: Conditions, signal: SignalPhase) {

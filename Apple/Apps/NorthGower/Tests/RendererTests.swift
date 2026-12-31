@@ -291,14 +291,16 @@ struct RendererTests {
             frame.inverseCar.columns.3.x = Float(face)
             frame.inverseFront.columns.3.x = Float(face)
             frame.inverseRear.columns.3.x = -Float(face)
-            frame.joints.z = Float(face) * 0.02
+            frame.joints.front.x = Float(face) * 0.02
+            frame.joints.rear.z = -Float(face) * 0.01
             let pass = try #require(capture(red))
             let view = pass.street.view(face: face, frame: frame)
             #expect(view.motion.z == 0)
             #expect(view.inverseCar.columns.3.x == 0)
             #expect(view.inverseFront.columns.3.x == 0)
             #expect(view.inverseRear.columns.3.x == 0)
-            #expect(view.joints.z == 0)
+            #expect(view.joints.front.x == 0)
+            #expect(view.joints.rear.z == 0)
         }
         #expect(capture(red) == nil)
         frame.focus.x = 100

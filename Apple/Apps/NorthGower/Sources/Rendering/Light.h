@@ -91,7 +91,7 @@ inline float3 artificialLight(constant NGFrame &f, constant NGLamp *lamps, float
                 light += float3(1.0, 0.869, 0.64) * intensity * grazing * mix(294.0, 148.0, f.season.z) / (12.0 + dot(ray, ray));
             }
         }
-        if (f.joints.z != 0.0 && f.motion.z > 0.0) {
+        if (f.joints.pivots.x != 0.0 && f.motion.z > 0.0) {
             p = (f.inverseRear * float4(world, 1)).xyz;
             normal = (f.inverseRear * float4(n, 0)).xyz;
         }

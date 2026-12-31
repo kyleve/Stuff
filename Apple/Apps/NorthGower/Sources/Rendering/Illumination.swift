@@ -112,9 +112,19 @@ struct Lighting {
         result.front = body * front
         result.rear = body * rear
         result.inverseFront = result.front.inverse
-        result.inverseRear = car.rig.angle == 0 ? result.inverseFront : result.rear.inverse
-        if let pins = car.spec.hinges {
-            result.joints = SIMD4(pins.inner, pins.outer, sin(car.rig.angle), cos(car.rig.angle))
+        result.inverseRear = car.rig.isStraight ? result.inverseFront : result.rear.inverse
+        if !car.rig.isStraight, let pins = car.spec.hinges {
+            /// The ground shader mirrors the rear half into positive forward distances.
+            func turns(_ end: Articulation.End, side: Float) -> SIMD4<Float> {
+                let inner = side * end.link.heading
+                let outer = side * (end.cab.heading - end.link.heading)
+                return SIMD4(sin(inner), cos(inner), sin(outer), cos(outer))
+            }
+            result.joints = NGJoints(
+                pivots: SIMD4(pins.inner, pins.outer, 0, 0),
+                front: turns(car.rig.front, side: 1),
+                rear: turns(car.rig.rear, side: -1),
+            )
         }
         result.eye = SIMD4(view.eye, drive.seconds)
         result.sun = SIMD4(time.sun.direction, illumination.slope)
