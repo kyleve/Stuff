@@ -50,13 +50,13 @@ Run `./test` for all models, host checks, iOS units and image tests. The first i
 
 See `./test --help` for the rest, including `--timings` and `--review` for reading a snapshot run.
 
-[CircleCI](Tools/README.md#continuous-integration) runs the full suite on every push to `main`.
-For PRs directly targeting `main`, [Plan iOS](Tools/README.md#explain-an-ios-decision) identifies the affected apps and test bundles on the proposed merge. Uncertain changes run full iOS. All other validation still runs.
+[CircleCI](Tools/README.md#continuous-integration) selects iOS work on PRs targeting `main` and on pushes to `main`.
+[Plan iOS](Tools/README.md#explain-an-ios-decision) compares the proposed merge with its target or the pushed commit with the previous main tip. Uncertain changes run full iOS. All other checks still run.
 Upper stacked PRs get guidance and lint. Use [manual validation](Tools/README.md#manual-full-validation) to test a stack tip early.
 Merge bottom-up and confirm a fresh **PR validation** on the proposed merge after each promotion.
 
-On its daily schedule CircleCI also compiles the `Where Beta` and `Where App Store` schemes on two
-build-only shards. These shards do not run tests or start a simulator.
+The [daily check](Tools/README.md#daily-where-audience-builds) runs the full suite unless that exact main commit already passed full validation on a push or a previous daily run.
+Two additional workers compile `Where Beta` and `Where App Store` every day without starting a simulator.
 
 Each checkout gets a device of its own (a second clone, a worktree, and so on).
 Two runs on one machine never fight over booting, installing to, or erasing the same simulator.

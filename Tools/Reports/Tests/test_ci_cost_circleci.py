@@ -186,7 +186,7 @@ class PullRequestCostTests(unittest.TestCase):
             patch("subprocess.check_output", side_effect=responses) as command,
             patch.object(ci_cost_circleci, "_workflows", return_value=self.prices),
         ):
-            _, rows = ci_cost_circleci.collect(
+            self.workflows, rows = ci_cost_circleci.collect(
                 self.start, self.end, "circleci/org/project"
             )
         return rows, [call.args[0][2:] for call in command.call_args_list]
@@ -464,12 +464,66 @@ class PullRequestCostTests(unittest.TestCase):
         )
         self.assertEqual(rows, [Check(self.start, 806, 100, 30, 30)])
 
+    def test_main_workflow_after_midnight_keeps_the_previous_pipelines_trigger(self):
+        self.workflow(8000, name="Full main validation")
+        previous = str(uuid4())
+        checks, _ = self.read(
+            {"data": []},
+            {"pipeline_id": previous},
+            {"id": previous, "created_at": "2026-11-15T23:59:59Z"},
+            {"pipeline.id": previous, "pipeline.event.name": "push"},
+        )
+        self.assertEqual(checks, [])
+        [charge] = self.workflows
+        self.assertEqual(charge[1:3], ("Full main validation (push)", 8000))
+
+    def test_main_pushes_and_daily_checks_are_separate_from_pr_charges(self):
+        runs = [
+            self.run_record(
+                self.workflow(30, name="Plan iOS"),
+                self.workflow(5000, name="PR validation"),
+            ),
+            self.run_record(
+                self.workflow(30, name="Plan iOS"),
+                self.workflow(2000, name="Selected main validation"),
+                event="push",
+            ),
+            self.run_record(
+                self.workflow(30, name="Plan iOS"),
+                self.workflow(8000, name="Full main validation"),
+                event="push",
+            ),
+            self.run_record(
+                self.workflow(2, name="Prepare workflow"),
+                self.workflow(8000, name="Full main validation"),
+                self.workflow(3000, name="Daily Where Audiences"),
+                event="schedule",
+            ),
+        ]
+        rows, _ = self.read({"data": runs})
+        self.assertEqual(rows, [Check(self.start, 806, 5030, 30, 30)])
+        self.assertCountEqual(
+            [(name, cost) for _, name, cost, _, _ in self.workflows],
+            [
+                ("Plan iOS (pull_request)", 30),
+                ("PR validation", 5000),
+                ("Plan iOS (push)", 30),
+                ("Selected main validation", 2000),
+                ("Plan iOS (push)", 30),
+                ("Full main validation (push)", 8000),
+                ("Prepare workflow (schedule)", 2),
+                ("Full main validation (schedule)", 8000),
+                ("Daily Where Audiences", 3000),
+            ],
+        )
+
     def test_a_success_on_another_trigger_cannot_count_as_validation(self):
         for name, event in (
             ("PR validation", "api"),
             ("Upper lint", "push"),
             ("Manual validation", "push"),
-            ("Main validation", "api"),
+            ("Selected main validation", "api"),
+            ("Full main validation", "pull_request"),
         ):
             with self.subTest(name=name), self.assertRaisesRegex(ValueError, name):
                 self.prices.clear()

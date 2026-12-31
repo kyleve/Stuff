@@ -5,9 +5,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
+from uuid import uuid4
 
 from Tools.Apple import artifacts
-from Tools.CI import ios_provider, ios_schedule, ios_scope, ios_timings
+from Tools.CI import ios_plan, ios_provider, ios_schedule, ios_scope, ios_timings
 
 
 UNIT = "SampleTests"
@@ -131,13 +133,42 @@ class SchedulingTests(unittest.TestCase):
             self.assertIsNone(rows["Slow"]["seconds"])
             self.assertIsNone(rows["Invalid"]["seconds"])
 
+    def test_history_uses_three_distinct_ancestors_after_selected_pushes(self):
+        # Insights also contains a newer main tip, a retry and a missing report.
+        revisions = {str(uuid4()): rev for rev in ("a", "b", "c", "c", "d", "e")}
+        rows = [
+            dict(id=key, status="success", created_at=f"2026-01-0{i}T00:00:00Z")
+            for i, key in enumerate(revisions, 1)
+        ]
+        candidates = ios_provider.recent_full_runs(lambda url: {"items": rows})
+
+        def run(key):
+            rev = revisions[key]
+            return {"revision": rev, "verifier": rev, "workflow": key}
+
+        def report(revision, path):
+            return [] if revision == "d" else [sample(revision)]
+
+        with (
+            patch.object(ios_provider, "full_run", side_effect=run),
+            patch.object(ios_provider, "artifacts", side_effect=report),
+        ):
+            samples = ios_plan.history(
+                candidates,
+                {"a", "b", "c", "d"},
+                lambda value, proof: value["source"]["merge"] == proof["revision"],
+            )
+        self.assertEqual([s["source"]["merge"] for s in samples], ["c", "b", "a"])
+        self.assertEqual(self.decide(samples)["layout"], "serial")
+
     def test_only_current_complete_full_main_samples_are_eligible(self):
         valid = sample("rev")
 
-        def compatible(record):
+        def compatible(record, event="push"):
             return ios_timings.compatible(
                 record,
                 proof=dict(
+                    event=event,
                     revision="rev",
                     workflow="rev",
                     pipeline="pipeline",
@@ -152,7 +183,12 @@ class SchedulingTests(unittest.TestCase):
             )
 
         self.assertTrue(compatible(valid))
+        daily = deepcopy(valid)
+        daily["source"]["event"] = "schedule"
+        self.assertTrue(compatible(daily, "schedule"))
+        self.assertFalse(compatible(daily))
         for path, value in [
+            (["mode"], "focused"),
             (["source", "event"], "api"),
             (["setup", "id"], "old"),
             (["unitProducts"], 99),

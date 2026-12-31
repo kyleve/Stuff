@@ -9,13 +9,14 @@ from Tools.CI import ios_scope, ios_timings
 from Tools.CI.ios_timings import seconds
 
 
-# Main only measures full builds on a large Mac. Use the two matched
+# Full main builds always use a large Mac. Use the two matched
 # comparisons in 08.5 and 08.6 for focused builds and handoff costs.
 FOCUSED_BUILD = {"serial": 84, "sharded": 65}
 VERIFY = {"serial": 13, "sharded": 30}
 MAC = 200
 LINUX = 10
 CREDIT_USD = 0.0006
+HISTORY_SIZE = 3
 
 
 def median_costs(samples, scope, shards):
@@ -175,16 +176,23 @@ def fixed_for_apps(apps):
     return None
 
 
+def insufficient_history():
+    return {
+        "layout": "sharded",
+        "reason": "Fewer than three compatible full main runs",
+    }
+
+
 def decide(scope, partition, samples, planner, queue):
     """Only focused requests with images admit more than one placement."""
     fallback = "sharded"
     if placement := fixed_for_apps(scope.apps):
         return placement
-    if len(samples) != 3 or len({s["source"]["merge"] for s in samples}) != 3:
-        return {
-            "layout": fallback,
-            "reason": "Fewer than three compatible full main runs",
-        }
+    if (
+        len(samples) != HISTORY_SIZE
+        or len({s["source"]["merge"] for s in samples}) != HISTORY_SIZE
+    ):
+        return insufficient_history()
     try:
         costs = median_costs(samples, scope, partition)
         loads = [median_costs([s], scope, partition) for s in samples]

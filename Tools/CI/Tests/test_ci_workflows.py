@@ -284,7 +284,11 @@ class CIWorkflowTests(unittest.TestCase):
         jobs = config["jobs"]
         workflows = config["workflows"]
         full = workflows["PR validation"]["jobs"]
-        for name in ("Main validation", "Manual validation"):
+        for name in (
+            "Selected main validation",
+            "Full main validation",
+            "Manual validation",
+        ):
             self.assertEqual(workflows[name]["jobs"], full, name)
         self.assertEqual(
             workflows["Upper lint"]["jobs"],
@@ -429,7 +433,14 @@ class CIWorkflowTests(unittest.TestCase):
         self.assertNotIn("setup", circle)
 
         def triggered(
-            event, branch="main", *, config=None, target="", title="", flags=()
+            event,
+            branch="main",
+            *,
+            config=None,
+            target="",
+            title="",
+            flags=(),
+            mode=None,
         ):
             values = {
                 "pipeline.event.name": event,
@@ -444,6 +455,9 @@ class CIWorkflowTests(unittest.TestCase):
                 },
             }
 
+            if mode:
+                values["pipeline.parameters.ios_mode"] = mode
+
             def enabled(entries):
                 result = []
                 for name, workflow in entries.items():
@@ -457,7 +471,11 @@ class CIWorkflowTests(unittest.TestCase):
                 return result
 
             actual = enabled(workflows)
-            route = "Plan iOS" if "PR validation" in actual else "Prepare workflow"
+            route = (
+                "Plan iOS"
+                if event == "push" or "PR validation" in actual
+                else "Prepare workflow"
+            )
             self.assertEqual(
                 enabled(self.setup_config["workflows"]),
                 [route] if actual else [],
@@ -476,7 +494,9 @@ class CIWorkflowTests(unittest.TestCase):
                     ),
                     [],
                 )
-        self.assertEqual(triggered("push", title="NO-CI"), ["Main validation"])
+        self.assertEqual(triggered("push", title="NO-CI"), ["Full main validation"])
+        for mode in ("focused", "empty"):
+            self.assertEqual(triggered("push", mode=mode), ["Selected main validation"])
         self.assertEqual(triggered("push", "topic"), [])
         self.assertEqual(triggered("push", ""), [])
         self.assertEqual(triggered("api"), [])
@@ -484,7 +504,12 @@ class CIWorkflowTests(unittest.TestCase):
             triggered("api", "topic", flags=("manual_full_gate",)),
             ["Manual validation"],
         )
-        self.assertEqual(triggered("schedule"), ["Daily Where Audiences"])
+        self.assertEqual(
+            triggered("schedule"), ["Full main validation", "Daily Where Audiences"]
+        )
+        self.assertEqual(
+            triggered("schedule", mode="covered"), ["Daily Where Audiences"]
+        )
         self.assertEqual(triggered("schedule", "topic", config="main"), [])
         self.assertEqual(triggered("schedule", config="topic"), [])
 
@@ -498,7 +523,9 @@ class CIWorkflowTests(unittest.TestCase):
                     triggered("api", "topic", config="main", flags=(flag,)), []
                 )
                 self.assertEqual(triggered("api", config="topic", flags=(flag,)), [])
-                self.assertEqual(triggered("push", flags=(flag,)), ["Main validation"])
+                self.assertEqual(
+                    triggered("push", flags=(flag,)), ["Full main validation"]
+                )
                 self.assertNotIn(
                     "Manual validation",
                     triggered("api", flags=(flag, "manual_full_gate")),
@@ -539,6 +566,7 @@ class CIWorkflowTests(unittest.TestCase):
             )
             for key, parameter in (
                 ("IOS_LAYOUT", "ios_layout"),
+                ("IOS_MODE", "ios_mode"),
                 ("IOS_REQUEST_DIGEST", "ios_digest"),
             ):
                 self.assertEqual(
@@ -559,6 +587,9 @@ class CIWorkflowTests(unittest.TestCase):
                 ):
                     roles.add(name)
             self.assertEqual(roles, validation.expected_jobs(layout))
+        [audiences] = self.circle["workflows"]["Daily Where Audiences"]["jobs"]
+        self.assertEqual(set(audiences), {"build-where-audiences"})
+        self.assertLessEqual(set(audiences["build-where-audiences"]), {"name"})
         self.assertEqual(jobs["build-where-audiences"]["parallelism"], 2)
         for name in ("build-ios-tests", "build-where-audiences", "test-macos"):
             self.assertIn(
@@ -574,7 +605,8 @@ class CIWorkflowTests(unittest.TestCase):
                 "files_at",
                 side_effect=[{}, {"Plans/example.md": "100644 blob new"}],
             ),
-            patch.object(ios_plan, "prepare", return_value=None),
+            patch.object(ios_plan, "git"),
+            patch.object(ios_plan, "install"),
             patch.object(
                 ios, "checkout", side_effect=lambda root, ref: nullcontext(root / ref)
             ),
@@ -612,6 +644,11 @@ class CIWorkflowTests(unittest.TestCase):
                 setup["workflows"][workflow]["jobs"], [{"route": {"machine": machine}}]
             )
         route = setup["jobs"]["route"]
+        jobs = self.circle["jobs"]
+        for job in (route, jobs["build-ios-tests"], jobs["verify-validation"]):
+            self.assertEqual(
+                job["environment"]["CI_BRANCH"], "<< pipeline.git.branch >>"
+            )
         self.assertNotIn("context", route)
         self.assertNotIn("cache", json.dumps(route))
         plan, original, place, schedule, submit = route["steps"]

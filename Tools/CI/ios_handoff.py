@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+import re
 import time
 from urllib.error import HTTPError
 
@@ -18,14 +19,14 @@ from Tools.CI import (
 from Tools.circleci_pipeline import uuid
 
 
-def original(event, *, pipeline, workflow, setup):
+def original(event, *, pipeline, workflow, setup, mode):
     """Wait only for the just-submitted setup job and its artifacts to appear."""
     for attempt in range(12):
         if attempt:
             time.sleep(3)
         try:
             source, running = ios_provider.workflows(
-                pipeline, event, workflow, validation.read
+                pipeline, event, workflow, validation.read, mode=mode
             )
             if running and running["status"] != "running":
                 raise ValueError("Inactive validation workflow")
@@ -67,9 +68,6 @@ def validate(root, env, request, schedule, job):
         "version": 1,
         "event": event,
         "pr": int(env["CI_PR_NUMBER"]) if pr else 0,
-        "base": ios_request.git(root, "rev-parse", "refs/remotes/origin/main").strip()
-        if pr
-        else None,
         "head": head,
         "merge": merge,
         "config": env["VALIDATION_CONFIG_SHA"],
@@ -78,8 +76,11 @@ def validate(root, env, request, schedule, job):
         "setupJob": uuid(job["id"]),
     }
     layout = env["IOS_LAYOUT"]
+    mode = request["work"]["mode"]
     if (
         any(request[k] != v for k, v in expected.items())
+        or mode != env["IOS_MODE"]
+        or mode not in ("full", "focused", "empty")
         or ios_request.digest(request) != env["IOS_REQUEST_DIGEST"]
         or merge != env["IOS_MERGE"]
         or head != expected["config"]
@@ -88,7 +89,9 @@ def validate(root, env, request, schedule, job):
         != ("m4-pro-medium" if layout == "serial" else "m4-pro-large")
     ):
         raise ValueError("The continuation differs from the original setup decision")
+    base = request["base"]
     if pr:
+        main = ios_request.git(root, "rev-parse", "refs/remotes/origin/main").strip()
         parents = ios_request.git(
             root, "show", "-s", "--format=%P", "HEAD", "--"
         ).split()
@@ -96,22 +99,26 @@ def validate(root, env, request, schedule, job):
             not expected["pr"] > 0
             or env["CI_HEAD_SHA"] != head
             or env["CI_BASE_REF"] != "main"
-            or parents != [expected["base"], head]
+            or base != main
+            or parents != [main, head]
         ):
             raise ValueError("Expected the current bottom PR merge")
-    elif merge != head or request["work"]["mode"] != "full":
-        raise ValueError(
-            "Only an exact full run qualifies on main or manual validation"
-        )
-    if request["work"]["mode"] != "full":
-        proof = request["proof"]
-        if (
-            proof["revision"] != expected["base"]
-            or proof["jobs"].keys() != validation.JOBS
+        return
+    if merge != head or (event != "api" and env["CI_BRANCH"] != "main"):
+        raise ValueError("Expected the exact triggering checkout")
+    if event == "push":
+        # A later main push does not invalidate this one's frozen range.
+        if base is None and mode == "full":
+            return
+        if not (
+            isinstance(base, str)
+            and re.fullmatch("[0-9a-f]{40}", base)
+            and base != head
+            and ios_request.git(root, "merge-base", base, head).strip() == base
         ):
-            raise ValueError("No full target validation in the setup decision")
-        uuid(proof["pipeline"])
-        uuid(proof["workflow"])
+            raise ValueError("Expected a verified previous main tip")
+    elif event not in ("api", "schedule") or base is not None or mode != "full":
+        raise ValueError("Manual and daily validation must run in full")
 
 
 def load(root, env):
@@ -120,6 +127,7 @@ def load(root, env):
         pipeline=uuid(env["CI_PIPELINE"]),
         workflow=uuid(env["CIRCLE_WORKFLOW_ID"]),
         setup=uuid(env["IOS_SETUP"]),
+        mode=env["IOS_MODE"],
     )
     validate(root, env, request, schedule, setup)
     return request, setup

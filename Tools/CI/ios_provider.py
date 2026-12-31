@@ -6,7 +6,9 @@ from contextlib import contextmanager
 from datetime import datetime
 from http.client import HTTPException
 import json
+import re
 import signal
+from urllib.parse import quote
 from urllib.request import build_opener
 
 from Tools.CI import ios_scope, validation
@@ -15,11 +17,7 @@ from Tools.circleci_pipeline import ArtifactRedirects, artifact_url, uuid, workf
 
 PROJECT = "circleci/HfkN3cJ2hk23YfG42g3oS1/E7hn5FALiSX67sknpk9SZu"
 API = "https://circleci.com/api/v2"
-WORKFLOWS = {
-    "push": "Main validation",
-    "pull_request": "PR validation",
-    "api": "Manual validation",
-}
+FULL_MAIN = "Full main validation"
 UNAVAILABLE = (
     HTTPException,
     OSError,
@@ -47,10 +45,6 @@ def lookup_budget(seconds):
         signal.signal(signal.SIGALRM, previous)
 
 
-def setup_name(event):
-    return "Plan iOS" if event == "pull_request" else "Prepare workflow"
-
-
 def artifacts(number, *paths):
     if type(number) is not int or number <= 0:
         raise ValueError("Invalid CircleCI job number")
@@ -67,12 +61,15 @@ def artifacts(number, *paths):
 
 
 def main_check(revision, fetch):
-    """Only the latest unambiguous result from our integration can qualify."""
+    """Only the latest full main result can cover an unchanged day."""
     url = f"https://api.github.com/repos/kyleve/Stuff/commits/{revision}/check-runs"
+    name = f"{FULL_MAIN} - 5f599fdc"
+    # Audience builds keep adding checks even when the tip never changes.
+    url += f"?check_name={quote(name)}&filter=all&per_page=100"
     checks = {}
     total = None
     for page in range(1, 11):
-        response = fetch(f"{url}?filter=all&per_page=100&page={page}")
+        response = fetch(f"{url}&page={page}")
         rows = response["check_runs"]
         if total is None:
             total = response["total_count"]
@@ -91,7 +88,7 @@ def main_check(revision, fetch):
     candidates = [
         (timestamp(row["started_at"]), row)
         for row in checks.values()
-        if row["name"] == "Main validation - 5f599fdc" and row["app"]["id"] == 18001
+        if row["name"] == name and row["app"]["id"] == 18001
     ]
     latest = max(start for start, _ in candidates)
     [check] = [row for start, row in candidates if start == latest]
@@ -104,50 +101,87 @@ def main_check(revision, fetch):
         or check["details_url"].partition("?")[0]
         != f"https://app.circleci.com/workflow/{workflow}"
     ):
-        raise ValueError("No qualifying full check on the target")
+        raise ValueError("No qualifying full check on main")
     return workflow
 
 
-def workflows(pipeline, event, workflow, fetch):
+def workflows(pipeline, event, workflow, fetch, *, mode):
     """Never combine a rerun with its predecessor's artifacts or receipts."""
     items = list(validation.pages(f"{API}/pipeline/{uuid(pipeline)}/workflow", fetch))
-    setup, current = setup_name(event), WORKFLOWS[event]
+    setup, current, sibling = {
+        "pull_request": ("Plan iOS", "PR validation", None),
+        "push": (
+            "Plan iOS",
+            FULL_MAIN if mode == "full" else "Selected main validation",
+            None,
+        ),
+        "schedule": ("Prepare workflow", FULL_MAIN, "Daily Where Audiences"),
+        "api": ("Prepare workflow", "Manual validation", None),
+    }[event]
     by_name = workflow_pair(
-        items, project=PROJECT, pipeline=pipeline, setup=setup, delivery=current
+        items,
+        project=PROJECT,
+        pipeline=pipeline,
+        setup=setup,
+        delivery=current,
+        sibling=sibling,
     )
     if current in by_name and by_name[current]["id"] != workflow:
         raise ValueError("Unexpected validation attempt")
     return by_name.get(setup), by_name.get(current)
 
 
-def baseline(revision, fetch=validation.read):
-    workflow = main_check(revision, fetch)
-    pipeline = uuid(fetch(f"{API}/workflow/{workflow}")["pipeline_id"])
-    origin = fetch(f"{API}/pipeline/{pipeline}")
-    trigger = origin["trigger_parameters"]
-    setup, current = workflows(pipeline, "push", workflow, fetch)
+def main_values(pipeline, fetch):
+    # Scheduled pipelines omit the webhook's event_type. The values used to
+    # compile the config identify both triggers and the two revisions.
+    values = fetch(f"{API}/pipeline/{uuid(pipeline)}/values")
     if not (
-        setup
-        and current
-        and origin["id"] == pipeline
-        and origin["project_slug"] == PROJECT
-        and trigger["circleci"]["event_type"] == "push"
-        and trigger["git"]["branch"] == "main"
-        and trigger["git"]["checkout_sha"] == revision
-        and setup["status"] == current["status"] == "success"
+        values["pipeline.id"] == pipeline
+        and values["pipeline.project.slug"] == PROJECT
+        and values["pipeline.event.name"] in ("push", "schedule")
+        and values["pipeline.git.repo_url"] == "https://github.com/kyleve/Stuff"
+        and values["pipeline.git.branch"] == "main"
+        and values["pipeline.config.repository.name"] == "kyleve/Stuff"
+        and values["pipeline.config.ref"] == "refs/heads/main"
+        and values["pipeline.config.file_path"] == ".circleci/config.yml"
+        and values["pipeline.config.sha"] == values["pipeline.git.revision"]
+        and re.fullmatch("[0-9a-f]{40}", values["pipeline.git.revision"])
     ):
-        raise ValueError("Expected a successful main push at this revision")
+        raise ValueError(
+            "Expected configuration and checkout at the same main revision"
+        )
+    return values
+
+
+def full_run(workflow, fetch=validation.read):
+    """Verify a full push or daily result, independent of optional timings."""
+    pipeline = uuid(fetch(f"{API}/workflow/{uuid(workflow)}")["pipeline_id"])
+    values = main_values(pipeline, fetch)
+    event = values["pipeline.event.name"]
+    setup, current = workflows(pipeline, event, workflow, fetch, mode="full")
+    if not (setup and current and setup["status"] == current["status"] == "success"):
+        raise ValueError("Expected a successful full main run")
     jobs = list(validation.jobs(workflow, fetch))
-    ids = validation.job_ids(jobs, None, "push")
+    ids = validation.job_ids(jobs, None, event)
     [number] = [j["job_number"] for j in jobs if j["id"] == ids[validation.VERIFIER]]
     return {
-        "revision": revision,
+        "revision": values["pipeline.git.revision"],
+        "event": event,
         "pipeline": pipeline,
         "workflow": workflow,
         "setupWorkflow": uuid(setup["id"]),
         "jobs": ids,
         "verifier": number,
     }
+
+
+def recent_full_runs(fetch=validation.read):
+    """Insights can lag. Use it only to find a bounded set of timing candidates."""
+    url = f"{API}/insights/{PROJECT}/workflows/{quote(FULL_MAIN)}?branch=main"
+    rows = sorted(
+        fetch(url)["items"], key=lambda row: timestamp(row["created_at"]), reverse=True
+    )
+    return [uuid(row["id"]) for row in rows if row["status"] == "success"][:6]
 
 
 def timestamp(value):

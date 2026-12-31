@@ -82,9 +82,9 @@ being written off as untestable from a cloud agent.
 
 ### Full build & test (macOS only)
 
-[CircleCI](../../.circleci/config.yml) runs [PR validation](../../Tools/README.md#continuous-integration) on the proposed merge for PRs directly targeting main. Only the [iOS build and tests](../../Tools/README.md#explain-an-ios-decision) can narrow. Each main push and [manual request](../../Tools/README.md#manual-full-validation) runs in full. Only the fresh PR result counts toward merging. [Upper stacked PRs](../../Tools/README.md#stacked-pull-requests) get guidance and lint.
+[CircleCI](../../.circleci/config.yml) selects [iOS work](../../Tools/README.md#explain-an-ios-decision) for the proposed merge on bottom PRs and for the whole range of each main push. Other checks still run. Only a fresh [PR validation](../../Tools/README.md#continuous-integration) counts toward merging. [Upper stacked PRs](../../Tools/README.md#stacked-pull-requests) get guidance and lint. [Manual validation](../../Tools/README.md#manual-full-validation) always runs in full.
 
-Linux runs the models, Python and web lint, lint rule tests and final verification. Macs run the other lint, architecture, tools, host, browser and iOS checks. See [the build handoff](../../Tools/README.md#native-handoff-on-circleci) for simulator workers and coverage diagnostics. A [daily schedule](../../Tools/README.md#daily-where-audience-builds) compiles **Where Beta** and **Where App Store** independently of validation.
+Linux runs the models, Python and web lint, lint rule tests and final verification. Macs run the other lint, architecture, tools, host, browser and iOS checks. See [the build handoff](../../Tools/README.md#native-handoff-on-circleci) for simulator workers and coverage diagnostics. A [daily schedule](../../Tools/README.md#daily-where-audience-builds) runs full validation unless that exact main commit already passed a full push or daily run. It always compiles **Where Beta** and **Where App Store** independently.
 
 PRs with `NO-CI` in their title skip PR validation.
 Use this marker only for prototypes and exploratory work. The marker does not

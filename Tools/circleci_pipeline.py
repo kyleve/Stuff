@@ -28,11 +28,14 @@ def uuid(value):
     return str(UUID(value))
 
 
-def workflow_pair(items, *, project, pipeline, setup, delivery):
+def workflow_pair(items, *, project, pipeline, setup, delivery, sibling=None):
     """Either workflow can surface first. Neither can have a second attempt."""
-    by_name = {item["name"]: item for item in items}
+    # An independent workflow can be retried without replaying this pair.
+    # All IDs must still be distinct and belong to the same pipeline.
+    pair = [item for item in items if not sibling or item["name"] != sibling]
+    by_name = {item["name"]: item for item in pair}
     if (
-        len(by_name) != len(items)
+        len(by_name) != len(pair)
         or len({uuid(item["id"]) for item in items}) != len(items)
         or by_name.keys() - {setup, delivery}
         or any(
