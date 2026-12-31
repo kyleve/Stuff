@@ -34,6 +34,14 @@ A `.md` suffix alone cannot rule out other checks either. For example, the [TLA+
 
 For a PR like [#860](08.1-estimate-savings.md#what-if-860-needed-no-ios-build), consider running guidance and verifying the selection on Linux under the same required CI check. First prove that no other check is needed for any part of the change. The estimate for #860 still included five Macs. A Linux-only run remains unmeasured and needs separate approval. The [first zero-build path](08.6-ios-selection.md#prove-an-empty-result) still uses a planning Mac and all five Macs outside the iOS jobs.
 
+### Why did a plan illustration trigger full iOS?
+
+[#893](https://github.com/kyleve/Stuff/pull/893) changed 45 Station Type files, three plan pages and [one PNG](https://github.com/kyleve/Stuff/blob/7588112abf81c67b3e943040077a279948fedf5c/Plans/2026-12-20-street-signs/illustrations/angles.png). [Setup](https://app.circleci.com/workflow/61586757-3c48-4215-b3aa-7f2ea8d7c130) requested full iOS for `illustrations/angles.png` before checking either dependency graph. Under `Plans/`, [the selector](../../Tools/CI/ios.py#L42-L47) only admits Markdown and SVG files for analysis.
+
+The iOS build and tests accounted for **$5.21** of the [run’s $7.21](https://app.circleci.com/workflow/83537577-6a1c-474f-b474-709fe08da3e0). The target was still running CI, which would also have required full iOS before [#890](08.7-main-validation.md#which-revisions-do-we-compare). Replaying the [same 49 files](https://github.com/kyleve/Stuff/compare/de00f5117ca54d6f0fa1ba86f862bd1f3a81bdf0...ace3593f0a08620fd26429ecff5d6b41162d4c3d) locally after #890 reproduced the PNG fallback. When we let just that PNG follow the SVG rule, both Swift checks passed and the selector requested zero iOS builds. Net savings remain unmeasured.
+
+**Try the same rule for regular, non-executable PNGs under `Plans/<series>/illustrations/`.** Replay the whole change and retain all other checks. Extend the [SVG example](../../Tools/CI/Tests/test_ios.py#L243-L253) with a sample PNG. With no native readers in either tree, the image alone should add no iOS work. If either tree uses it as an app resource, select the app or widen coverage. Keep full iOS when ownership is uncertain.
+
 ## How many Macs should run the same request?
 
 In [08.5](08.5-native-selection.md#could-we-just-start-fewer-macs), three of four snapshot workers downloaded Mr Review’s build and ran no tests. Running the same focused build and tests on one Mac [saved $0.82](08.5-native-selection.md#5-what-did-each-schedule-cost) and covered all 529 requested cases. Splitting the work might still pay off when more suites can run in parallel.
@@ -174,6 +182,8 @@ Use the [fifth InstallerKit test](#could-a-flyover-color-change-break-installerk
 [08.4](08.4-test-inputs-and-commands.md#which-native-tests-can-see-the-original-edits) confirmed the [08.3 findings](08.3-repository-structure.md#does-this-change-the-two-versus-four-comparison) for [the original edits](08.1-estimate-savings.md#which-changes-are-we-comparing). [08.4a](08.4a-test-fixtures.md#outcome) completed [the remaining fixture work](README.md#q-97).
 
 Use [the iOS execution path and measurements](08.6-ios-selection.md#outcome) to discuss [the two InstallerKit edits](#would-a-smaller-run-help) under [Q-14](README.md#questions-and-resolutions). Which build would the two fixed requests share? Which generator inputs reach WebKit, the Swift reader or both? Keep [the reader added on the target](08.5-native-selection.md#3-which-mistakes-did-the-controls-expose) as a control. Include planning cost on both trees. Use [the root command costs](#what-if-a-root-command-changes) from the 08.6 replay.
+
+When reviewing ordinary PRs that still run full iOS, include [#893’s plan illustration](#why-did-a-plan-illustration-trigger-full-ios). Keep that replay separate from the InstallerKit comparison.
 
 During an approved prediction trial, replay the **same** inputs with the simplest command that runs the whole family and with an existing runner. Keep existing obligations in force and use an explicit full control on the same input. Count installation, declaration upkeep, special cases, Mac allocations, transfer time and end-to-end cost. Reject a candidate on any missed required consumer. Cut scope if another parser or provider-specific discovery service appears.
 
