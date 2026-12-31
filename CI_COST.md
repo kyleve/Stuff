@@ -1,100 +1,101 @@
 # Weekly CI costs and runtime
 
 <!-- weekly-ci:start -->
-## Week ending 2026-12-20
+## Week ending 2026-12-27
 
-CircleCI validation averaged **$2.80 per PR check** and **$8.26 per active PR** across 177 checks on 60 PRs.
+CircleCI validation averaged **$3.28 per PR check** and **$12.48 per active PR** across 171 checks on 45 PRs.
 
 ### CircleCI PR validation
 
 | Week starting | PRs | Checks | Estimate | Mean per check | Change | Mean per PR | Change |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2026-12-21 | 45 | 171 | $561.44 | $3.28 | +17.3% | $12.48 | +51.0% |
 | 2026-12-14 | 60 | 177 | $495.64 | $2.80 | +73.1% | $8.26 | +77.6% |
 | 2026-12-07 | 24 | 69 | $111.62 | $1.62 | -44.9% | $4.65 | -42.5% |
 | 2026-11-30 | 37 | 102 | $299.44 | $2.94 | +12.1% | $8.09 | +16.3% |
-| 2026-11-23 | 38 | 101 | $264.54 | $2.62 | -37.4% | $6.96 | -33.1% |
-| 2026-11-16 | 39 | 97 | $406.13 | $4.19 | — | $10.41 | — |
+| 2026-11-23 | 38 | 101 | $264.54 | $2.62 | — | $6.96 | — |
 
-Highest PR costs this week (42.8% of PR spend)
+Highest PR costs this week (56.8% of PR spend)
 
-- [#714](https://github.com/kyleve/Stuff/pull/714) · $117.01 across 48 checks
-- [#754](https://github.com/kyleve/Stuff/pull/754) · $58.64 across 19 checks
-- [#656](https://github.com/kyleve/Stuff/pull/656) · $36.53 across 10 checks
+- [#754](https://github.com/kyleve/Stuff/pull/754) · $152.41 across 43 checks
+- [#814](https://github.com/kyleve/Stuff/pull/814) · $127.13 across 26 checks
+- [#741](https://github.com/kyleve/Stuff/pull/741) · $39.24 across 7 checks
+
+| Week starting | Outside full PR averages | Pipelines | Estimate |
+| --- | --- | ---: | ---: |
+| 2026-12-21 | No workflow evidence | 286 | — |
+| 2026-12-14 | No workflow evidence | 124 | — |
+| 2026-12-07 | No workflow evidence | 73 | — |
+| 2026-11-30 | No workflow evidence | 61 | — |
+| 2026-11-23 | No workflow evidence | 63 | — |
 
 ### PR economics
 
 | Week starting | Checks per PR | Median per PR | Median per check | P90 per check | Canceled | Failed |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2026-12-21 | 3.80 | $4.99 | $4.07 | $6.08 | $128.78 (22.9%) | $1.32 (0.2%) |
 | 2026-12-14 | 2.95 | $4.94 | $2.50 | $5.58 | $83.83 (16.9%) | $70.03 (14.1%) |
 | 2026-12-07 | 2.88 | $4.60 | $0.67 | $4.97 | $5.66 (5.1%) | $9.51 (8.5%) |
 | 2026-11-30 | 2.76 | $4.83 | $4.50 | $4.85 | $35.42 (11.8%) | $28.86 (9.6%) |
 | 2026-11-23 | 2.66 | $4.63 | $3.84 | $4.76 | $40.65 (15.4%) | $18.19 (6.9%) |
-| 2026-11-16 | 2.49 | $6.96 | $4.87 | $7.31 | $53.66 (13.2%) | $43.21 (10.6%) |
 
-### Test selection and time to success
+### PR validation time
 
-| Week starting | Full | Affected | Skipped | Mr Review | Unknown | Passed | Median | P90 |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 2026-12-14 | 56.5% | 0.0% | 25.4% | 18.1% | 0.0% | 135 | 7.80 min | 14.37 min |
-| 2026-12-07 | 27.5% | 0.0% | 24.6% | 47.8% | 0.0% | 65 | 5.71 min | 13.57 min |
-| 2026-11-30 | 73.5% | 0.0% | 26.5% | 0.0% | 0.0% | 78 | 12.54 min | 13.74 min |
-| 2026-11-23 | 67.3% | 0.0% | 32.7% | 0.0% | 0.0% | 78 | 11.87 min | 13.25 min |
-| 2026-11-16 | 89.7% | 0.0% | 10.3% | 0.0% | 0.0% | 63 | 13.40 min | 16.26 min |
-
-#### Cost and elapsed time by selection
-
-| Selection | Checks this week | Total this week | Mean cost before | Mean cost now | Mean time before | Mean time now |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Full | 100 | $467.99 | $4.71 | $4.68 | 13.54 min | 12.63 min |
-| Affected | 0 | $0.00 | — | — | — | — |
-| Skipped | 45 | $0.06 | $0.0014 | $0.0013 | 0.34 min | 0.28 min |
-| Mr Review | 32 | $27.59 | $0.67 | $0.86 | 5.98 min | 7.48 min |
-| Unknown | 0 | $0.00 | — | — | — | — |
-
-No verified affected checks in these five weeks. Savings cannot be estimated yet.
+| Week starting | Mean elapsed | Passed | Median to success | P90 to success |
+| --- | ---: | ---: | ---: | ---: |
+| 2026-12-21 | 8.76 min | 115 | 13.74 min | 15.51 min |
+| 2026-12-14 | 8.56 min | 135 | 7.80 min | 14.37 min |
+| 2026-12-07 | 6.67 min | 65 | 5.71 min | 13.57 min |
+| 2026-11-30 | 8.52 min | 78 | 12.54 min | 13.74 min |
+| 2026-11-23 | 7.45 min | 78 | 11.87 min | 13.25 min |
 
 ### All workflows
 
-CircleCI used **$717.29** in estimated compute (+233.6% from the previous week). The preceding four weeks averaged **$428.53** per week. GitHub Actions recorded **131.5 h** across completed attempts (+118.0%).
+CircleCI used **$711.58** in estimated compute (-0.8% from the previous week). The preceding four weeks averaged **$427.85** per week. GitHub Actions recorded **82.3 h** across completed attempts (-37.4%).
 
 ### CircleCI compute
 
 | Week starting | Runs | Credits | Estimate | Weekly change | Mean per run | Mean change | Unsuccessful |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2026-12-21 | 578 | 1,185,960 | $711.58 | -0.8% | $1.23 | +40.2% | $130.40 |
 | 2026-12-14 | 817 | 1,195,485 | $717.29 | +233.6% | $0.88 | +36.8% | $169.31 |
 | 2026-12-07 | 335 | 358,308 | $214.98 | -50.4% | $0.64 | -41.0% | $23.76 |
 | 2026-11-30 | 398 | 722,048 | $433.23 | +25.2% | $1.09 | +26.5% | $70.54 |
-| 2026-11-23 | 402 | 576,503 | $345.90 | -52.0% | $0.86 | -51.6% | $58.84 |
-| 2026-11-16 | 405 | 1,200,013 | $720.01 | — | $1.78 | — | $131.94 |
+| 2026-11-23 | 402 | 576,503 | $345.90 | — | $0.86 | — | $58.84 |
 
 #### What changed in CircleCI
 
 | Workflow | Runs | Count change | Total | Change in total | Mean before | Mean now |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| <code>iOS CI</code> | 232 | +146 | $613.37 | +$454.62 | $1.85 | $2.64 |
-| <code>Installer Archive</code> | 163 | +95 | $81.09 | +$50.76 | $0.45 | $0.50 |
-| <code>Flyover Export</code> | 7 | -1 | $11.74 | −$6.80 | $2.32 | $1.68 |
-| <code>Daily Where Audiences</code> | 7 | +2 | $10.79 | +$3.55 | $1.45 | $1.54 |
-| <code>Select workflows</code> | 408 | +240 | $0.31 | +$0.18 | $0.0007 | $0.0008 |
+| <code>Installer Archive</code> | 30 | -133 | $15.62 | −$65.46 | $0.50 | $0.52 |
+| <code>Web CI</code> | 75 | +75 | $42.25 | +$42.25 | — | $0.56 |
+| <code>iOS CI</code> | 211 | -21 | $630.24 | +$16.87 | $2.64 | $2.99 |
+| <code>Daily Where Audiences</code> | 5 | -2 | $7.33 | −$3.47 | $1.54 | $1.47 |
+| <code>Phase 7 native comparison</code> | 1 | +1 | $3.03 | +$3.03 | — | $3.03 |
+| <code>web&#45;benchmark</code> | 1 | +1 | $0.64 | +$0.64 | — | $0.64 |
+| <code>Flyover Export</code> | 7 | +0 | $12.00 | +$0.27 | $1.68 | $1.71 |
+| <code>web&#45;linux&#45;benchmark</code> | 1 | +1 | $0.18 | +$0.18 | — | $0.18 |
+| <code>Select workflows</code> | 246 | -162 | $0.24 | −$0.07 | $0.0008 | $0.0010 |
+| <code>web&#45;linux&#45;replay</code> | 1 | +1 | $0.05 | +$0.05 | — | $0.05 |
 
 ### GitHub Actions elapsed time
 
 | Week starting | Completed attempts | Total | Weekly change | Mean per attempt | Unfinished |
 | --- | ---: | ---: | ---: | ---: | ---: |
+| 2026-12-21 | 1,698 | 82.3 h | -37.4% | 2.91 min | 0 |
 | 2026-12-14 | 2,120 | 131.5 h | +118.0% | 3.72 min | 0 |
 | 2026-12-07 | 1,025 | 60.3 h | +8.9% | 3.53 min | 0 |
 | 2026-11-30 | 944 | 55.4 h | -12.5% | 3.52 min | 1 |
-| 2026-11-23 | 1,034 | 63.4 h | +35.2% | 3.68 min | 0 |
-| 2026-11-16 | 1,045 | 46.9 h | — | 2.69 min | 0 |
+| 2026-11-23 | 1,034 | 63.4 h | — | 3.68 min | 0 |
 
 #### What changed in GitHub Actions
 
 | Workflow | Attempts | Count change | Total | Change in total | Mean before | Mean now |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| <code>CI</code> | 407 | +223 | 72.9 h | +37.1 h | 11.67 min | 10.75 min |
-| <code>App Install Site</code> | 1,287 | +681 | 39.3 h | +23.9 h | 1.53 min | 1.83 min |
-| <code>App Dev Distribution</code> | 419 | +192 | 17.5 h | +11.1 h | 1.69 min | 2.50 min |
-| <code>Daily Flyover Atlases</code> | 7 | -1 | 1.8 h | −0.9 h | 20.35 min | 15.58 min |
+| <code>App Install Site</code> | 639 | -648 | 18.2 h | −21.2 h | 1.83 min | 1.70 min |
+| <code>CI</code> | 504 | +97 | 54.0 h | −18.9 h | 10.75 min | 6.43 min |
+| <code>App Dev Distribution</code> | 548 | +129 | 8.2 h | −9.2 h | 2.50 min | 0.90 min |
+| <code>Daily Flyover Atlases</code> | 7 | +0 | 1.9 h | +0.1 h | 15.58 min | 16.36 min |
 <!-- weekly-ci:end -->
 
 ### How to read the weekly audit
