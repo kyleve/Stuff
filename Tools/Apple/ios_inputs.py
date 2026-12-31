@@ -12,10 +12,12 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import unicodedata
 
 from Tools.Apple.artifacts import FULL, GROUP, SNAPSHOTS, UNIT, unique
 from Tools.Testing import snapshot_shards, test_targets
 from Tools.InstallerKit.Examples.fixture_files import fixture_inputs
+from Tools.repository import TEST_PROJECT_MANIFEST
 
 # An unchanged script name says nothing about what a new implementation
 # reads. Include the helpers which still run in the original checkout.
@@ -58,6 +60,8 @@ class Graph:
     images: set[str]
     grouped: set[str]
     configuration: dict = field(default_factory=dict)
+    sources: dict[str, set[str]] = field(default_factory=dict)
+    missing_suites: dict[str, str] = field(default_factory=dict)
 
     @property
     def outputs(self):
@@ -207,8 +211,6 @@ def build_settings(value):
     for layer in layers.values():
         for setting, content in layer.items():
             name = setting.partition("[")[0]
-            if name == "PRODUCT_BUNDLE_IDENTIFIER" and name != setting:
-                raise UnknownInput(f"Conditional product identity: {setting}")
             if name not in VALUE_SETTINGS and content not in supported.get(name, ()):
                 raise UnknownInput(f"Unaccounted build setting {setting}")
     return layers
@@ -247,6 +249,20 @@ def local(name):
     return not name.startswith("Tuist/.build/")
 
 
+def check_spelling(paths):
+    """Two Git paths can describe the same file or directory on a Mac."""
+    seen = {}
+    for path in paths:
+        while path:
+            key = unicodedata.normalize("NFC", path).casefold()
+            if key in seen:
+                if path != seen[key]:
+                    raise UnknownInput(f"Ambiguous input paths: {seen[key]} and {path}")
+                break
+            seen[key] = path
+            path = path.rpartition("/")[0]
+
+
 @dataclass(frozen=True)
 class Checkout:
     """Resolve each export against the Git tree it describes."""
@@ -257,13 +273,17 @@ class Checkout:
     def relative(self, path):
         # SwiftPM can spell the same temporary directory /var or /private/var.
         # Resolve the checkout prefix, but reject links within it.
-        item = Path(path).resolve()
+        item = Path(path)
         if not item.is_relative_to(self.root):
-            raise UnknownInput(f"Linked or external input: {path}")
-        suffix = item.relative_to(self.root)
-        if suffix.parts and Path(path).parts[-len(suffix.parts) :] != suffix.parts:
+            for prefix in (*reversed(item.parents), item):
+                if prefix.resolve() == self.root:
+                    item = self.root / item.relative_to(prefix)
+                    break
+            else:
+                raise UnknownInput(f"Linked or external input: {path}")
+        if item.resolve() != item:
             raise UnknownInput(f"Linked input: {path}")
-        return str(suffix)
+        return str(item.relative_to(self.root))
 
     def target(self, path, name):
         return f"{self.relative(path)}/{name}"
@@ -372,10 +392,24 @@ class Checkout:
 
     def tracked_files(self, key, names):
         for name in names:
-            if name in self.files:
+            path = self.root / name
+            if name in self.files and path.is_file():
                 yield name
-            elif (self.root / name).is_dir():
-                yield from (path for path in self.files if path.startswith(name + "/"))
+            elif name != "." and path.is_dir():
+                # A case-insensitive lookup can open a misspelled folder while
+                # the exact prefix below silently drops every resource in it.
+                children = [p for p in self.files if p.startswith(name + "/")]
+                if not children:
+                    raise UnknownInput(
+                        f"{key}: no tracked files under {name}. Check the folder spelling"
+                    )
+                for child in children:
+                    if (
+                        self.relative(self.root / child) != child
+                        or not (self.root / child).is_file()
+                    ):
+                        raise UnknownInput(f"{key}: missing or linked resource {child}")
+                    yield child
             else:
                 raise UnknownInput(f"Untracked input to {key}: {name}")
 
@@ -468,6 +502,7 @@ def sort_key(value):
 def read_graph(root, files, tuist, package, manifest):
     """Join evaluated inputs, preserving every owner of a file or folder."""
     check_readers(root, files)
+    check_spelling(files)
     checkout = Checkout(root, files)
     workspace = tuist["workspace"]
     if any(
@@ -514,21 +549,31 @@ def read_graph(root, files, tuist, package, manifest):
 
     checkout.check_package(package, manifest, sources, resources, links)
     apps = {k for k, p in products.items() if p["product"] == "app"}
-    for key, host in embedding_apps(products, links, apps):
-        products[key]["host"] = host
     schemes = aggregate_schemes(workspace["schemes"])
     units, images, members = checkout.test_inventory(schemes, apps, products)
     for entries in (sources, resources, links):
         if entries[GROUP] != set().union(*(entries[n] for n in members)):
             raise UnknownInput(f"{GROUP} has independent inputs")
     check_runtime_inputs(root, sorted(set().union(*sources.values())))
-    for directory, bundle in snapshot_shards.snapshot_source_roots(root).items():
-        owner = f"Tests/{bundle}"
-        if owner not in images:
-            raise ValueError(f"Missing snapshot action for {owner}")
-        for path in files:
-            if path.startswith(directory + "/") and "/__Snapshots__/" in path:
-                owners[path].add(owner)
+    missing_suites = {}
+    try:
+        roots = snapshot_shards.snapshot_source_roots(
+            (root / TEST_PROJECT_MANIFEST).read_text()
+        )
+        if {f"Tests/{bundle}" for bundle in roots.values()} != images:
+            raise ValueError(
+                f"Snapshot targets in {TEST_PROJECT_MANIFEST} disagree with {SNAPSHOTS}"
+            )
+        for path, bundle, suite in snapshot_shards.reference_sources(files, roots):
+            target = f"Tests/{bundle}"
+            if suite not in files:
+                missing_suites[path] = suite
+            elif suite not in sources[target]:
+                raise ValueError(f"{path}: {target} must compile {suite}")
+            else:
+                owners[path].add(target)
+    except ValueError as error:
+        raise UnknownInput(str(error)) from error
 
     # The same manifest can evaluate differently if it reads an edited file.
     # Keep this comparison separate from source ownership and dependency walks.
@@ -556,7 +601,27 @@ def read_graph(root, files, tuist, package, manifest):
         images,
         members,
         json.loads(evaluated),
+        sources,
+        missing_suites,
     )
+
+
+def prepare_selection(graph):
+    # A valid project may still have more than one possible host or bundle ID.
+    # Only the planner needs a single identity for each physical product.
+    projects = {target.rsplit("/", 1)[0] for target in graph.links}
+    for name in projects | graph.links.keys():
+        entry = graph.configuration[name]
+        settings = entry if name in projects else entry["settings"]
+        for layer in settings.values():
+            for key in layer:
+                if key.startswith("PRODUCT_BUNDLE_IDENTIFIER["):
+                    raise UnknownInput(f"Conditional product identity: {key}")
+    for key, host in embedding_apps(graph.products, graph.links, graph.apps):
+        graph.products[key]["host"] = host
+    if graph.missing_suites:
+        raise UnknownInput(f"Missing snapshot suite for {min(graph.missing_suites)}")
+    return graph
 
 
 def export(root, files, environment):
@@ -566,10 +631,13 @@ def export(root, files, environment):
         graph, package, manifest = project_descriptions(root, environment)
     except (FileNotFoundError, subprocess.CalledProcessError) as error:
         raise UnknownInput(f"Native graph export unavailable: {error}") from error
-    return read_graph(root, files, graph, package, manifest)
+    return prepare_selection(read_graph(root, files, graph, package, manifest))
 
 
 def project_descriptions(root, environment):
+    # The workspace can also generate only the requested schemes for a worker.
+    environment = dict(environment, MISE_NO_HOOKS="1", MISE_AUTO_INSTALL="0")
+    environment.pop("TUIST_IOS_SELECTION", None)
     with tempfile.TemporaryDirectory() as directory:
         subprocess.run(
             [
@@ -593,7 +661,9 @@ def project_descriptions(root, environment):
 
     def swift(*args):
         return json.loads(
-            subprocess.check_output(["swift", "package", *args], cwd=root)
+            subprocess.check_output(
+                ["swift", "package", *args], cwd=root, env=environment
+            )
         )
 
     return graph, swift("describe", "--type", "json"), swift("dump-package")

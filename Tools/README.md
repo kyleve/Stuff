@@ -12,6 +12,16 @@ Run `./setup` once on Mac. Then use `./lint` to check guidance, shell and Swift 
 
 `./lint architecture` needs Xcode alone. It runs [Bumper](Architecture/bumper.sh) configuration, rule tests and lint, then checks [direct Swift imports](Architecture/direct_imports.py). CI runs these operations separately in Bumper Bowling and Repository tools. CircleCI also uses Tuist to check the generated graph.
 
+### Native ownership
+
+Run `./lint ownership` on a prepared Mac. It evaluates the current working tree, including uncommitted sources. It needs the packages installed by `./setup`. Use `./xcode --no-open` to refresh them after a dependency change.
+
+- A Swift file under `Apple/` or `Tools/SnapshotTests/` must compile in a target. A copied resource alone does not count. Standalone packages and Mac tests can own sources. Swift examples in a module’s `Tools/Tests/Fixtures/` are test data.
+- Native references belong under `__Snapshots__/<suite>/` beside `<suite>.swift`. The declared image target must compile the suite and participate in the snapshot scheme. Browser references stay with their site.
+- Resource names must match Git spelling, including folder case. A copied folder must expand to actual files. Declare string catalogs, asset catalogs and data in native `Resources/` or `Tests/Fixtures/` directories as resources. Tool fixtures and ordinary documentation have their own roles. A registration cannot hide another reader of the same input.
+
+[Input tests](Apple/Tests/test_ios_inputs.py) cover membership and folder expansion. [Ownership tests](Architecture/Tests/test_ownership.py) distinguish source, tool and registration roles.
+
 ## Ruby imports
 
 Ruby belongs to [Fastlane](InstallerKit/Fastlane/). Keep the root `Gemfile`, `fastlane/Fastfile` and `stuff_signing.gemspec` as integration points. Put gem sources in `lib/` and tests in `test/`. Only `checkout.rb`, `imports.rb` and `run_tests.rb` live beside the gemspec. Use Python for other repository tools.

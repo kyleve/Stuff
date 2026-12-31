@@ -5,6 +5,7 @@ from pathlib import Path
 import shutil
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from Tools.Apple.artifacts import GROUP
 from Tools.Apple.ios_inputs import Graph
@@ -47,6 +48,40 @@ def graph():
 
 
 class SelectionTests(unittest.TestCase):
+    def test_recovering_from_missing_ownership_cannot_hide_changed_pins(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            ios.git(root, "init", "-q", "-b", "test")
+            pin = root / "Package.resolved"
+            pin.write_text("reviewed")
+            ios.git(root, "add", "Package.resolved")
+            ios.git(
+                root,
+                "-c",
+                "user.name=Test",
+                "-c",
+                "user.email=test@example.org",
+                "-c",
+                "commit.gpgSign=false",
+                "commit",
+                "-qm",
+                "Initial",
+            )
+            revision = ios.git(root, "rev-parse", "HEAD").strip()
+            installer = root / "Tools/Apple/install-packages.sh"
+            installer.parent.mkdir(parents=True)
+            installer.write_text("echo different > Package.resolved\n")
+            with (
+                patch.object(ios, "ROOT", root),
+                patch.object(
+                    ios_inputs,
+                    "export",
+                    side_effect=ios_inputs.UnknownInput("missing suite"),
+                ),
+                self.assertRaisesRegex(ValueError, "resolved pins changed"),
+            ):
+                ios.evaluate(root, revision, {})
+
     def test_checkout_readers_match_the_audited_input_boundaries(self):
         # Otherwise a change to a shared helper can silently disable every
         # later selection, including those on unrelated branches.
@@ -163,7 +198,7 @@ class SelectionTests(unittest.TestCase):
         new.apps.remove(APP)
         self.assertEqual(self.select(old, new, new={})["mode"], "full")
 
-    def test_unsupported_file_inputs_and_product_overrides_prevent_reductions(self):
+    def test_unsupported_file_inputs_prevent_reductions(self):
         flags = {
             "string": {
                 "_0": "-Wl,-sectcreate,__TEXT,__notes,$(SRCROOT)/../Plans/Notes.md"
@@ -172,10 +207,6 @@ class SelectionTests(unittest.TestCase):
         for name, content in (
             ("OTHER_LDFLAGS[sdk=iphonesimulator*]", flags),
             ("INFOPLIST_PREFIX_HEADER", {"string": {"_0": "../Plans/Notes.md"}}),
-            (
-                "PRODUCT_BUNDLE_IDENTIFIER[sdk=iphonesimulator*]",
-                {"string": {"_0": "app"}},
-            ),
         ):
             with self.subTest(name), self.assertRaises(ios_inputs.UnknownInput):
                 ios_inputs.build_settings({"settings": {"base": {name: content}}})

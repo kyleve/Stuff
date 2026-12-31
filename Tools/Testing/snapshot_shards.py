@@ -48,8 +48,7 @@ def load_plan(path):
     return plan
 
 
-def snapshot_sources(repo):
-    project = (repo / TEST_PROJECT_MANIFEST).read_text()
+def snapshot_sources(project):
     sources = {}
     for bundle, target in declarations(project).items():
         if not bundle.endswith("SnapshotTests"):
@@ -63,9 +62,10 @@ def snapshot_sources(repo):
     return sources
 
 
-def snapshot_source_roots(repo):
+def snapshot_source_roots(project):
+    """The caller supplies the manifest from the same tree as the source paths."""
     roots = {}
-    for bundle, sources in snapshot_sources(repo).items():
+    for bundle, sources in snapshot_sources(project).items():
         snapshot_roots = [
             source.removesuffix("/**")
             for source in sources
@@ -82,9 +82,39 @@ def snapshot_source_roots(repo):
     return roots
 
 
+def reference_sources(files, roots):
+    """Invert SnapshotReferenceURL's suite-relative path without opening images."""
+    prefixes = tuple(source + "/" for source in roots)
+    for source in roots:
+        if not any(p.startswith(source + "/") and p.endswith(".swift") for p in files):
+            raise ValueError(
+                f"{source}: no snapshot suite sources. Check {TEST_PROJECT_MANIFEST}"
+            )
+    for path in sorted(files):
+        if "/__snapshots__/" not in path.casefold():
+            continue
+        if not path.startswith(prefixes) and not path.casefold().startswith(
+            ("apple/", "tools/snapshottests/")
+        ):
+            continue
+        parent, marker, tail = path.partition("/__Snapshots__/")
+        suite, slash, _ = tail.partition("/")
+        if not marker or not slash or "/__snapshots__/" in tail.casefold():
+            raise ValueError(f"{path}: expected __Snapshots__/<suite>/<reference>")
+        matches = [
+            bundle for root, bundle in roots.items() if path.startswith(root + "/")
+        ]
+        if len(matches) != 1:
+            raise ValueError(
+                f"{path}: expected one snapshot root in {TEST_PROJECT_MANIFEST}"
+            )
+        yield path, matches[0], f"{parent}/{suite}.swift"
+
+
 def suite_source_paths(repo):
     suites = {}
-    for source, bundle in snapshot_source_roots(repo).items():
+    project = (repo / TEST_PROJECT_MANIFEST).read_text()
+    for source, bundle in snapshot_source_roots(project).items():
         root = repo / source
         if not root.is_dir():
             raise ValueError(f"snapshot source path does not exist: {source}")

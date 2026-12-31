@@ -13,7 +13,7 @@ Changing one Flyover color broke a [temporary installer reader on the target bra
 
 ## Planning checkpoint
 
-**December 31, 2026.** [08.7a · Ownership validation](08.7a-ownership-validation.md) is [ready for the owner’s review](#reviewing-ownership-validation) in [#896](https://github.com/kyleve/Stuff/pull/896). The owner asked to stop after refinement. Review the [staged and CI checks](08.7a-ownership-validation.md#what-would-a-contributor-see) and [exception policy](08.7a-ownership-validation.md#when-can-a-commit-proceed). No changes to hooks, CI or selection. [Implementation](08.7a-ownership-validation.md#resume-point) awaits a separate request.
+**December 31, 2026.** The owner requested [08.7a implementation](08.7a-ownership-validation.md) on [#896](https://github.com/kyleve/Stuff/pull/896). [The inventory](08.7a-ownership-validation.md#1-declared-inputs) needs no exceptions. Next verify [the staged check](08.7a-ownership-validation.md#resume-point) and require validation in CI. [08.8](08.8-native-resources.md) still awaits a separate request.
 
 ### Earlier checkpoints
 
@@ -460,7 +460,7 @@ On [the reviewed checkout](https://github.com/kyleve/Stuff/commit/040e7f46ef6944
 | 3 | CreditKit’s attribution inputs | [`./attribution --list`](../../Apple/Shared/CreditKit/Tools/command.py#L12-L37) identifies Where’s configuration. Its tool tests read [a sample Swift manifest](../../Apple/Shared/CreditKit/Tools/Tests/Host/test_manifest.py#L17) and [sample pins](../../Apple/Shared/CreditKit/Tools/Tests/Commands/test_attribution.py#L27) under `Tools/Tests/Fixtures/`. The sample manifest is test data. |
 | 2 | A standalone benchmark | Ask SwiftPM for sources of [JournalBenchmark](../../Apple/Shared/Periscope/Prototypes/JournalBenchmark/Package.swift) with `swift package --package-path <package> describe --type json`. A `Prototypes/` path alone proves nothing. |
 
-These are **five reasons to check a different declaration or role**. They suggest we can start without exceptions. [08.7a](08.7a-ownership-validation.md#what-must-have-an-owner) still has to verify that on the real checkout. Keep these counts as discovery evidence only. A new native reader always counts, even for a tool’s input.
+[08.7a verified the five groups](08.7a-ownership-validation.md#1-declared-inputs) without exceptions. Keep these counts as discovery evidence only. A new native reader always counts, even for a tool’s input.
 
 ### How much work belongs in pre-commit?
 
@@ -1566,7 +1566,7 @@ In both layouts, a deliberately failing test in `Presentation/tests` left the In
 | [08.6 · iOS selection](08.6-ios-selection.md) | [Delivered in #885](08.6-ios-selection.md#outcome). Keep [adoption evidence](#post-merge-cleanup-and-verification) separate from [the comparison](08.6-ios-selection.md#which-workers-should-run). |
 | [08.7 · Main validation](08.7-main-validation.md) | [Delivered in #890](08.7-main-validation.md#outcome). Select on PRs and main pushes. Check full coverage at the daily trigger. |
 | [08 · Cross-language checks](08-affected-checks.md) | Shared rules for validation and the three selection steps below. |
-| [08.7a · Ownership validation](08.7a-ownership-validation.md) | [Ready for review](08.7a-ownership-validation.md#review-focus). Catch broken ownership in the index and CI. Keep the current selection scope. |
+| [08.7a · Ownership validation](08.7a-ownership-validation.md) | [Executing](08.7a-ownership-validation.md#progress). Catch broken ownership in the index and CI. Keep the current selection scope. |
 | [08.8 · Native resources](08.8-native-resources.md) | [Ready](08.8-native-resources.md#review-focus) after 08.7a. Then allow verified content changes to omit iOS builds. Keep the other checks. |
 | [08.9 · Web and tool checks](08.9-web-and-tool-checks.md) | Compare [a plan edit](#what-did-the-markdown-only-run-cost) with a Station Type change. Account for every required result. |
 | [08.10 · InstallerKit consumers](08.10-installer-consumers.md) | Revisit [the two installer edits](08-affected-checks.md#would-a-smaller-run-help) using the preceding results. |

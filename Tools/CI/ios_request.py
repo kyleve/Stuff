@@ -1,5 +1,6 @@
 """Identity and Swift checks shared by setup, the builder and verification."""
 
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -30,6 +31,26 @@ def git(root, *args, timeout=None):
         env=dict(os.environ, GIT_LFS_SKIP_SMUDGE="1"),
         timeout=timeout,
     )
+
+
+@contextmanager
+def unchanged_checkout(root, revision):
+    """Never attribute an export from different sources or pins to this revision."""
+
+    def verify():
+        if git(root, "rev-parse", "HEAD").strip() != revision or git(
+            root, "status", "--porcelain", "--untracked-files=no"
+        ):
+            raise ValueError(
+                f"Checkout or resolved pins changed while reading {revision}"
+            )
+
+    verify()
+    try:
+        yield
+    finally:
+        # A recoverable graph error must not hide a pin changed by installation.
+        verify()
 
 
 def recheck_refs(root, request):

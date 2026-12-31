@@ -14,7 +14,14 @@ from textwrap import fill
 from Tools.Apple import ios_inputs
 from Tools.Apple.artifacts import GROUP
 from Tools.Apple.ios_inputs import Graph, UnknownInput
-from Tools.CI.ios_request import ROOT, canonical, check_swift, digest, git
+from Tools.CI.ios_request import (
+    ROOT,
+    canonical,
+    check_swift,
+    digest,
+    git,
+    unchanged_checkout,
+)
 from Tools.repository import MOSAIC_WORKSPACE
 from Tools.Testing.grouped_tests import GroupedTestSuites, only_expectations
 
@@ -234,19 +241,15 @@ def evaluate(root, revision, files):
         MISE_NO_HOOKS="1",
         MISE_AUTO_INSTALL="0",
     )
-    subprocess.run(
-        ["/bin/bash", ROOT / "Tools/Apple/install-packages.sh"],
-        cwd=root,
-        env=environment,
-        check=True,
-        stdout=subprocess.DEVNULL,
-    )
-    graph = ios_inputs.export(root, files, environment)
-    if git(root, "rev-parse", "HEAD").strip() != revision or git(
-        root, "status", "--porcelain", "--untracked-files=no"
-    ):
-        raise ValueError(f"Checkout or resolved pins changed while reading {revision}")
-    return graph
+    with unchanged_checkout(root, revision):
+        subprocess.run(
+            ["/bin/bash", ROOT / "Tools/Apple/install-packages.sh"],
+            cwd=root,
+            env=environment,
+            check=True,
+            stdout=subprocess.DEVNULL,
+        )
+        return ios_inputs.export(root, files, environment)
 
 
 def predict(root, base, merge, *, prepare=None, swift_checks=False):
