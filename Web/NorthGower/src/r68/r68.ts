@@ -14,8 +14,8 @@ import { undercarriage } from './undercarriage.ts';
 function taper(body: Group) {
     const inset = 0.121;
     const slope = inset / ((rail.halfBody - rail.jamb) * (rail.eave - rail.waist));
-    for (const child of body.children) {
-        if (!(child instanceof Mesh)) continue;
+    body.traverse(child => {
+        if (!(child instanceof Mesh)) return;
         const geometry = child.geometry as BufferGeometry;
         const points = geometry.getAttribute('position');
         const normals = geometry.getAttribute('normal');
@@ -31,7 +31,7 @@ function taper(body: Group) {
             if (y < rail.eave) normals.setY(i, normals.getY(i) + nx * reach * slope);
         }
         geometry.normalizeNormals();
-    }
+    });
 }
 
 // Our road-going 2924 has the full-width operating cab at both ends.

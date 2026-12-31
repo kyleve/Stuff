@@ -1,5 +1,6 @@
 import { Mesh, MeshLambertMaterial, Vector3, type Material, type Object3D } from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { SlidingDoor } from '../car/doors.ts';
 import { buildVehicle } from '../car/model.ts';
 import type { Vehicle } from '../car/vehicles.ts';
 import { mapMuni } from '../muni/dimensions.ts';
@@ -73,7 +74,7 @@ const materialRole = {
 
 async function vehicle(writer: GeometryWriter, id: Vehicle) {
     const car = buildVehicle(id);
-    // Bake the open position. The steering wheel and lamp pivots all
+    // Bake raised headlights and closed passenger doors. The steering wheel and lamp pivots all
     // rotate about local Z, including the inclination of their shafts.
     car.update(parked(home, id), true, 0, true);
     const roles = new Map<Material, string>(Object.entries(car.materials).map(([name, material]) =>
@@ -81,6 +82,8 @@ async function vehicle(writer: GeometryWriter, id: Vehicle) {
     const joints = new Map<string, { name: string; origin: number[]; axis: number[] }>();
     const meshes = parts(car.chassis);
     for (const part of meshes) {
+        const parent = part.mesh.parent;
+        if (parent instanceof SlidingDoor) part.door = parent.travel();
         let pivot: Object3D | null = part.mesh;
         while (pivot && !pivot.name) pivot = pivot.parent;
         if (!pivot || pivot === car.chassis) throw new Error('Missing moving part on ' + id);
@@ -226,7 +229,7 @@ export async function bake() {
     } satisfies Record<Vehicle, typeof opel>;
     const decals = await writer.decals(archive);
     const catalog = {
-        version: 7, survey: survey(), vehicles, maps, models, canopies, trees,
+        version: 8, survey: survey(), vehicles, maps, models, canopies, trees,
         heights, sites, shapes, leaf, verges: roots, blocks, stationary, lights,
         surfaces: writer.surfaces, banks: ploughBanks, snow: snow.surfaces, decals,
         textures: Object.entries(textures).map(([name, value]) => ({ name, srgb: value.colorSpace === 'srgb' })),

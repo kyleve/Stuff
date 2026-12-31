@@ -56,6 +56,9 @@ const controls = [
                             <Icon name="pause"/>
                         </button>
                     </div>
+                    <button id="doors" type="button" hidden aria-keyshortcuts="O">
+                        <Icon name="doors"/><span>Open doors</span><kbd aria-hidden="true">O</kbd>
+                    </button>
                 </header>
                 <button id="location" title="Open map (M)" aria-label="Open map">
                     <canvas width="420" height="420" id="radar" aria-hidden="true"></canvas>
@@ -141,11 +144,15 @@ const controls = [
                     </div>
                     <section id="help" aria-label="Driving controls">
                         <h3>Controls</h3>
-                        <p class="touch-help">Hold the arrows to steer, the round camera to look back or the brake to reverse. Drag to look around.</p>
+                        <p class="touch-help">
+                            Hold the arrows to steer, the round camera to look back or the brake to reverse. Drag to look around.
+                            <span id="door-touch" hidden>At a stop, open the right doors. Close them to drive again.</span>
+                        </p>
                         <dl>
                             {controls.map(([label, ...keys]) => (
                                 <div class="row"><dt>{label}</dt><dd>{keys.map(key => <kbd>{key}</kbd>)}</dd></div>
                             ))}
+                            <div class="row" id="door-help" hidden><dt>Right doors at a stop</dt><dd><kbd>O</kbd></dd></div>
                             <div class="row"><dt>Orbit and zoom</dt><dd>Drag and scroll</dd></div>
                         </dl>
                     </section>

@@ -81,6 +81,7 @@ final class Renderer {
             lighting: lighting,
             vehicle: vehicle,
             transforms: drive.transforms(joints: vehicle.joints),
+            doors: drive.car.doors.motion,
             signal: drive.signal,
             tracks: drive.tracks.sections,
             device: queue.device,

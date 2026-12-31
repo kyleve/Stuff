@@ -99,6 +99,7 @@ final class DriveSession {
 
     func start(at pose: Pose) {
         guard screen != .starting else { return }
+        motor?.stopEffects()
         drive.reset(to: pose)
         resume()
     }
@@ -136,6 +137,10 @@ final class DriveSession {
                 refresh()
             case .lights:
                 drive.toggleLights(date: date)
+                refresh()
+            case .doors:
+                guard screen == .driving else { return }
+                drive.toggleDoors()
                 refresh()
             case .instruments:
                 showInstruments.toggle()
@@ -225,16 +230,21 @@ final class DriveSession {
 
     var frameRate: Int {
         switch screen {
-            case .map, .garage, .credits, .conditions: 15
-            case .starting: 60
+            case .map, .garage, .credits, .conditions: return 15
+            case .starting: return 60
             case .driving:
-                drive.car.speed == 0 && controls.input == DriverInput() && !drive.camera
-                    .dragging ? 30 : 60
+                let idle = drive.car.speed == 0 && !drive.car.doors.moving && controls
+                    .input == DriverInput()
+                return idle && !drive.camera.dragging ? 30 : 60
         }
     }
 
     func missedDrawable() {
-        // Exclude the whole interval while the window has no surface.
+        // Hold both motion and the sound of a moving panel while the
+        // surface is unavailable. The next frame seeks into the slide.
+        if drive.car.doors.moving {
+            motor?.stopEffects()
+        }
         previousTime = nil
     }
 

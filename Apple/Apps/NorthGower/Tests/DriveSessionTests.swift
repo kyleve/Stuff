@@ -278,6 +278,54 @@ struct DriveSessionTests {
         #expect(session.drive.car.trip > trip)
     }
 
+    @Test func doorCommandsWakeAParkedTrainAndFreezeWithTheMenu() throws {
+        let session = try game()
+        func sample(_ time: TimeInterval) -> StillFrame? {
+            let camera = session.frame(at: time, date: date, aspect: 0.5)
+            return StillFrame(
+                session: session,
+                camera: camera,
+                size: CGSize(width: 400, height: 800),
+                date: date,
+            )
+        }
+        session.firstFrame()
+        session.perform(.garage, date: date)
+        session.choose(.siemens)
+        let closed = try #require(sample(0))
+        #expect(session.instruments.doorAction == .open)
+        #expect(session.press(.keyboardO, date: date))
+        #expect(session.press(.keyboardO, date: date))
+        #expect(session.release(.keyboardO))
+        #expect(session.instruments.doorAction == .close)
+        #expect(session.frameRate == 60)
+        #expect(sample(0.1) == nil)
+        let opening = session.drive.car.doors
+        session.perform(.map, date: date)
+        #expect(!session.press(.keyboardO, date: date))
+        session.perform(.doors, date: date)
+        _ = sample(9)
+        session.resume()
+        _ = sample(10)
+        #expect(session.drive.car.doors == opening)
+        for frame in 1 ... 14 {
+            _ = sample(10 + Double(frame) / 10)
+        }
+        #expect(session.drive.car.doors == .open)
+        #expect(session.frameRate == 30)
+        let open = try #require(sample(11.5))
+        #expect(open != closed)
+        session.perform(.doors, date: date)
+        #expect(sample(11.6) == nil)
+        session.perform(.reset, date: date)
+        #expect(session.drive.car.doors == .closed)
+        session.perform(.doors, date: date)
+        session.perform(.garage, date: date)
+        session.choose(.gvb15g)
+        #expect(session.instruments.doorAction == .open)
+        #expect(session.drive.car.doors == .closed)
+    }
+
     @Test func parkedFramesWakeForInputSunAndSignals() throws {
         let session = try game()
         func sample(_ time: TimeInterval, after seconds: TimeInterval = 0, width: CGFloat = 400)

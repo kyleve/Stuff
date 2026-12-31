@@ -81,8 +81,8 @@ export function brushedSteel(body: Group, m: Finishes) {
     map!.wrapS = map!.wrapT = RepeatWrapping;
     m.steel.map = m.alloy.map = map;
     m.steel.vertexColors = true;
-    for (const child of body.children) {
-        if (!(child instanceof Mesh) || (child.material !== m.steel && child.material !== m.alloy)) continue;
+    body.traverse(child => {
+        if (!(child instanceof Mesh) || (child.material !== m.steel && child.material !== m.alloy)) return;
         const g = (child.geometry as BufferGeometry);
         const p = g.getAttribute('position'), uv = g.getAttribute('uv');
         const normal = g.getAttribute('normal');
@@ -101,7 +101,7 @@ export function brushedSteel(body: Group, m: Finishes) {
             }
         }
         if (tint) g.setAttribute('color', tint);
-    }
+    });
 }
 
 export function finishes() {

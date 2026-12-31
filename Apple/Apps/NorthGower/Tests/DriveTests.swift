@@ -4,6 +4,60 @@ import simd
 import Testing
 
 struct DriveTests {
+    @Test(arguments: [Vehicle.r68, .gvb15g, .boeing, .breda, .siemens])
+    func stoppedRailCarsHoldBothDirectionsUntilTheDoorsLatch(_ vehicle: Vehicle) throws {
+        let date = Date(timeIntervalSince1970: 1_782_060_060)
+        var drive = try Drive(map: sceneFiles().drivingMap(), date: date)
+        drive.toggleDoors()
+        #expect(drive.car.doors == .closed)
+        #expect(drive.car.doorAction == nil)
+        drive.selectVehicle(vehicle)
+        let stop = drive.car.pose
+        drive.toggleDoors()
+        #expect(drive.car.doorAction == .close)
+        for _ in 0 ..< 16 {
+            drive.advance(0.1, input: DriverInput(turn: 1, throttle: 1), date: date)
+        }
+        #expect(drive.car.doors == .open)
+        drive.toggleDoors()
+        for _ in 0 ..< 14 {
+            drive.advance(0.1, input: DriverInput(brake: 1), date: date)
+        }
+        #expect(drive.car.doors.moving)
+        #expect(drive.car.pose == stop)
+        #expect(drive.car.trip == 0)
+        drive.advance(0.1, input: DriverInput(throttle: 1), date: date)
+        #expect(drive.car.speed > 0)
+        #expect(drive.car.doorAction == .locked)
+        drive.toggleDoors()
+        #expect(drive.car.doors == .closed)
+        for _ in 0 ..< 6 {
+            drive.advance(0.1, input: DriverInput(brake: 1), date: date)
+        }
+        #expect(drive.car.speed < 0)
+        drive.toggleDoors()
+        #expect(drive.car.doors == .closed)
+    }
+
+    @Test func reversingADoorKeepsTheLeafOnItsPath() {
+        var doors = PassengerDoors.closed
+        doors.perform(.open)
+        doors.advance(seconds: 0.15)
+        #expect(doors.motion.clearance > 0)
+        #expect(doors.motion.slide == 0)
+        doors.advance(seconds: 0.64)
+        let travel = doors.motion.slide
+        #expect(doors.motion.clearance == 1)
+        #expect(travel > 0 && travel < 1)
+        doors.perform(.close)
+        #expect(doors.motion.slide == travel)
+        doors.advance(seconds: 0.18)
+        #expect(doors.motion.slide < travel)
+        doors.perform(.open)
+        doors.advance(seconds: PassengerDoors.duration)
+        #expect(doors == .open)
+    }
+
     @Test func sportTuneOnThePrinceOfWalesGrade() throws {
         let map = try sceneFiles().drivingMap()
         let straight = try #require(map.survey.starts.first { $0.name == "Prince of Wales Drive" })
@@ -102,6 +156,40 @@ struct DriveTests {
                                 #expect(max(abs(p.x), abs(p.y)) < p.w)
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test func curbsideStopKeepsTheCabsInViewBesideWalls() throws {
+        let map = try sceneFiles().drivingMap()
+        let date = Date(timeIntervalSince1970: 0)
+        var train = Drive(map: map, date: date)
+        train.selectVehicle(.gvb15g)
+        let church = try #require(map.roadStart(near: [-383.249, 908.714], within: 24))
+        let turn = Pose(x: -0.33081, z: 13.02241, heading: -1.128573)
+        for pose in [church.pose, turn] {
+            for aspect in [Float(390) / 844, Float(844) / 390] {
+                train.reset(to: pose)
+                let spec = train.car.spec
+                var view = train.viewpoint(aspect: aspect, backwards: false, dt: 0)
+                train.toggleDoors()
+                var largestStep: Float = 0
+                for _ in 0 ..< 120 {
+                    let previous = view.eye
+                    train.advance(1 / 60, input: DriverInput(), date: date)
+                    view = train.viewpoint(aspect: aspect, backwards: false, dt: 1 / 60)
+                    largestStep = max(largestStep, simd_distance(previous, view.eye))
+                }
+                #expect(largestStep < 3)
+                let camera = train.car.chassis.inverse * SIMD4(view.eye, 1)
+                #expect(camera.x > 1)
+                let projection = view.projection(aspect: aspect) * train.car.chassis
+                for end in [-spec.length / 2, spec.length / 2] {
+                    for y in [0, spec.height] {
+                        let p = projection * SIMD4(spec.width / 2, y, end, 1)
+                        #expect(max(abs(p.x), abs(p.y)) < p.w)
                     }
                 }
             }

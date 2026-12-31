@@ -44,6 +44,8 @@ struct DrivingCamera {
     private var clearance: Float?
     private var previousAspect: Float?
     private(set) var dragging = false
+    private var framedByPlayer = false
+    private var curbOrbit: Float?
 
     init(car: Car, map: DrivingMap) {
         framing = Framing(car.vehicle)
@@ -59,6 +61,8 @@ struct DrivingCamera {
         zoom = 1
         clearance = nil
         dragging = false
+        framedByPlayer = false
+        curbOrbit = nil
         showcase = 0
         let atHome = pose == survey.home
         switch framing {
@@ -67,7 +71,7 @@ struct DrivingCamera {
                 // Check the arc between portrait and landscape once on arrival.
                 // Where a wall cuts it short, start closer to the centreline
                 // so the cab stays in frame without steering the user's orbit.
-                let tight = [Float(0.29), 0.4, 0.52].contains { swing in
+                let tight = [Float(0), 0.29, 0.4, 0.52].contains { swing in
                     let angle = pose.heading + swing
                     return roomBehind(center: pose.position, angle: angle, radius: 23, map: map) <
                         23 ||
@@ -79,7 +83,7 @@ struct DrivingCamera {
                         ) <
                         23
                 }
-                orbit = atHome ? homeOrbit : (tight ? 0.08 : 0.52)
+                orbit = atHome ? homeOrbit : (tight ? -0.08 : 0.52)
                 height = parked
             case .coupe:
                 resetCarView(pose: pose, survey: survey, atHome: atHome)
@@ -123,11 +127,13 @@ struct DrivingCamera {
         zoom = 1
         clearance = nil
         dragging = false
+        framedByPlayer = false
     }
 
     mutating func rotate(delta: SIMD2<Float>) {
         guard mode == .chase else { return }
         dragging = true
+        framedByPlayer = true
         orbit += delta.x * 0.007
         switch framing {
             case .coupe: height = (height + delta.y * 0.014).clamped(0.5, 5.8)
@@ -137,6 +143,7 @@ struct DrivingCamera {
 
     mutating func magnify(by factor: Float) {
         guard mode == .chase, factor > 0 else { return }
+        framedByPlayer = true
         zoom = (zoom / factor).clamped(0.59, 1.84)
     }
 
@@ -144,13 +151,63 @@ struct DrivingCamera {
         dragging = false
     }
 
-    mutating func follow(_ car: Car, dt: Float) {
+    /// A full turn spans 2π in the displayed angle. Account for the
+    /// narrower orbit in portrait before choosing a path back to the curb.
+    private var orbitScale: Float {
+        guard case .rail = framing, let previousAspect else { return 1 }
+        return 1 + 0.46 * ((1.32 / previousAspect).clamped(1, 2.7) - 1)
+    }
+
+    private func shortestTurn(_ angle: Float) -> Float {
+        let scale = orbitScale
+        return atan2(sin(angle / scale), cos(angle / scale)) * scale
+    }
+
+    /// Test the arc once per stop. Sweeping the camera through a
+    /// garage wall would pull it in over the nearest open door.
+    private func angleAtStop(_ car: Car, goal: Float, map: DrivingMap) -> Float {
+        let reach = car.spec.length / 2 + 11.5
+        var clear: Float = 0
+        for step in 1 ... 12 {
+            let swing = goal * Float(step) / 12
+            let room = roomBehind(
+                center: car.pose.position,
+                angle: car.pose.heading + swing,
+                radius: reach,
+                map: map,
+            )
+            if room < reach {
+                break
+            }
+            clear = swing
+        }
+        // Even beside a close wall, look past the corner of the cab.
+        return min(-0.15, clear)
+    }
+
+    mutating func follow(_ car: Car, dt: Float, map: DrivingMap) {
         let delta = car.pose.heading - follow
         follow += atan2(sin(delta), cos(delta)) * (1 - exp(-14 * dt))
-        guard abs(car.speed) > 0.2, !dragging else { return }
+        if car.doors == .closed {
+            curbOrbit = nil
+        }
+        guard !dragging else { return }
+        if car.doors != .closed, mode == .chase, !framedByPlayer,
+           case let .rail(homeOrbit, parked, _) = framing
+        {
+            let settle = 1 - exp(-3.5 * dt)
+            showcase += (1 - showcase) * settle
+            let goal = curbOrbit ?? angleAtStop(car, goal: homeOrbit, map: map)
+            curbOrbit = goal
+            orbit += shortestTurn(goal - orbit) * settle
+            height += (parked - height) * settle
+            return
+        }
+        guard abs(car.speed) > 0.2 else { return }
+        framedByPlayer = false
         let spring = 1 - exp(-(6.6 - 3.4 * showcase) * dt)
         showcase *= 1 - spring
-        orbit -= atan2(sin(orbit), cos(orbit)) * spring
+        orbit = shortestTurn(orbit) * (1 - spring)
         let chase: Float = switch framing {
             case .coupe: 2.77
             case let .rail(_, _, height): height
@@ -293,7 +350,7 @@ struct DrivingCamera {
         }
         let half = car.spec.length / 2
         let portrait = (1.32 / aspect).clamped(1, 2.7) - 1
-        let swing = high ? 0 : orbit / (1 + 0.46 * portrait)
+        let swing = high ? 0 : orbit / orbitScale
         let angle = follow + swing + look
         let degrees = (high ? 51 : 43) + min(8, speed * 0.34) + portrait * 8
         let halfWidth = aspect * tan(degrees * .pi / 360)

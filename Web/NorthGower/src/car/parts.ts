@@ -5,6 +5,7 @@ import {
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { SlidingDoor } from './doors.ts';
 
 export type XYZ = [number, number, number];
 export const sides = [-1, 1];
@@ -127,6 +128,7 @@ export function label(width: number, height: number, draw: (ctx: CanvasRendering
 export function weld(group: Group) {
     const batches = new Map<Material, BufferGeometry[]>();
     for (const child of [...group.children]) {
+        if (child instanceof SlidingDoor) weld(child);
         if (!(child instanceof Mesh) || !(child.material instanceof Material)) continue;
         const mesh = child as Mesh<BufferGeometry, Material>;
         mesh.updateMatrix();

@@ -118,13 +118,19 @@ void test('wet pavement reuses a nearby view briefly but follows turns, slopes a
     const light = { vehicle: 'opel' as const, conditions: c.sample(0, 0), brakes: false, beams: true };
     const camera = new PerspectiveCamera(43, 1.6);
     camera.position.set(100, 91.5, 100);
-    const view = { camera, seconds: 4, level: 89, light, driving: true };
+    const view = { camera, seconds: 4, level: 89, light, driving: true, doors: 'closed' as const };
     const start = camera.clone();
     const first = nextCapture(undefined, view);
     assert.ok(first);
     const next = { ...view, seconds: 4.02 };
     assert.ok(!nextCapture(first, { ...next, seconds: 4.2 }));
     assert.ok(nextCapture(first, { ...next, seconds: 4.3 }));
+    const boarding = nextCapture(first, { ...next, driving: false, doors: { motion: 'opening', progress: 0.9 } });
+    assert.ok(boarding);
+    const stop = { ...next, driving: false, doors: 'open' as const };
+    const open = nextCapture(boarding, stop);
+    assert.ok(open);
+    assert.ok(!nextCapture(open, stop));
 
     camera.translateZ(-0.27);
     assert.ok(!nextCapture(first, next));

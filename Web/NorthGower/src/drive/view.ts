@@ -48,6 +48,8 @@ export function drivingView(elevation: Elevation) {
     let follow = 0;
     let clearance = Infinity;
     let dragging = false;
+    let framedByPlayer = false;
+    let curbOrbit: number | undefined;
     let introduced = false;
 
     function reset(pose: Car) {
@@ -58,9 +60,9 @@ export function drivingView(elevation: Elevation) {
             // Check the arc between portrait and landscape once on arrival.
             // Where a wall cuts it short, start closer to the centreline
             // so the cab stays in frame without steering the user's orbit.
-            const tight = [0.29, 0.4, 0.52].some(swing =>
+            const tight = [0, 0.29, 0.4, 0.52].some(swing =>
                 roomBehind(pose, pose.heading + swing, 23) < 23 || roomBehind(pose, pose.heading + Math.PI + swing, 23) < 23);
-            orbit = atHome ? profile.homeOrbit : tight ? 0.08 : 0.52;
+            orbit = atHome ? profile.homeOrbit : tight ? -0.08 : 0.52;
             height = profile.parked;
             zoom = 1;
         } else {
@@ -73,7 +75,8 @@ export function drivingView(elevation: Elevation) {
             zoom = besideCreek ? 1.15 : 1;
         }
         clearance = Infinity;
-        introduced = dragging = false;
+        introduced = dragging = framedByPlayer = false;
+        curbOrbit = undefined;
     }
 
     function cycle() {
@@ -83,7 +86,7 @@ export function drivingView(elevation: Elevation) {
         zoom = 1;
         clearance = Infinity;
         height = profile.reset;
-        dragging = false;
+        dragging = framedByPlayer = false;
         return mode === 'Driver' ? profile.driver : mode;
     }
 
@@ -110,10 +113,35 @@ export function drivingView(elevation: Elevation) {
         camera.fov = 64 + Math.min(6, Math.abs(car.speed) * 0.28);
     }
 
+    // Portrait narrows the orbit to keep both cabs visible. A complete
+    // turn is 2π in the displayed angle, before converting back to orbit.
+    function orbitScale() {
+        return profile.kind === 'rail' ? 1 + 0.46 * (clamp(1.32 / camera.aspect, 1, 2.7) - 1) : 1;
+    }
+
+    function shortestTurn(angle: number) {
+        const scale = orbitScale();
+        return Math.atan2(Math.sin(angle / scale), Math.cos(angle / scale)) * scale;
+    }
+
+    function angleAtStop(car: Car, goal: number) {
+        // Test the arc once per stop. Sweeping the camera through a
+        // garage wall would pull it in over the nearest open door.
+        const reach = vehicles[car.vehicle].length / 2 + 11.5;
+        let clear = 0;
+        for (let i = 1; i <= 12; i++) {
+            const swing = goal * i / 12;
+            if (roomBehind(car, car.heading + swing, reach) < reach) break;
+            clear = swing;
+        }
+        // Even beside a close wall, look past the corner of the cab.
+        return Math.min(-0.15, clear);
+    }
+
     function train(car: Car, dt: number, look: number, portrait: number, plane: ReturnType<typeof wheelPlane>) {
         const high = mode === 'Overhead';
         const half = vehicles[car.vehicle].length / 2;
-        const swing = high ? 0 : orbit / (1 + 0.46 * (portrait - 1));
+        const swing = high ? 0 : orbit / orbitScale();
         const angle = follow + swing + look;
         camera.fov = (high ? 51 : 43) + Math.min(8, Math.abs(car.speed) * 0.34) + (portrait - 1) * 8;
         const halfWidth = camera.aspect * Math.tan(camera.fov * Math.PI / 360);
@@ -162,11 +190,21 @@ export function drivingView(elevation: Elevation) {
         const spring = 1 - Math.exp(-(6.6 - 3.4 * showcase) * dt);
         const delta = car.heading - follow;
         follow += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-14 * dt));
+        if (car.doors === 'closed') curbOrbit = undefined;
         if (moving && !dragging) {
+            framedByPlayer = false;
             showcase *= 1 - spring;
-            orbit -= Math.atan2(Math.sin(orbit), Math.cos(orbit)) * spring;
+            orbit = shortestTurn(orbit) * (1 - spring);
             height += (profile.chase - height) * spring;
             zoom += (1 - zoom) * spring;
+        } else if (mode === 'Chase' && profile.kind === 'rail' && car.doors !== 'closed' && !dragging && !framedByPlayer) {
+            // The centred chase view hides the curb. Leave a hand-framed
+            // close-up alone, including while the doors reverse direction.
+            const settle = 1 - Math.exp(-3.5 * dt);
+            showcase += (1 - showcase) * settle;
+            curbOrbit ??= angleAtStop(car, profile.homeOrbit);
+            orbit += shortestTurn(curbOrbit - orbit) * settle;
+            height += (profile.parked - height) * settle;
         }
         const portrait = clamp(1.32 / camera.aspect, 1, 2.7);
         const look = backwards ? Math.PI : 0;
@@ -217,7 +255,9 @@ export function drivingView(elevation: Elevation) {
     }
 
     function setZoom(value: number) {
-        if (mode === 'Chase') zoom = clamp(value, 0.59, 1.84);
+        if (mode !== 'Chase') return;
+        framedByPlayer = true;
+        zoom = clamp(value, 0.59, 1.84);
     }
 
     return {
@@ -231,6 +271,7 @@ export function drivingView(elevation: Elevation) {
         drag(active: boolean) { dragging = active && mode === 'Chase'; },
         rotate(x: number, y: number) {
             if (!dragging) return;
+            framedByPlayer = true;
             orbit += x * 0.007;
             height = clamp(height + y * profile.drag, profile.low, profile.high);
         },

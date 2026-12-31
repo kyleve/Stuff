@@ -137,6 +137,37 @@ h1 {
     border-radius: 8px;
 }
 
+#doors {
+    position: absolute;
+    left: 0;
+    top: calc(100% + 10px);
+    gap: 9px;
+    min-height: 44px;
+    padding: 0 13px;
+    border-radius: 22px;
+    background: #10151ae0;
+    border: 1px solid #ffffff59;
+    box-shadow: 0 3px 12px #0002;
+    backdrop-filter: blur(10px);
+    font-size: 15px;
+}
+
+#doors:disabled {
+    cursor: default;
+    color: #ccd2d8;
+    background: #10151ab8;
+    border-color: #ffffff26;
+}
+
+#doors[data-action="close"] {
+    background: var(--accent);
+    color: #151719;
+}
+
+#doors:enabled:active {
+    transform: scale(0.96);
+}
+
 #vehicle .icon-down {
     width: 0.58em;
     height: 0.58em;
@@ -325,6 +356,11 @@ kbd {
     min-width: 24px;
 }
 
+#doors[data-action="close"] kbd {
+    background: #fff2;
+    border-color: #15171980;
+}
+
 #hints,
 #toast {
     position: absolute;
@@ -463,6 +499,10 @@ kbd {
 }
 
 @media (hover: hover) {
+    #doors:enabled:hover {
+        border-color: white;
+    }
+
     .toolbar button:hover,
     #close:hover {
         background-color: #181d24;
@@ -496,6 +536,13 @@ kbd {
 @media (width <= 740px), (pointer: coarse), (height < 540px) {
     :root {
         --safe: 16px;
+    }
+
+    #doors {
+        top: calc(100% + 4px);
+        font-size: 14px;
+        gap: 7px;
+        padding: 0 12px;
     }
 
     .toolbar {
@@ -574,6 +621,18 @@ kbd {
     }
 }
 
+@media (width < 660px) {
+    #dashboard:has(#doors:not([hidden])) #toast {
+        left: auto;
+        right: var(--right);
+        max-width: calc(100% - var(--left) - var(--right) - 164px);
+        padding-inline: 10px;
+        transform: none;
+        white-space: normal;
+        text-align: center;
+    }
+}
+
 @media (width < 415px) {
     #number {
         display: none;
@@ -610,7 +669,8 @@ kbd {
 }
 
 @media (pointer: coarse), (any-pointer: coarse) {
-    #hints {
+    #hints,
+    #doors kbd {
         display: none;
     }
 

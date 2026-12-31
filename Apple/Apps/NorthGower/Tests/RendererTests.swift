@@ -108,6 +108,25 @@ struct RendererTests {
             }
         }
 
+        // Compare the same parked view at the same simulated time. The
+        // freshly uncovered treads and front steps should span more than
+        // a brake light, even with a different reflection probe on each pass.
+        var closed = tram
+        closed.camera.rotate(delta: [0, 1])
+        closed.camera.release()
+        var open = closed
+        open.toggleDoors()
+        for _ in 0 ..< 16 {
+            closed.advance(0.1, input: DriverInput(), date: date)
+            open.advance(0.1, input: DriverInput(), date: date)
+        }
+        let shut = try photograph(closed, renderer: renderer, width: 660, height: 360)
+        let boarding = try photograph(open, renderer: renderer, width: 660, height: 360)
+        let changed = (660 * 130 ..< 660 * 250).count { i in
+            abs(Int(shut[i].y) - Int(boarding[i].y)) > 48
+        }
+        #expect(changed > 1000, "The Siemens steps did not appear")
+
         // Centre the chase camera to see the window above the lamps.
         // A single tail lamp is too small for this patch of illuminated red.
         var subway = drive

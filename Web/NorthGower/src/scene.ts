@@ -159,7 +159,7 @@ export async function createScene(
         lighting.update(car, conditions, ready, leading, trailing);
         const nextWeather = atmosphere.update(conditions, seconds, car, ready, leading);
         const illumination = { vehicle: car.vehicle, conditions, beams: ready, brakes: car.brakes, phase };
-        const reflections = { seconds, light: illumination, driving };
+        const reflections = { seconds, light: illumination, driving, doors: car.doors };
         const creekHeldSince = water.follow(car, reflections);
         // The paint, puddles, creek and driver all see the same poses.
         // Update the scene graph once before any of those cameras draw.

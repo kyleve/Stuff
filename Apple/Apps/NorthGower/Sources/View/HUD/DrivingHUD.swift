@@ -31,8 +31,15 @@ struct DrivingHUD: View {
 
     var body: some View {
         VStack(spacing: compact ? 10 : 18) {
-            DriveToolbar(session: session, compact: compact)
-                .padding(.horizontal, margin)
+            VStack(alignment: .leading, spacing: compact ? 5 : 10) {
+                DriveToolbar(session: session, compact: compact)
+                if let action = session.instruments.doorAction {
+                    DoorButton(action: action) {
+                        session.perform(.doors, date: .now)
+                    }
+                }
+            }
+            .padding(.horizontal, margin)
             Spacer(minLength: 0)
             // On a short portrait screen the camera cutout can inset one
             // side of the toolbar. Centre the lower controls on the road

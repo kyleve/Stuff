@@ -17,6 +17,13 @@ enum Vehicle: String, CaseIterable {
         case muni
     }
 
+    var hasPassengerDoors: Bool {
+        switch family {
+            case .opel: false
+            case .r68, .gvb15g, .muni: true
+        }
+    }
+
     var family: Family {
         switch self {
             case .opel: .opel

@@ -1,6 +1,6 @@
 import type { Group, Material } from 'three';
 import { block, disc, ring, sample, sides, surface, trim, type XYZ } from '../car/parts.ts';
-import { type Carbody, faceDepth, sideWidth } from './dimensions.ts';
+import { type Carbody, doorClearance, faceDepth, sideWidth } from './dimensions.ts';
 import { coupler } from './equipment.ts';
 import type { Finishes } from './finish.ts';
 
@@ -269,10 +269,14 @@ export function cab(g: Group, m: Finishes, c: Carbody, front: boolean) {
             trim(g, m.seal, 0.016, [point(to - (old ? 0.181 : 0), y + 0.265, 0.058), point(to + (old ? 0.117 : 0), 2.493, 0.052)]);
         }
         if (!digital) {
-            const x = c.width / 2 + (old ? 0.026 : 0.141);
+            // A right-hand cab has a double door. Run the support over
+            // the moving leaf and drop the mirror outside its glazing.
             const z = -c.cab + (old ? 0.078 : -0.137);
-            trim(g, m.iron, 0.019, [[s * (x - 0.267), 2.989, z], [s * (x - 0.139), 2.968, z],
-                [s * x, 2.909, z], [s * x, 2.634, z], [s * x, 2.398, z]]);
+            const mount = sideWidth(c, -z);
+            const x = s > 0 ? c.width / 2 + doorClearance(c, true) + (old ? 0.067 : 0.148)
+                : c.width / 2 + (old ? 0.026 : 0.141);
+            trim(g, m.iron, 0.019, [[s * (mount - 0.106), 3.028, z], [s * (x - 0.093), 3.02, z],
+                [s * x, 2.978, z], [s * x, 2.694, z], [s * x, 2.398, z]]);
             const mirror = block(g, m.seal, [s * x, 2.368, z], [0.162, old ? 0.165 : 0.287, 0.072], 0.029);
             mirror.rotation.y = s * 0.302;
             block(g, m.bright, [s * x, 2.368, z + 0.035], [0.143, old ? 0.145 : 0.256, 0.021]).rotation.y = mirror.rotation.y;
@@ -284,7 +288,7 @@ export function cab(g: Group, m: Finishes, c: Carbody, front: boolean) {
     // Close the anticlimber behind the coupler and leave room for the
     // central socket and flexible brake hoses underneath the cab.
     block(g, m.seal, [0, 0.554, -c.cab - depth / 2 + 0.13], [1.392, 0.337, depth + 0.023]);
-    block(g, m.iron, [0, 0.401, -c.cab + 0.18], [1.829, 0.263, 0.899]);
+    block(g, m.iron, [0, 0.401, -c.cab + 0.18], [1.392, 0.263, 0.899]);
     const desk = c.nose - 0.412;
     block(g, m.seal, [0, 1.333, -desk], [1.405, 0.155, 0.641], 0.043);
     // The fascia and the gauges share a slope. Keeping the entire
@@ -307,6 +311,17 @@ export function cab(g: Group, m: Finishes, c: Carbody, front: boolean) {
     trim(g, m.steel, 0.016, [[0.558, 1.422, -desk + 0.188], [0.559, 1.591, -desk + 0.104]]);
     block(g, m.seal, [0.564, 1.599, -desk + 0.107], [0.173, 0.057, 0.065], 0.025);
     const driver = c.nose - 1.702;
+    block(g, m.iron, [0, 0.898, -driver], [0.426, 0.099, 0.466], 0.033);
+    block(g, m.steel, [0, 1.092, -driver], [0.221, 0.315, 0.223], 0.03);
+    // A low partition separates the driver's seat from the street steps.
+    for (const s of sides) {
+        const z = -driver + 0.405;
+        block(g, m.liner, [s * 0.433, 1.224, z - 0.398], [0.044, 0.726, 0.811]);
+        block(g, m.glass, [s * 0.433, 1.993, z - 0.398], [0.018, 0.815, 0.811]);
+        trim(g, m.steel, 0.021, [[s * 0.433, 0.852, z], [s * 0.433, 2.383, z],
+            [s * 0.433, 2.405, z - 0.041], [s * 0.433, 2.405, z - 0.811]]);
+    }
+    block(g, m.iron, [0, 1.226, -driver + 0.389], [0.861, 0.732, 0.037]);
     block(g, m.seal, [0, 1.304, -driver], [0.54, 0.146, 0.523], 0.065);
     block(g, m.seal, [0, 1.642, -driver + 0.222], [0.542, 0.747, 0.109], 0.046);
 }

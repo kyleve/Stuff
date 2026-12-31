@@ -4,6 +4,7 @@ import Foundation
 /// simulation. Parked cars can keep rendering without rebuilding the HUD.
 struct Instruments: Equatable {
     let vehicle: Vehicle
+    let doorAction: PassengerDoors.Action?
     let pose: Pose
     let street: String
     let altitude: Float
@@ -19,6 +20,7 @@ struct Instruments: Equatable {
         let car = drive.car
         let transmission = car.transmission
         vehicle = car.vehicle
+        doorAction = car.doorAction
         pose = car.pose
         street = drive.map.location(at: pose.position)
         altitude = car.plane.height

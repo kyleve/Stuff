@@ -8,6 +8,44 @@ async function brightness(page: Page) {
     return sum / (100 * 100 * 3);
 }
 
+test('the door control fits above the phone map and clears when switching vehicles', async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.goto('/');
+    await waitForDrive(page);
+    const badge = page.getByRole('button', { name: /Change vehicle/ });
+    const chooser = page.getByRole('dialog', { name: 'Choose a vehicle' });
+    const doors = page.locator('#doors');
+    await badge.tap();
+    await chooser.getByRole('button', { name: /GVB 15G/ }).tap();
+    for (const [width, height] of [[568, 320], [390, 844]]) {
+        await page.setViewportSize({ width, height });
+        await expect(doors).toBeInViewport({ ratio: 1 });
+        const button = (await doors.boundingBox())!;
+        const map = (await page.locator('#location').boundingBox())!;
+        expect(button.y + button.height).toBeLessThan(map.y);
+        await doors.tap();
+        await expect(doors).toHaveAccessibleName('Close doors on the right');
+        await doors.tap();
+        await expect(doors).toHaveAccessibleName('Open doors on the right');
+    }
+    await doors.tap();
+    const pause = page.getByRole('button', { name: 'Pause and show map' });
+    const hint = page.locator('#door-touch');
+    await pause.tap();
+    await expect(hint).toBeVisible();
+    await page.getByRole('button', { name: 'Resume drive' }).tap();
+    await badge.tap();
+    await chooser.getByRole('button', { name: /R68/ }).tap();
+    await expect(doors).toHaveAccessibleName('Open doors on the right');
+    await doors.tap();
+    await badge.tap();
+    await chooser.getByRole('button', { name: /Opel GT/ }).tap();
+    await expect(doors).toBeHidden();
+    await pause.tap();
+    await expect(hint).toBeHidden();
+    expect(errors).toEqual([]);
+});
+
 test.describe('a driver outside Ontario', () => {
     test.use({ timezoneId: 'Asia/Tokyo' });
 

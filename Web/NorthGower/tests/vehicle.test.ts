@@ -5,6 +5,7 @@ import { vehicles } from '../src/car/vehicles.ts';
 import { axlePose, bend, inWorld, unfolded } from '../src/drive/articulation.ts';
 import { rail } from '../src/r68/dimensions.ts';
 import { advance, fits, parked, wheelPlane, type Controls } from '../src/drive/car.ts';
+import { toggleDoors } from '../src/drive/doors.ts';
 import { changeVehicle, startAt } from '../src/drive/placement.ts';
 import { drivingView } from '../src/drive/view.ts';
 import { blocked } from '../src/world/neighbourhood.ts';
@@ -254,6 +255,63 @@ void test('the parked view keeps the full train in frame near Andrew Street wall
                 checkFrame(view, train);
             }
         }
+    }
+});
+
+void test('the curbside swing clears the walls on Church Street and after turning around at home', () => {
+    for (const pose of [
+        laneStart(nearestRoad({ x: -383.249, z: 908.714 })),
+        { x: -0.33081, z: 13.02241, heading: -1.128573 },
+    ]) {
+        for (const id of ['r68', ...articulated] as const) for (const aspect of [390 / 844, 844 / 390]) {
+            const view = drivingView(level.elevation);
+            const train = startAt(pose, id);
+            const plane = wheelPlane(train, level.elevation);
+            view.reset(train);
+            view.resize(aspect);
+            view.update(train, 0, false, plane);
+            const previous = view.camera.position.clone();
+            toggleDoors(train);
+            for (let frame = 0; frame < 120; frame++) {
+                advance(train, { ...throttle, throttle: false }, 1 / 60, level);
+                view.update(train, 1 / 60, false, plane);
+                checkFrame(view, train);
+                assert.ok(previous.distanceTo(view.camera.position) < 3);
+                previous.copy(view.camera.position);
+            }
+            assert.ok(distance(previous, offset(train, train.heading, 1)) < distance(previous, train));
+        }
+    }
+});
+
+void test('a stop frames the curb without unwinding past camera turns or overriding a manual close-up', () => {
+    for (const aspect of [390 / 844, 844 / 390]) {
+        const train = parked(home, 'siemens');
+        const view = drivingView(level.elevation);
+        view.reset(train);
+        view.resize(aspect);
+        const plane = wheelPlane(train, level.elevation);
+        const update = () => view.update(train, 1 / 60, false, plane);
+        view.drag(true);
+        view.rotate(898, 0);
+        view.drag(false);
+        update();
+        const framed = view.camera.position.clone();
+        toggleDoors(train);
+        update();
+        assert.ok(framed.distanceTo(view.camera.position) < 0.001);
+        toggleDoors(train);
+        const look = () => Math.atan2(view.camera.position.x - train.x, view.camera.position.z - train.z);
+        for (let i = 0; i < 320; i++) {
+            advance(train, { ...throttle, throttle: i < 80, handbrake: i >= 80 }, 1 / 60, level);
+            if (i === 200) toggleDoors(train);
+            const before = look();
+            update();
+            const delta = look() - before;
+            assert.ok(Math.abs(Math.atan2(Math.sin(delta), Math.cos(delta))) < 0.22);
+        }
+        const right = offset(train, train.heading, 1);
+        assert.ok(distance(view.camera.position, right) < distance(view.camera.position, train));
     }
 });
 

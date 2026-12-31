@@ -1,6 +1,7 @@
 import { mapMuni } from '../muni/dimensions.ts';
 import { clamp } from '../world/roads.ts';
 import { transmission, type Car } from './car.ts';
+import { doorSeconds, hasPassengerDoors, type Doors } from './doors.ts';
 
 function mixer() {
     const context = new AudioContext();
@@ -105,6 +106,42 @@ function mixer() {
         };
     }
 
+    async function doorSounds(signal: AbortSignal) {
+        const [open, close] = await Promise.all([load('dooropen', signal), load('doorclose', signal)]);
+        let source: AudioBufferSourceNode | undefined;
+        let direction: 'opening' | 'closing' | undefined;
+        let started = 0;
+        function stop() {
+            source?.stop();
+            source = undefined;
+            direction = undefined;
+        }
+        signal.addEventListener('abort', stop);
+        return {
+            stop,
+            update(state: Doors) {
+                if (typeof state === 'string') {
+                    // Let the latch decay naturally after the panel stops.
+                    if ((direction === 'opening' && state === 'closed') || (direction === 'closing' && state === 'open')) stop();
+                    direction = undefined;
+                    return;
+                }
+                const opening = state.motion === 'opening';
+                const offset = (opening ? state.progress : 1 - state.progress) * doorSeconds;
+                // Graphics can stall while the audio clock keeps running.
+                if (direction === state.motion && Math.abs(context.currentTime - started - offset) < 0.25) return;
+                stop();
+                direction = state.motion;
+                started = context.currentTime - offset;
+                source = context.createBufferSource();
+                source.buffer = opening ? open : close;
+                source.connect(output);
+                // When reversed mid-slide, the latch still lands on the last frame.
+                source.start(0, offset);
+            },
+        };
+    }
+
     const engines = {
         opel, r68,
         gvb15g: streetcar.bind(null, 'tram', 'gong'),
@@ -119,15 +156,21 @@ function mixer() {
         async start({ vehicle, speed }: Car, signal: AbortSignal) {
             await context.resume();
             signal.throwIfAborted();
-            return engines[vehicle](signal, speed === 0);
+            const [update, doors] = await Promise.all([
+                engines[vehicle](signal, speed === 0),
+                hasPassengerDoors(vehicle) ? doorSounds(signal) : undefined,
+            ]);
+            return { update, doors };
         },
     };
 }
 
+type Mixer = ReturnType<typeof mixer>;
+
 export function sound(signal: AbortSignal) {
-    let audio: ReturnType<typeof mixer> | undefined;
+    let audio: Mixer | undefined;
     let active: AbortController | undefined;
-    let play: ((car: Car, throttle: boolean) => void) | undefined;
+    let play: Awaited<ReturnType<Mixer['start']>> | undefined;
     let paused = false;
     signal.addEventListener('abort', () => {
         active?.abort();
@@ -161,10 +204,12 @@ export function sound(signal: AbortSignal) {
         },
         pause(value: boolean) {
             paused = value;
+            if (paused) play?.doors?.stop();
             if (play) audio?.mute(paused);
         },
         update(car: Car, throttle: boolean) {
-            play?.(car, throttle);
+            play?.doors?.update(car.doors);
+            play?.update(car, throttle);
         },
     };
 }

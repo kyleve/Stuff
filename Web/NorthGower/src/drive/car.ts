@@ -3,6 +3,7 @@ import { onHardSurface } from '../world/margins.ts';
 import type { Elevation } from '../world/elevation.ts';
 import { clamp, offset, type Point, type Pose } from '../world/roads.ts';
 import { axlePose, bend, inWorld, section, unfolded, type Articulation } from './articulation.ts';
+import { advanceDoors, type Doors } from './doors.ts';
 
 interface DrivingSurface {
     blocked: (p: Point) => boolean;
@@ -68,7 +69,7 @@ export function fits(pose: Pose, vehicle: Vehicle, blocked: DrivingSurface['bloc
 
 export function parked({ x, z, heading }: Pose, vehicle: Vehicle) {
     return {
-        x, z, heading, vehicle, rig: unfolded, speed: 0, steer: 0, yawRate: 0, slip: 0, travel: 0, trip: 0,
+        x, z, heading, vehicle, doors: 'closed' as Doors, rig: unfolded, speed: 0, steer: 0, yawRate: 0, slip: 0, travel: 0, trip: 0,
         acceleration: 0, brakes: false, reverseDelay: 0, offRoad: false, impact: 0,
     };
 }
@@ -88,6 +89,14 @@ function approach(value: number, target: number, amount: number) {
 function drive(car: Car, input: Controls, dt: number, { blocked, elevation, grip = 1 }: DrivingSurface) {
     const { handling, wheelbase, hinges } = vehicles[car.vehicle];
     car.offRoad = !onHardSurface(car);
+    if (car.doors !== 'closed') {
+        car.doors = advanceDoors(car.doors, dt);
+        car.brakes = true;
+        car.reverseDelay = 0.28;
+        car.acceleration = car.yawRate = car.slip = 0;
+        car.impact = Math.max(0, car.impact - 2.5 * dt);
+        return;
+    }
     const v = car.speed;
     const braking = (input.brake && v > 0) || (input.throttle && v < 0);
     car.brakes = braking || input.handbrake || (input.brake && input.throttle);

@@ -2,11 +2,13 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { inflateRawSync } from 'node:zlib';
+import { Ray, Vector3 } from 'three';
 import type { Archive, GeometryWriter } from '../src/bake/geometry.ts';
 import { segments } from '../src/world/roads.ts';
 import type { bake } from '../src/bake/native.ts';
 import { survey } from '../src/bake/survey.ts';
 import { vehicles, type Vehicle } from '../src/car/vehicles.ts';
+import { tram } from '../src/tram/dimensions.ts';
 import { rail } from '../src/r68/dimensions.ts';
 import { muni, scale } from '../src/muni/dimensions.ts';
 import { front, rear } from '../src/car/dimensions.ts';
@@ -43,7 +45,7 @@ async function loadCatalog() {
 
 void test('the bundled streets and lane starts agree with the playable survey', async () => {
     const catalog = await loadCatalog();
-    assert.equal(catalog.version, 7);
+    assert.equal(catalog.version, 8);
     assert.deepEqual(Object.keys(catalog.vehicles).sort(), Object.keys(vehicles).sort());
     // Chromium and Node can differ in the last digit of a trig result.
     // Compare the single-precision coordinates Metal actually receives.
@@ -68,6 +70,95 @@ void test('the lightweight shadows follow every moving GT part', async () => {
     assert.ok(indices(shadow) > 0 && indices(shadow) < indices(mesh) / 4);
     const bytes = unpack(await read('Village.ng'), shadow.data);
     assert.equal(bytes.length, shadow.vertexCount * 28 + indices(shadow) * 4);
+});
+
+void test('each curb entrance clears in both the Metal vehicle and its shadow', async () => {
+    const { vehicles: models } = await loadCatalog();
+    const village = await read('Village.ng');
+    const paired = (distance: number) => [-distance, distance];
+    function entrances(id: Vehicle) {
+        if (id === 'opel') return [];
+        if (id === 'r68') return [-1.5, -0.5, 0.5, 1.5].map(n => n * rail.doorPitch * rail.scale);
+        if (id === 'gvb15g') return [tram.single, tram.double].flatMap(d => paired(d.centre * tram.scale));
+        const c = muni[id];
+        const cab = (width: number) => (c.cab - 0.06 - width / 2) * scale;
+        const centres = [-cab(c.rightDoor), ...paired(c.inner * scale)];
+        if (c.leftDoor) centres.push(cab(c.leftDoor));
+        return centres;
+    }
+    for (const id of Object.keys(vehicles) as Vehicle[]) {
+        // Sample both leaves in the solid kick panels. A door can have
+        // the right travel in the wrong direction on the rear section.
+        const y = id === 'gvb15g' ? 0.37 : id === 'r68' ? 1.29 : 1.03;
+        const rays = entrances(id).flatMap(z => paired(0.16).map(offset =>
+            new Ray(new Vector3(0.8, y, z + offset), new Vector3(1, 0, 0))));
+        for (const mesh of [models[id].mesh, models[id].shadow]) {
+            const data = unpack(village, mesh.data);
+            const hit = new Vector3();
+            const vertex = (i: number) => {
+                const offset = data.readUInt32LE(mesh.vertexCount * 28 + i * 4) * 28;
+                return new Vector3(data.readFloatLE(offset), data.readFloatLE(offset + 4), data.readFloatLE(offset + 8));
+            };
+            const covered = new Set<Ray>();
+            for (const draw of mesh.draws) {
+                if (draw.door) {
+                    assert.notEqual(id, 'opel');
+                    assert.equal(draw.door.clearance < 0, id === 'r68');
+                }
+                for (let i = draw.first; i < draw.first + draw.count; i += 3) {
+                    const a = vertex(i), b = vertex(i + 1), c = vertex(i + 2);
+                    if (draw.door) assert.ok(Math.min(a.x, b.x, c.x) > 0.8, id + ' left door moved');
+                    if (Math.max(a.x, b.x, c.x) < 0.8 || Math.min(a.y, b.y, c.y) > y || Math.max(a.y, b.y, c.y) < y) continue;
+                    if (draw.door) {
+                        for (const ray of rays) {
+                            if (!ray.intersectTriangle(a, b, c, false, hit)) continue;
+                            const z = ray.origin.z;
+                            const end = z < 0 ? 'Front' : 'Rear';
+                            const link = id === 'gvb15g' && Math.abs(z) < tram.outer * tram.scale;
+                            assert.equal(draw.joint, id === 'r68' ? 'Body' : end + (link ? ' link' : ' cab'));
+                            covered.add(ray);
+                        }
+                        for (const v of [a, b, c]) {
+                            v.x += draw.door.clearance;
+                            v.z += draw.door.slide;
+                        }
+                    }
+                    for (const ray of rays) {
+                        assert.ok(!ray.intersectTriangle(a, b, c, false, hit), id + ' blocked at ' + ray.origin.z);
+                    }
+                }
+            }
+            assert.equal(covered.size, rays.length, id + ' missing door leaves');
+        }
+    }
+});
+
+void test('the forward leaf on the Boeing and Breda passes inside the cab mirror', async () => {
+    const { vehicles: models } = await loadCatalog();
+    const village = await read('Village.ng');
+    for (const car of [muni.boeing, muni.breda]) {
+        const { mesh } = models[car.id];
+        const data = unpack(village, mesh.data);
+        let outerEdge = 0, mirror = Infinity;
+        for (const draw of mesh.draws) {
+            if (draw.joint !== 'Front cab') continue;
+            for (let i = draw.first; i < draw.first + draw.count; i++) {
+                const offset = data.readUInt32LE(mesh.vertexCount * 28 + i * 4) * 28;
+                const x = data.readFloatLE(offset) / scale;
+                const y = data.readFloatLE(offset + 4) / scale;
+                const z = data.readFloatLE(offset + 8) / scale;
+                if (z > -car.cab + car.rightDoor) continue;
+                if (draw.door) {
+                    if (draw.door.slide < 0) outerEdge = Math.max(outerEdge, x + draw.door.clearance / scale);
+                } else if (Math.abs(z + car.cab) < 0.3 && y > 2.14 && y < 2.58 && x > car.width / 2 + 0.01) {
+                    // At eye level the only fitting beyond the window trim is the mirror.
+                    mirror = Math.min(mirror, x);
+                }
+            }
+        }
+        assert.ok(outerEdge > car.width / 2 && Number.isFinite(mirror));
+        assert.ok(outerEdge < mirror, car.name);
+    }
 });
 
 void test('the flares on all vehicles sit on the faces of the baked lenses', async () => {

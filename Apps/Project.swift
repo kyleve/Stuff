@@ -355,8 +355,8 @@ let project = Project(
             infoPlist: .extendingDefault(with: [
                 "CFBundleDisplayName": .string("North Gower"),
                 "LSApplicationCategoryType": .string("public.app-category.racing-games"),
-                "CFBundleShortVersionString": .string("1.3"),
-                "CFBundleVersion": .string("6"),
+                "CFBundleShortVersionString": .string("1.4"),
+                "CFBundleVersion": .string("7"),
                 "UILaunchScreen": .dictionary([:]),
                 "UIApplicationSupportsIndirectInputEvents": .boolean(true),
                 "UISupportedInterfaceOrientations": .array([

@@ -22,12 +22,16 @@ export class Archive {
     get file() { return new Blob(this.parts); }
 }
 
-interface Draw {
+interface Articulation {
+    joint?: string;
+    door?: { clearance: number; slide: number };
+    aspect?: string;
+}
+
+interface Draw extends Articulation {
     first: number;
     count: number;
     surface: number;
-    joint?: string;
-    aspect?: string;
 }
 
 interface Finish {
@@ -55,11 +59,9 @@ function finish(material: Material, role: string, image: (t: Texture) => string)
     };
 }
 
-export interface Part {
+export interface Part extends Articulation {
     mesh: Mesh<BufferGeometry, Material>;
     role?: string;
-    joint?: string;
-    aspect?: string;
 }
 
 export function parts(group: Object3D): Part[] {
@@ -155,7 +157,7 @@ export class GeometryWriter {
                 this.surfaces.push(value);
             }
             const result = encode(part, vertices, start, indices, first);
-            draws.push({ first, count: result.count, surface, joint: part.joint, aspect: part.aspect });
+            draws.push({ first, count: result.count, surface, joint: part.joint, door: part.door, aspect: part.aspect });
             first += result.count;
             start += result.vertices;
         }

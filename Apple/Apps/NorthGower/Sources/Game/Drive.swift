@@ -105,6 +105,10 @@ struct Drive {
         suspension.preview(headlights: daylight.headlights)
     }
 
+    mutating func toggleDoors() {
+        car.toggleDoors()
+    }
+
     mutating func toggleLights(date: Date) {
         refreshSky(date: date, requested: !daylight.headlights)
     }
@@ -125,7 +129,7 @@ struct Drive {
             tracks.follow(car, map: map)
         }
         suspension.update(car: car, headlights: daylight.headlights, seconds: dt)
-        camera.follow(car, dt: dt)
+        camera.follow(car, dt: dt, map: map)
     }
 
     mutating func viewpoint(aspect: Float, backwards: Bool, dt: Float) -> Viewpoint {

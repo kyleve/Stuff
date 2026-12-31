@@ -109,11 +109,16 @@ struct ToolbarAction: View {
 struct InstrumentStyle: ButtonStyle {
     @Environment(\.gameStyle) private var style
 
+    var highlighted = false
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: style.hud.symbolSize, weight: .semibold))
             .frame(minWidth: style.minimumTap, minHeight: style.minimumTap)
-            .background(configuration.isPressed ? style.orange : style.hud.glass, in: Capsule())
+            .background(
+                highlighted || configuration.isPressed ? style.orange : style.hud.glass,
+                in: Capsule(),
+            )
             .overlay(Capsule().strokeBorder(style.hud.border, lineWidth: 0.8))
             .contentShape(Capsule())
             .shadow(color: .black.opacity(0.27), radius: 3, y: 2)

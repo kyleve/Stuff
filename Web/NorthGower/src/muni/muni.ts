@@ -20,7 +20,7 @@ export function lightRail(c: Carbody) {
 
     function half(front: boolean) {
         const coach = new Group(), bogie = new Group();
-        saloon(coach, m, c);
+        saloon(coach, m, c, front ? 1 : -1);
         roof(coach, m, c);
         if (front) collector(coach, m, c);
         cab(coach, m, c, front);

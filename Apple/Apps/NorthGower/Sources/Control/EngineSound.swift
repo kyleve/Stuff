@@ -15,6 +15,47 @@ final class EngineSound {
         case streetcar(motor: AVAudioPlayer, air: AVAudioPlayer, gong: AVAudioPlayer)
     }
 
+    private struct DoorSounds {
+        let opening: AVAudioPlayer
+        let closing: AVAudioPlayer
+        var active: AVAudioPlayer?
+
+        mutating func stop() {
+            opening.stop()
+            closing.stop()
+            active = nil
+        }
+
+        mutating func update(_ state: PassengerDoors) {
+            let player: AVAudioPlayer
+            let offset: Float
+            switch state {
+                case .open, .closed:
+                    // Leave the latch sound to decay after the panel stops.
+                    if (active === opening && state == .closed) ||
+                        (active === closing && state == .open)
+                    {
+                        stop()
+                    }
+                    active = nil
+                    return
+                case let .opening(progress):
+                    player = opening
+                    offset = progress
+                case let .closing(progress):
+                    player = closing
+                    offset = 1 - progress
+            }
+            let target = TimeInterval(offset * PassengerDoors.duration)
+            guard active !== player || abs(player.currentTime - target) > 0.25 else { return }
+            stop()
+            active = player
+            player.currentTime = target
+            player.play()
+        }
+    }
+
+    private var doors: DoorSounds?
     private var stopped = false
     private let motor: Motor
     private let road: AVAudioPlayer
@@ -61,6 +102,10 @@ final class EngineSound {
                 )
         }
         road = try player("road")
+        doors = vehicle.hasPassengerDoors ? try DoorSounds(
+            opening: player("dooropen", loops: false),
+            closing: player("doorclose", loops: false),
+        ) : nil
     }
 
     func play() throws {
@@ -70,16 +115,22 @@ final class EngineSound {
         }
     }
 
-    func pause() {
+    func stopEffects() {
+        doors?.stop()
         if case let .streetcar(_, _, gong) = motor {
             gong.stop()
         }
+    }
+
+    func pause() {
+        stopEffects()
         for player in loops {
             player.pause()
         }
     }
 
     func update(_ car: Car, throttle: Bool) {
+        doors?.update(car.doors)
         let speed = abs(car.speed)
         switch motor {
             case let .opel(idle, running):

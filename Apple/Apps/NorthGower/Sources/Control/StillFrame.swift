@@ -15,6 +15,7 @@ struct StillFrame: Equatable {
     private let conditions: Conditions
     private let signal: SignalPhase
     private let vehicle: Vehicle
+    private let doors: PassengerDoors
     private let pose: Pose
     private let steer, travel: Float
     private let headlights, brakes: Bool
@@ -28,7 +29,8 @@ struct StillFrame: Equatable {
             case .conditions: break
             case .driving:
                 let body = drive.suspension
-                guard car.speed == 0, abs(body.pitch) < 0.0001, abs(body.roll) < 0.0001,
+                guard car.speed == 0, !car.doors.moving, abs(body.pitch) < 0.0001,
+                      abs(body.roll) < 0.0001,
                       body.opening == (drive.daylight.headlights ? 1 : 0) else { return nil }
                 switch drive.conditions.weather {
                     case .rain, .snow, .fog: return nil
@@ -45,6 +47,7 @@ struct StillFrame: Equatable {
         }
         signal = drive.signal
         vehicle = car.vehicle
+        doors = car.doors
         pose = car.pose
         steer = car.steer
         travel = car.travel

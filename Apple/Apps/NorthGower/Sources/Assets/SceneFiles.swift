@@ -83,7 +83,7 @@ struct SceneFiles {
         let contents = try JSONDecoder().decode(SceneCatalog.self, from: json)
         let maps = contents.maps
         let survey = contents.survey
-        guard contents.version == 7, maps.span == 3584, maps.side == 128, maps.resolution == 520,
+        guard contents.version == 8, maps.span == 3584, maps.side == 128, maps.resolution == 520,
               maps.patches.count == (maps.span / maps.side) * (maps.span / maps.side),
               maps.columns > 0, maps.columns <= 16384,
               maps.records.size.isMultiple(of: 16 * maps.columns),
@@ -136,6 +136,21 @@ extension SceneCatalog {
               spec.width > 0, spec.length > 0, spec.height > 0, !spec.probes.isEmpty,
               car.joints.count == expected.count, Set(car.joints.map(\.name)) == expected,
               car.joints.allSatisfy({ abs(simd_length($0.axis) - 1) < 0.001 })
+        else { return false }
+        func doors(_ geometry: Geometry) -> [Joint: Set<Geometry.DoorTravel>] {
+            var bySection: [Joint: Set<Geometry.DoorTravel>] = [:]
+            for draw in geometry.draws {
+                if let joint = draw.joint, let travel = draw.door {
+                    bySection[joint, default: []].insert(travel)
+                }
+            }
+            return bySection
+        }
+        let travel = doors(car.mesh)
+        guard vehicle.hasPassengerDoors == !travel.isEmpty, travel == doors(car.shadow),
+              travel.values.joined().allSatisfy({
+                  abs($0.clearance) < 0.25 && abs($0.slide) > 0 && abs($0.slide) < 1
+              })
         else { return false }
         return [car.mesh, car.shadow].allSatisfy { model in
             model.draws.allSatisfy { $0.joint != nil } &&

@@ -48,6 +48,12 @@ export function sideWidth(c: Carbody, d: number) {
     return c.width / 2 - (c.id === 'boeing' ? 0.111 * Math.max(0, d - (c.cab - c.rightDoor - 0.06)) : 0);
 }
 
+// The inner push bar passes the window mullions as a leaf opens.
+// At the tapered Boeing cab the aft leaf also crosses the shoulder.
+export function doorClearance(c: Carbody, atCab: boolean) {
+    return c.id === 'boeing' && atCab ? 0.241 : 0.18;
+}
+
 // The Siemens has a raked windscreen and a flush, slightly crowned
 // black mask. The two earlier windshields sit nearly upright.
 export function faceDepth(c: Carbody, x: number, y: number) {

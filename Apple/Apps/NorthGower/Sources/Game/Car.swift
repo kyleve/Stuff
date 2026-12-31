@@ -72,6 +72,7 @@ struct Car {
     private(set) var pose: Pose
     private(set) var plane: WheelPlane
     private(set) var rig = Articulation.straight
+    private(set) var doors = PassengerDoors.closed
     private(set) var speed: Float = 0
     private(set) var steer: Float = 0
     private(set) var yawRate: Float = 0
@@ -92,6 +93,21 @@ struct Car {
         plane = WheelPlane(pose: pose, spec: spec, map: map)
     }
 
+    var doorAction: PassengerDoors.Action? {
+        guard vehicle.hasPassengerDoors else { return nil }
+        guard speed == 0 else { return .locked }
+        switch doors {
+            case .open, .opening: return .close
+            case .closed, .closing: return .open
+        }
+    }
+
+    mutating func toggleDoors() {
+        if let doorAction {
+            doors.perform(doorAction)
+        }
+    }
+
     var transmission: Transmission {
         Transmission(speed: speed)
     }
@@ -108,6 +124,16 @@ struct Car {
 
     private mutating func step(_ input: DriverInput, dt: Float, map: DrivingMap, grip: Float) {
         offRoad = !map.isPaved(pose.position)
+        if doors != .closed {
+            doors.advance(seconds: dt)
+            brakes = true
+            reverseDelay = 0.28
+            acceleration = 0
+            yawRate = 0
+            slip = 0
+            impact = max(0, impact - 2.5 * dt)
+            return
+        }
         let velocity = accelerate(input, dt: dt, pitch: plane.pitch, grip: grip)
         turn(input, dt: dt, velocity: velocity, grip: grip)
         let distance = velocity * dt

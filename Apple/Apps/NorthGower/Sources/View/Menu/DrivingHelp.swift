@@ -1,15 +1,19 @@
 import SwiftUI
 
 struct DrivingHelp: View {
+    let vehicle: Vehicle
     @Environment(\.gameStyle) private var style
 
     var body: some View {
         VStack(alignment: .leading, spacing: style.panel.spacing) {
             Eyebrow(label: .controlKeys)
             #if targetEnvironment(macCatalyst)
-                KeyReference()
+                KeyReference(vehicle: vehicle)
             #else
                 Text(.controlTouchHint).font(.footnote)
+                if vehicle.hasPassengerDoors {
+                    Text(.controlDoorHint).font(.footnote)
+                }
             #endif
             Text(.mapInstructions).font(.footnote).foregroundStyle(.secondary)
         }
@@ -17,6 +21,8 @@ struct DrivingHelp: View {
 }
 
 private struct KeyReference: View {
+    let vehicle: Vehicle
+
     var body: some View {
         KeyRow(label: .controlSteer, keys: "W A S D   ↑ ← ↓ →")
         KeyRow(label: .controlReverse, keys: "S  ↓")
@@ -25,6 +31,9 @@ private struct KeyReference: View {
         KeyRow(label: .controlCamera, keys: "C")
         KeyRow(label: .controlLookBack, keys: "B")
         KeyRow(label: .controlLights, keys: "H")
+        if vehicle.hasPassengerDoors {
+            KeyRow(label: .controlDoors, keys: "O")
+        }
         KeyRow(label: .conditionsTitle, keys: "T")
         KeyRow(label: .controlHide, keys: "V")
         KeyRow(label: .mapReset, keys: "R")
@@ -48,5 +57,5 @@ private struct KeyRow: View {
 }
 
 #if DEBUG
-    #Preview { DrivingHelp().gameRoot() }
+    #Preview { DrivingHelp(vehicle: .gvb15g).gameRoot() }
 #endif

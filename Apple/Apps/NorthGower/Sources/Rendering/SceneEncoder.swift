@@ -12,6 +12,7 @@ struct SceneEncoder {
     let lighting: Lighting
     let vehicle: VehicleMesh
     let transforms: [Joint: simd_float4x4]
+    let doors: PassengerDoors.Motion
     let signal: SignalPhase
     let tracks: [simd_float4x4]
     let device: any MTLDevice
@@ -231,7 +232,16 @@ struct SceneEncoder {
             if kind == NG_WATER, pass != .view {
                 continue
             }
-            if let joint = draw.joint, let pose = transforms[joint] {
+            if let joint = draw.joint, var pose = transforms[joint] {
+                // Displace the closed mesh in its own car section before
+                // that section turns. Glass and shadows use the same pose.
+                if let travel = draw.door {
+                    pose = pose * .translation([
+                        doors.clearance * travel.clearance,
+                        0,
+                        doors.slide * travel.slide,
+                    ])
+                }
                 var instance = NGInstance(transform: pose, tint: SIMD4(repeating: 1))
                 encoder.setVertexBytes(&instance, length: MemoryLayout<NGInstance>.stride, index: 1)
                 material.isCar = 1

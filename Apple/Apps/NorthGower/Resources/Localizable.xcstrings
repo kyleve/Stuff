@@ -298,6 +298,61 @@
         }
       }
     },
+    "control.doorClose" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close doors"
+          }
+        }
+      }
+    },
+    "control.doorHint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At a stop, open the right doors. Close them to drive again."
+          }
+        }
+      }
+    },
+    "control.doorLocked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop to open"
+          }
+        }
+      }
+    },
+    "control.doorOpen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open doors"
+          }
+        }
+      }
+    },
+    "control.doors" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Right doors at a stop"
+          }
+        }
+      }
+    },
     "control.drag" : {
       "extractionState" : "manual",
       "localizations" : {

@@ -1,4 +1,5 @@
 import { Group } from 'three';
+import { doorLeaf } from '../car/doors.ts';
 import { cabDepth, rail } from './dimensions.ts';
 import { block, disc, ring, sample, sides, surface, type XYZ } from '../car/parts.ts';
 import type { Finishes } from './finish.ts';
@@ -14,7 +15,7 @@ const waist = rail.waist;
 const top = 3.128;
 const pitch = rail.doorPitch;
 
-function doorway(g: Group, m: Finishes, x: number) {
+function doorway(g: Group, m: Finishes, x: number, leafFor: (sign: number) => Group) {
     const d = rail.doorWidth;
     const topDoor = rail.floor + rail.doorHeight;
     const surround = (top - topDoor) / 2;
@@ -30,12 +31,13 @@ function doorway(g: Group, m: Finishes, x: number) {
         const height = topDoor - rail.floor;
         block(g, m.black, [edge, rail.floor + height / 2, -0.03], [0.043, height, 0.075]);
         block(g, m.steel, [edge + s * 0.01, rail.floor + height / 2, 0.016], [0.023, height, 0.018]);
-        block(g, m.alloy, [cx, (rail.floor + paneBottom) / 2, -0.026], [half - 0.012, paneBottom - rail.floor, 0.03]);
-        aperture(g, m, [cx, (paneTop + paneBottom) / 2, -0.011], [half - 0.012, paneTop - paneBottom],
+        const leaf = leafFor(s);
+        block(leaf, m.alloy, [cx, (rail.floor + paneBottom) / 2, -0.026], [half - 0.012, paneBottom - rail.floor, 0.03]);
+        aperture(leaf, m, [cx, (paneTop + paneBottom) / 2, -0.011], [half - 0.012, paneTop - paneBottom],
             [0.438, 0.826], 0.082, m.alloy);
-        block(g, m.sill, [cx, topDoor - 0.011, -0.028], [half, 0.023, 0.038]);
+        block(leaf, m.sill, [cx, topDoor - 0.011, -0.028], [half, 0.023, 0.038]);
+        block(leaf, m.black, [x + s * 0.008, (topDoor + rail.floor) / 2, -0.009], [0.016, rail.doorHeight, 0.04]);
     }
-    block(g, m.black, [x, (topDoor + rail.floor) / 2, -0.009], [0.031, rail.doorHeight, 0.04]);
 }
 
 // The long stainless panels are pressed, with two sets of flutes and a
@@ -52,6 +54,8 @@ function ribbing(g: Group, m: Finishes, x: number, width: number) {
 
 function sideWall(body: Group, m: Finishes, sign: number) {
     const wall = new Group();
+    const forward = sign > 0 ? new Group() : wall;
+    const back = sign > 0 ? new Group() : wall;
     const opening = rail.doorWidth / 2 + 0.042;
     const span = pitch - 2 * opening;
     const mid = (waist + top) / 2;
@@ -59,7 +63,7 @@ function sideWall(body: Group, m: Finishes, sign: number) {
     block(wall, m.chrome, [0, eave - 0.017, 0.004], [2 * endSide, 0.021, 0.015]);
     for (let i = 0; i < 4; i++) {
         const x = (i - 1.5) * pitch;
-        doorway(wall, m, x);
+        doorway(wall, m, x, s => s > 0 ? forward : back);
         for (const side of sides) {
             const xx = x + (opening + 0.185) * side;
             block(wall, m.iron, [xx, 2.977, 0.019], [0.082, 0.102, 0.052]);
@@ -106,6 +110,16 @@ function sideWall(body: Group, m: Finishes, sign: number) {
     wall.position.x = sign * halfWidth;
     wall.rotation.y = sign * Math.PI / 2;
     attach(body, wall);
+    if (sign > 0) {
+        // The subway panels slide into pockets behind the fluted shell.
+        // Bake the wall rotation before tapering the windows and doors.
+        for (const leaf of [forward, back]) {
+            leaf.position.copy(wall.position);
+            leaf.rotation.copy(wall.rotation);
+            const travel = (rail.doorWidth / 2 + 0.014) * (leaf === forward ? -1 : 1);
+            attach(doorLeaf(body, -0.098, travel), leaf);
+        }
+    }
 }
 
 // Sweep the same cross-section up from the sides and forward over each

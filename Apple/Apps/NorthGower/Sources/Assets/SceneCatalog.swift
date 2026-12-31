@@ -156,9 +156,15 @@ extension Vehicle {
 }
 
 struct Geometry: Decodable {
+    struct DoorTravel: Decodable, Hashable {
+        let clearance: Float
+        let slide: Float
+    }
+
     struct Draw: Decodable {
         let first, count, surface: Int
         let joint: Joint?
+        let door: DoorTravel?
         let aspect: SignalLens?
     }
 

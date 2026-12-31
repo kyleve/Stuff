@@ -1,6 +1,8 @@
 import { changeVehicle, startAt } from './drive/placement.ts';
 import { garage } from './hud/garage.ts';
 import { advance, parked } from './drive/car.ts';
+import { doorAction, toggleDoors } from './drive/doors.ts';
+import { doorButton } from './hud/doors.ts';
 import { driveClock } from './drive/clock.ts';
 import { driveConditions } from './drive/conditions.ts';
 import { driverInput } from './drive/input.ts';
@@ -44,6 +46,7 @@ async function drive() {
     scene.resize();
     const road = { blocked, elevation: scene.elevation };
     const gauges = instruments();
+    const showDoors = doorButton(doors);
     const navigate = radar(scene.elevation);
     const map = streetMap(moveTo);
     const engine = sound(signal);
@@ -115,6 +118,7 @@ async function drive() {
         settleSeconds = 0.8;
         requestFrame();
     }
+    let doorPrompt: number | undefined;
     function draw(now: number) {
         frame = 0;
         // Resizing the canvas clears its pixels. Draw a frozen frame behind
@@ -137,13 +141,23 @@ async function drive() {
             else wakeTimer = window.setTimeout(requestFrame, 60000 - epoch % 60000);
             return;
         }
+        showDoors(car);
+        if (controls.throttle && doorAction(car) === 'close') {
+            if (doorPrompt === undefined) {
+                message('Close doors to drive');
+                doorPrompt = timeout;
+            }
+        } else if (doorPrompt !== undefined) {
+            if (doorPrompt === timeout) toast.hidden = true;
+            doorPrompt = undefined;
+        }
         engine.update(car, controls.throttle);
         if (!dashboard.hidden) {
             gauges(car);
             navigate(car);
             if (car.trip > 1) hints.classList.add('driven');
         }
-        if (car.speed || controls.throttle || controls.brake) settleSeconds = 0.8;
+        if (car.speed || controls.throttle || controls.brake || typeof car.doors !== 'string') settleSeconds = 0.8;
         else settleSeconds -= dt;
         if (settleSeconds > 0 || cameraMoving || capturing) requestFrame();
         else {
@@ -159,6 +173,7 @@ async function drive() {
         if (preview) scene.resize();
         canvas.focus({ preventScroll: true });
         clock.resume(performance.now());
+        showDoors(car);
         engine.pause(false);
         wake();
     }
@@ -200,6 +215,7 @@ async function drive() {
     function toggleGarage() { toggle('garage'); }
     function moveTo(pose: Pose) {
         input.release();
+        engine.pause(true);
         car = startAt(pose, car.vehicle);
         scene.view.reset(car);
         engine.update(car, false);
@@ -209,6 +225,11 @@ async function drive() {
     function reset() { moveTo(home); }
     function camera() {
         message(scene.view.cycle() + ' view');
+        wake();
+    }
+    function doors() {
+        toggleDoors(car);
+        showDoors(car);
         wake();
     }
     function lamps() {
@@ -237,7 +258,7 @@ async function drive() {
     }
     const input = driverInput(canvas, scene.view, menu, {
         Escape: pause, KeyP: toggleMenu, KeyM: toggleMenu, KeyT: toggleConditions, KeyG: toggleGarage, KeyR: reset,
-        KeyH: lamps, KeyC: camera, KeyF: () => { void expand(); },
+        KeyH: lamps, KeyO: doors, KeyC: camera, KeyF: () => { void expand(); },
         KeyV: () => { dashboard.hidden = !dashboard.hidden; },
     }, wake, signal);
 

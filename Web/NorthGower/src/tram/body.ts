@@ -1,4 +1,5 @@
 import type { Group, Material } from 'three';
+import { doorLeaf } from '../car/doors.ts';
 import { block, disc, sides, surface, trim, type XYZ } from '../car/parts.ts';
 import { tram } from './dimensions.ts';
 import type { Finishes } from './finish.ts';
@@ -18,7 +19,7 @@ function doorSpan(opening: typeof tram.single) {
     return opening.clear + 0.115 * opening.leaves;
 }
 
-function doors(g: Group, m: Finishes, s: number, opening: typeof tram.single) {
+function doors(g: Group, m: Finishes, s: number, opening: typeof tram.single, curb: number) {
     const { centre, leaves: count } = opening;
     const width = doorSpan(opening) / count;
     const start = centre - count * width / 2;
@@ -30,21 +31,25 @@ function doors(g: Group, m: Finishes, s: number, opening: typeof tram.single) {
     block(g, m.rail, [s * 1.229, 0.278, -centre], [0.024, 0.021, count * width - 0.05]);
     block(g, m.surround, [x, 2.61, -centre], [0.048, 0.12, count * width]);
     for (let i = 0; i < count; i++) {
+        // Both end doors run back along their own saloon. Double
+        // leaves part in opposite directions, clear of the accordion.
+        const direction = i ? -1 : 1;
+        const leaf = s === curb ? doorLeaf(g, s * 0.121, direction * opening.clear / count) : g;
         const d = start + (i + 0.5) * width;
         const border = 0.03, glazing = width - 0.26;
         for (const edge of sides) {
-            block(g, m.black, [x, inset, -d + edge * (width - border) / 2], [0.057, upper - step, border]);
-            block(g, m.blue, [x, inset, -d + edge * (glazing + 0.096) / 2], [0.074, upper - step, 0.1]);
-            block(g, m.surround, [x, 1.505, -d + edge * (glazing - 0.024) / 2], [0.039, 1.769, 0.028]);
+            block(leaf, m.black, [x, inset, -d + edge * (width - border) / 2], [0.057, upper - step, border]);
+            block(leaf, m.blue, [x, inset, -d + edge * (glazing + 0.096) / 2], [0.074, upper - step, 0.1]);
+            block(leaf, m.surround, [x, 1.505, -d + edge * (glazing - 0.024) / 2], [0.039, 1.769, 0.028]);
         }
-        block(g, m.blue, [x, 0.455, -d], [0.072, 0.352, glazing]);
-        block(g, m.blue, [x, 2.47, -d], [0.072, 0.16, glazing]);
-        panel(g, m.glass, s * 1.221, 1.51, d, glazing - 0.045, 1.771);
-        block(g, m.black, [s * 1.215, 0.992, -d], [0.045, 0.038, glazing]);
+        block(leaf, m.blue, [x, 0.455, -d], [0.072, 0.352, glazing]);
+        block(leaf, m.blue, [x, 2.47, -d], [0.072, 0.16, glazing]);
+        panel(leaf, m.glass, s * 1.221, 1.51, d, glazing - 0.045, 1.771);
+        block(leaf, m.black, [s * 1.215, 0.992, -d], [0.045, 0.038, glazing]);
         const latch = d + (i === 0 ? 1 : -1) * (width / 2 - 0.109);
-        disc(g, m.black, [s * 1.235, 1.313, -latch], 0.059, 0.021).rotation.set(0, 0, Math.PI / 2);
-        disc(g, m.rail, [s * 1.249, 1.313, -latch], 0.042, 0.013).rotation.set(0, 0, Math.PI / 2);
-        disc(g, m.metal, [s * 1.257, 1.313, -latch], 0.024, 0.009).rotation.set(0, 0, Math.PI / 2);
+        disc(leaf, m.black, [s * 1.235, 1.313, -latch], 0.059, 0.021).rotation.set(0, 0, Math.PI / 2);
+        disc(leaf, m.rail, [s * 1.249, 1.313, -latch], 0.042, 0.013).rotation.set(0, 0, Math.PI / 2);
+        disc(leaf, m.metal, [s * 1.257, 1.313, -latch], 0.024, 0.009).rotation.set(0, 0, Math.PI / 2);
     }
     for (const side of sides) {
         const z = -centre + side * (count * width / 2 + 0.145);
@@ -195,14 +200,18 @@ function seats(g: Group, m: Finishes, a: number, b: number, kind: Module) {
     }
 }
 
-export function saloon(g: Group, m: Finishes, start: number, end: number, kind: Module) {
+export function saloon(g: Group, m: Finishes, start: number, end: number, kind: Module, curb: number) {
     roof(g, m, start, end, kind);
     block(g, m.iron, [0, floor - 0.07, -(start + end) / 2], [2.32, 0.14, end - start]);
     const opening = kind === 'cab' ? tram.single : kind === 'suspended' ? tram.double : null;
     const a = kind === 'suspended' ? tram.double.centre + doorSpan(tram.double) / 2 : start;
     const b = kind === 'cab' ? tram.single.centre - doorSpan(tram.single) / 2 : end;
     for (const s of sides) {
-        if (opening) doors(g, m, s, opening);
+        if (opening) {
+            doors(g, m, s, opening, curb);
+            block(g, m.black, [s * 1.169, 0.299, -opening.centre], [0.078, 0.02, doorSpan(opening)]);
+            block(g, m.rail, [s * 1.189, 0.311, -opening.centre], [0.022, 0.006, opening.clear]);
+        }
         if (kind === 'suspended') jamb(g, m, s, start, tram.double.centre - doorSpan(tram.double) / 2);
         if (kind === 'cab') jamb(g, m, s, tram.single.centre + doorSpan(tram.single) / 2, end);
         glazing(g, m, s, a, b, kind);

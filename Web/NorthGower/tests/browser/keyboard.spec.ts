@@ -202,6 +202,95 @@ test('a failed first model allocation keeps the current drive and can be retried
     expect(errors).toEqual([]);
 });
 
+test('O opens the curb doors from rest and only a closed tram can depart', async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.clock.setFixedTime(new Date('2026-06-21T14:00:00Z'));
+    await page.goto('/');
+    await waitForDrive(page);
+    const doors = page.locator('#doors');
+    await expect(doors).toBeHidden();
+    await page.keyboard.press('g');
+    await page.getByRole('button', { name: /Siemens/ }).click();
+    await expect(doors).toHaveAccessibleName('Open doors on the right');
+    const closed = await viewPixels(page, [18, 32, 64, 42]);
+    await page.keyboard.down('o');
+    await page.keyboard.down('o');
+    await page.keyboard.up('o');
+    await expect(doors).toHaveAccessibleName('Close doors on the right');
+    // A parked scene normally sleeps. Confirm the panels actually move.
+    await expect.poll(async () => {
+        const image = await viewPixels(page, [18, 32, 64, 42]);
+        return image.filter((v, i) => Math.abs(v - closed[i]) > 42).length;
+    }).toBeGreaterThan(70);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#door-help')).toBeVisible();
+    await page.keyboard.press('o');
+    await page.getByRole('button', { name: 'Resume drive' }).click();
+    await expect(doors).toHaveAccessibleName('Close doors on the right');
+    await page.setViewportSize({ width: 420, height: 740 });
+    await page.keyboard.down('w');
+    const toast = page.locator('#toast');
+    await expect(toast).toHaveText('Close doors to drive');
+    const button = await doors.boundingBox();
+    const notice = await toast.boundingBox();
+    expect(button && notice && button.x + button.width < notice.x).toBe(true);
+    await expect(page.locator('#speed')).toHaveText('0');
+    await doors.click();
+    await expect(page.locator('#toast')).toBeHidden();
+    await expect(doors).toBeDisabled();
+    await page.keyboard.press('o');
+    await expect.poll(async () => Number(await page.locator('#speed').textContent())).toBeGreaterThan(5);
+    await page.keyboard.up('w');
+    await page.keyboard.press('r');
+    await expect(doors).toBeEnabled();
+    await expect(doors).toHaveAccessibleName('Open doors on the right');
+    expect(errors).toEqual([]);
+});
+
+test('door sound follows the live slide across pause, reversal and reset', async ({ page }) => {
+    const errors = trackErrors(page);
+    const morning = new Date('2026-06-21T14:00:00Z');
+    await page.clock.install({ time: morning });
+    await page.addInitScript(() => {
+        const start: AudioBufferSourceNode['start'] = Reflect.get(AudioBufferSourceNode.prototype, 'start');
+        const stop: AudioBufferSourceNode['stop'] = Reflect.get(AudioBufferSourceNode.prototype, 'stop');
+        AudioBufferSourceNode.prototype.start = function (this: AudioBufferSourceNode, ...args: Parameters<typeof start>) {
+            if (!this.loop) {
+                document.body.dataset.slide = String(args[1] ?? 0);
+            }
+            start.apply(this, args);
+        };
+        AudioBufferSourceNode.prototype.stop = function (this: AudioBufferSourceNode, ...args: Parameters<typeof stop>) {
+            if (!this.loop) delete document.body.dataset.slide;
+            stop.apply(this, args);
+        };
+    });
+    await page.goto('/');
+    await waitForDrive(page);
+    await page.keyboard.press('g');
+    await page.getByRole('button', { name: /R68/ }).click();
+    const sound = page.getByRole('button', { name: 'Vehicle sound' });
+    await sound.click();
+    await expect(sound).toHaveAttribute('aria-pressed', 'true');
+    await page.clock.pauseAt(new Date(+morning + 120000));
+    const offset = async () => Number(await page.locator('body').getAttribute('data-slide') ?? NaN);
+    await page.keyboard.press('o');
+    await page.clock.runFor(16);
+    expect(await offset()).toBeLessThan(0.1);
+    await page.clock.runFor(404);
+    await page.keyboard.press('m');
+    await expect(page.locator('body')).not.toHaveAttribute('data-slide');
+    await page.keyboard.press('m');
+    await page.clock.runFor(32);
+    expect(await offset()).toBeGreaterThan(0.3);
+    await page.keyboard.press('o');
+    await page.clock.runFor(32);
+    expect(await offset()).toBeGreaterThan(0.85);
+    await page.keyboard.press('r');
+    await expect(page.locator('body')).not.toHaveAttribute('data-slide');
+    expect(errors).toEqual([]);
+});
+
 test('the three generations of Muni retain their own line, destination and cab controls', async ({ page }) => {
     const errors = trackErrors(page);
     await page.goto('/');

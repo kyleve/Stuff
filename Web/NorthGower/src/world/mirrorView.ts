@@ -1,9 +1,11 @@
 import type { PerspectiveCamera } from 'three';
+import type { Doors } from '../drive/doors.ts';
 import { lightChange, type ReflectedLight } from './reflectedLight.ts';
 
 export interface MirrorFrame {
     seconds: number;
     driving: boolean;
+    doors: Doors;
     light: ReflectedLight;
 }
 
@@ -15,6 +17,8 @@ export interface MirrorView extends MirrorFrame {
 // Measure from the last rendered image. Comparing adjacent driving frames
 // would let a slow turn reuse the same view all the way around a corner.
 function canReuse(last: MirrorView, current: MirrorView, otherHeldSince?: number) {
+    // Even with a fixed camera, the parked vehicle moves in the water.
+    if (last.doors !== current.doors) return false;
     const age = current.seconds - last.seconds;
     const a = last.camera, b = current.camera;
     if (age < 0 || age >= 0.25 || a.aspect !== b.aspect || lightChange(last.light, current.light) !== 'none') return false;

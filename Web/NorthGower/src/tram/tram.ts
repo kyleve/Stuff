@@ -17,10 +17,11 @@ export function gvb15g() {
     body.name = 'Body';
     chassis.add(body);
     const gap = tram.gap / 2;
-    saloon(body, m, gap - tram.inner, tram.inner - gap, 'centre');
+    saloon(body, m, gap - tram.inner, tram.inner - gap, 'centre', 1);
     weld(body);
 
     function half(front: boolean) {
+        const curb = front ? 1 : -1;
         function module(name: string, build: (panels: Group) => void) {
             const g = new Group();
             g.name = (front ? 'Front ' : 'Rear ') + name;
@@ -35,12 +36,12 @@ export function gvb15g() {
         }
         const inner = module('inner bellows', g => bellows(g, m, tram.inner));
         const link = module('link', g => {
-            saloon(g, m, tram.inner + gap, tram.outer - gap, 'suspended');
+            saloon(g, m, tram.inner + gap, tram.outer - gap, 'suspended', curb);
             if (front) pantograph(g, m);
         });
         const outer = module('outer bellows', g => bellows(g, m, tram.outer));
         const end = module('cab', g => {
-            saloon(g, m, tram.outer + gap, tram.cab, 'cab');
+            saloon(g, m, tram.outer + gap, tram.cab, 'cab', curb);
             cab(g, m, front);
         });
         return (wing: Articulation['front']) => {
