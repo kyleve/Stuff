@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Euler, Quaternion, Vector3 } from 'three';
 import { vehicles } from '../src/car/vehicles.ts';
-import { articulate, inWorld, unfolded } from '../src/drive/articulation.ts';
+import { axlePose, bend, inWorld, unfolded } from '../src/drive/articulation.ts';
 import { rail } from '../src/r68/dimensions.ts';
 import { advance, fits, parked, wheelPlane, type Controls } from '../src/drive/car.ts';
 import { changeVehicle, startAt } from '../src/drive/placement.ts';
@@ -14,6 +14,47 @@ import { home, laneStart } from '../src/world/starts.ts';
 
 const level = { elevation: () => 0, blocked };
 const throttle: Controls = { throttle: true, brake: false, left: false, right: false, handbrake: false };
+
+for (const sBend of [false, true]) {
+    void test('the rear tram axle follows the front in both directions through ' + (sBend ? 'an S bend' : 'a corner'), () => {
+        const { front, rear, wheelbase } = vehicles.gvb15g;
+        const clear = { ...level, blocked: () => false };
+        for (const reverse of [false, true]) {
+            const tram = parked({ x: 0, z: 0, heading: 0 }, 'gvb15g');
+            const axle = (back: boolean) => inWorld(tram, back
+                ? axlePose(tram.rig.rear.cab, rear)
+                : axlePose(tram.rig.front.cab, front));
+            const trail = [];
+            let i = 0;
+            for (let frame = 0; frame < 1800 && tram.trip < 44; frame++) {
+                const right = tram.trip < (sBend ? 9 : 18);
+                const left = sBend && !right && tram.trip < 18;
+                advance(tram, { ...throttle, throttle: !reverse, brake: reverse, right, left }, 1 / 120, clear);
+                const lead = axle(reverse), tail = axle(!reverse);
+                trail.push({ distance: tram.trip, lead });
+                if (tram.trip < wheelbase / 2) {
+                    assert.ok(Math.abs(tram.x) < 0.001);
+                    if (tram.trip > 4) assert.ok(Math.abs(lead.heading) > 0.15);
+                }
+                if (tram.trip < wheelbase) {
+                    assert.ok(Math.abs(tail.x) < 0.05 && Math.abs(tail.heading) < 0.001);
+                    continue;
+                }
+                const at = tram.trip - wheelbase;
+                while (trail[i + 1].distance < at) i++;
+                const a = trail[i], b = trail[i + 1];
+                const t = (at - a.distance) / (b.distance - a.distance);
+                const earlier = mix(a.lead, b.lead, t);
+                const lateral = (tail.x - earlier.x) * Math.cos(tail.heading) + (tail.z - earlier.z) * Math.sin(tail.heading);
+                assert.ok(Math.abs(lateral) < 0.03);
+                assert.ok(distance(tail, earlier) < 0.1);
+                assert.ok(Math.abs(tail.heading - (a.lead.heading + t * (b.lead.heading - a.lead.heading))) < 0.004);
+            }
+            assert.ok(tram.trip >= 44);
+            assert.equal(tram.rig, unfolded);
+        }
+    });
+}
 
 void test('the R68 keeps its full-size proportions and fits inside a lane', () => {
     const { length, width, height, wheelbase, front, rear } = vehicles.r68;
@@ -127,7 +168,8 @@ void test('the portrait camera follows the near destination sign through a turn'
             advance(train, { ...throttle, right: true }, 1 / 60, level);
             view.update(train, 1 / 60, backwards, wheelPlane(train, level.elevation));
         }
-        assert.ok(train.rig.angle > 0.2);
+        assert.ok(train.rig.front.cab.heading > 0.2);
+        assert.equal(train.rig.rear.cab.heading, 0);
         const end = inWorld(train, (backwards ? train.rig.front : train.rig.rear).cab);
         view.camera.updateMatrixWorld();
         for (const side of [-0.8, 0.8]) {
@@ -139,9 +181,10 @@ void test('the portrait camera follows the near destination sign through a turn'
 });
 
 void test('the centre stays on grade as the tram folds on a banked road', () => {
-    for (const angle of [-1, 0, 1]) {
+    const { hinges, wheelbase } = vehicles.gvb15g;
+    for (const metres of [-18, -10, -5, 0, 5, 10, 18]) {
         const train = parked({ x: 0, z: 0, heading: 0 }, 'gvb15g');
-        train.rig = articulate(vehicles.gvb15g.hinges, angle);
+        train.rig = bend(unfolded, hinges, wheelbase, metres, metres * 0.1).rig;
         const plane = wheelPlane(train, p => 91 + 0.1 * p.x - 0.06 * p.z);
         assert.ok(Math.abs(plane.y - 91) < 1e-9);
         assert.ok(Math.abs(Math.tan(plane.roll) - 0.1) < 1e-9);
@@ -153,8 +196,8 @@ void test('each cab follows the turn, collides outside the straight body and sta
     const clear = { ...level, blocked: () => false };
     const train = parked(home, 'gvb15g');
     const steer = { ...throttle, right: true };
-    for (let i = 0; i < 20; i++) advance(train, steer, 0.1, clear);
-    assert.ok(train.rig.angle > 0.2);
+    for (let i = 0; i < 70 && train.trip < 18; i++) advance(train, steer, 0.1, clear);
+    assert.ok(train.rig.front.cab.heading > 0.2 && train.rig.rear.cab.heading < -0.2);
     const view = drivingView(level.elevation);
     view.reset(train);
     view.cycle();
@@ -177,7 +220,7 @@ void test('each cab follows the turn, collides outside the straight body and sta
     assert.equal(train.rig, rig);
     assert.equal(train.heading, heading);
     assert.equal(train.trip, trip);
-    assert.equal(changeVehicle(train, 'opel').rig.angle, 0);
+    assert.equal(changeVehicle(train, 'opel').rig, unfolded);
 });
 
 function checkFrame(view: ReturnType<typeof drivingView>, train: ReturnType<typeof parked>) {

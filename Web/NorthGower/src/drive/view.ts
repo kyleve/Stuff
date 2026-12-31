@@ -122,8 +122,8 @@ export function drivingView(elevation: Elevation) {
         // the screen, including a narrow phone held in portrait.
         const close = half + Math.max(3.96, 1.34 / halfWidth);
         const radius = high ? chase : Math.max(close, chase + (parked - chase) * showcase);
-        // Both cabs swing to the same side. In portrait the nearest end
-        // can leave the frame unless the orbit follows it into the bend.
+        // Each cab reaches the corner separately. Follow the nearer one
+        // so its sign stays in frame on a narrow phone.
         const cab = look ? car.rig.front.cab : car.rig.rear.cab;
         const shift = offset(cab, cab.heading, 0, look ? half : -half).x;
         const centre = offset(car, car.heading, shift * (high ? 0.5 : 0.74));

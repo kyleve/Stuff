@@ -5,7 +5,8 @@ uniform highp usampler2D laneIndex;
 uniform sampler2D laneGeometry, daylight, yards;
 uniform vec2 localOrigin;
 uniform float localSpan, regionSpan;
-uniform vec4 chassis, wheels, footprint, joints;
+uniform vec4 chassis, wheels, footprint, frontTurns, rearTurns;
+uniform vec2 pivots;
 uniform bool spring, autumn, winter;
 vec3 surfaceRelief;
 uniform float wetness, roadLevel, seconds;
@@ -24,10 +25,10 @@ struct Lane {
 };
 
 // Unfold the road around the same two hinge pins as the vehicle.
-vec2 unfold(vec2 p, float pivot) {
+vec2 unfold(vec2 p, float pivot, vec2 turn) {
     vec2 q = p - vec2(0.0, pivot);
-    if (q.x * joints.z + q.y * (1.0 + joints.w) <= 0.0) return p;
-    return mat2(joints.w, joints.z, -joints.z, joints.w) * q + vec2(0.0, pivot);
+    if (q.x * turn.x + q.y * (1.0 + turn.y) <= 0.0) return p;
+    return mat2(turn.y, turn.x, -turn.x, turn.y) * q + vec2(0.0, pivot);
 }
 
 // Apply contact darkening directly to the sloping surface. A flat
@@ -35,7 +36,11 @@ vec2 unfold(vec2 p, float pivot) {
 float contact(vec2 p) {
     vec2 local = mat2(chassis.z, -chassis.w, chassis.w, chassis.z) * (p - chassis.xy);
     vec2 d = abs(local);
-    if (joints.z != 0.0) d = abs(unfold(unfold(vec2(local.x, d.y), joints.x), joints.y));
+    if (pivots.x > 0.0) {
+        vec4 turns = local.y < 0.0 ? frontTurns : rearTurns;
+        vec2 link = unfold(vec2(local.x, d.y), pivots.x, turns.xy);
+        d = abs(unfold(link, pivots.y, turns.zw));
+    }
     float gap = length(max(d - footprint.xy, vec2(0.0)));
     float under = 0.86 * (1.0 - smoothstep(0.0, 0.77, gap));
     vec2 wheel = local.y < 0.0 ? wheels.xy : wheels.zw;

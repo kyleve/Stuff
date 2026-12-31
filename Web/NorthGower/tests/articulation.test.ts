@@ -1,35 +1,47 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { articulate, bend, unfolded } from '../src/drive/articulation.ts';
+import { vehicles } from '../src/car/vehicles.ts';
+import { bend, unfolded } from '../src/drive/articulation.ts';
 import { distance, offset, type Pose } from '../src/world/roads.ts';
 
-const layout = { inner: 2, outer: 6, limit: 0.32 };
+const { hinges, wheelbase } = vehicles.gvb15g;
 const pivot = (segment: Pose, forward: number) => offset(segment, segment.heading, 0, forward);
 
-void test('links, bellows and cabs keep a common hinge pin even at full lock', () => {
-    for (const angle of [-1, -0.19, 0, 0.19, 1]) {
-        const { front, rear } = articulate(layout, angle);
-        for (const [sign, end] of [[1, front], [-1, rear]] as const) {
-            const a = sign * layout.inner;
-            const b = sign * layout.outer;
+void test('all four pins stay joined and within their stops through a tight S bend', () => {
+    let rig = unfolded;
+    for (let i = 0; i < 240; i++) {
+        rig = bend(rig, hinges, wheelbase, 0.1, i < 90 ? 0.02 : -0.02).rig;
+        for (const [sign, end] of [[1, rig.front], [-1, rig.rear]] as const) {
+            const a = sign * hinges.inner;
+            const b = sign * hinges.outer;
             for (const part of [end.inner, end.link]) {
                 assert.ok(distance(pivot(part, a), { x: 0, z: -a }) < 1e-9);
             }
             for (const part of [end.outer, end.cab]) {
                 assert.ok(distance(pivot(part, b), pivot(end.link, b)) < 1e-9);
             }
-            assert.ok(Math.abs(end.cab.heading) <= 2 * layout.limit);
-            assert.equal(Math.sign(pivot(end.cab, 12 * sign).x), Math.sign(angle));
+            assert.ok(Math.abs(end.link.heading) <= hinges.limit + 1e-9);
+            assert.ok(Math.abs(end.cab.heading - end.link.heading) <= hinges.limit + 1e-9);
+        }
+        if (i === 169) {
+            // The lead cab has turned left while the rear is still on the
+            // earlier right curve. They point left relative to the centre.
+            assert.ok(rig.front.cab.heading < -0.4 && rig.rear.cab.heading < -0.4);
         }
     }
 });
 
-void test('bend depends on the curve travelled, including reverse, with no drift at rest', () => {
-    const one = bend(unfolded, layout, 16, 3, 0.15);
-    const half = bend(unfolded, layout, 16, 1.5, 0.075);
-    const two = bend(half, layout, 16, 1.5, 0.075);
-    assert.ok(Math.abs(two.angle - one.angle) < 1e-9);
-    assert.deepEqual(one, bend(unfolded, layout, 16, -3, -0.15));
-    assert.equal(bend(one, layout, 16, 0, -0.6), one);
-    assert.equal(bend(one, layout, 16, 50, 0), unfolded);
+void test('a bend moves with distance, holds at rest and rolls out at the same end when backing up', () => {
+    const one = bend(unfolded, hinges, wheelbase, 3, 0.15);
+    const half = bend(unfolded, hinges, wheelbase, 1.5, 0.075);
+    const two = bend(half.rig, hinges, wheelbase, 1.5, 0.075);
+    assert.ok(Math.abs(two.rig.front.cab.heading - 0.15) < 1e-9);
+    assert.ok(Math.abs(two.rig.front.link.heading - one.rig.front.link.heading) < 1e-9);
+    assert.equal(one.rig.rear.cab.heading, 0);
+    assert.ok(Math.abs(one.yaw) < 1e-9);
+    assert.equal(bend(one.rig, hinges, wheelbase, 0, -0.6).rig, one.rig);
+    const reverse = bend(one.rig, hinges, wheelbase, -1, 0);
+    assert.ok(Math.abs(reverse.rig.front.cab.heading - 0.1) < 1e-9);
+    assert.equal(reverse.rig.rear.cab.heading, 0);
+    assert.equal(bend(reverse.rig, hinges, wheelbase, -2, 0).rig, unfolded);
 });

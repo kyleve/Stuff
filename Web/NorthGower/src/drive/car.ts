@@ -20,15 +20,19 @@ export function wheelPlane(car: Pose & { vehicle: Vehicle; rig?: Articulation },
     const contact = (p: Pose, right: number) => elevation(offset(p, p.heading, right));
     const fl = contact(f, -front.track / 2), fr = contact(f, front.track / 2);
     const rl = contact(r, -rear.track / 2), rr = contact(r, rear.track / 2);
-    // In a turn both end trucks shift to the same side and move closer
-    // together. Project their span onto the chassis and take the height
-    // back to its centre so a cross-slope doesn't lift all the wheels.
-    const span = b.z - a.z;
-    const track = (front.track + rear.track) * Math.cos(a.heading);
-    const slope = (fr + rr - fl - rl) / track;
+    // The two trucks can face different ways on entry and exit. Solve
+    // for both slopes from the height change between axle centres and
+    // the combined height change from left to right across the trucks.
+    const dx = a.x - b.x, span = b.z - a.z;
+    const across = front.track * Math.cos(a.heading) + rear.track * Math.cos(b.heading);
+    const back = front.track * Math.sin(a.heading) + rear.track * Math.sin(b.heading);
+    const rise = (fl + fr - rl - rr) / 2, bank = fr + rr - fl - rl;
+    const area = across * span + back * dx;
+    const slope = (bank * span + rise * back) / area;
+    const grade = (rise * across - bank * dx) / area;
     return {
-        y: (fl + fr + rl + rr) / 4 - slope * a.x,
-        pitch: Math.atan((fl + fr - rl - rr) / (2 * span)),
+        y: (fl + fr + rl + rr) / 4 - slope * (a.x + b.x) / 2 + grade * (a.z + b.z) / 2,
+        pitch: Math.atan(grade),
         roll: Math.atan(slope),
     };
 }
@@ -82,7 +86,7 @@ function approach(value: number, target: number, amount: number) {
 }
 
 function drive(car: Car, input: Controls, dt: number, { blocked, elevation, grip = 1 }: DrivingSurface) {
-    const { handling, wheelbase } = vehicles[car.vehicle];
+    const { handling, wheelbase, hinges } = vehicles[car.vehicle];
     car.offRoad = !onHardSurface(car);
     const v = car.speed;
     const braking = (input.brake && v > 0) || (input.throttle && v < 0);
@@ -124,10 +128,12 @@ function drive(car: Car, input: Controls, dt: number, { blocked, elevation, grip
     car.yawRate += (turn - car.yawRate) * (1 - Math.exp(-(returning ? 50 : 24) * dt));
     const slip = input.handbrake ? 0.29 : 0.026 + (1 - grip) * 0.17;
     car.slip += (car.yawRate * slip - car.slip) * (1 - Math.exp(-12 * dt));
-    const yaw = speed === 0 ? 0 : car.yawRate * dt;
+    const distance = speed * dt;
+    const { rig, yaw } = bend(car.rig, hinges, wheelbase, distance, car.yawRate * dt);
     const heading = car.heading + yaw;
-    const rig = bend(car.rig, vehicles[car.vehicle].hinges, wheelbase, speed * dt, yaw);
-    const next = offset(car, heading - car.slip, 0, speed * dt);
+    // A tram follows its track through the midpoint of this step. Applying
+    // the leading cab's drift to the whole vehicle would kick the tail out.
+    const next = offset(car, heading - (hinges ? yaw / 2 : car.slip), 0, distance);
     car.impact = Math.max(0, car.impact - 2.5 * dt);
     if (!fits({ ...next, heading }, car.vehicle, blocked, rig)) {
         car.impact = Math.max(car.impact, Math.min(1, Math.abs(speed) / 9));
