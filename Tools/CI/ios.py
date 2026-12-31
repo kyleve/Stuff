@@ -13,8 +13,17 @@ from textwrap import fill
 
 from Tools.Apple import ios_inputs
 from Tools.Apple.artifacts import GROUP
+from Tools.Apple.input_paths import NATIVE_ROOTS
 from Tools.Apple.ios_inputs import Graph, UnknownInput
-from Tools.CI.ios_request import ROOT, canonical, check_swift, digest, git
+from Tools.Architecture import ownership_rules
+from Tools.CI.ios_request import (
+    ROOT,
+    canonical,
+    check_swift,
+    digest,
+    git,
+    unchanged_checkout,
+)
 from Tools.repository import MOSAIC_WORKSPACE
 from Tools.Testing.grouped_tests import GroupedTestSuites, only_expectations
 
@@ -69,7 +78,7 @@ def policy(name, *, executable):
         return "project manifest"
     if outside_native(name):
         return None
-    if name.startswith(("Apple/", "Tools/SnapshotTests/")) and path.suffix in {
+    if name.startswith(NATIVE_ROOTS) and path.suffix in {
         ".swift",
         ".xcstrings",
         ".json",
@@ -122,6 +131,17 @@ def select(before: Graph, after: Graph, base, merge, *, isolated):
     # undeclared input changed the declarations themselves.
     if before.links != after.links:
         return full("Undeclared dependency change", paths)
+    # An app copying a misplaced source does not prove which tests the old
+    # tree should have run. Let a removal or move repair it under full CI.
+    for path in paths:
+        if (
+            path.startswith(NATIVE_ROOTS)
+            and path.endswith(".swift")
+            and path in base
+            and path not in merge
+            and path not in before.source_owners
+        ):
+            return full(f"No compiler owner for removed source: {path}", paths)
     chains = {}
     needed = set()
     group_edits = set()
@@ -146,23 +166,27 @@ def select(before: Graph, after: Graph, base, merge, *, isolated):
         or before.apps != after.apps
         or before.units != after.units
         or before.images != after.images
-        or any(before.owners.get(p) != after.owners.get(p) for p in unchanged)
+        or any(before.input_roles(p) != after.input_roles(p) for p in unchanged)
     ):
         return full("Native inventory changed outside the edited inputs", paths)
 
     reason = "Both trees account for all edited inputs"
     if group_edits:
-        # A shared resource, helper or state change can affect any member.
-        owners = [
-            g.owners.get(p, set()) - {GROUP}
-            for p in group_edits
-            for g in (before, after)
-        ]
-        if (
-            all(len(o) == 1 and o <= after.grouped for o in owners)
-            and all(before.owners.get(p) == after.owners.get(p) for p in group_edits)
-            and isolated(sorted(group_edits))
-        ):
+
+        def private_source(path):
+            # Even a single expectation edit changes shared fixture bytes
+            # if the target also copies the file into the grouped bundle.
+            owners = before.owners.get(path, set())
+            members = owners - {GROUP}
+            return (
+                len(members) == 1
+                and members <= before.grouped
+                and before.source_owners.get(path) == owners
+                and path not in before.resource_owners
+                and before.input_roles(path) == after.input_roles(path)
+            )
+
+        if all(map(private_source, group_edits)) and isolated(sorted(group_edits)):
             reason = "Only isolated expectations changed in the shared module"
         else:
             needed.update(after.grouped)
@@ -234,19 +258,15 @@ def evaluate(root, revision, files):
         MISE_NO_HOOKS="1",
         MISE_AUTO_INSTALL="0",
     )
-    subprocess.run(
-        ["/bin/bash", ROOT / "Tools/Apple/install-packages.sh"],
-        cwd=root,
-        env=environment,
-        check=True,
-        stdout=subprocess.DEVNULL,
-    )
-    graph = ios_inputs.export(root, files, environment)
-    if git(root, "rev-parse", "HEAD").strip() != revision or git(
-        root, "status", "--porcelain", "--untracked-files=no"
-    ):
-        raise ValueError(f"Checkout or resolved pins changed while reading {revision}")
-    return graph
+    with unchanged_checkout(root, revision):
+        subprocess.run(
+            ["/bin/bash", ROOT / "Tools/Apple/install-packages.sh"],
+            cwd=root,
+            env=environment,
+            check=True,
+            stdout=subprocess.DEVNULL,
+        )
+        return ios_inputs.export(root, files, environment)
 
 
 def predict(root, base, merge, *, prepare=None, swift_checks=False):
@@ -254,6 +274,19 @@ def predict(root, base, merge, *, prepare=None, swift_checks=False):
     trees = [files_at(root, ref) for ref in (base, merge)]
     if reason := preflight(*trees):
         return full(reason, changes(*trees))
+    # Preflight already widened any edit to the exception file itself. Read
+    # its unchanged blob once, including paths removed on the proposed side.
+    if ownership_rules.CONFIG in trees[0]:
+        paths = changes(*trees)
+        try:
+            data = git(root, "cat-file", "blob", f"{base}:{ownership_rules.CONFIG}")
+            entries = ownership_rules.exceptions(
+                data.encode(), trees[0].keys() | trees[1].keys()
+            )
+        except ValueError as error:
+            return full(f"Invalid ownership exceptions: {error}", paths)
+        if affected := {path for path, _ in entries}.intersection(paths):
+            return full(f"Ownership exception: {min(affected)}", paths)
     if prepare:
         prepare()
     try:

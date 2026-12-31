@@ -56,7 +56,7 @@ linux/amd64`. `./setup` installs external skills explicitly. They are gitignored
 | General tool tests | `mise exec -- Tools/Python/.venv/bin/python -EsB -m Tools.Testing.tool_tests` |
 | Agent file sync | `./sync-agents` for links. Use `--check` or `--install` after `./setup`. |
 | Git LFS | `apt-get install git-lfs` — required by `.githooks/` |
-| Pre-commit hook | works — `mise exec --` no longer pulls in Tuist |
+| Pre-commit hook | [Staged ownership](../../Tools/README.md#native-ownership) needs only Python and Git after formatting and agent sync. [Index tests](../../Tools/Architecture/Tests/test_staged_ownership.py) exercise partial staging. |
 
 These commands cover much of the `lint-mac` job. Agent and workflow tests use the prepared Python environment. Provide Git LFS and install site dependencies with `mise exec -- npm ci` for the general suite. The suite works with `MISE_DISABLE_TOOLS=ruby`. [Fastlane import lint](../../Tools/README.md#ruby-imports) needs the pinned Ruby. CI runs the [Fastlane suite](../../Tools/InstallerKit/README.md#validation) separately on Mac.
 The [public command tests](../../Tools/Tests/test_public_commands.py) report a Mac-only skip for `./xcstrings --help` because its launcher runs `/usr/bin/swift`.
@@ -65,6 +65,7 @@ The [public command tests](../../Tools/Tests/test_public_commands.py) report a M
 
 - **Where attribution without Swift.** Install Swift to run `./attribution --check` or regenerate Where’s report. SwiftPM evaluates any `swiftPackageManager` source. The portable CreditKit group, `--help`, `--list` and checks of other source types work with Python alone.
 
+- **Native ownership.** Complete `./lint ownership` needs SwiftPM and Tuist on a prepared Mac. CI runs it even when no iOS build is scheduled. The offline hook can check snapshot paths, but cannot evaluate target membership or resource folders.
 - **Tuist** — `tuist test`, `tuist build`, and `./xcode` (which generates the
   Xcode project)
 - iOS Simulator, and running the **Where** app

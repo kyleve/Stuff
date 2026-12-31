@@ -8,9 +8,38 @@ Keep shared libraries and code used by builds, validation, publication or genera
 
 ## Lint
 
-Run `./setup` once on Mac. Then use `./lint` to check guidance, shell and Swift formatting, SF Symbols, string catalogs, attribution, Ruby imports, Swift layout, Python and web lint, Astro types and architecture. It stops at the first failure. It never generates the Xcode workspace or fixes files.
+Run `./setup` once on Mac. Then use `./lint` to check guidance, shell and Swift formatting, SF Symbols, string catalogs, attribution, Ruby imports, [native ownership](#native-ownership), Swift layout, Python and web lint, Astro types and architecture. It stops at the first failure. It never generates the Xcode workspace or fixes files.
 
 `./lint architecture` needs Xcode alone. It runs [Bumper](Architecture/bumper.sh) configuration, rule tests and lint, then checks [direct Swift imports](Architecture/direct_imports.py). CI runs these operations separately in Bumper Bowling and Repository tools. CircleCI also uses Tuist to check the generated graph.
+
+### Native ownership
+
+Run `./lint ownership` on a prepared Mac. It evaluates the current working tree, including uncommitted sources. It needs the packages installed by `./setup`. Use `./xcode --no-open` to refresh them after a dependency change.
+
+- A Swift file under `Apple/` or `Tools/SnapshotTests/` must compile in a target. A copied resource alone does not count. Standalone packages and Mac tests can own sources. Sample projects in a module’s `Tools/Tests/Fixtures/` are test data, including their manifests, catalogs and app settings. Any real target that reads them still counts.
+- Native references belong under `__Snapshots__/<suite>/` beside `<suite>.swift`. The declared image target must compile the suite and participate in the snapshot scheme. Browser references stay with their site.
+- Resource names must match Git spelling, including folder case. A copied folder must expand to actual files. Declare string catalogs, asset catalogs and data in native `Resources/` or `Tests/Fixtures/` directories as resources. Tool fixtures and ordinary documentation have their own roles. A registration cannot hide another reader of the same input.
+
+After formatting and agent sync, [pre-commit](../.githooks/pre-commit) checks the final index offline with Git and Python. Stage the neighboring suite, move the reference with it or repair the declared root in `Tests/Project.swift`. For example, `SnapshotTests/__Snapshots__/CardTests/title.png` needs a staged `SnapshotTests/CardTests.swift`. A suite in the working tree or added with `git add -N` does not count. The hook cannot see target exclusions. Run complete lint on a prepared Mac.
+
+`SKIP_OWNERSHIP_CHECK=1 git commit …` skips only that local check and prints a notice. CI still enforces ownership. To carry a defect that already exists on the target, show the same path and rule failing at the pinned base in the PR. Only then add a reviewed entry to the optional `Tools/Architecture/ownership-exceptions.json`. For example, a hypothetical old fixture might need this entry.
+
+```json
+{
+  "exceptions": [
+    {
+      "path": "Apple/Example/Tools/Example.swift",
+      "rule": "unowned-source",
+      "reason": "Move this sample to the tool test fixtures",
+      "issue": "https://linear.app/kve/issue/STU-123"
+    }
+  ]
+}
+```
+
+Only `unowned-source` and `missing-snapshot-suite` accept exceptions. Supply one literal file and a Linear cleanup link. Remove the entry in the change that fixes, moves or removes the file. An edit to the exception file or a listed path requires full iOS validation.
+
+[Input tests](Apple/Tests/test_ios_inputs.py) cover membership and folder expansion. [Ownership tests](Architecture/Tests/test_ownership.py) distinguish roles and enforce exception scope. [Index tests](Architecture/Tests/test_staged_ownership.py) check staged declarations and repairs. [Planning tests](CI/Tests/test_ios.py) enforce the full run.
 
 ## Ruby imports
 
@@ -344,7 +373,7 @@ The case-insensitive `NO-CI` title marker suppresses both types of PR validation
 
 | CircleCI job | What must pass |
 | --- | --- |
-| `lint-mac` | [Guidance links, Ruby imports, ShellCheck, SwiftFormat, SF Symbols, string catalogs and attribution](lint.py) |
+| `lint-mac` | [Guidance links, Ruby imports, ShellCheck, SwiftFormat, SF Symbols, string catalogs and attribution](lint.py), plus [native ownership](#native-ownership) after installing Tuist packages. [The runner](CI/mac_lint.py) checks the verified revision and tracked files before installation and again before reporting success. |
 | `lint-web` | Python, TypeScript and CSS lint on Linux. Only Upper lint skips the lint-rule tests. |
 | `models` | Every TLA+ concern on Linux |
 | `architecture` | Bumper configuration, rule tests and architecture lint |

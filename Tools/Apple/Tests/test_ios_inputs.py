@@ -98,17 +98,127 @@ class InputTests(unittest.TestCase):
         (self.root / self.file).parent.mkdir(parents=True)
         (self.root / self.file).touch()
         self.tuist, self.package, self.manifest = exports(self.root)
+        self.targets = self.tuist["projects"][-1]["targets"]
+        self.suite = "Apple/Fruit/SnapshotTests/CardTests.swift"
+        self.files = {self.file, self.suite, "Tests/Project.swift"}
+        (self.root / self.suite).parent.mkdir(parents=True)
+        (self.root / self.suite).write_text("struct CardTests {}")
+        (self.root / "Tests").mkdir()
+        (self.root / "Tests/Project.swift").write_text(
+            'unitTests(name: "FruitSnapshotTests", sources: .paths(["//Apple/Fruit/SnapshotTests/**"]))'
+        )
+        self.targets["FruitSnapshotTests"]["sources"] = [
+            {"path": str(self.root / self.suite)}
+        ]
 
     def read(self):
-        with (
-            patch.dict(ios_inputs.AUDITED, clear=True),
-            patch.object(
-                ios_inputs.snapshot_shards, "snapshot_source_roots", return_value={}
-            ),
-        ):
-            return ios_inputs.read_graph(
-                self.root, {self.file}, self.tuist, self.package, self.manifest
+        with patch.dict(ios_inputs.AUDITED, clear=True):
+            graph = ios_inputs.read_graph(
+                self.root, self.files, self.tuist, self.package, self.manifest
             )
+        return ios_inputs.prepare_selection(graph)
+
+    def test_an_openable_manifest_must_still_match_the_tree(self):
+        self.files.remove("Tests/Project.swift")
+        self.files.add("Tests/project.swift")
+        with self.assertRaisesRegex(ios_inputs.UnknownInput, "Tests/Project.swift"):
+            self.read()
+
+    def test_copying_the_image_does_not_prove_the_suite_is_compiled(self):
+        reference = "Apple/Fruit/SnapshotTests/__Snapshots__/CardTests/phones/title.png"
+        self.files.add(reference)
+        (self.root / reference).parent.mkdir(parents=True)
+        (self.root / reference).touch()
+        self.targets["Host"]["resources"]["resources"].append(
+            {"file": {"path": str(self.root / reference)}}
+        )
+        self.assertEqual(
+            self.read().owners[reference], {"Tests/Host", "Tests/FruitSnapshotTests"}
+        )
+        for bundle in ("FruitTests", GROUP.split("/")[1]):
+            self.targets[bundle]["sources"] = self.targets["FruitSnapshotTests"][
+                "sources"
+            ]
+        with self.assertRaisesRegex(
+            ios_inputs.UnknownInput, "Also compiled by .*FruitTests"
+        ):
+            self.read()
+        for bundle in ("FruitTests", GROUP.split("/")[1]):
+            self.targets[bundle]["sources"] = []
+        self.targets["FruitSnapshotTests"]["sources"].clear()
+        with self.assertRaisesRegex(
+            ios_inputs.UnknownInput, "FruitSnapshotTests must compile"
+        ):
+            self.read()
+
+    def test_folder_expansion_cannot_silently_drop_a_resource(self):
+        for directory in ("Feature/assets", "Feature/Empty", "."):
+            path = self.root / directory
+            path.mkdir(exist_ok=True)
+            checkout = ios_inputs.Checkout(self.root, self.files)
+            with (
+                self.subTest(directory=directory),
+                self.assertRaises(ios_inputs.UnknownInput),
+            ):
+                list(checkout.tracked_files("App", {directory}))
+        self.files.add("Feature/assets/other.txt")
+        with self.assertRaisesRegex(ios_inputs.UnknownInput, "Ambiguous"):
+            self.read()
+        self.files.remove("Feature/assets/other.txt")
+        link = "Feature/Assets/link"
+        (self.root / link).symlink_to(self.root / self.file)
+        self.files.add(link)
+        with self.assertRaisesRegex(ios_inputs.UnknownInput, "[Ll]inked"):
+            self.read()
+
+    def test_script_inputs_outside_the_native_roots_must_be_regular_files(self):
+        self.targets["Host"]["scripts"] = [
+            dict(
+                script=dict(scriptPath=dict(path=str(self.root / ios_inputs.FIXTURE))),
+                shellPath="/bin/sh",
+                inputPaths=[],
+                outputPaths=[],
+                inputFileListPaths=[],
+                outputFileListPaths=[],
+            )
+        ]
+        name = "Web/InstallerKit/src/example.txt"
+        page = self.root / name
+        page.parent.mkdir(parents=True)
+        page.touch()
+        self.files.add(name)
+        self.assertEqual(self.read().owners[name], {"Tests/Host"})
+        page.unlink()
+        page.symlink_to(self.root / self.file)
+        with self.assertRaisesRegex(ios_inputs.UnknownInput, "Linked input"):
+            self.read()
+
+    def test_a_linked_parent_can_preserve_the_entire_target_suffix(self):
+        parent = self.root / "Web"
+        parent.mkdir()
+        (parent / "Feature").symlink_to(self.root / "Feature")
+        self.package["targets"][0]["resources"][0]["path"] = str(
+            parent / "Feature/Assets"
+        )
+        with self.assertRaisesRegex(ios_inputs.UnknownInput, "Linked input"):
+            self.read()
+
+    def test_conditional_product_identity_only_blocks_selection(self):
+        self.targets["Host"]["settings"] = {
+            "base": {
+                "PRODUCT_BUNDLE_IDENTIFIER[sdk=iphonesimulator*]": {
+                    "string": {"_0": "app"}
+                }
+            }
+        }
+        with patch.dict(ios_inputs.AUDITED, clear=True):
+            graph = ios_inputs.read_graph(
+                self.root, self.files, self.tuist, self.package, self.manifest
+            )
+        with self.assertRaisesRegex(
+            ios_inputs.UnknownInput, "Conditional product identity"
+        ):
+            ios_inputs.prepare_selection(graph)
 
     def test_only_an_ios_capable_app_needs_an_ios_build_action(self):
         self.assertEqual(self.read().apps, {"Tests/Host"})

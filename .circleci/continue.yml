@@ -134,6 +134,8 @@ commands:
             echo "Event $CI_EVENT, PR $CI_PR_NUMBER, configuration $CI_CONFIG_SHA, checkout $CI_CHECKOUT_SHA"
             # The Mac executor allocates a terminal. A pager would wait for input.
             git --no-pager --no-replace-objects show -s --format='Tested %H with parents %P' HEAD --
+            # On a PR the verified checkout is the merge, not the contributor's SHA.
+            git --no-replace-objects show -s --format='export CI_VERIFIED_REVISION=%H' HEAD -- >> "$BASH_ENV"
 
   prepare_mac_checks:
     steps:
@@ -292,12 +294,7 @@ commands:
             - restore_cache:
                 keys:
                   - mise-installs-v2-{{ arch }}-{{ checksum ".mise.toml" }}
-            - restore_cache:
-                keys:
-                  - swiftpm-repositories-v3-{{ arch }}-{{ checksum "Tuist/Package.resolved" }}
-            - restore_cache:
-                keys:
-                  - swiftpm-artifacts-v3-{{ arch }}-{{ checksum "Tuist/Package.resolved" }}
+            - restore_swift_packages
       - install_mise
       - run:
           name: Install pinned tools
@@ -335,6 +332,15 @@ commands:
               tail -n 20 "$TEST_WORKDIR/generate.log" >&2
               exit "$status"
             fi
+
+  restore_swift_packages:
+    steps:
+      - restore_cache:
+          keys:
+            - swiftpm-repositories-v3-{{ arch }}-{{ checksum "Tuist/Package.resolved" }}
+      - restore_cache:
+          keys:
+            - swiftpm-artifacts-v3-{{ arch }}-{{ checksum "Tuist/Package.resolved" }}
 
   cache_swift_packages:
     steps:
@@ -421,6 +427,7 @@ jobs:
     steps:
       - prepare_mac_checks
       - run: mise exec -- python -EsB -m Tools.Python.prepare
+      - restore_swift_packages
       - check:
           result: lint-mac
           command: python3 -B -m Tools.CI.mac_lint

@@ -6,11 +6,13 @@
 
 ## Summary
 
-Even a web edit can require an iOS test. After [08.6](08.6-ios-selection.md), uncertain web inputs still trigger full iOS.
+A web edit can require an iOS test. A plan edit can avoid every iOS build and still pay for every website. First, [08.7a](08.7a-ownership-validation.md) checks that files which need an owner have one. A misplaced source can go uncompiled even on a full run. Then use [three steps](README.md#q-111) to decide which checks each change needs.
 
-1. **Trace two InstallerKit edits through their consumers.** For each edit, decide whether to compare [the same two-bundle and four-bundle requests](#would-a-smaller-run-help). Cover whole site workspaces and tool package suites. Keep uncertain consumers together.
-2. **Explain how much more could be avoided.** Include [file rules and permanent checks](#what-can-invalidate-a-check) alongside the graph. Keep [the same division of responsibilities](#how-many-macs-should-run-the-same-request) for any new checks.
-3. **Prove each further reduction against full controls.** Check predictions against deliberately introduced failures. Enabling reductions beyond [the iOS rollout](08.6-ios-selection.md#5-rehearse-choose-layouts-and-activate) requires another decision.
+1. **[08.8 · Ask the build which files it includes.](08.8-native-resources.md)** Follow evaluated resources, tests and generators. A website icon needs an iOS build if the app bundles it. An unbundled icon can avoid that build if both revisions confirm no native reader.
+2. **[08.9 · Account for the web and tool jobs.](08.9-web-and-tool-checks.md)** Compare a plan edit with a Station Type change. Keep [file rules and permanent checks](#what-can-invalidate-a-check) visible alongside dependency edges.
+3. **[08.10 · Trace InstallerKit across languages.](08.10-installer-consumers.md)** Use [two edits](#would-a-smaller-run-help) to decide which readers must stay together.
+
+Use the [same separation of selection, scheduling and verification](#how-many-macs-should-run-the-same-request) throughout. [08.8’s rollout decision](README.md#q-115) covers the verified iOS cases once implementation is requested. The web, tool and InstallerKit comparisons remain proposals. Wider reductions still need evidence against full controls and their own decision.
 
 ## What can invalidate a check?
 
@@ -20,7 +22,7 @@ Even a web edit can require an iOS test. After [08.6](08.6-ios-selection.md), un
 | --- | --- | --- |
 | Dependency | Follow changed inputs through the build and its outputs to their readers. | An InstallerKit template changes the generated page that `ToolsSnapshotTests` opens in WebKit. |
 | File match | Use the check’s own file selection, configuration and tool version. | Editing [`.swiftformat`](../../.swiftformat) can change lint results without a Swift edit. [ShellCheck](../../shellcheck) finds scripts by shebang, so `*.sh` misses some. |
-| Repository-wide | Include the check whenever validation runs. | Check agent guidance and [verify that the expected checks ran](../../Tools/CI/validation.py). |
+| Repository-wide | Include the check whenever validation runs. | Check agent guidance, [native ownership](08.7a-ownership-validation.md) and [verify that the expected checks ran](../../Tools/CI/validation.py). |
 
 Evaluate the rules on [both the target and the proposed merge](#what-has-to-be-true-before-a-skip). Include a check if any rule requires it on either side. A file match can add work even when no package changed. Keep uncertain consumers together. Use the owner’s existing rules to avoid synthetic packages and a second list of paths.
 
@@ -28,11 +30,21 @@ Evaluate the rules on [both the target and the proposed merge](#what-has-to-be-t
 
 ### Could a documentation-only PR avoid starting a Mac?
 
-Today, `./sync-agents --check` is the [first check](../../Tools/lint.py#L15-L23) in [CircleCI’s `lint-mac` job](../../.circleci/continue.yml#L415-L423). It took 0.27 seconds locally after setup. The [guidance checker](../../Tools/Agents/guidance.py#L106-L144) follows links. Hiding [`stage.py`](../../Tools/Pages/stage.py) from it in memory broke a link in [InstallerKit’s instructions](../../Web/InstallerKit/AGENTS.md) without changing any Markdown. Keep the check on every validation run.
+Today, `./sync-agents --check` is the [first check](../../Tools/lint.py#L16-L27) in [CircleCI’s `lint-mac` job](../../.circleci/continue.yml#L425-L434). It took 0.27 seconds locally after setup. The [guidance checker](../../Tools/Agents/guidance.py#L106-L144) follows links. Hiding [`stage.py`](../../Tools/Pages/stage.py) from it in memory broke a link in [InstallerKit’s instructions](../../Web/InstallerKit/AGENTS.md) without changing any Markdown. Keep the check on every validation run.
 
 A `.md` suffix alone cannot rule out other checks either. For example, the [TLA+ model inventory](../../Tools/TLA/model_inventory.py#L60-L80) accepts an ordinary `README.md` but rejects a symlink at the same path.
 
-For a PR like [#860](08.1-estimate-savings.md#what-if-860-needed-no-ios-build), consider running guidance and verifying the selection on Linux under the same required CI check. First prove that no other check is needed for any part of the change. The estimate for #860 still included five Macs. A Linux-only run remains unmeasured and needs separate approval. The [first zero-build path](08.6-ios-selection.md#prove-an-empty-result) still uses a planning Mac and all five Macs outside the iOS jobs.
+Moving guidance and verification to Linux alone would still leave a Mac. [08.7a’s required ownership lint](08.7a-ownership-validation.md#3-require-the-check-on-the-actual-ci-checkout) evaluates the native build on a prepared Mac even for a plan edit. Any Linux-only proposal must also satisfy that obligation and prove that no other checks need a Mac.
+
+The estimate for [#860](08.1-estimate-savings.md#what-if-860-needed-no-ios-build) included five Macs. The [first zero-build path](08.6-ios-selection.md#prove-an-empty-result) still uses a planning Mac and all five Macs outside the iOS jobs. A Linux-only run remains unmeasured and needs separate approval.
+
+### Why did a plan illustration trigger full iOS?
+
+[#893](https://github.com/kyleve/Stuff/pull/893) changed 45 Station Type files, three plan pages and [one PNG](https://github.com/kyleve/Stuff/blob/7588112abf81c67b3e943040077a279948fedf5c/Plans/2026-12-20-street-signs/illustrations/angles.png). [Setup](https://app.circleci.com/workflow/61586757-3c48-4215-b3aa-7f2ea8d7c130) requested full iOS for `illustrations/angles.png` before checking either dependency graph. Under `Plans/`, [the selector](../../Tools/CI/ios.py#L51-L57) only admits Markdown and SVG files for analysis.
+
+The iOS build and tests accounted for **$5.21** of the [run’s $7.21](https://app.circleci.com/workflow/83537577-6a1c-474f-b474-709fe08da3e0). The target was still running CI, which would also have required full iOS before [#890](08.7-main-validation.md#which-revisions-do-we-compare). Replaying the [same 49 files](https://github.com/kyleve/Stuff/compare/de00f5117ca54d6f0fa1ba86f862bd1f3a81bdf0...ace3593f0a08620fd26429ecff5d6b41162d4c3d) locally after #890 reproduced the PNG fallback. When we let just that PNG follow the SVG rule, both Swift checks passed and the selector requested zero iOS builds. Net savings remain unmeasured.
+
+The first idea was to give ordinary PNGs in `Plans/<series>/illustrations/` the SVG rule. That leaves [Station Type’s photos and data](README.md#which-images-do-native-targets-read) and [the two installer icons](README.md#who-uses-the-two-app-icons) unexplained. [08.8](08.8-native-resources.md#how-do-we-check-real-declarations) instead holds the file constant and changes which target bundles it. Keep every reader on either side.
 
 ## How many Macs should run the same request?
 
@@ -58,7 +70,7 @@ The [verifier](../../Tools/CI/ios_coverage.py) derives the expected reports from
 
 **Choose by estimated PR wait and cost.** For small requests, favor the cheapest layout expected to finish [within about a minute or two](README.md#q-100) of the fastest when the saving is meaningful. Keep the [overall PR time goals](README.md#how-should-we-group-ci-checks). Any future fast or eco preference would affect only scheduling.
 
-[08.6](08.6-ios-selection.md#which-workers-should-run) compared the three placements on one WhereUI request. Three Macs finished first. One Mac cost $0.51 less and finished within two minutes of three. [The scheduler](../../Tools/CI/ios_schedule.py) therefore compares one with six. The [decision rule](README.md#q-102) includes setup, queues, transfers, verification and other jobs that may finish last.
+[08.6](08.6-ios-selection.md#which-workers-should-run) compared all three on a WhereUI change. Three Macs finished first. One cost $0.51 less and finished within the agreed two minutes. Six still serve large requests and uncertain timings. No measured workload justified keeping three under [that preference](README.md#q-102), so [the scheduler](../../Tools/CI/ios_schedule.py) compares one with six.
 
 ## Which checks could a template edit affect?
 
@@ -77,7 +89,7 @@ Flyover always runs in this comparison. Predict whether the change also requires
 | Only Flyover, with isolation verified | Flyover | Both tool suites, global guards and the Pages assembly checks | Full validation |
 | An installer test on the target branch now reads it too | Flyover and InstallerKit, or reject the undeclared read | Same coverage | Full validation, including the failing installer test |
 
-[Select a check on its own](README.md#what-can-a-selector-request) only if it runs and reports separately. Before [06a](06a-command-ownership.md#what-could-a-macro-decision-accidentally-skip), omitting the macro command would also have dropped attribution and backup tests. [All three now run separately](../../.circleci/continue.yml#L540-L551). Skipping macros would still require proof that they are unaffected. Running the other two in that job still starts the Mac.
+[Select a check on its own](README.md#what-can-a-selector-request) only if it runs and reports separately. Before [06a](06a-command-ownership.md#what-could-a-macro-decision-accidentally-skip), omitting the macro command would also have dropped attribution and backup tests. [All three now run separately](../../.circleci/continue.yml#L547-L562). Skipping macros would still require proof that they are unaffected. Running the other two in that job still starts the Mac.
 
 When updating predictions after [the tool migrations](06a.5-ruby-scope.md), include the separate Fastlane gem suite and the [two unsigned probes](06a.1-fastlane-gem.md#can-one-controller-hide-a-broken-one). For example, changing the Python settings check can affect the Ruby archive without a Python import from the gem. Group those consumers together until the handoff is verified. Keep release authority out of validation.
 
@@ -139,17 +151,17 @@ A file can affect a check through compilation, a resource, generated data, comma
 
 1. **Supply the actual inputs.** For a candidate consumer, build from a clean checkout or worker containing only its declared inputs, installed dependencies and toolchain. A symlink back to a complete checkout defeats that test. Include lockfiles, platform, environment, configuration, scripts, shared fixtures and resources. Keep uncontrolled consumers in a full group.
 2. **Use each producer's real definition.** Read evaluated SwiftPM and Tuist targets and resources, package requirements, npm workspaces and the producer commands that actually stage artifacts. An orchestration edge exists because a real step supplies that input. Reject cycles. Never execute PR manifests with secrets. If the proof costs a full build, run that family in full.
-3. **Check the boundary even on a skip.** [08.7](08.7-main-validation.md#which-revisions-do-we-compare) dropped the full green base requirement. Compare the definitions and complete consumer inputs at the two pinned revisions. Any change to the reader, its allowed inputs, test inventory, enforcement or runner forces that consumer and downstream checks. A new or uncontrolled reader on the target invalidates the proof. Unknown ownership, broken graph extraction or unbounded effects mean a full run. A broken validation step must still report failure.
+3. **Check the boundary even on a skip.** [08.7](08.7-main-validation.md#which-revisions-do-we-compare) dropped the full green base requirement. Compare the definitions and complete consumer inputs at the two pinned revisions. Any change to the reader, its allowed inputs, test inventory, enforcement or runner forces that consumer and downstream checks. A new or uncontrolled reader on the target invalidates the proof. Only a complete check can establish that a file has no reader. An incomplete comparison or unbounded effects mean a full run. Independently [validate the proposed checkout](08.7a-ownership-validation.md#what-must-have-an-owner) even if the planner never runs. A broken declaration or failed required check blocks success. A defect confined to the old revision must allow a repair.
 4. **Evaluate two complete trees.** Compare the actual target revision to the prospective merge. Walk downstream separately in each tree and combine obligations afterward. Retain both sides of deletes, renames, mode changes and moved consumers. If an old obligation cannot be mapped to a surviving check, widen and inspect the removal. Never mix edges across versions to create paths that existed in neither. Missing history or a moving target cannot produce an empty result. Keep local scope explicit.
 5. **Explain each decision.** Show the changed input and its dependency path or the file rule it matched. Identify checks that always run and explain any broader fallback. Reconcile the intended checks against the actual worker results. Keep the small existing inventory checks. No second registry of paths, cost-based exemptions or reuse of prior PR successes.
 
 ## A bounded trial
 
-This section describes the **later InstallerKit trial**. [08.5](08.5-native-selection.md#2-what-did-the-predictor-request) covered iOS inputs. Tuist could see the script that prepares site fixtures, but the script's web inputs still need to be accounted for.
+These are the controls for [08.10](08.10-installer-consumers.md). [08.5](08.5-native-selection.md#2-what-did-the-predictor-request) saw the script that prepares site fixtures. The [current graph](../../Tools/InstallerKit/Examples/fixture_files.py) also includes files available to the script. Check which outputs and readers those files can affect.
 
 A prediction trial is a dry run. Before looking at outcomes, a prototype lists the checks it would request and the reason for each. Run full validation anyway. If the [new reader](#could-a-flyover-color-change-break-installerkit) fails and the list omits its suite, reject that prediction even if every listed check passed.
 
-Only predict obligations for the installer family. Use the other families below as controls for missed inputs. They gain no selection logic. Use the [controlled cases](experiments.md) and [#814's replay examples](https://github.com/kyleve/Stuff/blob/234062e862f356d2603dbcf98a566bffca14488d/Plans/2026-12-22-repository-ownership/README.md#what-exactly-should-the-replay-check). A green comparison alone is weak evidence. A forced failure shows whether the proposed checks would have caught it.
+Limit new predictions in this comparison to the installer family. Keep the [web and tool checks from 08.9](08.9-web-and-tool-checks.md) in view and use other families as controls for missed inputs. Use the [controlled cases](experiments.md) and [#814's replay examples](https://github.com/kyleve/Stuff/blob/234062e862f356d2603dbcf98a566bffca14488d/Plans/2026-12-22-repository-ownership/README.md#what-exactly-should-the-replay-check). A green comparison alone is weak evidence. A forced failure shows whether the proposed checks would have caught it.
 
 Use the [fifth InstallerKit test](#could-a-flyover-color-change-break-installerkit) and the other probes below to check the predictions.
 
@@ -173,10 +185,12 @@ Use the [fifth InstallerKit test](#could-a-flyover-color-change-break-installerk
 
 [08.4](08.4-test-inputs-and-commands.md#which-native-tests-can-see-the-original-edits) confirmed the [08.3 findings](08.3-repository-structure.md#does-this-change-the-two-versus-four-comparison) for [the original edits](08.1-estimate-savings.md#which-changes-are-we-comparing). [08.4a](08.4a-test-fixtures.md#outcome) completed [the remaining fixture work](README.md#q-97).
 
-Use [the iOS execution path and measurements](08.6-ios-selection.md#outcome) to discuss [the two InstallerKit edits](#would-a-smaller-run-help) under [Q-14](README.md#questions-and-resolutions). Which build would the two fixed requests share? Which generator inputs reach WebKit, the Swift reader or both? Keep [the reader added on the target](08.5-native-selection.md#3-which-mistakes-did-the-controls-expose) as a control. Include planning cost on both trees. Use [the root command costs](#what-if-a-root-command-changes) from the 08.6 replay.
+Once [08.7a](08.7a-ownership-validation.md#outcome) lands and the owner requests it, [08.8](08.8-native-resources.md#refinement-trigger-and-resume-point) can widen eligibility. Its [pinned comparisons](README.md#which-revisions-should-088-replay) include #893’s illustration. Then use [08.9](08.9-web-and-tool-checks.md) to measure which checks remain outside iOS. Include planning cost on both trees and the [root command costs](#what-if-a-root-command-changes) from 08.6.
+
+Keep [08.10’s InstallerKit comparison](08.10-installer-consumers.md#refinement-trigger-and-resume-point) separate. Use [the iOS measurements](08.6-ios-selection.md#outcome) to revisit [Q-14](README.md#questions-and-resolutions). Keep [the reader added on the target](08.5-native-selection.md#3-which-mistakes-did-the-controls-expose) as a control.
 
 During an approved prediction trial, replay the **same** inputs with the simplest command that runs the whole family and with an existing runner. Keep existing obligations in force and use an explicit full control on the same input. Count installation, declaration upkeep, special cases, Mac allocations, transfer time and end-to-end cost. Reject a candidate on any missed required consumer. Cut scope if another parser or provider-specific discovery service appears.
 
 For any **additional** class of skips, [Q-89](README.md#q-89) still requires separate approval after reviewing cost and correctness. Keep [daily full coverage of main](08.7-main-validation.md#when-can-the-daily-run-be-skipped) and full manual validation as controls and preserve an immediate return to full.
 
-[US-01–05 and R-01, R-05–07, R-09–12, R-15–16 and R-21–28](README.md#requirements) apply. [X-01–03](README.md#not-required-and-explicitly-avoided) apply to the reset. The wider trial remains unstarted.
+[US-01–05 and R-01, R-05–07, R-09–12, R-15–16 and R-21–30](README.md#requirements) apply. [X-01–03](README.md#not-required-and-explicitly-avoided) apply to the reset. The wider trial remains unstarted.

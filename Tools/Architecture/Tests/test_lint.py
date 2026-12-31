@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -21,6 +22,9 @@ class ArchitectureCommandTests(unittest.TestCase):
             ("./attribution", "--check"),
         }
         self.assertLessEqual(required, set(lint.MAC_LINT))
+        ownership = (sys.executable, "-B", "-m", "Tools.Architecture.ownership")
+        self.assertEqual(lint.MAC_LINT.count(ownership), 1)
+        self.assertEqual(lint.CHECKS.count(ownership), 1)
         self.assertLessEqual(set(lint.MAC_LINT), set(lint.CHECKS))
         self.assertFalse(set(lint.MAC_LINT) & set(lint.ARCHITECTURE))
 

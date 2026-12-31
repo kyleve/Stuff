@@ -8,6 +8,7 @@ from Tools import process_group
 from Tools.repository import repository_root
 
 
+OWNERSHIP = (sys.executable, "-B", "-m", "Tools.Architecture.ownership")
 ARCHITECTURE = (
     ("bash", "Tools/Architecture/bumper.sh"),
     (sys.executable, "-B", "-m", "Tools.Architecture.direct_imports"),
@@ -20,6 +21,7 @@ MAC_LINT = (
     ("mise", "exec", "--", "./sf-symbols", "--lint"),
     ("./xcstrings", "--lint"),
     ("./attribution", "--check"),
+    OWNERSHIP,
 )
 CHECKS = (
     *MAC_LINT,
@@ -34,12 +36,14 @@ def main():
     parser = argparse.ArgumentParser(prog="./lint", description=__doc__)
     parser.add_argument(
         "scope",
-        choices=["architecture"],
+        choices=["architecture", "ownership"],
         nargs="?",
-        help="run only Bumper configuration, rule tests, source lint and direct Swift imports",
+        help="limit checks to architecture rules or ownership of native inputs",
     )
     scope = parser.parse_args().scope
-    return run(ARCHITECTURE if scope == "architecture" else CHECKS)
+    return run(
+        {"architecture": ARCHITECTURE, "ownership": (OWNERSHIP,), None: CHECKS}[scope]
+    )
 
 
 def run(commands):

@@ -15,7 +15,7 @@ import unittest
 from unittest.mock import patch
 
 from Tools.Apple.ios_inputs import Graph
-from Tools.CI import ios, ios_plan, validation
+from Tools.CI import ios, ios_plan, mac_lint, validation
 from Tools.repository import repository_root
 from Tools.Testing.workflows import load_workflows
 
@@ -359,8 +359,20 @@ class CIWorkflowTests(unittest.TestCase):
 
         # Match entire steps. Looking for individual lines accepts unreachable
         # commands inside a successful shell condition.
+        self.assertEqual(
+            jobs["lint-mac"]["steps"][2:],
+            [
+                "restore_swift_packages",
+                {
+                    "check": {
+                        "result": "lint-mac",
+                        "command": "python3 -B -m Tools.CI.mac_lint",
+                    }
+                },
+                "share_checks",
+            ],
+        )
         for name, required in {
-            "lint-mac": ["python3 -B -m Tools.CI.mac_lint"],
             "lint-web": ["mise exec -- npm ci", "mise exec -- npm run lint"],
             "models": ["./tla-check"],
             "architecture": ["bash Tools/Architecture/bumper.sh"],
@@ -690,6 +702,21 @@ class CIWorkflowTests(unittest.TestCase):
         self.assertEqual(result.returncode, 43, result.stderr)
         self.assertNotIn(b"passed", result.stdout)
 
+    def test_ownership_failure_fails_mac_lint(self):
+        with (
+            patch.object(mac_lint, "unchanged_checkout", return_value=nullcontext()),
+            patch.object(mac_lint, "subprocess") as installer,
+            patch.object(mac_lint.lint.process_group, "run") as command,
+        ):
+
+            def check(args, **kwargs):
+                status = 37 if "Tools.Architecture.ownership" in args else 0
+                return subprocess.CompletedProcess(args, status)
+
+            command.side_effect = check
+            self.assertEqual(mac_lint.run("verified"), 37)
+            installer.run.assert_called_once()
+
     def test_workers_keep_their_wall_time_budgets(self):
         for job, budget in {
             "test-web": 1800,
@@ -846,6 +873,8 @@ class CIWorkflowTests(unittest.TestCase):
                         key: values[binding]
                         for key, binding in step["environment"].items()
                     }
+                    bash_env = Path(work) / ".bash_env"
+                    env["BASH_ENV"] = str(bash_env)
                     result = subprocess.run(
                         ["bash", "-c", step["command"]],
                         cwd=work,
@@ -861,6 +890,10 @@ class CIWorkflowTests(unittest.TestCase):
                         self.assertIn(b"rejected by main", result.stderr)
                         self.assertFalse((Path(work) / ".circleci").exists())
                     if expected:
+                        self.assertIn(
+                            f"export CI_VERIFIED_REVISION={expected}",
+                            bash_env.read_text().splitlines(),
+                        )
                         self.assertEqual(
                             subprocess.check_output(
                                 ["git", "rev-parse", "HEAD"], cwd=work, text=True

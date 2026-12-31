@@ -14,8 +14,10 @@ import subprocess
 import tempfile
 
 from Tools.Apple.artifacts import FULL, GROUP, SNAPSHOTS, UNIT, unique
+from Tools.Apple.input_paths import check_spelling, reference_sources
 from Tools.Testing import snapshot_shards, test_targets
 from Tools.InstallerKit.Examples.fixture_files import fixture_inputs
+from Tools.repository import TEST_PROJECT_MANIFEST
 
 # An unchanged script name says nothing about what a new implementation
 # reads. Include the helpers which still run in the original checkout.
@@ -58,10 +60,21 @@ class Graph:
     images: set[str]
     grouped: set[str]
     configuration: dict = field(default_factory=dict)
+    source_owners: dict[str, set[str]] = field(default_factory=dict)
+    resource_owners: dict[str, set[str]] = field(default_factory=dict)
+    missing_suites: dict[str, str] = field(default_factory=dict)
 
     @property
     def outputs(self):
         return self.apps | self.units | self.images
+
+    def input_roles(self, path):
+        # A target may both compile and copy the same file.
+        return (
+            self.owners.get(path),
+            self.source_owners.get(path),
+            self.resource_owners.get(path),
+        )
 
     def consumers(self, names):
         reverse = defaultdict(set)
@@ -207,25 +220,9 @@ def build_settings(value):
     for layer in layers.values():
         for setting, content in layer.items():
             name = setting.partition("[")[0]
-            if name == "PRODUCT_BUNDLE_IDENTIFIER" and name != setting:
-                raise UnknownInput(f"Conditional product identity: {setting}")
             if name not in VALUE_SETTINGS and content not in supported.get(name, ()):
                 raise UnknownInput(f"Unaccounted build setting {setting}")
     return layers
-
-
-def check_readers(root, files):
-    """Full CI checks these at the change that would disable later reductions."""
-    for entry, expected in AUDITED.items():
-        if (
-            entry not in files
-            or hashlib.sha256((root / entry).read_bytes()).hexdigest() != expected
-        ):
-            raise UnknownInput(f"Review the build inputs of {entry}")
-        if entry.endswith(".py") and any(
-            str(folder / "__init__.py") in files for folder in Path(entry).parents
-        ):
-            raise UnknownInput(f"Review the package initializers for {entry}")
 
 
 def check_runtime_inputs(root, sources):
@@ -257,13 +254,17 @@ class Checkout:
     def relative(self, path):
         # SwiftPM can spell the same temporary directory /var or /private/var.
         # Resolve the checkout prefix, but reject links within it.
-        item = Path(path).resolve()
+        item = Path(path)
         if not item.is_relative_to(self.root):
-            raise UnknownInput(f"Linked or external input: {path}")
-        suffix = item.relative_to(self.root)
-        if suffix.parts and Path(path).parts[-len(suffix.parts) :] != suffix.parts:
+            for prefix in (*reversed(item.parents), item):
+                if prefix.resolve() == self.root:
+                    item = self.root / item.relative_to(prefix)
+                    break
+            else:
+                raise UnknownInput(f"Linked or external input: {path}")
+        if item.resolve() != item:
             raise UnknownInput(f"Linked input: {path}")
-        return str(suffix)
+        return str(item.relative_to(self.root))
 
     def target(self, path, name):
         return f"{self.relative(path)}/{name}"
@@ -370,12 +371,39 @@ class Checkout:
             resources.add(self.relative(next(iter(item.values()))["path"]))
         return sources, resources
 
+    def checked_file(self, key, name):
+        path = self.root / name
+        if name not in self.files or self.relative(path) != name or not path.is_file():
+            raise UnknownInput(f"{key}: missing or linked input {name}")
+        return name
+
+    def check_readers(self):
+        """A linked helper can resolve a different checkout even with identical bytes."""
+        for entry, expected in AUDITED.items():
+            self.checked_file("build reader", entry)
+            if hashlib.sha256((self.root / entry).read_bytes()).hexdigest() != expected:
+                raise UnknownInput(f"Review the build inputs of {entry}")
+            if entry.endswith(".py") and any(
+                str(folder / "__init__.py") in self.files
+                for folder in Path(entry).parents
+            ):
+                raise UnknownInput(f"Review the package initializers for {entry}")
+
     def tracked_files(self, key, names):
         for name in names:
-            if name in self.files:
+            path = self.root / name
+            if name in self.files and path.is_file():
                 yield name
-            elif (self.root / name).is_dir():
-                yield from (path for path in self.files if path.startswith(name + "/"))
+            elif name != "." and path.is_dir():
+                # A case-insensitive lookup can open a misspelled folder while
+                # the exact prefix below silently drops every resource in it.
+                children = [p for p in self.files if p.startswith(name + "/")]
+                if not children:
+                    raise UnknownInput(
+                        f"{key}: no tracked files under {name}. Check the folder spelling"
+                    )
+                for child in children:
+                    yield self.checked_file(key, child)
             else:
                 raise UnknownInput(f"Untracked input to {key}: {name}")
 
@@ -400,7 +428,8 @@ class Checkout:
             ):
                 raise UnknownInput(f"Unaccounted reader on {key}: {script['name']}")
             if path == FIXTURE:
-                yield from fixture_inputs(self.files)
+                for item in fixture_inputs(self.files):
+                    yield self.checked_file(key, item)
 
     def check_package(self, package, manifest, sources, resources, links):
         modules = {f"./{t['name']}": t for t in package["targets"]}
@@ -467,8 +496,12 @@ def sort_key(value):
 
 def read_graph(root, files, tuist, package, manifest):
     """Join evaluated inputs, preserving every owner of a file or folder."""
-    check_readers(root, files)
     checkout = Checkout(root, files)
+    checkout.check_readers()
+    try:
+        check_spelling(files)
+    except ValueError as error:
+        raise UnknownInput(str(error)) from error
     workspace = tuist["workspace"]
     if any(
         path != str(root)
@@ -484,11 +517,17 @@ def read_graph(root, files, tuist, package, manifest):
     targets, configuration = checkout.projects(tuist)
     links, resolved = checkout.links(tuist, targets)
     owners = defaultdict(set)
+    source_owners, resource_owners = defaultdict(set), defaultdict(set)
     products = {}
     sources, resources = {}, {}
     for key, value in targets.items():
         sources[key], resources[key] = checkout.target_files(key, value)
-        for path in checkout.tracked_files(key, sources[key] | resources[key]):
+        for path in sources[key]:
+            checkout.checked_file(key, path)
+            source_owners[path].add(key)
+            owners[path].add(key)
+        for path in checkout.tracked_files(key, resources[key]):
+            resource_owners[path].add(key)
             owners[path].add(key)
         for path in checkout.script_inputs(key, value):
             owners[path].add(key)
@@ -514,21 +553,40 @@ def read_graph(root, files, tuist, package, manifest):
 
     checkout.check_package(package, manifest, sources, resources, links)
     apps = {k for k, p in products.items() if p["product"] == "app"}
-    for key, host in embedding_apps(products, links, apps):
-        products[key]["host"] = host
     schemes = aggregate_schemes(workspace["schemes"])
     units, images, members = checkout.test_inventory(schemes, apps, products)
     for entries in (sources, resources, links):
         if entries[GROUP] != set().union(*(entries[n] for n in members)):
             raise UnknownInput(f"{GROUP} has independent inputs")
-    check_runtime_inputs(root, sorted(set().union(*sources.values())))
-    for directory, bundle in snapshot_shards.snapshot_source_roots(root).items():
-        owner = f"Tests/{bundle}"
-        if owner not in images:
-            raise ValueError(f"Missing snapshot action for {owner}")
-        for path in files:
-            if path.startswith(directory + "/") and "/__Snapshots__/" in path:
-                owners[path].add(owner)
+    check_runtime_inputs(root, sorted(source_owners))
+    missing_suites = {}
+    checkout.checked_file("snapshot targets", str(TEST_PROJECT_MANIFEST))
+    try:
+        roots = snapshot_shards.snapshot_source_roots(
+            (root / TEST_PROJECT_MANIFEST).read_text()
+        )
+        if {f"Tests/{bundle}" for bundle in roots.values()} != images:
+            raise ValueError(
+                f"Snapshot targets in {TEST_PROJECT_MANIFEST} disagree with {SNAPSHOTS}"
+            )
+        for path, bundle, suite in reference_sources(files, roots):
+            target = f"Tests/{bundle}"
+            checkout.checked_file(target, path)
+            if suite not in files:
+                missing_suites[path] = suite
+            elif suite not in sources[target]:
+                raise ValueError(f"{path}: {target} must compile {suite}")
+            else:
+                # A suite compiled into two bundles can compare the same file
+                # twice, even if only one target declares the snapshot root.
+                others = sorted(source_owners[suite] - {target})
+                if others:
+                    raise ValueError(
+                        f"{path}: only {target} should compile {suite}. Also compiled by {', '.join(others)}"
+                    )
+                owners[path].add(target)
+    except ValueError as error:
+        raise UnknownInput(str(error)) from error
 
     # The same manifest can evaluate differently if it reads an edited file.
     # Keep this comparison separate from source ownership and dependency walks.
@@ -555,8 +613,29 @@ def read_graph(root, files, tuist, package, manifest):
         units,
         images,
         members,
-        json.loads(evaluated),
+        configuration=json.loads(evaluated),
+        source_owners=dict(source_owners),
+        resource_owners=dict(resource_owners),
+        missing_suites=missing_suites,
     )
+
+
+def prepare_selection(graph):
+    # A valid project may still have more than one possible host or bundle ID.
+    # Only the planner needs a single identity for each physical product.
+    projects = {target.rsplit("/", 1)[0] for target in graph.links}
+    for name in projects | graph.links.keys():
+        entry = graph.configuration[name]
+        settings = entry if name in projects else entry["settings"]
+        for layer in settings.values():
+            for key in layer:
+                if key.startswith("PRODUCT_BUNDLE_IDENTIFIER["):
+                    raise UnknownInput(f"Conditional product identity: {key}")
+    for key, host in embedding_apps(graph.products, graph.links, graph.apps):
+        graph.products[key]["host"] = host
+    if graph.missing_suites:
+        raise UnknownInput(f"Missing snapshot suite for {min(graph.missing_suites)}")
+    return graph
 
 
 def export(root, files, environment):
@@ -566,10 +645,23 @@ def export(root, files, environment):
         graph, package, manifest = project_descriptions(root, environment)
     except (FileNotFoundError, subprocess.CalledProcessError) as error:
         raise UnknownInput(f"Native graph export unavailable: {error}") from error
-    return read_graph(root, files, graph, package, manifest)
+    return prepare_selection(read_graph(root, files, graph, package, manifest))
+
+
+def describe_package(root, environment=None):
+    return json.loads(
+        subprocess.check_output(
+            ["swift", "package", "describe", "--type", "json"],
+            cwd=root,
+            env=environment,
+        )
+    )
 
 
 def project_descriptions(root, environment):
+    # The workspace can also generate only the requested schemes for a worker.
+    environment = dict(environment, MISE_NO_HOOKS="1", MISE_AUTO_INSTALL="0")
+    environment.pop("TUIST_IOS_SELECTION", None)
     with tempfile.TemporaryDirectory() as directory:
         subprocess.run(
             [
@@ -591,9 +683,7 @@ def project_descriptions(root, environment):
         )
         graph = json.loads(Path(directory, "graph.json").read_bytes())
 
-    def swift(*args):
-        return json.loads(
-            subprocess.check_output(["swift", "package", *args], cwd=root)
-        )
-
-    return graph, swift("describe", "--type", "json"), swift("dump-package")
+    manifest = subprocess.check_output(
+        ["swift", "package", "dump-package"], cwd=root, env=environment
+    )
+    return graph, describe_package(root, environment), json.loads(manifest)
