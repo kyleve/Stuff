@@ -1,3 +1,4 @@
+import { rails } from '../rail/network.ts';
 import { vehicles } from '../car/vehicles.ts';
 import { bridges } from '../world/bridges.ts';
 import { buildings, structures } from '../world/buildings.ts';
@@ -25,7 +26,7 @@ function obstacle(site: Point & { width: number; depth: number; yaw: number; rad
 export function survey() {
     const drives = buildings.flatMap(h => h.drive ?? []);
     return {
-        vehicles, home, origin: northGower, bounds: drivingBounds, signalCycle, crossing: point(crossing),
+        vehicles, rails, home, origin: northGower, bounds: drivingBounds, signalCycle, crossing: point(crossing),
         starts,
         labels: destinations.flatMap(({ name, label }) =>
             label ? [{ name, center: point(label.centre), angle: label.angle }] : []),

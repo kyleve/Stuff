@@ -83,7 +83,8 @@ struct SceneFiles {
         let contents = try JSONDecoder().decode(SceneCatalog.self, from: json)
         let maps = contents.maps
         let survey = contents.survey
-        guard contents.version == 9, maps.span == 3584, maps.side == 128, maps.resolution == 520,
+        guard contents.version == 10, contents.hasValidRailway, maps.span == 3584, maps.side == 128,
+              maps.resolution == 520,
               maps.patches.count == (maps.span / maps.side) * (maps.span / maps.side),
               maps.columns > 0, maps.columns <= 16384,
               maps.records.size.isMultiple(of: 16 * maps.columns),
@@ -114,6 +115,47 @@ struct SceneFiles {
 }
 
 extension SceneCatalog {
+    var hasValidRailway: Bool {
+        let lines = survey.rails
+        let longest = Vehicle.allCases.map { survey.vehicles[$0].length }.max() ?? 0
+        guard !railBeds.isEmpty,
+              lines.contains(where: { $0.street != nil && $0.length >= Double(longest) + 1 })
+        else { return false }
+        var lamps = Set<Int>()
+        for (index, line) in lines.enumerated() {
+            guard line.points.first?.metres == 0, line.points.count >= 2,
+                  zip(line.points, line.points.dropFirst()).allSatisfy({ $0.metres < $1.metres })
+            else { return false }
+            for reverse in [true, false] {
+                let exits = reverse ? line.start : line.end
+                for exit in exits {
+                    guard lines.indices.contains(exit.line) else { return false }
+                    let next = lines[exit.line]
+                    let back = exit.reverse ? next.end : next.start
+                    guard back.contains(where: { $0.line == index && $0.reverse != reverse })
+                    else { return false }
+                    if exits.count > 1 {
+                        lamps.insert(exit.line)
+                    }
+                }
+            }
+        }
+        // A run of single-exit bends must end at a choice or a buffer.
+        // Validate these walks once before any driver can look ahead.
+        for line in lines {
+            for var exits in [line.start, line.end] {
+                var remaining = lines.count * 2
+                while exits.count == 1 {
+                    guard remaining > 0 else { return false }
+                    let exit = exits[0]
+                    exits = exit.reverse ? lines[exit.line].start : lines[exit.line].end
+                    remaining -= 1
+                }
+            }
+        }
+        return switchLamps.count == lamps.count && Set(switchLamps.map(\.line)) == lamps
+    }
+
     fileprivate func hasValidModel(for vehicle: Vehicle) -> Bool {
         let car = vehicles[vehicle]
         let spec = survey.vehicles[vehicle]

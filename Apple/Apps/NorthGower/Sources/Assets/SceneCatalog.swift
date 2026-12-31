@@ -42,6 +42,11 @@ struct SceneCatalog: Decodable {
         let distant: Geometry?
     }
 
+    struct SwitchLamp: Decodable {
+        let line: Int
+        let mesh: Geometry
+    }
+
     struct Canopies: Decodable {
         struct Templates: Decodable {
             let trunks, limbs, leaves, needles, twigs: Geometry
@@ -78,7 +83,8 @@ struct SceneCatalog: Decodable {
     let models: [Geometry]
     let trees: [Tree]
     let sites, shapes, heights: Slice
-    let blocks: [Tile]
+    let blocks, railBeds: [Tile]
+    let switchLamps: [SwitchLamp]
     let stationary: Geometry
     let lights: [Light]
     let surfaces: [Finish]

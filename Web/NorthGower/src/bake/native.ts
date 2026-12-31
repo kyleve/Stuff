@@ -8,6 +8,8 @@ import type { Finishes as MuniFinishes } from '../muni/finish.ts';
 import type { Finishes as CableFinishes } from '../cable/finish.ts';
 import type { Finishes } from '../r68/finish.ts';
 import type { Finishes as TramFinishes } from '../tram/finish.ts';
+import { switchLights } from '../rail/guide.ts';
+import { trackwork } from '../rail/trackwork.ts';
 import { parked } from '../drive/car.ts';
 import { brush } from '../world/brush.ts';
 import { campers } from '../world/campers.ts';
@@ -238,9 +240,18 @@ export async function bake() {
         boeing: await railVehicle('boeing'), breda: await railVehicle('breda'), siemens: await railVehicle('siemens'),
         powell: await railVehicle('powell'),
     } satisfies Record<Vehicle, typeof opel>;
+    // The permanent way can be culled in tiles. The selected lights
+    // change independently of the camera, even when stopped.
+    const railBeds = await scenery(writer, [trackwork(surface)], []);
+    const switchLamps = [];
+    for (const [line, mesh] of switchLights(surface).lights) {
+        const glow = parts(mesh);
+        for (const part of glow) part.role = 'lens';
+        switchLamps.push({ line, mesh: await writer.write(glow) });
+    }
     const decals = await writer.decals(archive);
     const catalog = {
-        version: 9, survey: survey(), vehicles, maps, models, canopies, trees,
+        version: 10, survey: survey(), vehicles, railBeds, switchLamps, maps, models, canopies, trees,
         heights, sites, shapes, leaf, verges: roots, blocks, stationary, lights,
         surfaces: writer.surfaces, banks: ploughBanks, snow: snow.surfaces, decals,
         textures: Object.entries(textures).map(([name, value]) => ({ name, srgb: value.colorSpace === 'srgb' })),

@@ -92,6 +92,17 @@
                         circle: nil,
                     ),
                 ],
+                rails: [
+                    RailLine(
+                        street: "Michelangelo Court",
+                        start: [],
+                        end: [],
+                        points: [
+                            .init(x: 0, z: 420, heading: 0, metres: 0),
+                            .init(x: 0, z: -420, heading: 0, metres: 840),
+                        ],
+                    ),
+                ],
                 strips: [],
                 merges: [],
                 buildings: [],

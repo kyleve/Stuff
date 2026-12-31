@@ -140,6 +140,7 @@ struct Survey: Decodable {
     let labels: [StreetLabel]
     let drivingClearance: Float
     let roads: [Road]
+    let rails: [RailLine]
     let strips, merges: [Strip]
     let buildings, yard: [Obstacle]
     let poles: [SIMD2<Float>]
