@@ -6,6 +6,7 @@ from urllib.error import HTTPError
 from Tools.circleci_pipeline import (
     ArchiveTimeout,
     CircleCI,
+    PendingArchive,
     wait_for_archive,
 )
 from Tools.Testing.circleci_distribution_fixtures import (
@@ -22,9 +23,63 @@ def build_server():
 
 
 class CircleCIPipelineTests(unittest.TestCase):
+    def test_a_finished_archive_still_needs_one_successful_setup(self):
+        server = build_server()
+        client = self.client(server)
+        setup = server.workflows.pop()
+        self.assertEqual(client.artifact(PIPELINE), PendingArchive.MISSING)
+        server.workflows.insert(0, setup)
+        setup["status"] = "running"
+        self.assertEqual(client.artifact(PIPELINE), PendingArchive.RUNNING)
+        for status in ("failed", "canceled"):
+            setup["status"] = status
+            with self.assertRaisesRegex(ValueError, status):
+                client.artifact(PIPELINE)
+        setup["status"] = "success"
+        server.workflows.append(setup)
+        with self.assertRaisesRegex(ValueError, "ambiguous"):
+            client.artifact(PIPELINE)
+        self.assertTrue(
+            all(
+                r.method == "GET" and not r.full_url.endswith("/job")
+                for r in server.requests
+            )
+        )
+
+    def test_a_lost_submission_reply_does_not_start_a_second_archive(self):
+        transport = Mock(side_effect=TimeoutError("no reply"))
+        with self.assertRaises(TimeoutError):
+            self.client(transport).start(PIPELINE, Mock(parameters={}))
+        transport.assert_called_once()
+
+    def test_archive_cannot_follow_a_replacement_or_another_pipeline(self):
+        server = build_server()
+        setup = server.workflows[1]
+        setup["status"] = "running"
+
+        def replace_setup(_):
+            setup.update(id="33333333-3333-4333-8333-333333333333", status="success")
+
+        with self.assertRaisesRegex(ValueError, "replaced"):
+            wait_for_archive(
+                self.client(server),
+                PIPELINE,
+                sleep=replace_setup,
+                clock=Mock(side_effect=[0, 0, 15]),
+            )
+        server.workflows.append(
+            dict(setup, id=PIPELINE, name="Plan iOS", status="failed")
+        )
+        with self.assertRaisesRegex(ValueError, "ambiguous"):
+            self.client(server).artifact(PIPELINE)
+        server.workflows.pop()
+        server.pipeline["id"] = WORKFLOW
+        with self.assertRaisesRegex(ValueError, "pipeline"):
+            self.client(server).artifact(PIPELINE)
+
     def test_workflow_can_appear_between_polls(self):
         server = build_server()
-        pending = server.workflows.pop()
+        pending = server.workflows.pop(0)
 
         def publish_workflow(_):
             server.workflows.append(pending)
@@ -120,7 +175,9 @@ class CircleCIPipelineTests(unittest.TestCase):
         server.workflows[0]["status"] = "on_hold"
 
         def hide_workflow(_):
-            server.workflows[0]["name"] = "private workflow data"
+            if len(server.workflows) == 2:
+                server.workflows.pop(0)
+            server.workflows[0]["message"] = "private workflow data"
 
         with self.assertRaises(ArchiveTimeout) as raised:
             wait_for_archive(

@@ -47,7 +47,7 @@ Fixes:
 - Running from the **Xcode GUI**: open the project in the matching stable Xcode (the GUI uses its *own* bundled SDK, regardless of `xcode-select`).
 - Running CLI builds (`tuist` / `./xcode`): point the command-line tools at it — `sudo xcode-select -s /Applications/Xcode.app`.
 
-[CircleCI’s iOS workers](../../../../Tools/README.md#native-handoff-on-circleci) run `Stuff-iOS-FullTests` on the simulator.
+[CircleCI’s iOS workers](../../../../Tools/README.md#native-handoff-on-circleci) build RegionViewer for the iOS simulator. An edit isolated to this app can use `Stuff-iOS-Apps` without any test bundle.
 They never launch RegionViewer on Mac Catalyst, so this SDK mismatch does not affect validation.
 
 ## How it works

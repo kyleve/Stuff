@@ -9,7 +9,7 @@ import math
 import pathlib
 import subprocess
 import sys
-from typing import NamedTuple
+from typing import NamedTuple, Optional
 import xml.etree.ElementTree as ET
 
 
@@ -17,7 +17,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 from Tools.Testing.grouped_tests import GROUPED_BUNDLE, GroupedTestSuites
 from Tools.repository import repository_root
-from Tools.Testing.xcode_results import relative_test_identifier, test_duration
+from Tools.Testing.xcode_results import relative_test_identifier, measured_duration
 
 
 OUTCOMES = {
@@ -42,12 +42,12 @@ class Case(NamedTuple):
     suite: str
     name: str
     result: str
-    elapsed: float
+    elapsed: Optional[float]
     identifier: str = ""
 
 
 def duration(node):
-    return test_duration(node)
+    return measured_duration(node)
 
 
 def read_result(result, report, strict):
@@ -186,8 +186,9 @@ def write_junit(test_cases, output):
             tests=str(len(cases)),
             failures=str(failures),
             skipped=str(skipped),
-            time=f"{sum(case.elapsed for case in cases):.3f}",
         )
+        if all(case.elapsed is not None for case in cases):
+            suite.set("time", f"{sum(case.elapsed for case in cases):.3f}")
         for case in cases:
             test_case = ET.SubElement(
                 suite,
@@ -195,8 +196,9 @@ def write_junit(test_cases, output):
                 classname=f"{bundle}.{suite_name}",
                 file=f"{bundle}/{suite_name}",
                 name=case.name,
-                time=f"{case.elapsed:.3f}",
             )
+            if case.elapsed is not None:
+                test_case.set("time", f"{case.elapsed:.3f}")
             if case.identifier:
                 test_case.set("id", case.identifier)
             if case.result.lower() == "failed":

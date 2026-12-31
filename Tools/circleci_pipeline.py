@@ -28,6 +28,24 @@ def uuid(value):
     return str(UUID(value))
 
 
+def workflow_pair(items, *, project, pipeline, setup, delivery):
+    """Either workflow can surface first. Neither can have a second attempt."""
+    by_name = {item["name"]: item for item in items}
+    if (
+        len(by_name) != len(items)
+        or len({uuid(item["id"]) for item in items}) != len(items)
+        or by_name.keys() - {setup, delivery}
+        or any(
+            item["pipeline_id"] != pipeline or item["project_slug"] != project
+            for item in items
+        )
+    ):
+        raise ValueError(
+            "CircleCI workflow is ambiguous. Expected one setup and one delivery"
+        )
+    return by_name
+
+
 def artifact_url(value):
     parsed = urlsplit(value)
     if (
@@ -151,7 +169,7 @@ class CircleCI:
             )
         return uuid(response["id"])
 
-    def completed_workflow(self, pipeline):
+    def completed_workflow(self, pipeline, observed):
         """Return a successful workflow ID or the reason to keep polling."""
         try:
             state = self.request("GET", f"pipeline/{pipeline}")
@@ -163,7 +181,8 @@ class CircleCI:
             error.close()
             return PendingArchive.PIPELINE_404
         if (
-            state.get("project_slug") != self.project
+            state.get("id") != pipeline
+            or state.get("project_slug") != self.project
             or state.get("errors")
             or state.get("state") == "errored"
         ):
@@ -171,36 +190,42 @@ class CircleCI:
                 "CircleCI pipeline failed configuration or project validation"
             )
         try:
-            workflows = [
-                item
-                for item in self.items(f"pipeline/{pipeline}/workflow")
-                if item["name"] == self.workflow
-            ]
+            workflows = self.items(f"pipeline/{pipeline}/workflow")
         except HTTPError as error:
             if error.code != 404:
                 raise
             error.close()
             return PendingArchive.WORKFLOWS_404
-        if not workflows:
+        pair = workflow_pair(
+            workflows,
+            project=self.project,
+            pipeline=pipeline,
+            setup="Prepare workflow",
+            delivery=self.workflow,
+        )
+        for name, item in pair.items():
+            if observed.setdefault(name, item["id"]) != item["id"]:
+                raise ValueError(
+                    "CircleCI replaced a workflow during archive discovery"
+                )
+            status = item["status"]
+            if status not in ("running", "on_hold", "success"):
+                raise ValueError(f"CircleCI workflow ended with status {status}")
+        # Remember identities across polls, never combine their results.
+        if len(pair) != 2:
             return PendingArchive.MISSING
-        if len(workflows) != 1 or workflows[0]["pipeline_id"] != pipeline:
-            raise ValueError(
-                "CircleCI workflow is ambiguous; rerun the GitHub controller"
-            )
-        workflow = workflows[0]
-        if workflow["status"] == "running":
-            return PendingArchive.RUNNING
-        if workflow["status"] == "on_hold":
-            return PendingArchive.ON_HOLD
-        if workflow["status"] != "success":
-            raise ValueError(
-                f"CircleCI workflow ended with status {workflow['status']}"
-            )
-        return uuid(workflow["id"])
+        for item in pair.values():
+            if item["status"] == "running":
+                return PendingArchive.RUNNING
+            if item["status"] == "on_hold":
+                return PendingArchive.ON_HOLD
+        return uuid(pair[self.workflow]["id"])
 
-    def artifact(self, pipeline):
+    def artifact(self, pipeline, *, observed=None):
         """Return the archive location, a consumer marker, or the reason to keep polling."""
-        workflow = self.completed_workflow(pipeline)
+        workflow = self.completed_workflow(
+            pipeline, {} if observed is None else observed
+        )
         if isinstance(workflow, PendingArchive):
             return workflow
         jobs = [
@@ -230,8 +255,9 @@ def wait_for_archive(
 ):
     deadline = clock() + timeout
     pending = PendingArchive.NO_POLL
+    observed = {}
     while clock() < deadline:
-        result = client.artifact(pipeline)
+        result = client.artifact(pipeline, observed=observed)
         if not isinstance(result, PendingArchive):
             return result
         pending = result

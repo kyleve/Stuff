@@ -11,6 +11,17 @@ public func sharedTarget(_ name: String) -> TargetReference {
     .project(path: testProject, target: name)
 }
 
+/// The package and the apps share a project name. CI uses checkout paths.
+extension TargetReference {
+    public var validationID: String {
+        if projectPath == appProject {
+            return "Apps/\(targetName)"
+        }
+        precondition(projectPath == testProject, "Unknown test project")
+        return "Tests/\(targetName)"
+    }
+}
+
 /// Xcode can run a single target or the workspace scheme. Pin both so local dates,
 /// screen scale and runtime match the recorded images in either entry point.
 public let snapshotEnvironment: [String: EnvironmentVariable] = [

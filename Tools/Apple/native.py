@@ -134,10 +134,14 @@ def run(schemes: tuple[Scheme, ...], options, work: Path) -> int:
         products = [manifest.resolve(scheme) for scheme in schemes]
         print("Validated test artifacts before simulator boot.", flush=True)
         destination = session.destination(simulator)
-        if options.enumerate_suites:
+        if options.enumerate_suites or options.enumerate_cases:
             (product,) = products
             artifacts.enumerate_suites(
-                product, destination, session, options.enumerate_suites
+                product,
+                destination,
+                session,
+                options.enumerate_suites or options.enumerate_cases,
+                cases=bool(options.enumerate_cases),
             )
             return 0
         runs = [(product.scheme, product.path) for product in products]

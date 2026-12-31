@@ -30,7 +30,7 @@ InstallerKit retains its signed-IPA validation and publication policy. Flyover u
 
 ## CI cleanup failures
 
-The [CircleCI archive job](../../.circleci/config.yml) uses a fresh Mac for one app. Its [signing helper](../../.github/installer-signing.sh) prepares the keychain with the controller’s pinned Python. Cleanup runs once after archive validation, including on ordinary failures. It uses system Python even if mise or Bundler is broken. Cancellation or a timeout can prevent this step from running.
+The [CircleCI archive job](../../.circleci/continue.yml) uses a fresh Mac for one app. The controller checks that the [setup workflow](../../.circleci/config.yml) and archive both succeeded in the requested pipeline. Its [signing helper](../../.github/installer-signing.sh) prepares the keychain with the controller’s pinned Python. Cleanup runs once after archive validation, including on ordinary failures. It uses system Python even if mise or Bundler is broken. Cancellation or a timeout can prevent this step from running.
 
 [Cleanup](signing_state.py) checks the job’s private record before touching anything. A missing or invalid record in an existing signing directory stops cleanup. If only the profile directory changed, cleanup leaves profiles alone and continues with the other operations. It removes each safe secret file, restores the original search list and deletes the temporary keychain independently.
 

@@ -5,10 +5,11 @@ from urllib.parse import urlencode
 from urllib.request import urlopen
 
 from Tools.circleci_pipeline import uuid
+from Tools.CI.ios_scope import roles as native_roles
 
 
-# Unit and snapshot workers already stamp their JUnit files with job IDs.
-# The other jobs share small completion records alongside the native build.
+# These jobs always run. Native obligations have separate product and test
+# receipts because the same Mac can build and run both kinds of tests.
 CHECKS = {
     "lint-mac": {"lint-mac"},
     "lint-web": {"lint-web", "lint-rules"},
@@ -16,15 +17,22 @@ CHECKS = {
     "models": {"models"},
     "test-tools": {"test-tools", "fastlane"},
     "test-macos": {"test-macos", "deployed-controller", "proposed-controller"},
-    "build-ios-tests": {"build-ios-tests"},
     "test-web": {"test-web"},
 }
 VERIFIER = "verify-validation"
-JOBS = {*CHECKS, "test-ios", "snapshot", VERIFIER}
+
+
+def expected_jobs(layout):
+    return CHECKS.keys() | native_roles(layout) | {VERIFIER}
+
+
+JOBS = expected_jobs("sharded")
 GUARDS = {
     "Tools.CI.Tests.test_ci_workflows.CIWorkflowTests." + method
     for method in (
         "test_full_validation",
+        "test_only_setup_can_supply_the_frozen_decision",
+        "test_swift_checks_run_both_commands_before_reporting_success",
         "test_circleci_event_matrix",
         "test_conditional_host_checks",
         "test_both_controllers_check_the_same_generated_source_without_fallback",
@@ -41,9 +49,8 @@ def read(url):
         return json.load(response)
 
 
-def jobs(workflow, fetch=read):
-    """Follow the public job list. The caller bounds the whole verification."""
-    url = f"https://circleci.com/api/v2/workflow/{uuid(workflow)}/job"
+def pages(url, fetch=read):
+    """Follow a public listing. The caller bounds the whole verification."""
     page = fetch(url)
     seen = set()
     while True:
@@ -57,10 +64,15 @@ def jobs(workflow, fetch=read):
         page = fetch(f"{url}?{urlencode({'page-token': token})}")
 
 
-def job_ids(items, verifier, event):
+def jobs(workflow, fetch=read):
+    return pages(f"https://circleci.com/api/v2/workflow/{uuid(workflow)}/job", fetch)
+
+
+def job_ids(items, verifier, event, layout="sharded"):
     # GitHub receives per-job statuses as well as the workflow check.
     # A manual run on a PR head needs its own set of status names.
-    roles = {f"{name} ({event})": name for name in JOBS}
+    required = expected_jobs(layout)
+    roles = {f"{name} ({event})": name for name in required}
     ids = {}
     for item in items:
         label = item["name"]
@@ -68,21 +80,19 @@ def job_ids(items, verifier, event):
         job = uuid(item["id"])
         if name is None or name in ids or job in ids.values():
             raise ValueError(f"Unexpected or duplicate CircleCI job {label} ({job})")
-        if name == VERIFIER:
+        if name == VERIFIER and verifier is not None:
             if job != verifier or item["status"] != "running":
                 raise ValueError(f"Expected the current running verifier {verifier}")
         elif item["status"] != "success":
             raise ValueError(f"Expected success for {name}, found {item['status']}")
         ids[name] = job
-    if JOBS - ids.keys():
-        raise ValueError(f"Missing CircleCI jobs: {sorted(JOBS - ids.keys())}")
+    if required - ids.keys():
+        raise ValueError(f"Missing CircleCI jobs: {sorted(required - ids.keys())}")
     return ids
 
 
-def verify(directory, items, native, *, workflow, verifier, commit, config, event):
-    ids = job_ids(items, verifier, event)
-    if native != {"units": ids["test-ios"], "snapshots": ids["snapshot"]}:
-        raise ValueError("Native reports do not belong to this workflow's jobs")
+def verify(directory, items, *, workflow, verifier, commit, config, event, layout):
+    ids = job_ids(items, uuid(verifier), event, layout)
 
     # A successful tools job alone could still have omitted the workflow tests.
     report = directory / f"{ids['test-tools']}.json"
@@ -112,3 +122,4 @@ def verify(directory, items, native, *, workflow, verifier, commit, config, even
     print(
         f"Verified {len(ids) - 1} jobs for {workflow} at {commit} with config {config}"
     )
+    return ids

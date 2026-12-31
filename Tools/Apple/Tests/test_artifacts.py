@@ -3,10 +3,12 @@
 
 import json
 import pathlib
+import plistlib
 import tempfile
 import unittest
+from unittest.mock import patch
 
-from Tools.Apple import artifacts
+from Tools.Apple import artifacts, ios_products
 from Tools.Apple.xcode import Scheme
 
 METADATA = {
@@ -26,6 +28,85 @@ class ArtifactTests(unittest.TestCase):
         (products / "Debug-iphonesimulator").mkdir(parents=True)
         (products / "StuffSnapshotTests_iphonesimulator27.0-arm64.xctestrun").touch()
         return root
+
+    def test_restoring_a_filtered_run_file_changes_the_product_fingerprint(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = self.make_artifacts(directory)
+            expected = ios_products.fingerprint(root)
+            [file] = (root / artifacts.PRODUCTS).glob("*.xctestrun")
+            file.write_text("OnlyTestIdentifiers = [OneMethod]")
+            self.assertNotEqual(ios_products.fingerprint(root), expected)
+
+    def test_a_complete_build_can_embed_an_extension_in_the_wrong_app(self):
+        objects = {
+            "embed": dict(
+                isa="PBXCopyFilesBuildPhase", dstSubfolderSpec="13", files=["copy"]
+            ),
+            "copy": dict(isa="PBXBuildFile", fileRef="Widget.appex"),
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            root = self.make_artifacts(directory)
+            project = root / "Apps/Apps.xcodeproj"
+            project.mkdir(parents=True)
+            (project / "project.pbxproj").touch()
+            required = set()
+            for path in ("First.app", "Other.app", "Other.app/PlugIns/Widget.appex"):
+                folder = root / artifacts.BUILT_PRODUCTS / path
+                folder.mkdir(parents=True)
+                name = folder.stem
+                required.add("Apps/" + name)
+                (folder / name).touch()
+                info = dict(CFBundleIdentifier=name, CFBundleExecutable=name)
+                (folder / "Info.plist").write_bytes(plistlib.dumps(info))
+                objects[name] = dict(
+                    isa="PBXNativeTarget",
+                    name=name,
+                    productReference=folder.name,
+                    buildPhases=["embed"] if name == "First" else [],
+                    buildConfigurationList=name + "List",
+                )
+                objects[folder.name] = dict(isa="PBXFileReference", path=folder.name)
+                objects[name + "List"] = dict(
+                    isa="XCConfigurationList", buildConfigurations=[name + "Debug"]
+                )
+                objects[name + "Debug"] = dict(
+                    isa="XCBuildConfiguration",
+                    name="Debug",
+                    buildSettings=dict(PRODUCT_BUNDLE_IDENTIFIER=name),
+                )
+            with (
+                patch(
+                    "subprocess.check_output",
+                    return_value=json.dumps({"objects": objects}),
+                ),
+                self.assertRaisesRegex(ValueError, "Wrong host for Apps/Widget"),
+            ):
+                ios_products.inspect(
+                    root, root, required=required, schemes={}, commit="a" * 40
+                )
+
+    def test_where_must_identify_its_clean_checkout_even_if_the_stamp_phase_is_missing(
+        self,
+    ):
+        required = {
+            "Apps/Where": dict(bundleId="example", productName="Example", product="app")
+        }
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.object(
+                ios_products, "declared_products", return_value=(required, {})
+            ),
+        ):
+            root = self.make_artifacts(directory)
+            app = root / artifacts.BUILT_PRODUCTS / "Example.app"
+            app.mkdir()
+            (app / "Example").touch()
+            info = dict(CFBundleIdentifier="example", CFBundleExecutable="Example")
+            (app / "Info.plist").write_bytes(plistlib.dumps(info))
+            with self.assertRaisesRegex(ValueError, "revision in Apps/Where"):
+                ios_products.inspect(
+                    root, root, required=set(required), schemes={}, commit="a" * 40
+                )
 
     def test_manifest_resolves_verified_paths_without_rereading_the_file(self):
         with tempfile.TemporaryDirectory() as directory:

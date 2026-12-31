@@ -172,7 +172,11 @@ class JUnitTests(unittest.TestCase):
         self.assertEqual(MODULE.duration({"duration": "320ms"}), 0.32)
 
     def test_duration_rejects_unknown_formats(self):
-        self.assertEqual(MODULE.duration({"duration": "not a duration"}), 0.0)
+        self.assertIsNone(MODULE.duration({"duration": "not a duration"}))
+        self.assertIsNone(
+            MODULE.duration({"duration": "1s", "children": [{"nodeType": "Arguments"}]})
+        )
+        self.assertEqual(MODULE.duration({"durationInSeconds": 0}), 0.0)
 
     def test_case_uses_bundle_and_suite_as_timing_file(self):
         with tempfile.TemporaryDirectory() as directory:

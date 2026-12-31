@@ -81,6 +81,12 @@ def timing(phase: str, started: float, status: int, scheme: str = "") -> None:
     }
     if scheme:
         payload["scheme"] = scheme
+    if output := os.environ.get("TEST_PHASE_TIMINGS"):
+        try:
+            with Path(output).open("a") as stream:
+                print(json.dumps(payload), file=stream)
+        except OSError:
+            print("warning: could not record phase timing", file=sys.stderr)
     try:
         print("CI_TIMING " + json.dumps(payload, separators=(",", ":")), flush=True)
     except BrokenPipeError:
@@ -171,10 +177,13 @@ class Session:
             child.check_returncode()
         return elapsed
 
-    def generate(self) -> float:
+    def generate(self, *, ios_selection: tuple[str, ...] = ()) -> float:
         print("==> Regenerating project (./xcode --no-open)", flush=True)
         return self.logged(
-            ["./xcode", "--no-open"], self.work / "generate.log", "generate"
+            ["./xcode", "--no-open"],
+            self.work / "generate.log",
+            "generate",
+            environment={"TUIST_IOS_SELECTION": ",".join(ios_selection)},
         )
 
     def destination(self, simulator: Simulator = Simulator()) -> str:
@@ -281,4 +290,19 @@ class Session:
         )
         status = exit_status(child.returncode)
         timing("test", started, status, name)
+        if product and not status:
+            # The verifier compares what we actually passed to Xcode with the
+            # independent request and with the cases in the result bundle.
+            (self.work / f"{name}-invocation.json").write_text(
+                json.dumps(
+                    {
+                        "scheme": name,
+                        "product": str(product),
+                        "filters": filters,
+                        "response": response.read_text().splitlines()
+                        if use_file
+                        else None,
+                    }
+                )
+            )
         return TestOutput(status, log, result)

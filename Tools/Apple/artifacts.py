@@ -2,19 +2,18 @@
 
 from __future__ import annotations
 
-import argparse
 from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
 import platform
 import subprocess
-import sys
 
 from Tools.Apple import xcode
 from Tools.Apple.xcode import Scheme
-from Tools.Testing.grouped_tests import GroupedTestSuites
+from Tools.Testing.grouped_tests import GROUPED_BUNDLE, GroupedTestSuites
 
+GROUP = f"Tests/{GROUPED_BUNDLE}"
 UNIT = "Stuff-iOS-Tests"
 FULL = "Stuff-iOS-FullTests"
 SNAPSHOTS = "StuffSnapshotTests"
@@ -22,6 +21,15 @@ SNAPSHOTS = "StuffSnapshotTests"
 FORMAT_VERSION = 2
 PRODUCTS = Path("DerivedData/Build/Products")
 BUILT_PRODUCTS = PRODUCTS / "Debug-iphonesimulator"
+
+
+def unique(values):
+    result = set()
+    for value in values:
+        if value in result:
+            raise ValueError(f"Duplicate native entry: {value}")
+        result.add(value)
+    return result
 
 
 def command_output(*command):
@@ -94,8 +102,8 @@ class Manifest:
     def resolve(self, request: Scheme) -> Product:
         paths = self.paths
         name, identifiers = request.name, request.identifiers
-        # A focused build has individual modules. The full build groups them.
-        # Both satisfy a unit request, but Xcode needs the actual suite names.
+        # FULL identifies the grouped binary even on a focused CI run. Resolve
+        # the actual scheme before translating logical bundles to suite names.
         if name == UNIT and UNIT not in paths and FULL in paths:
             name = FULL
         elif name == FULL and FULL not in paths and not identifiers and UNIT in paths:
@@ -109,7 +117,7 @@ class Manifest:
         return Product(Scheme(name, identifiers), paths[name])
 
 
-def read_manifest(root: Path) -> dict:
+def read_manifest(root: Path, *, evidence_only=False) -> dict:
     """Recognize this build directory even when its previous commit is stale."""
     manifest_path = root / "manifest.json"
     if manifest_path.is_symlink() or not manifest_path.is_file():
@@ -128,7 +136,9 @@ def read_manifest(root: Path) -> dict:
             f"unsupported test artifact formatVersion {manifest.get('formatVersion')}; "
             f"expected {FORMAT_VERSION}"
         )
-    if manifest.get("artifactRoot") != str(root):
+    # The Linux verifier sees the Mac's manifest without its products. Only
+    # a consumer of the products must restore the same absolute location.
+    if not evidence_only and manifest.get("artifactRoot") != str(root):
         raise ValueError(
             f"test artifacts were built at {manifest.get('artifactRoot')}; attached at {root}"
         )
@@ -193,9 +203,6 @@ def build(schemes: tuple[Scheme, ...], root: Path, session: xcode.Session) -> No
     )
     create_manifest(root, names, grouped_suite_owners=owners)
     print(f"Created {root / 'manifest.json'} for {len(names)} schemes")
-    size = subprocess.check_output(["du", "-sk", root / PRODUCTS]).split()[0]
-    metrics = {"bytes": int(size) * 1024, "schemes": len(names)}
-    print("CI_ARTIFACT " + json.dumps(metrics, separators=(",", ":")), flush=True)
 
 
 def suite_identifiers(document):
@@ -241,7 +248,12 @@ def suite_identifiers(document):
 
 
 def enumerate_suites(
-    product: Product, destination: str, session: xcode.Session, output: Path
+    product: Product,
+    destination: str,
+    session: xcode.Session,
+    output: Path,
+    *,
+    cases=False,
 ) -> None:
     name = product.scheme.name
     raw = session.work / f"{name}-enumeration.json"
@@ -256,7 +268,7 @@ def enumerate_suites(
             destination,
             "-enumerate-tests",
             "-test-enumeration-style",
-            "hierarchical",
+            "flat" if cases else "hierarchical",
             "-test-enumeration-format",
             "json",
             "-test-enumeration-output-path",
@@ -266,32 +278,12 @@ def enumerate_suites(
         "enumerate",
         name,
     )
-    suites = suite_identifiers(json.loads(raw.read_text()))
+    document = json.loads(raw.read_text())
+    if cases:
+        output.write_text(json.dumps(document))
+        return
+    suites = suite_identifiers(document)
     if not suites:
         raise ValueError("test enumeration contained no suites")
     output.write_text("".join(f"{suite}\n" for suite in suites))
     print(f"Wrote {len(suites)} suites to {output}")
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(
-        description="Validate both CI schemes before simulator setup."
-    )
-    parser.add_argument("root", type=Path)
-    args = parser.parse_args()
-    try:
-        root = args.root.resolve()
-        manifest = load_and_validate(root)
-        if not {FULL, SNAPSHOTS} <= manifest.paths.keys():
-            raise ValueError(f"CI requires both {FULL} and {SNAPSHOTS}")
-        print(
-            json.dumps(
-                {
-                    name: str(path.relative_to(root))
-                    for name, path in manifest.paths.items()
-                },
-                sort_keys=True,
-            )
-        )
-    except (OSError, ValueError, subprocess.CalledProcessError) as error:
-        sys.exit(f"error: {error}")

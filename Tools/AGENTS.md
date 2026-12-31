@@ -62,9 +62,9 @@ These rules also apply when changing a root command or installer that calls this
 
 ## CI validation
 
-- CircleCI runs [full validation](README.md#continuous-integration) on bottom PRs, main and manual requests under distinct names. Only `PR validation` qualifies. Upper PRs get guidance and lint. `NO-CI` applies only to PRs.
-- Verify ordered parents before executing a proposed merge. Keep signing and publication on trusted main. Guard [routing and commands](CI/Tests/test_ci_workflows.py) separately from the [actual job list and evidence](CI/Tests/test_validation.py).
-- Verify [native results](../.circleci/Tests/test_verify_coverage.py) against the whole inventory, including grouped bundles and empty intake. Keep [all website checks](CI/Tests/test_web_worker.py) in full validation. Use a new pipeline for a complete retry.
+- Only bottom [PR validation](README.md#continuous-integration) can narrow iOS or qualify for merge. Main and manual run in full. Upper PRs lint. `NO-CI` is PR-only. Only main signs and publishes.
+- Check ordered parents before checkout. Follow both trees separately. Unknown readers require full iOS. Keep Swift and [web checks](CI/Tests/test_web_worker.py). Timing only places work.
+- Guard [routing](CI/Tests/test_ci_workflows.py), [actual jobs](CI/Tests/test_validation.py) and [native results](CI/Tests/test_ios_coverage.py) against the [original request](CI/Tests/test_ios_handoff.py), including empty workers. Retry in a fresh pipeline.
 
 ## Agent skills
 

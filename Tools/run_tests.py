@@ -124,11 +124,18 @@ def parse(arguments):
         type=path_argument,
         help="use verified products without generating, building or running host checks",
     )
-    parser.add_argument(
+    enumeration = parser.add_mutually_exclusive_group()
+    enumeration.add_argument(
         "--enumerate-suites",
         metavar="PATH",
         type=path_argument,
         help="list suites for --snapshots --test-artifacts DIR",
+    )
+    enumeration.add_argument(
+        "--enumerate-cases",
+        metavar="PATH",
+        type=path_argument,
+        help="list compiled cases for --all or --snapshots with --test-artifacts DIR",
     )
     parser.add_argument(
         "--record",
@@ -219,6 +226,12 @@ def select(options, scopes, *, mr_review_command: tuple[str, ...] | None) -> Pla
     ):
         raise ValueError(
             "--enumerate-suites requires unfiltered --snapshots and --test-artifacts"
+        )
+    if options.enumerate_cases and (
+        not options.test_artifacts or broad not in ("--all", "--snapshots") or explicit
+    ):
+        raise ValueError(
+            "--enumerate-cases requires unfiltered --all or --snapshots and --test-artifacts"
         )
     if any(item.partition("/")[0] in HOST_BUNDLES for item in explicit):
         raise ValueError(

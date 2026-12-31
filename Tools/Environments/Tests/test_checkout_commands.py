@@ -33,6 +33,7 @@ class CheckoutCommandTests(unittest.TestCase):
             "Tools/Environments/setup.sh",
             "Tools/Environments/mise.sh",
             "Tools/Apple/workspace.sh",
+            "Tools/Apple/install-packages.sh",
         ):
             destination = self.checkout / path
             destination.parent.mkdir(parents=True, exist_ok=True)

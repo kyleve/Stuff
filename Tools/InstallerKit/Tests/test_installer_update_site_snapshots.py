@@ -73,10 +73,7 @@ class InstallerUpdateSiteSnapshotsTests(unittest.TestCase):
                 patch.object(
                     snapshots, "pages", return_value=[{"name": "Index", "html": "new"}]
                 ),
-                patch(
-                    "Tools.InstallerKit.Examples.installer_update_fixtures.os.replace",
-                    side_effect=OSError("disk full"),
-                ),
+                patch("os.replace", side_effect=OSError("disk full")),
                 redirect_stderr(io.StringIO()) as stderr,
             ):
                 self.assertEqual(snapshots.main(["--output", str(output)]), 1)
