@@ -15,6 +15,7 @@ struct SceneEncoder {
     let doors: PassengerDoors.Motion
     let signal: SignalPhase
     let tracks: [simd_float4x4]
+    let litCurve: Int?
     let device: any MTLDevice
 
     enum Pass {
@@ -198,6 +199,14 @@ struct SceneEncoder {
                 continue
             }
             draw(block.mesh, encoder, pass: pass)
+        }
+        if pass == .view {
+            for block in scenery.rails {
+                draw(block.mesh, encoder, pass: pass)
+            }
+            if let litCurve, let markers = scenery.switchLamps[litCurve] {
+                draw(markers, encoder, pass: pass)
+            }
         }
         for bank in scenery.banks {
             draw(bank.mesh, encoder, pass: pass, snow: true)

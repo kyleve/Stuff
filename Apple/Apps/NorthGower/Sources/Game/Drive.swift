@@ -50,6 +50,7 @@ struct Suspension {
 struct Drive {
     let map: DrivingMap
     private(set) var car: Car
+    private var followsTracks = true
     private(set) var tracks = TyreTracks()
     private(set) var suspension: Suspension
     private(set) var conditions = Conditions()
@@ -80,9 +81,28 @@ struct Drive {
         park(vehicle, near: car.pose, trip: car.trip)
     }
 
+    mutating func toggleTracks() {
+        guard car.vehicle.canFollowTracks else { return }
+        followsTracks.toggle()
+        park(car.vehicle, near: car.pose, trip: car.trip)
+    }
+
+    mutating func selectTrack(_ command: RailJourney.Command) {
+        car.selectTrack(command)
+    }
+
     private mutating func park(_ vehicle: Vehicle, near origin: Pose, trip: Float) {
-        let pose = map.parkingPose(near: origin, for: vehicle)
-        car = Car(vehicle, parked: pose, map: map, trip: trip)
+        if vehicle.canFollowTracks, followsTracks {
+            let route = RailJourney(
+                near: origin,
+                length: map.survey.vehicles[vehicle].length,
+                lines: map.survey.rails,
+            )
+            car = Car(vehicle, on: route, map: map, trip: trip)
+        } else {
+            let pose = map.parkingPose(near: origin, for: vehicle)
+            car = Car(vehicle, parked: pose, map: map, trip: trip)
+        }
         tracks = TyreTracks()
         camera.reset(car: car, map: map)
         suspension = Suspension(headlights: daylight.headlights)
@@ -125,7 +145,7 @@ struct Drive {
         seconds += max(0, elapsed)
         refreshSky(date: date, requested: nil)
         car.advance(input: input, seconds: dt, map: map, grip: conditions.grip)
-        if conditions.season == .winter {
+        if conditions.season == .winter, car.journey == nil {
             tracks.follow(car, map: map)
         }
         suspension.update(car: car, headlights: daylight.headlights, seconds: dt)

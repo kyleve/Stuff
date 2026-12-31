@@ -33,9 +33,27 @@ struct DrivingHUD: View {
         VStack(spacing: compact ? 10 : 18) {
             VStack(alignment: .leading, spacing: compact ? 5 : 10) {
                 DriveToolbar(session: session, compact: compact)
-                if let action = session.instruments.onboardAction {
-                    OnboardButton(action: action) {
-                        session.perform(action.command, date: .now)
+                if session.instruments.onboardAction != nil || session.instruments.track != nil {
+                    let stack = style.panel.stacked && size.width < 690
+                    let row = stack
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+                        : AnyLayout(HStackLayout(alignment: .top, spacing: 6))
+                    row {
+                        if let action = session.instruments.onboardAction {
+                            OnboardButton(action: action) {
+                                session.perform(action.command, date: .now)
+                            }
+                            .layoutPriority(1)
+                        }
+                        if let sign = session.instruments.track {
+                            if !stack {
+                                Spacer(minLength: 0)
+                            }
+                            TrackIndicator(sign: sign) {
+                                session.perform(.changeTrack(.cycle), date: .now)
+                            }
+                            .layoutPriority(1)
+                        }
                     }
                 }
             }
@@ -67,7 +85,7 @@ struct DrivingHUD: View {
             if !touch, !compact, size.width > 1150, session.showInstruments,
                session.instruments.kilometres < 0.007
             {
-                DrivingHints()
+                DrivingHints(onRails: session.instruments.track != nil)
             }
         }
         .foregroundStyle(.white)

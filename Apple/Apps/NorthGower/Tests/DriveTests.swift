@@ -107,6 +107,7 @@ struct DriveTests {
         let settings = train.conditions
         var coupe = train
         train.selectVehicle(.r68)
+        train.toggleTracks()
         #expect(train.conditions == settings)
         #expect(train.camera.mode == .driver)
         let front = train.viewpoint(aspect: 1.6, backwards: false, dt: 0)
@@ -320,6 +321,7 @@ struct DriveTests {
         let date = Date(timeIntervalSince1970: 0)
         var drive = Drive(map: map, date: date)
         drive.selectVehicle(vehicle)
+        drive.toggleTracks()
         drive.reset(to: Pose(x: 170, z: 30, heading: 0))
         for _ in 0 ..< 120 {
             drive.advance(1 / 60, input: DriverInput(turn: 1, throttle: 1), date: date)
@@ -347,6 +349,7 @@ struct DriveTests {
         let date = Date(timeIntervalSince1970: 0)
         var drive = Drive(map: map, date: date)
         drive.selectVehicle(.gvb15g)
+        drive.toggleTracks()
         let start = try #require(map.survey.starts.first { $0.name == "Andrew Street" })
         drive.reset(to: start.pose)
         for _ in 0 ..< 120 {

@@ -1,5 +1,6 @@
 import Foundation
 @testable import NorthGower
+import simd
 import Testing
 import UIKit
 
@@ -90,13 +91,67 @@ struct DriveSessionTests {
         #expect(session.drive.car.steer == 0)
         session.press(.keyboardR, date: date)
         #expect(session.instruments.vehicle == .r68)
-        #expect(session.instruments.pose == session.survey.home)
+        let railStart = session.instruments.pose.position
+        #expect(simd_distance(railStart, session.survey.home.position) < 2)
+        #expect(session.instruments.street == "Michelangelo Court")
+        #expect(session.drive.car.journey != nil)
         #expect(session.drive.car.trip == 0)
         session.perform(.map, date: date)
         session.perform(.garage, date: date)
         session.choose(.opel)
         #expect(session.screen == .driving)
         #expect(session.instruments.vehicle == .opel)
+    }
+
+    @Test func throwingSwitchesTakesOnePressAndKeepsTheThrottleHeld() throws {
+        let session = try game()
+        session.firstFrame()
+        session.perform(.garage, date: date)
+        session.choose(.siemens)
+        let start = try #require(session.survey.starts.first { $0.name == "Russvern Drive" })
+        session.start(at: start.pose)
+        let first = try #require(session.instruments.track)
+        let preview = session.instruments.route
+        #expect(first.metres > 20 && first.metres < 35)
+        #expect(!preview.isEmpty)
+        session.hold(.throttle, down: true)
+        session.hold(.right, down: true)
+        session.hold(.right, down: false)
+        #expect(session.fingerDown(.throttle))
+        #expect(session.instruments.route != preview)
+        #expect(session.drive.car.journey?.nextSwitch.selected?.street == "Michelangelo Court")
+        session.press(.keyboardX, date: date)
+        session.press(.keyboardX, date: date)
+        #expect(session.instruments.track == first)
+        #expect(session.instruments.route == preview)
+        session.release(.keyboardX)
+        session.press(.keyboardD, date: date)
+        session.release(.keyboardD)
+        #expect(session.drive.car.journey?.nextSwitch.selected?.street == "Michelangelo Court")
+        session.press(.keyboardLeftArrow, date: date)
+        session.release(.keyboardLeftArrow)
+        #expect(session.instruments.track == first)
+        _ = session.frame(at: 0, date: date, aspect: 1.6)
+        _ = session.frame(at: 0.1, date: date, aspect: 1.6)
+        let trip = session.drive.car.trip
+        #expect(trip > 0)
+        session.perform(.map, date: date)
+        #expect(!session.press(.keyboardX, date: date))
+        session.perform(.toggleTracks, date: date)
+        #expect(session.screen == .driving)
+        #expect(session.drive.car.speed == 0)
+        #expect(session.drive.car.trip == trip)
+        #expect(session.instruments.track == nil && session.instruments.route.isEmpty)
+        #expect(!session.fingerDown(.throttle))
+        session.perform(.garage, date: date)
+        session.choose(.powell)
+        #expect(session.instruments.track == nil)
+        session.perform(.map, date: date)
+        session.perform(.toggleTracks, date: date)
+        #expect(session.instruments.track != nil)
+        session.perform(.garage, date: date)
+        session.choose(.opel)
+        #expect(session.instruments.track == nil && session.instruments.route.isEmpty)
     }
 
     @Test func simultaneousControlsKeepTheirOwnLifetime() {
@@ -304,6 +359,31 @@ struct DriveSessionTests {
         #expect(session.drive.seconds == seconds)
         _ = session.frame(at: 20.1, date: date, aspect: 1)
         #expect(session.drive.car.trip > trip)
+    }
+
+    @Test func throwingAParkedSwitchRepaintsTheTrackWithoutMovingTheCamera() throws {
+        let session = try game()
+        session.firstFrame()
+        session.perform(.garage, date: date)
+        session.choose(.powell)
+        let pin = try #require(session.survey.starts.first { $0.name == "Russvern Drive" })
+        session.start(at: pin.pose)
+        let camera = session.frame(at: 0, date: date, aspect: 0.5)
+        func frame() throws -> StillFrame {
+            try #require(StillFrame(
+                session: session,
+                camera: camera,
+                size: CGSize(width: 400, height: 800),
+                date: date,
+            ))
+        }
+        let initial = try frame()
+        session.perform(.changeTrack(.cycle), date: date)
+        let changed = try frame()
+        #expect(changed != initial)
+        session.perform(.changeTrack(.cycle), date: date)
+        let restored = try frame()
+        #expect(restored == initial)
     }
 
     @Test func doorCommandsWakeAParkedTrainAndFreezeWithTheMenu() throws {

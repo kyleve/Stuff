@@ -15,6 +15,15 @@ struct MenuCommands: View {
         ) {
             session.perform(.garage, date: .now)
         }
+        if session.instruments.vehicle.canFollowTracks {
+            MenuLine(
+                title: .trackFollow,
+                symbol: .arrowTriangleheadBranch,
+                value: session.instruments.track == nil ? .controlDisabled : .controlEnabled,
+            ) {
+                session.perform(.toggleTracks, date: .now)
+            }
+        }
         MenuLine(title: .conditionsOpen, symbol: .sunHorizon) {
             session.perform(.conditions, date: .now)
         }

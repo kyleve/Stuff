@@ -165,6 +165,8 @@ struct VehicleMesh {
 
 final class Scenery {
     private var village: Tiles
+    private var railBeds: Tiles
+    private var onRails = false
     private var ploughBanks: Tiles
     private var forest: Forest
     private var last: SIMD2<Float>?
@@ -175,12 +177,17 @@ final class Scenery {
     let surfaces, snow: [Surface]
     let vehicles: Fleet<VehicleMesh>
     let stationary: Mesh
+    let switchLamps: [Int: Mesh]
     let lights: [SceneCatalog.Light]
     let sites, shapes: any MTLBuffer
     let sky, radiance, woodland: any MTLTexture
 
     var blocks: [BuildingBlock] {
         village.visible
+    }
+
+    var rails: [BuildingBlock] {
+        railBeds.visible
     }
 
     var banks: [BuildingBlock] {
@@ -212,6 +219,11 @@ final class Scenery {
         vegetation = try Vegetation(files: files, textures: images)
         forest = try Forest(files: files, device: device)
         village = Tiles(file: files.village, source: catalog.blocks, surfaceCount: surfaces.count)
+        railBeds = Tiles(
+            file: files.village,
+            source: catalog.railBeds,
+            surfaceCount: surfaces.count,
+        )
         ploughBanks = Tiles(file: files.winter, source: catalog.banks, surfaceCount: snow.count)
 
         try await progress(.vehicle)
@@ -226,21 +238,38 @@ final class Scenery {
         vehicles = try catalog.vehicles.map { car in
             try VehicleMesh(detail: mesh(car.mesh), shadow: mesh(car.shadow), joints: car.joints)
         }
+        switchLamps = try Dictionary(uniqueKeysWithValues: catalog.switchLamps.map {
+            try ($0.line, mesh($0.mesh))
+        })
         lights = catalog.lights
         stationary = try mesh(catalog.stationary)
-        try update(device: device, around: map.survey.home.position, season: .summer)
+        try update(
+            device: device,
+            around: map.survey.home.position,
+            season: .summer,
+            onRails: false,
+        )
     }
 
-    func update(device: any MTLDevice, around point: SIMD2<Float>, season: Season) throws {
+    func update(
+        device: any MTLDevice,
+        around point: SIMD2<Float>,
+        season: Season,
+        onRails: Bool,
+    ) throws {
         try landscape.update(device: device, at: point)
-        if let last, self.season == season, simd_distance(last, point) < 10 {
+        if let last, self.season == season, self.onRails == onRails,
+           simd_distance(last, point) < 10
+        {
             return
         }
         let winter = season == .winter
         try vegetation.update(device: device, around: point, season: season)
         try village.update(device: device, around: point, enabled: true)
+        try railBeds.update(device: device, around: point, enabled: onRails)
         try ploughBanks.update(device: device, around: point, enabled: winter)
         try forest.update(device: device, around: point, winter: winter)
+        self.onRails = onRails
         self.season = season
         last = point
     }

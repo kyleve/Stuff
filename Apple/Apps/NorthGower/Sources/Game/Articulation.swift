@@ -48,10 +48,9 @@ struct Articulation: Equatable {
         /// The outboard truck follows the track tangent. On a single-joint
         /// car the cab spans the two trucks, so it faces along their chord.
         /// On the 15G the truck and cab move together after a suspended link.
-        init(pins: VehicleSpec.Hinges.Link?, half: Float, side: Float, angle: Float, shift: Float) {
+        init(pins: VehicleSpec.Hinges.Link?, half: Float, side: Float, angle: Float, first: Float) {
             let a = pins?.inner ?? 0
             let b = pins?.outer ?? half
-            let first = shift / (b - a)
             let second = angle - first
             let section = Pose.identity.turned(by: first, around: side * a)
             truck = section.turned(by: second, around: side * b)
@@ -73,8 +72,14 @@ struct Articulation: Equatable {
     private let track: [Arc]
     let front, rear: End
 
+    static func guided(front: End, rear: End) -> Self {
+        Self(track: [], front: front, rear: rear)
+    }
+
     var isStraight: Bool {
-        track.isEmpty
+        // Guided cars get their pose from the rails and never have a
+        // steering history. Their cabs can still swing into a building.
+        self == .straight
     }
 
     /// Extend the track at the leading axle and drop the same distance
@@ -133,7 +138,8 @@ struct Articulation: Equatable {
             shift += angle * (pin - (from + to) / 2)
             start = stop
         }
-        return End(pins: hinges.link, half: half, side: side, angle: turn, shift: shift)
+        let first = shift / (pin - (hinges.link?.inner ?? 0))
+        return End(pins: hinges.link, half: half, side: side, angle: turn, first: first)
     }
 
     func bending(spec: VehicleSpec, distance: Float, yaw: Float) -> Motion {

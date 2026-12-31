@@ -65,7 +65,9 @@ struct DrivingCamera {
         framedByPlayer = false
         curbOrbit = nil
         showcase = 0
-        let atHome = pose == survey.home
+        // Guided vehicles board the centre rail alongside the home lane.
+        let atHome = simd_distance(pose.position, survey.home.position) < 2 &&
+            cos(pose.heading - survey.home.heading) > 0.99
         switch framing {
             case let .rail(homeOrbit, parked, _):
                 showcase = mode == .chase ? 1 : 0

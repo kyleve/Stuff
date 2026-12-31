@@ -32,6 +32,13 @@ enum Vehicle: String, CaseIterable {
         }
     }
 
+    var canFollowTracks: Bool {
+        switch family {
+            case .opel: false
+            case .r68, .gvb15g, .muni, .powell: true
+        }
+    }
+
     var hasPassengerDoors: Bool {
         onboardControl == .doors
     }

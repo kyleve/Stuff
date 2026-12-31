@@ -4,6 +4,7 @@ struct Radar: View {
     @Environment(\.gameStyle) private var style
     let atlas: StreetAtlas
     let pose: Pose
+    let route: [SIMD2<Float>]
     let diameter: CGFloat
 
     var body: some View {
@@ -17,6 +18,7 @@ struct Radar: View {
                 Image(decorative: atlas.local, scale: 1),
                 in: projection.frame(atlas.bounds),
             )
+            context.track(route, projection: projection, style: style)
             context.marker(
                 at: projection.position(pose.position.mapPoint),
                 heading: pose.heading,
@@ -41,6 +43,22 @@ struct Radar: View {
 }
 
 extension GraphicsContext {
+    func track(_ route: [SIMD2<Float>], projection: MapProjection, style: GameStyle) {
+        guard !route.isEmpty else { return }
+        var path = Path()
+        path.addLines(route.map { projection.position($0.mapPoint) })
+        stroke(
+            path,
+            with: .color(style.ink),
+            style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round),
+        )
+        stroke(
+            path,
+            with: .color(style.orange),
+            style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round),
+        )
+    }
+
     func marker(at point: CGPoint, heading: Float, size: CGFloat, style: GameStyle) {
         var context = self
         context.translateBy(x: point.x, y: point.y)
@@ -68,6 +86,7 @@ extension GraphicsContext {
 
 #if DEBUG
     #Preview {
-        Radar(atlas: PreviewDrive.atlas, pose: PreviewDrive.survey.home, diameter: 160).gameRoot()
+        Radar(atlas: PreviewDrive.atlas, pose: PreviewDrive.survey.home, route: [], diameter: 160)
+            .gameRoot()
     }
 #endif

@@ -117,7 +117,8 @@ struct SceneFiles {
 extension SceneCatalog {
     var hasValidRailway: Bool {
         let lines = survey.rails
-        let longest = Vehicle.allCases.map { survey.vehicles[$0].length }.max() ?? 0
+        let longest = Vehicle.allCases.filter(\.canFollowTracks).map { survey.vehicles[$0].length }
+            .max() ?? 0
         guard !railBeds.isEmpty,
               lines.contains(where: { $0.street != nil && $0.length >= Double(longest) + 1 })
         else { return false }

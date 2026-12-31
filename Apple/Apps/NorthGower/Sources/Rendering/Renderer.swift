@@ -68,6 +68,7 @@ final class Renderer {
             device: queue.device,
             around: drive.car.pose.position,
             season: drive.conditions.season,
+            onRails: drive.car.journey != nil,
         )
         let aspect = Float(output.width) / Float(output.height)
         let lighting = Lighting(drive: drive, view: view, aspect: aspect, scenery: scenery)
@@ -84,6 +85,7 @@ final class Renderer {
             doors: drive.car.doors.motion,
             signal: drive.signal,
             tracks: drive.tracks.sections,
+            litCurve: drive.car.journey?.litCurve,
             device: queue.device,
         )
         var frame = lighting.frame

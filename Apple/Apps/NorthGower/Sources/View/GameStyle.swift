@@ -81,6 +81,7 @@ struct GameStyle: BStylesheet {
         var badgeFont = Font.system(size: 34, weight: .black).width(.compressed).italic()
         var yearFont = Font.system(size: 20, weight: .heavy).width(.compressed).italic()
         var readout = Font.subheadline.weight(.bold).monospacedDigit()
+        var trackStreet = Font.system(.headline, weight: .black).width(.compressed).italic()
         var compact = false
     }
 

@@ -113,10 +113,12 @@ extension Drive {
             guard let pivot = joints.first(where: { $0.name == end }) else {
                 preconditionFailure("Missing truck in a validated vehicle")
             }
-            let turn = simd_float4x4.rotation(
-                end == .frontTruck ? -car.steer : car.steer,
-                axis: [0, 1, 0],
-            )
+            let heading = if car.journey != nil {
+                end == .frontTruck ? car.rig.front.truck.heading : car.rig.rear.truck.heading
+            } else {
+                end == .frontTruck ? car.steer : -car.steer
+            }
+            let turn = simd_float4x4.rotation(-heading, axis: [0, 1, 0])
             return chassis * .translation(pivot.origin) * turn * .translation(-pivot.origin)
         }
         var transforms: [Joint: simd_float4x4] = [:]

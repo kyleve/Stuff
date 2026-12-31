@@ -118,6 +118,13 @@ final class DriveSession {
     func perform(_ command: DriverCommand, date: Date) {
         guard screen != .starting else { return }
         switch command {
+            case .toggleTracks:
+                guard screen == .map, drive.car.vehicle.canFollowTracks else { return }
+                motor?.stopEffects()
+                drive.toggleTracks()
+                resume()
+            case let .changeTrack(command):
+                changeTrack(command)
             case .map:
                 open(screen == .map ? .driving : .map)
             case .dismiss:
@@ -182,6 +189,18 @@ final class DriveSession {
     func hold(_ control: DrivingControl, down: Bool) {
         guard screen == .driving, down != fingerDown(control) else { return }
         controls.hold(control, down: down)
+        if down, control == .left {
+            changeTrack(.left)
+        }
+        if down, control == .right {
+            changeTrack(.right)
+        }
+    }
+
+    private func changeTrack(_ command: RailJourney.Command) {
+        guard screen == .driving, drive.car.journey != nil else { return }
+        drive.selectTrack(command)
+        refresh()
     }
 
     func pan(delta: SIMD2<Float>) {

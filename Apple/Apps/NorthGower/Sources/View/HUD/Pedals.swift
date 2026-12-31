@@ -52,7 +52,7 @@ extension DrivingControl {
             case .handbrake: .exclamationmarkBrakesignal
             case .brake: .chevronDown2
             case .throttle: .chevronUp2
-            case .lookBack: .cameraRotateFill
+            case .lookBack: .arrowTrianglehead2ClockwiseRotate90CameraFill
         }
     }
 
@@ -101,8 +101,6 @@ final class HoldControl: UIControl {
         super.init(frame: .zero)
         isExclusiveTouch = false
         isAccessibilityElement = true
-        accessibilityLabel = String(localized: pedal.title)
-        accessibilityHint = String(localized: .controlTouchHold)
         accessibilityTraits = .button
         symbol.contentMode = .center
         symbol.isUserInteractionEnabled = false
@@ -115,7 +113,19 @@ final class HoldControl: UIControl {
         fatalError("Use init(session:pedal:)")
     }
 
+    private var switchLabel: LocalizedStringResource? {
+        guard session.instruments.track != nil else { return nil }
+        switch pedal {
+            case .left: return .trackSwitchLeft
+            case .right: return .trackSwitchRight
+            case .handbrake, .lookBack, .brake, .throttle: return nil
+        }
+    }
+
     func apply(_ style: GameStyle, size: CGFloat) {
+        let label = switchLabel
+        accessibilityLabel = String(localized: label ?? pedal.title)
+        accessibilityHint = String(localized: label == nil ? .controlTouchHold : .trackChoose)
         switch pedal {
             case .lookBack, .handbrake:
                 layer.cornerRadius = size * 0.5
@@ -156,7 +166,12 @@ final class HoldControl: UIControl {
     }
 
     override func accessibilityActivate() -> Bool {
-        setHeld(!session.fingerDown(pedal))
+        if switchLabel != nil {
+            setHeld(true)
+            setHeld(false)
+        } else {
+            setHeld(!session.fingerDown(pedal))
+        }
         return true
     }
 

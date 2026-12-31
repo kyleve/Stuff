@@ -9,6 +9,12 @@ struct StillFrame: Equatable {
         case preset(SIMD3<Float>)
     }
 
+    private enum Rails: Equatable {
+        case hidden
+        case visible(curve: Int?)
+    }
+
+    private let rails: Rails
     private let camera: Viewpoint
     private let size: CGSize
     private let sky: Sky
@@ -37,6 +43,7 @@ struct StillFrame: Equatable {
                     case .clear, .wet: break
                 }
         }
+        rails = car.journey.map { .visible(curve: $0.litCurve) } ?? .hidden
         self.camera = camera
         self.size = size
         conditions = drive.conditions

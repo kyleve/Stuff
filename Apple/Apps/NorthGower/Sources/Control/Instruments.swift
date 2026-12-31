@@ -17,6 +17,8 @@ struct Instruments: Equatable {
     }
 
     let onboardAction: OnboardAction?
+    let track: TrackSign?
+    let route: [SIMD2<Float>]
     let pose: Pose
     let street: String
     let altitude: Float
@@ -37,6 +39,8 @@ struct Instruments: Equatable {
             case .bell: .bell
             case nil: nil
         }
+        track = car.journey.map(TrackSign.init)
+        route = car.journey?.routePreview() ?? []
         pose = car.pose
         street = drive.map.location(at: pose.position)
         altitude = car.plane.height

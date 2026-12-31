@@ -72,6 +72,7 @@ struct Car {
     private(set) var pose: Pose
     private(set) var plane: WheelPlane
     private(set) var rig = Articulation.straight
+    private(set) var journey: RailJourney?
     private(set) var doors = PassengerDoors.closed
     private(set) var speed: Float = 0
     private(set) var steer: Float = 0
@@ -92,6 +93,22 @@ struct Car {
         self.pose = pose
         self.trip = trip
         plane = WheelPlane(pose: pose, spec: spec, map: map)
+    }
+
+    init(_ vehicle: Vehicle, on journey: RailJourney, map: DrivingMap, trip: Float) {
+        let spec = map.survey.vehicles[vehicle]
+        let gear = RunningGear(on: journey, spec: spec)
+        self.vehicle = vehicle
+        self.spec = spec
+        self.journey = journey
+        self.trip = trip
+        pose = gear.pose
+        rig = gear.rig
+        plane = WheelPlane(pose: gear.pose, rig: gear.rig, spec: spec, map: map)
+    }
+
+    mutating func selectTrack(_ command: RailJourney.Command) {
+        journey?.select(command)
     }
 
     var doorAction: PassengerDoors.Action? {
@@ -125,7 +142,7 @@ struct Car {
 
     private mutating func step(_ input: DriverInput, dt: Float, map: DrivingMap, grip: Float) {
         pullingForward = false
-        offRoad = !map.isPaved(pose.position)
+        offRoad = journey == nil && !map.isPaved(pose.position)
         if doors != .closed {
             doors.advance(seconds: dt)
             brakes = true
@@ -136,18 +153,45 @@ struct Car {
             impact = max(0, impact - 2.5 * dt)
             return
         }
-        let velocity = accelerate(input, dt: dt, pitch: plane.pitch, grip: grip)
-        turn(input, dt: dt, velocity: velocity, grip: grip)
-        let distance = velocity * dt
-        let motion = rig.bending(spec: spec, distance: distance, yaw: yawRate * dt)
-        let heading = pose.heading + motion.yaw
-        // The tram follows the track tangent halfway through this step.
-        // Applying the leading cab's slip here would swing the tail out.
-        let direction = heading - (spec.hinges == nil ? slip : motion.yaw / 2)
-        let position = pose.position + direction.offset(right: 0, forward: distance)
-        let next = Pose(x: position.x, z: position.y, heading: heading)
+        var velocity = accelerate(input, dt: dt, pitch: plane.pitch, grip: grip)
+        let next: Pose
+        let nextRig: Articulation
+        let distance: Float
+        let stopped: Bool
+        var route = journey
+        if var run = route {
+            let safe = run.safeSpeed(velocity)
+            if abs(safe) < abs(velocity) {
+                let automatic = approach(speed, target: safe, amount: spec.handling.brake * dt)
+                if abs(automatic) < abs(velocity) {
+                    velocity = automatic
+                }
+                // Small variations in the sampled curve limit should
+                // never pulse the air brakes and marker lights at cruise.
+                let brakeThreshold: Float = 0.1 // m/s²
+                brakes = brakes || abs(speed) - abs(velocity) > brakeThreshold * dt
+            }
+            (distance, stopped) = run.roll(velocity * dt)
+            let gear = RunningGear(on: run, spec: spec)
+            next = gear.pose
+            nextRig = gear.rig
+            yawRate = (next.heading - pose.heading).wrappedAngle / dt
+            route = run
+        } else {
+            turn(input, dt: dt, velocity: velocity, grip: grip)
+            distance = velocity * dt
+            stopped = false
+            let motion = rig.bending(spec: spec, distance: distance, yaw: yawRate * dt)
+            let heading = pose.heading + motion.yaw
+            // The tram follows the track tangent halfway through this step.
+            // Applying the leading cab's slip here would swing the tail out.
+            let direction = heading - (spec.hinges == nil ? slip : motion.yaw / 2)
+            let position = pose.position + direction.offset(right: 0, forward: distance)
+            next = Pose(x: position.x, z: position.y, heading: heading)
+            nextRig = motion.rig
+        }
         impact = max(0, impact - 2.5 * dt)
-        guard map.fits(next, vehicle: vehicle, rig: motion.rig) else {
+        guard map.fits(next, vehicle: vehicle, rig: nextRig) else {
             impact = max(impact, min(1, abs(velocity) / 9))
             speed = 0
             acceleration = 0
@@ -155,15 +199,17 @@ struct Car {
             return
         }
         if distance != 0 {
-            rig = motion.rig
+            rig = nextRig
             plane = WheelPlane(pose: next, rig: rig, spec: spec, map: map)
         }
+        journey = route
         pose = next
-        acceleration = (velocity - speed) / dt
-        speed = velocity
-        pullingForward = input.throttle > 0 && !brakes && velocity > 0
-        travel += velocity * dt
-        trip += abs(velocity) * dt
+        brakes = brakes || stopped
+        acceleration = stopped ? 0 : (velocity - speed) / dt
+        speed = stopped ? 0 : velocity
+        pullingForward = input.throttle > 0 && !brakes && speed > 0
+        travel += distance
+        trip += abs(distance)
     }
 
     private mutating func accelerate(

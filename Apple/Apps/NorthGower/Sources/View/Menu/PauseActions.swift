@@ -16,7 +16,10 @@ struct PauseActions: View {
                 VStack(spacing: style.panel.spacing) {
                     MenuCommands(session: session)
                     StreetPhotos(session: session)
-                    DrivingHelp(vehicle: session.instruments.vehicle).padding(
+                    DrivingHelp(
+                        vehicle: session.instruments.vehicle,
+                        onRails: session.instruments.track != nil,
+                    ).padding(
                         .vertical,
                         style.panel.spacing,
                     )

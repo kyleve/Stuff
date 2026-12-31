@@ -3,10 +3,16 @@ import SwiftUI
 struct DrivingHints: View {
     @Environment(\.gameStyle) private var style
 
+    let onRails: Bool
+
     var body: some View {
         HStack(spacing: 7) {
-            Keys(text: "W A S D")
+            Keys(text: onRails ? "W S" : "W A S D")
             Text(.controlDrive)
+            if onRails {
+                Keys(text: "A D").padding(.leading, 9)
+                Text(.trackChange)
+            }
             Keys(text: String(localized: .controlSpace)).padding(.leading, 9)
             Text(.controlHandbrake)
             Keys(text: "R").padding(.leading, 9)
@@ -39,5 +45,5 @@ struct Keys: View {
 }
 
 #if DEBUG
-    #Preview { DrivingHints().gameRoot() }
+    #Preview { DrivingHints(onRails: true).gameRoot() }
 #endif

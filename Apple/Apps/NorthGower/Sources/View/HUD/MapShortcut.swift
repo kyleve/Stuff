@@ -17,7 +17,7 @@ struct MapShortcut: View {
             session.perform(.map, date: .now)
         } label: {
             stack {
-                Radar(atlas: atlas, pose: info.pose, diameter: diameter)
+                Radar(atlas: atlas, pose: info.pose, route: info.route, diameter: diameter)
                 StreetLabel(instruments: info, vertical: vertical)
             }
         }

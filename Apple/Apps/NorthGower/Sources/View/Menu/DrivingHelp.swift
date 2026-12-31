@@ -2,15 +2,16 @@ import SwiftUI
 
 struct DrivingHelp: View {
     let vehicle: Vehicle
+    let onRails: Bool
     @Environment(\.gameStyle) private var style
 
     var body: some View {
         VStack(alignment: .leading, spacing: style.panel.spacing) {
             Eyebrow(label: .controlKeys)
             #if targetEnvironment(macCatalyst)
-                KeyReference(vehicle: vehicle)
+                KeyReference(vehicle: vehicle, onRails: onRails)
             #else
-                Text(.controlTouchHint).font(.footnote)
+                Text(onRails ? .trackTouchHint : .controlTouchHint).font(.footnote)
                 if let control = vehicle.onboardControl {
                     Text(control.labels.hint).font(.footnote)
                 }
@@ -22,9 +23,15 @@ struct DrivingHelp: View {
 
 private struct KeyReference: View {
     let vehicle: Vehicle
+    let onRails: Bool
 
     var body: some View {
-        KeyRow(label: .controlSteer, keys: "W A S D   ↑ ← ↓ →")
+        if onRails {
+            KeyRow(label: .controlDrive, keys: "W S   ↑ ↓")
+            KeyRow(label: .trackChange, keys: "A D   ← →   X")
+        } else {
+            KeyRow(label: .controlSteer, keys: "W A S D   ↑ ← ↓ →")
+        }
         KeyRow(label: .controlReverse, keys: "S  ↓")
         KeyRow(label: .controlHandbrake, keys: String(localized: .controlSpace))
         KeyRow(label: .garageChange, keys: "G")
@@ -57,5 +64,5 @@ private struct KeyRow: View {
 }
 
 #if DEBUG
-    #Preview { DrivingHelp(vehicle: .gvb15g).gameRoot() }
+    #Preview { DrivingHelp(vehicle: .gvb15g, onRails: true).gameRoot() }
 #endif

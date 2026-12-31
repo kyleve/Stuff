@@ -9,7 +9,9 @@ enum DrivingControl: CaseIterable {
     case lookBack
 }
 
-enum DriverCommand {
+enum DriverCommand: Equatable {
+    case toggleTracks
+    case changeTrack(RailJourney.Command)
     case map
     case garage
     case conditions
@@ -35,6 +37,7 @@ private enum DrivingKey: Equatable {
             case .keyboardS, .keyboardDownArrow: self = .hold(.brake)
             case .keyboardSpacebar: self = .hold(.handbrake)
             case .keyboardB: self = .hold(.lookBack)
+            case .keyboardX: self = .command(.changeTrack(.cycle))
             case .keyboardG: self = .command(.garage)
             case .keyboardC: self = .command(.camera)
             case .keyboardR: self = .command(.reset)
@@ -78,6 +81,8 @@ struct DrivingControls {
         guard let action = DrivingKey(key), action.available(on: screen) else { return .unhandled }
         keys[key] = action
         switch action {
+            case .hold(.left): return .perform(.changeTrack(.left))
+            case .hold(.right): return .perform(.changeTrack(.right))
             case .hold: return .handled
             case let .command(command): return .perform(command)
         }

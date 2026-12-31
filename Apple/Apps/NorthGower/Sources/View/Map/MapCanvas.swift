@@ -10,11 +10,13 @@ struct MapCanvas: View {
         GeometryReader { view in
             let projection = MapProjection(fitting: atlas.bounds, size: view.size)
             let pose = session.instruments.pose
+            let route = session.instruments.route
             Canvas { graphics, _ in
                 graphics.draw(
                     Image(decorative: atlas.overview, scale: 1),
                     in: projection.frame(atlas.bounds),
                 )
+                graphics.track(route, projection: projection, style: style)
                 drawLabels(in: graphics, projection: projection)
                 graphics.marker(
                     at: projection.position(pose.position.mapPoint),
