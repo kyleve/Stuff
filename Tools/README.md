@@ -8,7 +8,7 @@ Keep shared libraries and code used by builds, validation, publication or genera
 
 ## Lint
 
-Run `./setup` once on Mac. Then use `./lint` to check guidance, shell and Swift formatting, SF Symbols, string catalogs, attribution, Ruby imports, Swift layout, Python and web lint, Astro types and architecture. It stops at the first failure. It never generates the Xcode workspace or fixes files.
+Run `./setup` once on Mac. Then use `./lint` to check guidance, shell and Swift formatting, SF Symbols, string catalogs, attribution, Ruby imports, [native ownership](#native-ownership), Swift layout, Python and web lint, Astro types and architecture. It stops at the first failure. It never generates the Xcode workspace or fixes files.
 
 `./lint architecture` needs Xcode alone. It runs [Bumper](Architecture/bumper.sh) configuration, rule tests and lint, then checks [direct Swift imports](Architecture/direct_imports.py). CI runs these operations separately in Bumper Bowling and Repository tools. CircleCI also uses Tuist to check the generated graph.
 
@@ -16,7 +16,7 @@ Run `./setup` once on Mac. Then use `./lint` to check guidance, shell and Swift 
 
 Run `./lint ownership` on a prepared Mac. It evaluates the current working tree, including uncommitted sources. It needs the packages installed by `./setup`. Use `./xcode --no-open` to refresh them after a dependency change.
 
-- A Swift file under `Apple/` or `Tools/SnapshotTests/` must compile in a target. A copied resource alone does not count. Standalone packages and Mac tests can own sources. Swift examples in a module’s `Tools/Tests/Fixtures/` are test data.
+- A Swift file under `Apple/` or `Tools/SnapshotTests/` must compile in a target. A copied resource alone does not count. Standalone packages and Mac tests can own sources. Sample projects in a module’s `Tools/Tests/Fixtures/` are test data, including their manifests, catalogs and app settings. Any real target that reads them still counts.
 - Native references belong under `__Snapshots__/<suite>/` beside `<suite>.swift`. The declared image target must compile the suite and participate in the snapshot scheme. Browser references stay with their site.
 - Resource names must match Git spelling, including folder case. A copied folder must expand to actual files. Declare string catalogs, asset catalogs and data in native `Resources/` or `Tests/Fixtures/` directories as resources. Tool fixtures and ordinary documentation have their own roles. A registration cannot hide another reader of the same input.
 
@@ -373,7 +373,7 @@ The case-insensitive `NO-CI` title marker suppresses both types of PR validation
 
 | CircleCI job | What must pass |
 | --- | --- |
-| `lint-mac` | [Guidance links, Ruby imports, ShellCheck, SwiftFormat, SF Symbols, string catalogs and attribution](lint.py) |
+| `lint-mac` | [Guidance links, Ruby imports, ShellCheck, SwiftFormat, SF Symbols, string catalogs and attribution](lint.py), plus [native ownership](#native-ownership) after installing Tuist packages. [The runner](CI/mac_lint.py) checks the verified revision and tracked files before installation and again before reporting success. |
 | `lint-web` | Python, TypeScript and CSS lint on Linux. Only Upper lint skips the lint-rule tests. |
 | `models` | Every TLA+ concern on Linux |
 | `architecture` | Bumper configuration, rule tests and architecture lint |

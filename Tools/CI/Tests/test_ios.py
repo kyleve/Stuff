@@ -4,6 +4,7 @@ from copy import deepcopy
 import json
 from pathlib import Path
 import shutil
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -12,7 +13,7 @@ from Tools.Apple.artifacts import GROUP
 from Tools.Apple.ios_inputs import Graph
 from Tools.Apple import ios_inputs
 from Tools.Architecture.ownership_rules import CONFIG
-from Tools.CI import ios
+from Tools.CI import ios, mac_lint
 from Tools.Testing.grouped_tests import only_expectations
 from Tools.InstallerKit.Examples.fixture_files import fixture_inputs
 
@@ -89,7 +90,7 @@ class SelectionTests(unittest.TestCase):
                     self.assertEqual(work["mode"], "full")
                     self.assertIn(f"Ownership exception: {EDIT}", work["reason"])
 
-    def test_recovering_from_missing_ownership_cannot_hide_changed_pins(self):
+    def test_neither_full_fallback_nor_successful_lint_can_hide_changed_pins(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()
             ios.git(root, "init", "-q", "-b", "test")
@@ -104,6 +105,8 @@ class SelectionTests(unittest.TestCase):
                 "user.email=test@example.org",
                 "-c",
                 "commit.gpgSign=false",
+                "-c",
+                "core.hooksPath=/dev/null",
                 "commit",
                 "-qm",
                 "Initial",
@@ -122,11 +125,27 @@ class SelectionTests(unittest.TestCase):
                 self.assertRaisesRegex(ValueError, "resolved pins changed"),
             ):
                 ios.evaluate(root, revision, {})
+            pin.write_text("reviewed")
+            with (
+                patch.object(mac_lint, "ROOT", root),
+                patch.object(mac_lint.lint, "run", return_value=0),
+                self.assertRaisesRegex(ValueError, "resolved pins changed"),
+            ):
+                mac_lint.run(revision)
+            pin.write_text("reviewed")
+            installer.write_text("exit 17\n")
+            with (
+                patch.object(mac_lint, "ROOT", root),
+                patch.object(mac_lint.lint, "run", side_effect=self.fail),
+                self.assertRaises(subprocess.CalledProcessError) as failure,
+            ):
+                mac_lint.run(revision)
+            self.assertEqual(failure.exception.returncode, 17)
 
     def test_checkout_readers_match_the_audited_input_boundaries(self):
         # Otherwise a change to a shared helper can silently disable every
         # later selection, including those on unrelated branches.
-        ios_inputs.check_readers(ios.ROOT, ios.files_at(ios.ROOT, "HEAD"))
+        ios_inputs.Checkout(ios.ROOT, ios.files_at(ios.ROOT, "HEAD")).check_readers()
 
     def test_source_paths_can_hide_runtime_inputs(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -232,12 +251,28 @@ class SelectionTests(unittest.TestCase):
         old, new = graph(), graph()
         old.owners[EDIT] = {APP, IMAGE}
         new.owners.clear()
+        # A resource copy alone cannot justify narrowing a repair.
+        self.assertEqual(self.select(old, new, new={})["mode"], "full")
+        old.source_owners[EDIT] = {APP}
         result = self.select(old, new, new={})
         self.assertEqual(result["images"], [IMAGE])
         self.assertEqual(result["units"], [])
         self.assertEqual(result["apps"], [APP, HOST])
         new.apps.remove(APP)
         self.assertEqual(self.select(old, new, new={})["mode"], "full")
+
+    def test_an_unchanged_reader_can_gain_a_second_role(self):
+        old, new = graph(), graph()
+        old.source_owners[EDIT] = new.source_owners[EDIT] = {"./Feature"}
+        new.resource_owners[EDIT] = {"./Feature"}
+        for graph_before, graph_after in ((old, new), (new, old)):
+            work = self.select(
+                graph_before,
+                graph_after,
+                {EDIT: "same"},
+                {EDIT: "same", "Plans/Example.md": "new"},
+            )
+            self.assertEqual(work["mode"], "full")
 
     def test_unsupported_file_inputs_prevent_reductions(self):
         flags = {
@@ -256,6 +291,7 @@ class SelectionTests(unittest.TestCase):
         both = graph()
         both.products[GROUP]["host"] = HOST
         both.owners[EDIT] = {UNIT, GROUP}
+        both.source_owners[EDIT] = {UNIT, GROUP}
         request = self.select(both, both, isolated=True)
         self.assertEqual(request["units"], [UNIT])
         self.assertEqual(set(request["products"]), {HOST, GROUP})
@@ -265,6 +301,12 @@ class SelectionTests(unittest.TestCase):
         self.assertRegex(report, rf"Compile only +{SIBLING}")
         self.assertNotIn("Omit units", report)
         self.assertEqual(set(self.select(both, both)["units"]), {UNIT, SIBLING})
+        copied = deepcopy(both)
+        copied.resource_owners[EDIT] = {UNIT, GROUP}
+        for old, new in ((copied, copied), (both, copied), (copied, both)):
+            self.assertEqual(
+                set(self.select(old, new, isolated=True)["units"]), {UNIT, SIBLING}
+            )
         both.owners[EDIT].add(SIBLING)
         self.assertEqual(
             set(self.select(both, both, isolated=True)["units"]), {UNIT, SIBLING}

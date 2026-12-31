@@ -30,7 +30,7 @@ Evaluate the rules on [both the target and the proposed merge](#what-has-to-be-t
 
 ### Could a documentation-only PR avoid starting a Mac?
 
-Today, `./sync-agents --check` is the [first check](../../Tools/lint.py#L15-L23) in [CircleCI’s `lint-mac` job](../../.circleci/continue.yml#L415-L423). It took 0.27 seconds locally after setup. The [guidance checker](../../Tools/Agents/guidance.py#L106-L144) follows links. Hiding [`stage.py`](../../Tools/Pages/stage.py) from it in memory broke a link in [InstallerKit’s instructions](../../Web/InstallerKit/AGENTS.md) without changing any Markdown. Keep the check on every validation run.
+Today, `./sync-agents --check` is the [first check](../../Tools/lint.py#L16-L27) in [CircleCI’s `lint-mac` job](../../.circleci/continue.yml#L425-L434). It took 0.27 seconds locally after setup. The [guidance checker](../../Tools/Agents/guidance.py#L106-L144) follows links. Hiding [`stage.py`](../../Tools/Pages/stage.py) from it in memory broke a link in [InstallerKit’s instructions](../../Web/InstallerKit/AGENTS.md) without changing any Markdown. Keep the check on every validation run.
 
 A `.md` suffix alone cannot rule out other checks either. For example, the [TLA+ model inventory](../../Tools/TLA/model_inventory.py#L60-L80) accepts an ordinary `README.md` but rejects a symlink at the same path.
 
@@ -40,7 +40,7 @@ The estimate for [#860](08.1-estimate-savings.md#what-if-860-needed-no-ios-build
 
 ### Why did a plan illustration trigger full iOS?
 
-[#893](https://github.com/kyleve/Stuff/pull/893) changed 45 Station Type files, three plan pages and [one PNG](https://github.com/kyleve/Stuff/blob/7588112abf81c67b3e943040077a279948fedf5c/Plans/2026-12-20-street-signs/illustrations/angles.png). [Setup](https://app.circleci.com/workflow/61586757-3c48-4215-b3aa-7f2ea8d7c130) requested full iOS for `illustrations/angles.png` before checking either dependency graph. Under `Plans/`, [the selector](../../Tools/CI/ios.py#L42-L47) only admits Markdown and SVG files for analysis.
+[#893](https://github.com/kyleve/Stuff/pull/893) changed 45 Station Type files, three plan pages and [one PNG](https://github.com/kyleve/Stuff/blob/7588112abf81c67b3e943040077a279948fedf5c/Plans/2026-12-20-street-signs/illustrations/angles.png). [Setup](https://app.circleci.com/workflow/61586757-3c48-4215-b3aa-7f2ea8d7c130) requested full iOS for `illustrations/angles.png` before checking either dependency graph. Under `Plans/`, [the selector](../../Tools/CI/ios.py#L51-L57) only admits Markdown and SVG files for analysis.
 
 The iOS build and tests accounted for **$5.21** of the [run’s $7.21](https://app.circleci.com/workflow/83537577-6a1c-474f-b474-709fe08da3e0). The target was still running CI, which would also have required full iOS before [#890](08.7-main-validation.md#which-revisions-do-we-compare). Replaying the [same 49 files](https://github.com/kyleve/Stuff/compare/de00f5117ca54d6f0fa1ba86f862bd1f3a81bdf0...ace3593f0a08620fd26429ecff5d6b41162d4c3d) locally after #890 reproduced the PNG fallback. When we let just that PNG follow the SVG rule, both Swift checks passed and the selector requested zero iOS builds. Net savings remain unmeasured.
 
@@ -89,7 +89,7 @@ Flyover always runs in this comparison. Predict whether the change also requires
 | Only Flyover, with isolation verified | Flyover | Both tool suites, global guards and the Pages assembly checks | Full validation |
 | An installer test on the target branch now reads it too | Flyover and InstallerKit, or reject the undeclared read | Same coverage | Full validation, including the failing installer test |
 
-[Select a check on its own](README.md#what-can-a-selector-request) only if it runs and reports separately. Before [06a](06a-command-ownership.md#what-could-a-macro-decision-accidentally-skip), omitting the macro command would also have dropped attribution and backup tests. [All three now run separately](../../.circleci/continue.yml#L540-L551). Skipping macros would still require proof that they are unaffected. Running the other two in that job still starts the Mac.
+[Select a check on its own](README.md#what-can-a-selector-request) only if it runs and reports separately. Before [06a](06a-command-ownership.md#what-could-a-macro-decision-accidentally-skip), omitting the macro command would also have dropped attribution and backup tests. [All three now run separately](../../.circleci/continue.yml#L547-L562). Skipping macros would still require proof that they are unaffected. Running the other two in that job still starts the Mac.
 
 When updating predictions after [the tool migrations](06a.5-ruby-scope.md), include the separate Fastlane gem suite and the [two unsigned probes](06a.1-fastlane-gem.md#can-one-controller-hide-a-broken-one). For example, changing the Python settings check can affect the Ruby archive without a Python import from the gem. Group those consumers together until the handoff is verified. Keep release authority out of validation.
 
@@ -185,7 +185,7 @@ Use the [fifth InstallerKit test](#could-a-flyover-color-change-break-installerk
 
 [08.4](08.4-test-inputs-and-commands.md#which-native-tests-can-see-the-original-edits) confirmed the [08.3 findings](08.3-repository-structure.md#does-this-change-the-two-versus-four-comparison) for [the original edits](08.1-estimate-savings.md#which-changes-are-we-comparing). [08.4a](08.4a-test-fixtures.md#outcome) completed [the remaining fixture work](README.md#q-97).
 
-[08.7a](08.7a-ownership-validation.md#resume-point) is the current horizon. After that prerequisite, [08.8](08.8-native-resources.md#refinement-trigger-and-resume-point) can widen eligibility. Its [pinned comparisons](README.md#which-revisions-should-088-replay) include #893’s illustration. Then use [08.9](08.9-web-and-tool-checks.md) to measure which checks remain outside iOS. Include planning cost on both trees and the [root command costs](#what-if-a-root-command-changes) from 08.6.
+Once [08.7a](08.7a-ownership-validation.md#outcome) lands and the owner requests it, [08.8](08.8-native-resources.md#refinement-trigger-and-resume-point) can widen eligibility. Its [pinned comparisons](README.md#which-revisions-should-088-replay) include #893’s illustration. Then use [08.9](08.9-web-and-tool-checks.md) to measure which checks remain outside iOS. Include planning cost on both trees and the [root command costs](#what-if-a-root-command-changes) from 08.6.
 
 Keep [08.10’s InstallerKit comparison](08.10-installer-consumers.md#refinement-trigger-and-resume-point) separate. Use [the iOS measurements](08.6-ios-selection.md#outcome) to revisit [Q-14](README.md#questions-and-resolutions). Keep [the reader added on the target](08.5-native-selection.md#3-which-mistakes-did-the-controls-expose) as a control.
 

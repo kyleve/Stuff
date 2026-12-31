@@ -1,6 +1,5 @@
 """Verify native ownership in one prepared checkout, independently of CI selection."""
 
-import json
 import os
 from pathlib import Path
 import subprocess
@@ -34,27 +33,18 @@ def product_inputs(root):
     return inputs
 
 
+def tool_fixture(path):
+    return "/Tools/Tests/Fixtures/" in path
+
+
 def package_inputs(checkout, native):
     """Standalone packages own inputs independently of simulator products."""
     sources, resources = set(), set()
     for path in sorted(native):
-        if not path.endswith("/Package.swift") or "/Tools/Tests/Fixtures/" in path:
+        if not path.endswith("/Package.swift") or tool_fixture(path):
             continue
         directory = (checkout.root / path).parent
-        package = json.loads(
-            subprocess.check_output(
-                [
-                    "swift",
-                    "package",
-                    "--package-path",
-                    directory,
-                    "describe",
-                    "--type",
-                    "json",
-                ],
-                cwd=checkout.root,
-            )
-        )
+        package = ios_inputs.describe_package(directory)
         if Path(package["path"]).resolve() != directory:
             raise ValueError(f"{path}: SwiftPM described a different package")
         sources.add(path)
@@ -62,9 +52,7 @@ def package_inputs(checkout, native):
             for name in target["sources"]:
                 source = directory / target["path"] / name
                 relative = checkout.relative(source)
-                if relative not in checkout.files or not source.is_file():
-                    raise ValueError(f"{path}: missing or linked source {relative}")
-                sources.add(relative)
+                sources.add(checkout.checked_file(path, relative))
             declared = {
                 checkout.relative(r["path"]) for r in target.get("resources", [])
             }
@@ -77,34 +65,40 @@ def requires_resource(path):
     # declaration or a native resource location gives it a required role.
     if path.endswith(".xcstrings") or ".xcassets/" in path:
         return True
-    if path.endswith((".md", "/.gitkeep")) or "/Tools/Tests/Fixtures/" in path:
+    if path.endswith((".md", "/.gitkeep")):
         return False
     return "/Resources/" in path or "/Tests/Fixtures/" in path
 
 
-def unowned_inputs(files, *, sources, readers, products):
+def unowned_inputs(files, graph, *, products, package_sources=(), package_resources=()):
+    sources = graph.source_owners.keys() | package_sources
+    resources = graph.resource_owners.keys() | package_resources
     for path in sorted(files):
-        if path.endswith(".swift"):
-            if path not in sources and "/Tools/Tests/Fixtures/" not in path:
-                yield (
-                    path,
-                    rules.UNOWNED_SOURCE,
-                    "Add this source to a target or move it beside the code it belongs to.",
-                )
-        elif path in products:
+        # A sample project can contain its own manifest, artwork and app settings.
+        if tool_fixture(path):
             continue
-        elif "/.installerkit/" in path:
+        if path.endswith(".swift") and path not in sources:
+            yield (
+                path,
+                rules.UNOWNED_SOURCE,
+                "Add this source to a target or move it beside the code it belongs to.",
+            )
+        if path in products:
+            continue
+        if "/.installerkit/" in path:
             yield (
                 path,
                 "unregistered-input",
                 "Check app enrollment and declared artwork.",
             )
-        elif path not in readers and requires_resource(path):
+        elif path not in resources and requires_resource(path):
             yield (
                 path,
                 "unowned-data",
                 "Declare a resource or move this input to its producer.",
             )
+    for path, suite in graph.missing_suites.items():
+        yield rules.missing_suite(path, suite)
 
 
 def check(root):
@@ -127,15 +121,13 @@ def check(root):
         root, files, *ios_inputs.project_descriptions(root, os.environ)
     )
     sources, resources = package_inputs(ios_inputs.Checkout(root, files), native)
-    errors = list(
-        unowned_inputs(
-            native,
-            sources=sources.union(*graph.sources.values()),
-            readers=resources | graph.owners.keys(),
-            products=products,
-        )
+    errors = unowned_inputs(
+        native,
+        graph,
+        products=products,
+        package_sources=sources,
+        package_resources=resources,
     )
-    errors.extend(rules.missing_suite(*item) for item in graph.missing_suites.items())
     return rules.report(errors, entries, staged=False)
 
 

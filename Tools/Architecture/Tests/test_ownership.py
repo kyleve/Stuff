@@ -3,6 +3,7 @@
 from contextlib import redirect_stderr
 import io
 import json
+from types import SimpleNamespace
 import unittest
 
 from Tools.Architecture import ownership_rules as rules
@@ -10,8 +11,13 @@ from Tools.Architecture.ownership import unowned_inputs
 
 
 class OwnershipTests(unittest.TestCase):
+    def setUp(self):
+        self.graph = SimpleNamespace(
+            source_owners={}, resource_owners={}, missing_suites={}
+        )
+
     def test_only_one_live_rule_on_one_file_can_be_excused(self):
-        path = "Apple/Fruit/Example.swift"
+        path = "Apple/Apps/Fruit/.installerkit/Example.swift"
         entry = dict(
             path=path,
             rule="unowned-source",
@@ -34,13 +40,14 @@ class OwnershipTests(unittest.TestCase):
             with self.subTest(entries=entries), self.assertRaises(ValueError):
                 parse(*entries)
         allowed = parse(entry)
-        violation = (path, "unowned-source", "compile this file")
         with redirect_stderr(io.StringIO()):
             self.assertTrue(rules.report([], allowed, staged=True))
             self.assertFalse(rules.report([], allowed, staged=False))
-            self.assertTrue(rules.report([violation], allowed, staged=False))
-            other = (path, "unregistered-input", "register this file")
-            self.assertFalse(rules.report([violation, other], allowed, staged=False))
+            for products in ({path}, set()):
+                findings = unowned_inputs({path}, self.graph, products=products)
+                self.assertEqual(
+                    rules.report(findings, allowed, staged=False), bool(products)
+                )
 
     def test_a_resource_copy_cannot_own_a_source_or_register_an_app(self):
         source = "Apple/Feature/Tools/Example.swift"
@@ -55,12 +62,21 @@ class OwnershipTests(unittest.TestCase):
             config,
             data,
             fixture,
+            "Apple/Feature/Tools/Tests/Fixtures/Icon.xcassets/Contents.json",
+            "Apple/Feature/Tools/Tests/Fixtures/.installerkit/app.json",
             catalog,
             "Apple/Feature/Guide.png",
             "Apple/Feature/README.txt",
         }
-        readers = {source, artwork}
-        errors = unowned_inputs(files, sources=set(), readers=readers, products=set())
+        reference = "Apple/Fruit/SnapshotTests/__Snapshots__/CardTests/title.png"
+        files.add(reference)
+        self.graph.resource_owners = {
+            path: {"App"} for path in (source, artwork, reference)
+        }
+        self.graph.missing_suites[reference] = (
+            "Apple/Fruit/SnapshotTests/CardTests.swift"
+        )
+        errors = unowned_inputs(files, self.graph, products=set())
         self.assertCountEqual(
             [(path, rule) for path, rule, _ in errors],
             [
@@ -68,15 +84,12 @@ class OwnershipTests(unittest.TestCase):
                 (artwork, "unregistered-input"),
                 (config, "unowned-data"),
                 (catalog, "unowned-data"),
+                (reference, "missing-snapshot-suite"),
             ],
         )
+        self.graph.source_owners[source] = {"App"}
+        self.graph.resource_owners[catalog] = {"App"}
+        self.graph.missing_suites.clear()
         self.assertFalse(
-            list(
-                unowned_inputs(
-                    files,
-                    sources={source},
-                    readers=readers | {catalog},
-                    products={artwork, config},
-                )
-            )
+            list(unowned_inputs(files, self.graph, products={artwork, config}))
         )

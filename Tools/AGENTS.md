@@ -55,7 +55,7 @@ These rules also apply when changing a root command or installer that calls this
 
 ## Snapshot shard plans
 
-- Discover each snapshot source root from its owning target's literal source array, including multiline arrays with shared support files. Reject unsupported declarations without borrowing the next target's sources. Guard: `test_snapshot_shards.py`.
+- Read snapshot roots from each target’s literal source array, including multiline arrays and shared files. Reject unsupported declarations without borrowing another target’s sources.
 - Keep measured timings in balance reports, not the persisted execution plan.
 - Preserve assignments unless intake, the improvement threshold, or an explicit shard-count change requires an update.
   Guard: [test_snapshot_shards.py](Testing/Tests/test_snapshot_shards.py).
@@ -63,7 +63,7 @@ These rules also apply when changing a root command or installer that calls this
 ## CI validation
 
 - Only bottom [PR validation](README.md#continuous-integration) counts for merge. Bottom PRs and main select iOS. Daily needs full proof at that SHA. Manual runs full. Upper PRs lint. `NO-CI` is PR-only. Only main signs and publishes.
-- Check PR parents or the whole push. Trace both trees. Unknown readers need full iOS. Keep Swift and [web checks](CI/Tests/test_web_worker.py). Timing only places work.
+- Trace both PR trees or the whole push. Uncertainty requires full iOS. Broken [ownership](README.md#native-ownership) fails Mac lint even on full runs. Keep Swift and [web checks](CI/Tests/test_web_worker.py). Timing only places work.
 - Guard [routing](CI/Tests/test_ci_workflows.py), [actual jobs](CI/Tests/test_validation.py) and [native results](CI/Tests/test_ios_coverage.py) against the [original request](CI/Tests/test_ios_handoff.py), including empty workers. Retry in a fresh pipeline.
 
 ## Agent skills

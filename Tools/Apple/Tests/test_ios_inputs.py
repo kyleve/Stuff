@@ -118,6 +118,12 @@ class InputTests(unittest.TestCase):
             )
         return ios_inputs.prepare_selection(graph)
 
+    def test_an_openable_manifest_must_still_match_the_tree(self):
+        self.files.remove("Tests/Project.swift")
+        self.files.add("Tests/project.swift")
+        with self.assertRaisesRegex(ios_inputs.UnknownInput, "Tests/Project.swift"):
+            self.read()
+
     def test_copying_the_image_does_not_prove_the_suite_is_compiled(self):
         reference = "Apple/Fruit/SnapshotTests/__Snapshots__/CardTests/phones/title.png"
         self.files.add(reference)
@@ -129,6 +135,16 @@ class InputTests(unittest.TestCase):
         self.assertEqual(
             self.read().owners[reference], {"Tests/Host", "Tests/FruitSnapshotTests"}
         )
+        for bundle in ("FruitTests", GROUP.split("/")[1]):
+            self.targets[bundle]["sources"] = self.targets["FruitSnapshotTests"][
+                "sources"
+            ]
+        with self.assertRaisesRegex(
+            ios_inputs.UnknownInput, "Also compiled by .*FruitTests"
+        ):
+            self.read()
+        for bundle in ("FruitTests", GROUP.split("/")[1]):
+            self.targets[bundle]["sources"] = []
         self.targets["FruitSnapshotTests"]["sources"].clear()
         with self.assertRaisesRegex(
             ios_inputs.UnknownInput, "FruitSnapshotTests must compile"
@@ -153,6 +169,28 @@ class InputTests(unittest.TestCase):
         (self.root / link).symlink_to(self.root / self.file)
         self.files.add(link)
         with self.assertRaisesRegex(ios_inputs.UnknownInput, "[Ll]inked"):
+            self.read()
+
+    def test_script_inputs_outside_the_native_roots_must_be_regular_files(self):
+        self.targets["Host"]["scripts"] = [
+            dict(
+                script=dict(scriptPath=dict(path=str(self.root / ios_inputs.FIXTURE))),
+                shellPath="/bin/sh",
+                inputPaths=[],
+                outputPaths=[],
+                inputFileListPaths=[],
+                outputFileListPaths=[],
+            )
+        ]
+        name = "Web/InstallerKit/src/example.txt"
+        page = self.root / name
+        page.parent.mkdir(parents=True)
+        page.touch()
+        self.files.add(name)
+        self.assertEqual(self.read().owners[name], {"Tests/Host"})
+        page.unlink()
+        page.symlink_to(self.root / self.file)
+        with self.assertRaisesRegex(ios_inputs.UnknownInput, "Linked input"):
             self.read()
 
     def test_a_linked_parent_can_preserve_the_entire_target_suffix(self):

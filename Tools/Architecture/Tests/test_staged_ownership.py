@@ -62,7 +62,7 @@ class IndexTests(unittest.TestCase):
         self.check(True)
         self.git("add", self.manifest)
         self.manifest.write_text(valid)
-        with self.assertRaisesRegex(ValueError, "Other Fruit"):
+        with self.assertRaisesRegex(ValueError, "expected one snapshot root"):
             staged_ownership.check()
 
     def test_one_staged_exception_cannot_cover_a_sibling_or_outlive_a_fix(self):

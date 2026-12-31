@@ -13,6 +13,7 @@ from textwrap import fill
 
 from Tools.Apple import ios_inputs
 from Tools.Apple.artifacts import GROUP
+from Tools.Apple.input_paths import NATIVE_ROOTS
 from Tools.Apple.ios_inputs import Graph, UnknownInput
 from Tools.Architecture import ownership_rules
 from Tools.CI.ios_request import (
@@ -77,7 +78,7 @@ def policy(name, *, executable):
         return "project manifest"
     if outside_native(name):
         return None
-    if name.startswith(("Apple/", "Tools/SnapshotTests/")) and path.suffix in {
+    if name.startswith(NATIVE_ROOTS) and path.suffix in {
         ".swift",
         ".xcstrings",
         ".json",
@@ -130,6 +131,17 @@ def select(before: Graph, after: Graph, base, merge, *, isolated):
     # undeclared input changed the declarations themselves.
     if before.links != after.links:
         return full("Undeclared dependency change", paths)
+    # An app copying a misplaced source does not prove which tests the old
+    # tree should have run. Let a removal or move repair it under full CI.
+    for path in paths:
+        if (
+            path.startswith(NATIVE_ROOTS)
+            and path.endswith(".swift")
+            and path in base
+            and path not in merge
+            and path not in before.source_owners
+        ):
+            return full(f"No compiler owner for removed source: {path}", paths)
     chains = {}
     needed = set()
     group_edits = set()
@@ -154,23 +166,27 @@ def select(before: Graph, after: Graph, base, merge, *, isolated):
         or before.apps != after.apps
         or before.units != after.units
         or before.images != after.images
-        or any(before.owners.get(p) != after.owners.get(p) for p in unchanged)
+        or any(before.input_roles(p) != after.input_roles(p) for p in unchanged)
     ):
         return full("Native inventory changed outside the edited inputs", paths)
 
     reason = "Both trees account for all edited inputs"
     if group_edits:
-        # A shared resource, helper or state change can affect any member.
-        owners = [
-            g.owners.get(p, set()) - {GROUP}
-            for p in group_edits
-            for g in (before, after)
-        ]
-        if (
-            all(len(o) == 1 and o <= after.grouped for o in owners)
-            and all(before.owners.get(p) == after.owners.get(p) for p in group_edits)
-            and isolated(sorted(group_edits))
-        ):
+
+        def private_source(path):
+            # Even a single expectation edit changes shared fixture bytes
+            # if the target also copies the file into the grouped bundle.
+            owners = before.owners.get(path, set())
+            members = owners - {GROUP}
+            return (
+                len(members) == 1
+                and members <= before.grouped
+                and before.source_owners.get(path) == owners
+                and path not in before.resource_owners
+                and before.input_roles(path) == after.input_roles(path)
+            )
+
+        if all(map(private_source, group_edits)) and isolated(sorted(group_edits)):
             reason = "Only isolated expectations changed in the shared module"
         else:
             needed.update(after.grouped)

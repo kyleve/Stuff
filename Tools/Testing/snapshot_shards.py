@@ -82,35 +82,6 @@ def snapshot_source_roots(project):
     return roots
 
 
-def reference_sources(files, roots):
-    """Invert SnapshotReferenceURL's suite-relative path without opening images."""
-    prefixes = tuple(source + "/" for source in roots)
-    for source in roots:
-        if not any(p.startswith(source + "/") and p.endswith(".swift") for p in files):
-            raise ValueError(
-                f"{source}: no snapshot suite sources. Check {TEST_PROJECT_MANIFEST}"
-            )
-    for path in sorted(files):
-        if "/__snapshots__/" not in path.casefold():
-            continue
-        if not path.startswith(prefixes) and not path.casefold().startswith(
-            ("apple/", "tools/snapshottests/")
-        ):
-            continue
-        parent, marker, tail = path.partition("/__Snapshots__/")
-        suite, slash, _ = tail.partition("/")
-        if not marker or not slash or "/__snapshots__/" in tail.casefold():
-            raise ValueError(f"{path}: expected __Snapshots__/<suite>/<reference>")
-        matches = [
-            bundle for root, bundle in roots.items() if path.startswith(root + "/")
-        ]
-        if len(matches) != 1:
-            raise ValueError(
-                f"{path}: expected one snapshot root in {TEST_PROJECT_MANIFEST}"
-            )
-        yield path, matches[0], f"{parent}/{suite}.swift"
-
-
 def suite_source_paths(repo):
     suites = {}
     project = (repo / TEST_PROJECT_MANIFEST).read_text()

@@ -4,7 +4,7 @@ import os
 import subprocess
 import sys
 
-from Tools.Apple.input_paths import NATIVE_ROOTS, check_spelling
+from Tools.Apple.input_paths import NATIVE_ROOTS, check_spelling, reference_sources
 from Tools.Architecture import ownership_rules as rules
 from Tools.repository import TEST_PROJECT_MANIFEST
 from Tools.Testing import snapshot_shards
@@ -78,7 +78,7 @@ def check():
         entries = rules.exceptions(git("cat-file", "blob", files[rules.CONFIG]), files)
     findings = (
         rules.missing_suite(path, suite)
-        for path, _, suite in snapshot_shards.reference_sources(files, roots)
+        for path, _, suite in reference_sources(files, roots)
         if suite not in files
     )
     return rules.report(findings, entries, staged=True)

@@ -21,6 +21,7 @@ MAC_LINT = (
     ("mise", "exec", "--", "./sf-symbols", "--lint"),
     ("./xcstrings", "--lint"),
     ("./attribution", "--check"),
+    OWNERSHIP,
 )
 CHECKS = (
     *MAC_LINT,

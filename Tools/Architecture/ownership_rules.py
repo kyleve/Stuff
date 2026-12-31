@@ -12,7 +12,10 @@ UNOWNED_SOURCE = "unowned-source"
 
 
 def exceptions(data, files):
-    document = decode_object(data)
+    try:
+        document = decode_object(data)
+    except ValueError as error:
+        raise ValueError(f"{CONFIG}: {error}") from error
     if document.keys() != {"exceptions"} or not isinstance(
         document["exceptions"], list
     ):
@@ -39,7 +42,11 @@ def exceptions(data, files):
 
 
 def missing_suite(path, suite):
-    return path, MISSING_SUITE, f"Stage {suite} or move this reference with its suite."
+    return (
+        path,
+        MISSING_SUITE,
+        f"Restore or stage {suite}, or move this reference with its suite.",
+    )
 
 
 def report(findings, entries, *, staged):
