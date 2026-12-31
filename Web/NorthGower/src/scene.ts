@@ -58,6 +58,7 @@ export async function createScene(
     scene.matrixWorldAutoUpdate = false;
     const chassis = new Group();
     const body = new Matrix4();
+    const leading = new Matrix4(), trailing = new Matrix4();
     const [textures, { surface: base, earth }, distant, panels] = await Promise.all([
         loadTextures(track),
         track(fetch(import.meta.env.BASE_URL + 'elevation.bin').then(terrain)),
@@ -152,8 +153,11 @@ export async function createScene(
         // Spray follows the wheels, but the lenses and beams move with the suspension.
         chassis.updateMatrix();
         body.makeRotationFromQuaternion(model.suspension).premultiply(chassis.matrix);
-        lighting.update(car, conditions, ready, body);
-        const nextWeather = atmosphere.update(conditions, seconds, car, ready, body);
+        const { front, rear } = car.rig;
+        leading.makeRotationY(-front.cab.heading).setPosition(front.cab.x, 0, front.cab.z).premultiply(body);
+        trailing.makeRotationY(-rear.cab.heading).setPosition(rear.cab.x, 0, rear.cab.z).premultiply(body);
+        lighting.update(car, conditions, ready, leading, trailing);
+        const nextWeather = atmosphere.update(conditions, seconds, car, ready, leading);
         const illumination = { vehicle: car.vehicle, conditions, beams: ready, brakes: car.brakes, phase };
         const reflections = { seconds, light: illumination, driving };
         const creekHeldSince = water.follow(car, reflections);

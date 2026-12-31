@@ -1,5 +1,5 @@
 #menu:has(#garage:not([hidden])) {
-    width: min(778px, 94vw);
+    width: min(988px, 94vw);
     max-height: 96dvh;
 }
 
@@ -26,7 +26,7 @@
     margin-top: clamp(12px, 2.8vw, 24px);
     display: grid;
     gap: 16px;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .fleet button {
@@ -94,6 +94,13 @@
     font-size: 15px;
 }
 
+.model-name [data-line="5"],
+#route[data-line="5"] {
+    border-radius: 16%;
+    background: linear-gradient(#42de91 50%, #ffe34d 50%);
+    color: #101820;
+}
+
 @media (hover: hover) {
     .fleet button:hover {
         border-color: white;
@@ -104,15 +111,58 @@
     }
 }
 
-@media (width < 560px) {
+@media (width < 800px) {
+    .model-name {
+        font-size: 24px;
+        gap: 6px;
+    }
+
+    .fleet {
+        gap: 10px;
+    }
+
+    .fleet button {
+        padding-inline: 12px;
+    }
+}
+
+@media (width < 550px), (width < 640px) and (orientation: portrait) {
     .fleet {
         grid-template-columns: minmax(0, 1fr);
         gap: 12px;
     }
 
     .fleet img {
-        height: clamp(86px, 18dvh, 142px);
+        height: clamp(60px, 24dvh - 100px, 147px);
         margin-bottom: 0;
+    }
+}
+
+@media (width < 550px) and (height < 690px), (width < 640px) and (height < 690px) and (orientation: portrait) {
+    .fleet button {
+        grid-template-columns: minmax(0, 1fr) minmax(151px, 1.2fr);
+        align-items: center;
+        column-gap: 12px;
+        padding-block: 12px;
+    }
+
+    .fleet img {
+        grid-row: span 2;
+        height: 62px;
+    }
+}
+
+@media (550px <= width < 640px) and (orientation: landscape) {
+    .model-name {
+        font-size: 21px;
+    }
+
+    .fleet button {
+        padding-inline: 9px;
+    }
+
+    .fleet .description {
+        font-size: 14px;
     }
 }
 
@@ -126,11 +176,11 @@
     }
 
     .fleet button {
-        padding: 6px 18px 12px;
+        padding: 6px 12px 12px;
     }
 
     .fleet img {
-        height: 28dvh;
+        height: min(28dvh, 111px);
         margin-bottom: 4px;
     }
 }

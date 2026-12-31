@@ -262,11 +262,23 @@ struct DrivingMap {
         return posts[point].contains { simd_distance_squared(point, $0.center) < $0.radiusSquared }
     }
 
-    func fits(_ pose: Pose, vehicle: Vehicle) -> Bool {
-        let right = pose.heading.offset(right: 1, forward: 0)
-        let forward = SIMD2(right.y, -right.x)
-        for probe in survey.vehicles[vehicle].probes {
-            if blocked(pose.position + right * probe.right + forward * probe.forward) {
+    func fits(_ pose: Pose, vehicle: Vehicle, rig: Articulation) -> Bool {
+        let spec = survey.vehicles[vehicle]
+        var part = Pose.identity
+        var origin = pose
+        var right = origin.heading.offset(right: 1, forward: 0)
+        for probe in spec.probes {
+            // Neighbouring probes usually share the same section and basis.
+            if rig.angle != 0, let hinges = spec.hinges {
+                let next = rig.section(at: probe.forward, hinges: hinges)
+                if next != part {
+                    part = next
+                    origin = pose.placing(part)
+                    right = origin.heading.offset(right: 1, forward: 0)
+                }
+            }
+            let forward = SIMD2(right.y, -right.x)
+            if blocked(origin.position + right * probe.right + forward * probe.forward) {
                 return false
             }
         }
@@ -274,10 +286,10 @@ struct DrivingMap {
     }
 
     /// A restart seven metres from a closure is clear for the GT but
-    /// still leaves the rear cab of the R68 on the far side of the fence.
+    /// can leave the rear cab of a train on the far side of the fence.
     func parkingPose(near pose: Pose, for vehicle: Vehicle) -> Pose {
         func clearSpace(_ origin: Pose) -> Pose? {
-            if fits(origin, vehicle: vehicle) {
+            if fits(origin, vehicle: vehicle, rig: .straight) {
                 return origin
             }
             let length = survey.vehicles[vehicle].length
@@ -285,7 +297,7 @@ struct DrivingMap {
                 for step in [distance, -distance] {
                     let point = origin.offset(right: 0, forward: step)
                     let candidate = Pose(x: point.x, z: point.y, heading: origin.heading)
-                    if fits(candidate, vehicle: vehicle) {
+                    if fits(candidate, vehicle: vehicle, rig: .straight) {
                         return candidate
                     }
                 }

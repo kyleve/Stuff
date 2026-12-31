@@ -3,6 +3,7 @@ import simd
 enum Vehicle: String, CaseIterable {
     case opel
     case r68
+    case gvb15g
 }
 
 /// Both the survey and the Metal scene require a complete set. A missing
@@ -10,23 +11,29 @@ enum Vehicle: String, CaseIterable {
 struct Fleet<Element> {
     let opel: Element
     let r68: Element
+    let gvb15g: Element
 
     subscript(vehicle: Vehicle) -> Element {
         switch vehicle {
             case .opel: opel
             case .r68: r68
+            case .gvb15g: gvb15g
         }
     }
 
     func map<Result>(_ transform: (Element) throws -> Result) rethrows -> Fleet<Result> {
-        try Fleet<Result>(opel: transform(opel), r68: transform(r68))
+        try Fleet<Result>(
+            opel: transform(opel),
+            r68: transform(r68),
+            gvb15g: transform(gvb15g),
+        )
     }
 }
 
 extension Fleet: Decodable where Element: Decodable {}
 
 /// Baked with the model so the two games use the same lamp positions,
-/// steering geometry and obstacle clearance, including the scale of the R68.
+/// steering geometry and obstacle clearance, including the scale of the trains.
 struct VehicleSpec: Decodable {
     struct Axle: Decodable {
         let track, radius, z, halfWidth: Float
@@ -40,6 +47,10 @@ struct VehicleSpec: Decodable {
         let x, y, z: Float
     }
 
+    struct Hinges: Decodable {
+        let inner, outer, limit: Float
+    }
+
     struct Handling: Decodable {
         let thrust, reverse, brake, emergency, lift: Float
         let maxSpeed, maxReverse, lock, steeringFalloff, steeringAxles, lateral: Float
@@ -50,4 +61,5 @@ struct VehicleSpec: Decodable {
     let eye, head, tail: Point
     let probes: [Probe]
     let handling: Handling
+    let hinges: Hinges?
 }

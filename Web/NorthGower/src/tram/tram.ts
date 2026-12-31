@@ -57,10 +57,12 @@ export function gvb15g() {
         rear(car.rig.rear);
         m.beam.emissiveIntensity = headlights ? 7.6 : 0.58;
         m.red.emissiveIntensity = car.brakes ? 16 : 4.6;
+        m.tube.emissiveIntensity = headlights ? 3.15 : 0.7;
+        m.liner.emissiveIntensity = headlights ? 3.3 : 0.7;
         return headlights;
     }
     return {
         chassis, suspension: body.quaternion, update, materials: m,
-        reflective: [m.white, m.blue, m.surround, m.glass, m.metal],
+        reflective: [m.white, m.blue, m.surround, m.glass, m.metal, m.mirror],
     };
 }

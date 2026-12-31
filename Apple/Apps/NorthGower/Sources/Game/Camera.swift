@@ -22,7 +22,20 @@ struct Viewpoint: Equatable {
 
 struct DrivingCamera {
     private(set) var mode = CameraMode.chase
-    private var vehicle: Vehicle
+    private enum Framing {
+        case coupe
+        case rail(orbit: Float, parked: Float, chase: Float)
+
+        init(_ vehicle: Vehicle) {
+            self = switch vehicle {
+                case .opel: .coupe
+                case .r68: .rail(orbit: -0.64, parked: 3.92, chase: 7.55)
+                case .gvb15g: .rail(orbit: -0.43, parked: 2.87, chase: 8.4)
+            }
+        }
+    }
+
+    private var framing: Framing
     private var orbit: Float = 0
     private var height: Float = 2.77
     private var zoom: Float = 1
@@ -33,14 +46,14 @@ struct DrivingCamera {
     private(set) var dragging = false
 
     init(car: Car, map: DrivingMap) {
-        vehicle = car.vehicle
+        framing = Framing(car.vehicle)
         follow = car.pose.heading
         reset(car: car, map: map)
     }
 
     mutating func reset(car: Car, map: DrivingMap) {
         let survey = map.survey
-        vehicle = car.vehicle
+        framing = Framing(car.vehicle)
         let pose = car.pose
         follow = pose.heading
         zoom = 1
@@ -48,20 +61,27 @@ struct DrivingCamera {
         dragging = false
         showcase = 0
         let atHome = pose == survey.home
-        switch vehicle {
-            case .r68:
+        switch framing {
+            case let .rail(homeOrbit, parked, _):
                 showcase = mode == .chase ? 1 : 0
                 // Check the arc between portrait and landscape once on arrival.
                 // Where a wall cuts it short, start closer to the centreline
                 // so the cab stays in frame without steering the user's orbit.
                 let tight = [Float(0.29), 0.4, 0.52].contains { swing in
                     let angle = pose.heading + swing
-                    return roomBehind(pose: pose, angle: angle, radius: 23, map: map) < 23 ||
-                        roomBehind(pose: pose, angle: angle + .pi, radius: 23, map: map) < 23
+                    return roomBehind(center: pose.position, angle: angle, radius: 23, map: map) <
+                        23 ||
+                        roomBehind(
+                            center: pose.position,
+                            angle: angle + .pi,
+                            radius: 23,
+                            map: map,
+                        ) <
+                        23
                 }
-                orbit = atHome ? -0.64 : (tight ? 0.08 : 0.52)
-                height = 3.92
-            case .opel:
+                orbit = atHome ? homeOrbit : (tight ? 0.08 : 0.52)
+                height = parked
+            case .coupe:
                 resetCarView(pose: pose, survey: survey, atHome: atHome)
         }
     }
@@ -96,9 +116,9 @@ struct DrivingCamera {
         mode = mode.next
         orbit = 0
         showcase = 0
-        height = switch vehicle {
-            case .opel: 2.53
-            case .r68: 7.55
+        height = switch framing {
+            case .coupe: 2.53
+            case let .rail(_, _, height): height
         }
         zoom = 1
         clearance = nil
@@ -109,9 +129,9 @@ struct DrivingCamera {
         guard mode == .chase else { return }
         dragging = true
         orbit += delta.x * 0.007
-        switch vehicle {
-            case .opel: height = (height + delta.y * 0.014).clamped(0.5, 5.8)
-            case .r68: height = (height + delta.y * 0.026).clamped(0.81, 13)
+        switch framing {
+            case .coupe: height = (height + delta.y * 0.014).clamped(0.5, 5.8)
+            case .rail: height = (height + delta.y * 0.026).clamped(0.81, 13)
         }
     }
 
@@ -131,9 +151,9 @@ struct DrivingCamera {
         let spring = 1 - exp(-(6.6 - 3.4 * showcase) * dt)
         showcase *= 1 - spring
         orbit -= atan2(sin(orbit), cos(orbit)) * spring
-        let chase: Float = switch vehicle {
-            case .opel: 2.77
-            case .r68: 7.55
+        let chase: Float = switch framing {
+            case .coupe: 2.77
+            case let .rail(_, _, height): height
         }
         height += (chase - height) * spring
         zoom += (1 - zoom) * spring
@@ -151,9 +171,9 @@ struct DrivingCamera {
             clearance = nil
             previousAspect = aspect
         }
-        switch vehicle {
-            case .r68:
-                return subwayView(
+        switch framing {
+            case .rail:
+                return railView(
                     car: car,
                     suspension: suspension,
                     map: map,
@@ -161,7 +181,7 @@ struct DrivingCamera {
                     backwards: backwards,
                     dt: dt,
                 )
-            case .opel:
+            case .coupe:
                 return carView(car: car, map: map, aspect: aspect, backwards: backwards, dt: dt)
         }
     }
@@ -210,7 +230,7 @@ struct DrivingCamera {
         let chase = (high ? 8.2 : 6.16 * zoom + speed * 0.019) * (1 + portrait * 0.318)
         let radius = chase + (parked * zoom - chase) * showcase
         let angle = follow + (high ? 0 : orbit) + look
-        let room = roomBehind(pose: pose, angle: angle, radius: radius, map: map)
+        let room = roomBehind(center: pose.position, angle: angle, radius: radius, map: map)
         let space = min(room, (clearance ?? room) + dt * 8)
         clearance = space
         let eye = pose.position + angle.offset(right: 0, forward: -space)
@@ -235,7 +255,7 @@ struct DrivingCamera {
         )
     }
 
-    private mutating func subwayView(
+    private mutating func railView(
         car: Car,
         suspension: Suspension,
         map: DrivingMap,
@@ -255,7 +275,8 @@ struct DrivingCamera {
                 let eye = car.spec.eye
                 // The desk moves with the body. Even a small amount of dive
                 // over the long wheelbase can push it through a fixed camera.
-                let cab = car.body(on: suspension)
+                let end = backwards ? car.rig.rear : car.rig.front
+                let cab = car.body(on: suspension) * end.cab.transform
                 let origin = cab * SIMD4<Float>(eye.x * side, eye.y, eye.z * side, 1)
                 let tilt: Float = 0.154
                 let direction = cab * SIMD4<Float>(0, -sin(tilt), -side * cos(tilt), 0)
@@ -276,16 +297,21 @@ struct DrivingCamera {
         let angle = follow + swing + look
         let degrees = (high ? 51 : 43) + min(8, speed * 0.34) + portrait * 8
         let halfWidth = aspect * tan(degrees * .pi / 360)
-        let parked = (half + 4.93 + 2.19 / halfWidth) * zoom
+        let parked = (half + 4.93 + max(2.19, half * 0.209) / halfWidth) * zoom
         let chase = half + (high ? 4 : 11.92 * zoom + portrait * 1.55)
         // At full zoom the nearest cab still fits the short edge of
         // the screen, including a narrow phone held in portrait.
         let close = half + max(3.96, 1.34 / halfWidth)
         let radius = high ? chase : max(close, chase + (parked - chase) * showcase)
-        let room = roomBehind(pose: pose, angle: angle, radius: radius, map: map)
+        // Both cabs swing to the same side. In portrait the nearest end
+        // can leave the frame unless the orbit follows it into the bend.
+        let cab = backwards ? car.rig.front.cab : car.rig.rear.cab
+        let shift = cab.offset(right: 0, forward: backwards ? half : -half).x
+        let center = pose.offset(right: shift * (high ? 0.5 : 0.74), forward: 0)
+        let room = roomBehind(center: center, angle: angle, radius: radius, map: map)
         let space = min(room, (clearance ?? room) + dt * 12)
         clearance = space
-        let eye = pose.position + angle.offset(right: 0, forward: -space)
+        let eye = center + angle.offset(right: 0, forward: -space)
         // A side street can put the camera directly above the coupler.
         // Ease the target towards the centre as the view opens up.
         let reach = min(radius, half + 6.2)
@@ -295,11 +321,12 @@ struct DrivingCamera {
         let blend = max(0, 1 - zoom) * portrait
         let fraction = half / radius + (1 - half / radius) * blend
         let aim: Float = high ? 3.3 : -showcase * half * cos(swing) * fraction * (1 - squeeze)
-        let target = pose.position + (pose.heading + look).offset(right: 0, forward: aim)
+        let target = center + (pose.heading + look).offset(right: 0, forward: aim)
         let lift = sqrt(max(0, reach * reach - space * space))
         // Keep the lift near walls, but allow a clear line of sight
         // from platform height when the driver lowers the camera.
-        let y = max(high ? 25.5 : height + portrait * 0.68, min(3.65, height) + 1.32 * lift)
+        let top = max(25.5, 2.68 * half)
+        let y = max(high ? top : height + portrait * 0.68, min(3.65, height) + 1.32 * lift)
         return Viewpoint(
             eye: eye.atHeight(max(ground + y, map.height(at: eye) + 0.59)),
             target: target.atHeight(ground + (high ? 0 : 1.89 - showcase * 0.41)),
@@ -308,9 +335,14 @@ struct DrivingCamera {
         )
     }
 
-    private func roomBehind(pose: Pose, angle: Float, radius: Float, map: DrivingMap) -> Float {
+    private func roomBehind(
+        center: SIMD2<Float>,
+        angle: Float,
+        radius: Float,
+        map: DrivingMap,
+    ) -> Float {
         for d in stride(from: Float(0.4), to: radius + 0.4, by: 0.4) {
-            let point = pose.position + angle.offset(right: 0, forward: -min(d, radius))
+            let point = center + angle.offset(right: 0, forward: -min(d, radius))
             if map.nearWall(point, clearance: 0.79) {
                 return max(0.2, d - 0.4)
             }

@@ -2,6 +2,7 @@ import { vehicles, type Vehicle } from '../car/vehicles.ts';
 import { onHardSurface } from '../world/margins.ts';
 import type { Elevation } from '../world/elevation.ts';
 import { clamp, offset, type Point, type Pose } from '../world/roads.ts';
+import { axlePose, bend, inWorld, section, unfolded, type Articulation } from './articulation.ts';
 
 interface DrivingSurface {
     blocked: (p: Point) => boolean;
@@ -9,17 +10,26 @@ interface DrivingSurface {
     grip?: number;
 }
 
-// Fit the rigid chassis to the four tyre contacts. The body can then
+// Fit the chassis to the four tyre contacts. The body can then
 // lean and dive on its suspension independently of the road grade.
-export function wheelPlane(car: Pose & { vehicle: Vehicle }, elevation: Elevation) {
-    const { front, rear, wheelbase } = vehicles[car.vehicle];
-    const contact = (right: number, forward: number) => elevation(offset(car, car.heading, right, forward));
-    const fl = contact(-front.track / 2, -front.z), fr = contact(front.track / 2, -front.z);
-    const rl = contact(-rear.track / 2, -rear.z), rr = contact(rear.track / 2, -rear.z);
+export function wheelPlane(car: Pose & { vehicle: Vehicle; rig?: Articulation }, elevation: Elevation) {
+    const { front, rear } = vehicles[car.vehicle];
+    const { rig = unfolded } = car;
+    const a = axlePose(rig.front.cab, front), b = axlePose(rig.rear.cab, rear);
+    const f = inWorld(car, a), r = inWorld(car, b);
+    const contact = (p: Pose, right: number) => elevation(offset(p, p.heading, right));
+    const fl = contact(f, -front.track / 2), fr = contact(f, front.track / 2);
+    const rl = contact(r, -rear.track / 2), rr = contact(r, rear.track / 2);
+    // In a turn both end trucks shift to the same side and move closer
+    // together. Project their span onto the chassis and take the height
+    // back to its centre so a cross-slope doesn't lift all the wheels.
+    const span = b.z - a.z;
+    const track = (front.track + rear.track) * Math.cos(a.heading);
+    const slope = (fr + rr - fl - rl) / track;
     return {
-        y: (fl + fr + rl + rr) / 4,
-        pitch: Math.atan((fl + fr - rl - rr) / (2 * wheelbase)),
-        roll: Math.atan((fr + rr - fl - rl) / (front.track + rear.track)),
+        y: (fl + fr + rl + rr) / 4 - slope * a.x,
+        pitch: Math.atan((fl + fr - rl - rr) / (2 * span)),
+        roll: Math.atan(slope),
     };
 }
 
@@ -31,17 +41,30 @@ export interface Controls {
     handbrake: boolean;
 }
 
-export function fits(pose: Pose, vehicle: Vehicle, blocked: DrivingSurface['blocked']) {
-    const s = Math.sin(pose.heading), c = Math.cos(pose.heading);
-    for (const { right, forward } of vehicles[vehicle].probes) {
-        if (blocked({ x: pose.x + c * right + s * forward, z: pose.z + s * right - c * forward })) return false;
+export function fits(pose: Pose, vehicle: Vehicle, blocked: DrivingSurface['blocked'], rig: Articulation) {
+    const { hinges, probes } = vehicles[vehicle];
+    let last: Pose | undefined;
+    let origin = pose, s = Math.sin(pose.heading), c = Math.cos(pose.heading);
+    for (const { right, forward } of probes) {
+        // Adjacent probes share a section. Reuse its frame rather than
+        // recomputing the full transform for every sample at 120 Hz.
+        if (rig !== unfolded) {
+            const part = section(rig, hinges, forward);
+            if (part !== last) {
+                origin = inWorld(pose, part);
+                s = Math.sin(origin.heading);
+                c = Math.cos(origin.heading);
+                last = part;
+            }
+        }
+        if (blocked({ x: origin.x + c * right + s * forward, z: origin.z + s * right - c * forward })) return false;
     }
     return true;
 }
 
 export function parked({ x, z, heading }: Pose, vehicle: Vehicle) {
     return {
-        x, z, heading, vehicle, speed: 0, steer: 0, yawRate: 0, slip: 0, travel: 0, trip: 0,
+        x, z, heading, vehicle, rig: unfolded, speed: 0, steer: 0, yawRate: 0, slip: 0, travel: 0, trip: 0,
         acceleration: 0, brakes: false, reverseDelay: 0, offRoad: false, impact: 0,
     };
 }
@@ -101,16 +124,19 @@ function drive(car: Car, input: Controls, dt: number, { blocked, elevation, grip
     car.yawRate += (turn - car.yawRate) * (1 - Math.exp(-(returning ? 50 : 24) * dt));
     const slip = input.handbrake ? 0.29 : 0.026 + (1 - grip) * 0.17;
     car.slip += (car.yawRate * slip - car.slip) * (1 - Math.exp(-12 * dt));
-    const heading = car.heading + car.yawRate * dt;
+    const yaw = speed === 0 ? 0 : car.yawRate * dt;
+    const heading = car.heading + yaw;
+    const rig = bend(car.rig, vehicles[car.vehicle].hinges, wheelbase, speed * dt, yaw);
     const next = offset(car, heading - car.slip, 0, speed * dt);
     car.impact = Math.max(0, car.impact - 2.5 * dt);
-    if (!fits({ ...next, heading }, car.vehicle, blocked)) {
+    if (!fits({ ...next, heading }, car.vehicle, blocked, rig)) {
         car.impact = Math.max(car.impact, Math.min(1, Math.abs(speed) / 9));
         car.speed = 0;
         car.acceleration = 0;
         car.yawRate = 0;
         return;
     }
+    car.rig = rig;
     car.x = next.x;
     car.z = next.z;
     car.heading = heading;

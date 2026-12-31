@@ -26,12 +26,12 @@ vertex Particle lampVertex(uint id [[vertex_id]], uint i [[instance_id]],
         float side = (i % 2 == 0 ? -1 : 1);
         float3 local = front ? f.headlamp.xyz : f.marker.xyz;
         local.x *= side;
-        float z = (f.inverseBody * float4(f.eye.xyz, 1)).z;
+        float z = ((front ? f.inverseFront : f.inverseRear) * float4(f.eye.xyz, 1)).z;
         float brightness = front ? f.motion.x * smoothstep(0.0, 1.6, local.z - z)
             : (f.motion.y + f.motion.z) * smoothstep(0.0, 1.2, z - local.z);
         // Bias along the sight line so the flare clears the lens
         // without sliding off its center in a three-quarter view.
-        p = mix((f.body * float4(local, 1)).xyz, f.eye.xyz, 0.009);
+        p = mix(((front ? f.front : f.rear) * float4(local, 1)).xyz, f.eye.xyz, 0.009);
         size = front ? 1.41 : 0.87;
         tint = front ? float4(1.0,0.78,0.47,brightness*0.32) : float4(1.0,0.027,0.014,brightness*0.096);
     } else {
@@ -75,7 +75,7 @@ vertex Particle stormVertex(uint id [[vertex_id]], uint i [[instance_id]],
         float x = side * (tyre.x + tyre.y + (random.x - 0.39) * (2 * tyre.y + age * 2.48));
         float y = 0.047 + (1.38 + 1.46 * random.y) * age - 4.9 * age * age;
         float z = direction * (f.focus.w + 0.14 + travel);
-        p = (f.car * float4(x, y, z, 1)).xyz;
+        p = (f.spray * float4(x, y, z, 1)).xyz;
         height = 0.051 + 0.41 * life;
         width = 1.4 * height;
         float fade = f.weather.x * (1.0 - life);
@@ -96,8 +96,10 @@ vertex Particle stormVertex(uint id [[vertex_id]], uint i [[instance_id]],
         width = rain ? 0.011 + 0.0011 * d : 0.018 + seed * 0.035;
         height = rain ? 0.16 + 0.23 * seed : width;
         alpha = fade * (rain ? 0.24 : 0.83);
-        float3 local = (f.inverseBody * float4(p,1)).xyz;
-        if (all(abs(local.xz) < f.hull.xy - float2(0.1, 0.24)) && local.y < f.hull.z) alpha = 0;
+        float3 local = (f.inverseFront * float4(p,1)).xyz;
+        float2 dHull = f.joints.z == 0.0 ? abs(local.xz)
+            : vehicleDistance((f.inverseCar * float4(p, 1)).xz, f.joints);
+        if (all(dHull < f.hull.xy - float2(0.1, 0.24)) && local.y < f.hull.z) alpha = 0;
         float forward = f.headlamp.z - local.z;
         float2 offset = float2(abs(local.x), local.y) - f.headlamp.xy;
         float beam = f.motion.x * (1.0 - smoothstep(0.0, 4.2, length(offset) - 0.21 * forward)) * step(0.0, forward);

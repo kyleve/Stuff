@@ -13,9 +13,15 @@ function panel(g: Group, m: Material, x: number, y: number, d: number, width: nu
     surface(g, m, [row(y + height / 2), row(y - height / 2)]);
 }
 
-function doors(g: Group, m: Finishes, s: number, start: number, count: number) {
-    const width = count === 1 ? 0.826 : 0.758;
-    const centre = start + count * width / 2;
+function doorSpan(opening: typeof tram.single) {
+    // Add the rubber seal and overlap of each leaf to the clear opening.
+    return opening.clear + 0.115 * opening.leaves;
+}
+
+function doors(g: Group, m: Finishes, s: number, opening: typeof tram.single) {
+    const { centre, leaves: count } = opening;
+    const width = doorSpan(opening) / count;
+    const start = centre - count * width / 2;
     const x = s * half;
     const upper = 2.55;
     const step = 0.279;
@@ -45,7 +51,19 @@ function doors(g: Group, m: Finishes, s: number, start: number, count: number) {
         trim(g, m.rail, 0.019, [[s * 1.064, 0.38, z], [s * 0.921, 1.02, z],
             [s * 0.921, 1.905, z], [s * 1.064, 2.53, z]]);
     }
-    return count * width;
+}
+
+function jamb(g: Group, m: Finishes, s: number, start: number, end: number) {
+    const centre = -(start + end) / 2;
+    const width = end - start;
+    const x = s * (half - 0.043);
+    block(g, m.blue, [x, (skirt + 0.135) / 2, centre], [0.086, skirt - 0.135, width]);
+    block(g, m.white, [x, (sill + skirt) / 2, centre], [0.086, sill - skirt, width]);
+    block(g, m.surround, [x, (lintel + sill) / 2, centre], [0.086, lintel - sill, width]);
+    if (width > 0.3) {
+        panel(g, m.access, s * 1.207, 0.93, -centre, 0.183, 0.183);
+        block(g, m.amber, [s * 1.208, 1.95, centre], [0.02, 0.134, 0.023]);
+    }
 }
 
 function glazing(g: Group, m: Finishes, s: number, a: number, b: number, kind: Module) {
@@ -59,6 +77,13 @@ function glazing(g: Group, m: Finishes, s: number, a: number, b: number, kind: M
         block(g, m.surround, [side, 1.9, -depth], [0.084, 1.34, depth === d ? 0.053 : 0.116]);
     }
     panel(g, m.glass, s * 1.194, 1.9, d, length - 0.203, 1.344);
+    // The window band is black outside, pale around the inside of
+    // each opening. The two jambs catch the saloon light after dark.
+    for (const depth of [a + 0.064, b - 0.064]) {
+        block(g, m.liner, [s * 1.084, 1.904, -depth], [0.057, 1.393, 0.137]);
+    }
+    block(g, m.liner, [s * 1.066, 1.179, -d], [0.109, 0.093, length]);
+    block(g, m.tube, [s * 0.956, 2.517, -d], [0.096, 0.047, length - 0.08]);
     const detail = s * 1.209;
     block(g, m.amber, [detail, 0.995, -d], [0.022, 0.046, 0.103]);
     for (const edge of sides) {
@@ -92,7 +117,7 @@ function roof(g: Group, m: Finishes, start: number, end: number, kind: Module) {
     const d = (end + start) / 2;
     for (const s of sides) {
         // The valance rolls over the equipment trays at the roofline.
-        const profile = [[half, lintel], [half, 3.089], [1.186, 3.295], [1.101, 3.466],
+        const profile = [[half, lintel], [half, 3.046], [1.186, 3.201], [1.101, 3.352],
             [0.953, tram.height], [0.89, tram.height], [0.881, 3.162]];
         surface(g, m.white, profile.map(([x, y]) => [[s * x, y, -start], [s * x, y, -end]]));
         const stroke = (points: [number, number][]) => surface(g, m.blue, points.map(([depth, height]) =>
@@ -106,53 +131,91 @@ function roof(g: Group, m: Finishes, start: number, end: number, kind: Module) {
     block(g, m.iron, [0, 2.934, -d], [2.239, 0.499, length]);
     block(g, m.liner, [0, 2.644, -d], [2.34, 0.097, length]);
     for (const s of sides) block(g, m.tube, [s * 0.635, 2.586, -d], [0.083, 0.027, length - 0.1]);
-    block(g, m.metal, [0, 3.326, -d], [1.684, 0.246, length - 0.343], 0.06);
+    block(g, m.metal, [0, 3.236, -d], [1.684, 0.246, length - 0.343], 0.06);
+    if (kind === 'cab') {
+        // The roof hides much of the running gear at street level.
+        // The chase camera can see the fans and cable runs from above.
+        for (const sign of sides) {
+            const z = -d + sign * 1.017;
+            block(g, m.iron, [0, 3.37, z], [1.453, 0.053, 1.594], 0.023);
+            const fan = disc(g, m.black, [0, 3.397, z], 0.592, 0.04);
+            fan.rotation.x = 0;
+            disc(g, m.metal, [0, 3.421, z], 0.116, 0.032).rotation.x = 0;
+            for (let i = 0; i < 18; i++) {
+                block(g, m.iron, [0, 3.424, z], [1.156, 0.015, 0.022]).rotation.y = i * Math.PI / 18;
+            }
+            for (const r of [0.308, 0.449, 0.572]) {
+                const rim = Array.from({ length: 32 }, (_, i): XYZ => {
+                    const t = i * Math.PI / 16;
+                    return [r * Math.cos(t), 3.439, z + r * Math.sin(t)];
+                });
+                trim(g, m.metal, 0.009, rim, true);
+            }
+        }
+        return;
+    }
     for (const side of sides) {
         const x = 0.409 * side;
-        block(g, m.iron, [x, 3.458, -d], [0.689, 0.032, length - 0.683]);
+        block(g, m.iron, [x, 3.362, -d], [0.689, 0.032, length - 0.683]);
         for (let i = 0; i < 25; i++) {
             const depth = d + (i / 24 - 0.5) * (length - 0.749);
-            block(g, m.metal, [x, 3.483, -depth], [0.68, 0.025, 0.036]);
+            block(g, m.metal, [x, 3.385, -depth], [0.68, 0.025, 0.036]);
         }
-        trim(g, m.black, 0.026, [[side * 0.805, 3.202, -start], [side * 0.839, 3.484, -d], [side * 0.805, 3.202, -end]]);
+        trim(g, m.black, 0.026, [[side * 0.805, 3.202, -start], [side * 0.839, 3.401, -d], [side * 0.805, 3.202, -end]]);
     }
 }
 
-function seats(g: Group, m: Finishes, a: number, b: number) {
+// Alternate facing seats in the bogie modules. The intermediate
+// modules keep the space beside the double doors clear for boarding.
+function seats(g: Group, m: Finishes, a: number, b: number, kind: Module) {
     const d = (a + b) / 2;
     for (const s of sides) {
+        const paired = kind !== 'suspended' && s > 0;
         for (const sign of sides) {
-            for (const depth of [0.42, 1.194]) {
-                const z = -d + sign * depth;
-                block(g, m.seat, [s * 0.74, 0.875, z], [0.704, 0.142, 0.47]);
-                block(g, m.liner, [s * 0.74, 1.203, z + sign * 0.192], [0.717, 0.693, 0.087])
-                    .rotation.x = sign * 0.115;
-                block(g, m.seat, [s * 0.74, 1.241, z + sign * 0.143], [0.676, 0.685, 0.084])
-                    .rotation.x = sign * 0.115;
+            for (const row of [0, 1]) {
+                const z = -d + sign * (0.371 + row * 0.719);
+                const double = paired && (kind === 'centre' || sign === 1);
+                const fabric = kind === 'suspended' && s < 0 && sign === 1 ? m.priority : m.seat;
+                for (const x of double ? [0.903, 0.477] : [s * 0.88]) {
+                    const width = double ? 0.413 : 0.45;
+                    block(g, fabric, [x, 0.833, z], [width, 0.106, 0.416]);
+                    block(g, m.liner, [x, 1.164, z + sign * 0.187], [width, 0.695, 0.069])
+                        .rotation.x = sign * 0.124;
+                    block(g, fabric, [x, 1.184, z + sign * 0.153], [width - 0.047, 0.604, 0.055])
+                        .rotation.x = sign * 0.124;
+                    const grip = z + sign * 0.219;
+                    trim(g, m.metal, 0.017, [[x - 0.137, 1.48, grip], [x - 0.09, 1.557, grip],
+                        [x + 0.09, 1.557, grip], [x + 0.137, 1.48, grip]]);
+                }
             }
         }
-        trim(g, m.rail, 0.016, [[s * 0.392, 0.32, -d], [s * 0.392, 2.571, -d]]);
-        trim(g, m.rail, 0.017, [[s * 0.39, 2.345, -a], [s * 0.39, 2.345, -b]]);
+        trim(g, m.metal, 0.016, [[s * 0.364, 0.32, -d], [s * 0.364, 2.571, -d]]);
+        trim(g, m.metal, 0.017, [[s * 0.39, 2.345, -a], [s * 0.39, 2.345, -b]]);
+        block(g, m.liner, [s * 0.857, 0.545, -d], [0.518, 0.487, 2.733]);
     }
 }
 
 export function saloon(g: Group, m: Finishes, start: number, end: number, kind: Module) {
     roof(g, m, start, end, kind);
     block(g, m.iron, [0, floor - 0.07, -(start + end) / 2], [2.32, 0.14, end - start]);
-    let a = start, b = end;
+    const opening = kind === 'cab' ? tram.single : kind === 'suspended' ? tram.double : null;
+    const a = kind === 'suspended' ? tram.double.centre + doorSpan(tram.double) / 2 : start;
+    const b = kind === 'cab' ? tram.single.centre - doorSpan(tram.single) / 2 : end;
     for (const s of sides) {
-        if (kind === 'suspended') a = start + doors(g, m, s, start, 2);
-        if (kind === 'cab') b = end - doors(g, m, s, end - 0.826, 1);
+        if (opening) doors(g, m, s, opening);
+        if (kind === 'suspended') jamb(g, m, s, start, tram.double.centre - doorSpan(tram.double) / 2);
+        if (kind === 'cab') jamb(g, m, s, tram.single.centre + doorSpan(tram.single) / 2, end);
         glazing(g, m, s, a, b, kind);
-        if (kind === 'cab') block(g, m.black, [s * 1.199, 1.695, -end], [0.026, 3.024, 0.024]);
+        if (kind === 'cab') block(g, m.black, [s * 1.196, 1.65, -end], [0.013, 2.992, 0.013]);
     }
-    seats(g, m, a, b);
+    seats(g, m, a, b, kind);
     if (kind !== 'suspended') {
         const d = kind === 'centre' ? 0 : tram.truck;
+        const halfSpacing = kind === 'centre' ? 1.85 / 2 : 1.8 / 2;
         block(g, m.iron, [0, 0.363, -d], [1.828, 0.521, 2.796]);
         for (const s of sides) {
             for (const axle of sides) {
-                const z = -d + axle * 0.904;
+                const z = -d + axle * halfSpacing;
                 disc(g, m.black, [s * tram.gauge / 2, tram.radius, z], tram.radius, 0.132).rotation.set(0, 0, Math.PI / 2);
                 disc(g, m.iron, [s * 0.79, tram.radius, z], tram.radius - 0.038, 0.053).rotation.set(0, 0, Math.PI / 2);
             }

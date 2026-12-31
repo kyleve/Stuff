@@ -143,6 +143,79 @@ struct DriveTests {
         }
     }
 
+    @Test func bentTrucksKeepTheChassisOnGradeInBothDirections() throws {
+        let survey = try sceneFiles().catalog.survey
+        let spec = survey.vehicles.gvb15g
+        var heights: [Int16] = []
+        for z in -16 ... 16 {
+            for x in -16 ... 16 {
+                heights.append(Int16(10 * x - 6 * z))
+            }
+        }
+        let ground = Elevation(span: 32, heights: heights, bridges: [])
+        let map = DrivingMap(survey: survey, elevation: ground, trees: [])
+        for turn in [Float(-1), 1] {
+            let rig = Articulation.straight.bending(spec: spec, distance: 12, yaw: turn * 2)
+            let reverse = Articulation.straight.bending(spec: spec, distance: -12, yaw: -turn * 2)
+            #expect(rig == reverse)
+            #expect(rig.bending(spec: spec, distance: 0, yaw: 1) == rig)
+            #expect(rig.angle * turn > 0.3)
+            let plane = WheelPlane(pose: .identity, rig: rig, spec: spec, map: map)
+            #expect(abs(plane.height - 90) < 0.001)
+            #expect(abs(tan(plane.roll) - 0.10) < 0.001)
+            #expect(abs(tan(plane.pitch) - 0.06) < 0.001)
+        }
+    }
+
+    @Test func tramCabsShareTheirHingesAndStayInThePortraitView() throws {
+        let files = try sceneFiles()
+        let map = try files.drivingMap()
+        let date = Date(timeIntervalSince1970: 0)
+        var drive = Drive(map: map, date: date)
+        drive.selectVehicle(.gvb15g)
+        let start = try #require(map.survey.starts.first { $0.name == "Andrew Street" })
+        drive.reset(to: start.pose)
+        for _ in 0 ..< 120 {
+            drive.advance(1 / 60, input: DriverInput(turn: 1, throttle: 1), date: date)
+        }
+        #expect(drive.car.rig.angle > 0.2)
+        let pins = try #require(drive.car.spec.hinges)
+        let sections = drive.transforms(joints: files.catalog.vehicles.gvb15g.joints)
+        let aspect = Float(390) / 844
+        let body = try #require(sections[.body])
+        for back in [false, true] {
+            let cab = try #require(sections[back ? .rearCab : .frontCab])
+            let link = try #require(sections[back ? .rearLink : .frontLink])
+            let inner = try #require(sections[back ? .rearInner : .frontInner])
+            let outer = try #require(sections[back ? .rearOuter : .frontOuter])
+            let sign: Float = back ? 1 : -1
+            let a = SIMD4<Float>(0, 0, sign * pins.inner, 1)
+            let b = SIMD4<Float>(0, 0, sign * pins.outer, 1)
+            #expect(simd_distance(body * a, inner * a) < 0.001)
+            #expect(simd_distance(link * a, inner * a) < 0.001)
+            #expect(simd_distance(link * b, outer * b) < 0.001)
+            #expect(simd_distance(cab * b, outer * b) < 0.001)
+            let chase = drive.viewpoint(aspect: aspect, backwards: !back, dt: 0)
+            let window = chase.projection(aspect: aspect) * cab
+            for side in [Float(-0.8), 0.8] {
+                let edge = window * SIMD4<Float>(side, 2.29, sign * 11.42, 1)
+                #expect(max(abs(edge.x), abs(edge.y)) < edge.w)
+            }
+        }
+        drive.camera.cycle()
+        let eye = drive.car.spec.eye
+        for back in [false, true] {
+            let cab = try #require(sections[back ? .rearCab : .frontCab])
+            let driver = drive.viewpoint(aspect: aspect, backwards: back, dt: 0)
+            let local = cab.inverse * SIMD4(driver.eye, 1)
+            #expect(abs(local.z - (back ? -eye.z : eye.z)) < 0.001)
+            #expect(abs(local.y - eye.y) < 0.001)
+        }
+        drive.reset(to: start.pose)
+        #expect(drive.car.rig == .straight)
+        #expect(drive.car.vehicle == .gvb15g)
+    }
+
     @Test func theCameraRidesWithTheDeskInBothCabs() throws {
         let files = try sceneFiles()
         let date = Date(timeIntervalSince1970: 0)

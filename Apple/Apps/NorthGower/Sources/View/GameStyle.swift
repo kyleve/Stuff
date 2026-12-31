@@ -42,7 +42,9 @@ struct GameStyle: BStylesheet {
         var spotlight = Color(red: 0.29, green: 0.34, blue: 0.4)
         var model = Font.system(.title, weight: .black).width(.compressed).italic()
         var detail = Font.subheadline.weight(.semibold)
-        var width: CGFloat = 774
+        var lineTop = Color(red: 0.26, green: 0.87, blue: 0.57)
+        var lineBottom = Color(red: 1, green: 0.89, blue: 0.3)
+        var width: CGFloat = 1030
         var previewHeight: CGFloat = 154
         var compactHeight: CGFloat = 94
         var spacing: CGFloat = 16

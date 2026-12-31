@@ -227,6 +227,19 @@ struct DriveSessionTests {
         #expect(!gas.isSelected)
     }
 
+    @Test func theAmsterdamTramLoadsItsMotorAndGongFromTheBundle() throws {
+        let files = try sceneFiles()
+        let sound = try EngineSound(folder: files.folder, vehicle: .gvb15g)
+        #expect(sound.vehicle == .gvb15g)
+        let session = try game()
+        session.firstFrame()
+        session.perform(.garage, date: date)
+        session.choose(.gvb15g)
+        #expect(session.instruments.vehicle == .gvb15g)
+        #expect(session.screen == .driving)
+        #expect(UIImage(named: "gvb15g-preview.webp") != nil)
+    }
+
     @Test func aMissingLoopPausesBeforePresentingTheSoundError() throws {
         let files = try sceneFiles()
         let session = try DriveSession(

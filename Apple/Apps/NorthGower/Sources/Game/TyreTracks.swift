@@ -9,7 +9,7 @@ struct TyreTracks {
     private(set) var sections: [simd_float4x4] = []
 
     mutating func follow(_ car: Car, map: DrivingMap) {
-        let pose = car.pose
+        let pose = car.pose.placing(car.rig.rear.axle(car.spec.rear))
         guard let start = last else {
             last = pose
             return
@@ -48,7 +48,7 @@ struct TyreTracks {
         func edge(_ side: Float, _ offset: Float) -> SIMD4<Float> {
             let point = pose.offset(
                 right: side * rear.track / 2 + offset * rear.halfWidth,
-                forward: -rear.z,
+                forward: 0,
             )
             return SIMD4(point.atHeight(map.height(at: point) + 0.012), metres / 0.37)
         }

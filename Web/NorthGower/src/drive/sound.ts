@@ -75,7 +75,35 @@ function mixer() {
         };
     }
 
-    const engines = { opel, r68 };
+    async function gvb15g(signal: AbortSignal) {
+        const gong = await load('gong', signal);
+        const { tram, airbrake, road } = await tracks(signal, 'tram', 'airbrake', 'road');
+        let bell: AudioBufferSourceNode | undefined;
+        let stopped = false;
+        signal.addEventListener('abort', () => bell?.stop());
+        return (car: Car, throttle: boolean) => {
+            const speed = Math.abs(car.speed);
+            // Ring once on a forward departure. Enabling sound mid-trip
+            // and letting go of the accelerator must both stay quiet.
+            if (!speed) stopped = true;
+            if (stopped && speed > 0.45) {
+                stopped = false;
+                if (car.speed > 0 && throttle) {
+                    bell?.stop();
+                    bell = context.createBufferSource();
+                    bell.buffer = gong;
+                    bell.connect(output);
+                    bell.start();
+                }
+            }
+            const power = throttle || car.speed < 0 || car.brakes;
+            tram(0.62 + speed * 0.064, 0.12 + Math.min(1, speed / 2) * (power ? 0.68 : 0.36));
+            airbrake(1.29, car.brakes ? Math.min(0.31, speed * 0.16) : 0);
+            road(0.59 + speed * 0.023, Math.max(speed * 0.012, car.impact * 0.74));
+        };
+    }
+
+    const engines = { opel, r68, gvb15g };
     return {
         close() { void context.close(); },
         mute(muted: boolean) {

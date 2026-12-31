@@ -8,7 +8,7 @@ struct GaragePanel: View {
 
     var body: some View {
         let short = size.height < 510
-        let stacked = size.width < 580 || style.panel.stacked
+        let stacked = size.width < 540 || style.panel.stacked
         let spacing = short ? style.panel.spacing : style.garage.spacing
         let layout = stacked
             ? AnyLayout(VStackLayout(spacing: spacing))
@@ -28,7 +28,7 @@ struct GaragePanel: View {
                     VehicleChoice(
                         vehicle: vehicle,
                         selected: session.instruments.vehicle == vehicle,
-                        compact: short || (stacked && size.height < 680),
+                        compact: short || (stacked && size.height < 930) || size.width < 820,
                     ) {
                         session.choose(vehicle)
                     }

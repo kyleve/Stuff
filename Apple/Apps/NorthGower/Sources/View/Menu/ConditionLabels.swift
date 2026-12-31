@@ -72,7 +72,7 @@ extension CameraMode {
             case .driver:
                 switch vehicle {
                     case .opel: .cameraHood
-                    case .r68: .cameraCab
+                    case .r68, .gvb15g: .cameraCab
                 }
             case .overhead: .cameraOverhead
         }

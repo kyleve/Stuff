@@ -12,6 +12,7 @@ struct VehicleBadge: View {
             switch vehicle {
                 case .opel: Blitz().frame(width: small ? 31 : 53, height: small ? 23 : 39)
                 case .r68: RouteBullet(size: small ? 23 : 36)
+                case .gvb15g: LineFive(size: small ? 23 : 36)
             }
             Text(vehicle.name).textCase(.uppercase)
                 .font(small ? style.hud.smallBadgeFont : style.hud.badgeFont)

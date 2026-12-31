@@ -67,6 +67,25 @@ struct RendererTests {
         }
         #expect(bluePaint(in: body) > 1000)
 
+        var tram = drive
+        tram.selectVehicle(.gvb15g)
+        for back in [false, true] {
+            let view = try photograph(
+                tram,
+                renderer: renderer,
+                width: 720,
+                height: 432,
+                backwards: back,
+            )
+            let skirt = view[(720 * 201) ..< (720 * 324)]
+            // The shaded royal blue is much darker than the GT's cyan.
+            // Compare channel ratios to keep the test valid in shadow.
+            let blue = skirt.count {
+                let b = Int($0.x)
+                return b > 60 && 10 * b > 13 * Int($0.y) && 2 * b > 3 * Int($0.z)
+            }
+            #expect(blue > 1800, "Missing blue skirt on the 15G")
+        }
         // Centre the chase camera to see the window above the lamps.
         // A single tail lamp is too small for this patch of illuminated red.
         var subway = drive
@@ -270,12 +289,16 @@ struct RendererTests {
         for face in 1 ..< 6 {
             frame.motion.z = face == 4 ? 1 : 0
             frame.inverseCar.columns.3.x = Float(face)
-            frame.inverseBody.columns.3.x = Float(face)
+            frame.inverseFront.columns.3.x = Float(face)
+            frame.inverseRear.columns.3.x = -Float(face)
+            frame.joints.z = Float(face) * 0.02
             let pass = try #require(capture(red))
             let view = pass.street.view(face: face, frame: frame)
             #expect(view.motion.z == 0)
             #expect(view.inverseCar.columns.3.x == 0)
-            #expect(view.inverseBody.columns.3.x == 0)
+            #expect(view.inverseFront.columns.3.x == 0)
+            #expect(view.inverseRear.columns.3.x == 0)
+            #expect(view.joints.z == 0)
         }
         #expect(capture(red) == nil)
         frame.focus.x = 100

@@ -103,6 +103,14 @@ enum Joint: String, Decodable {
     case frontTrailing = "Front truck trailing"
     case rearLeading = "Rear truck leading"
     case rearTrailing = "Rear truck trailing"
+    case frontInner = "Front inner bellows"
+    case frontLink = "Front link"
+    case frontOuter = "Front outer bellows"
+    case frontCab = "Front cab"
+    case rearInner = "Rear inner bellows"
+    case rearLink = "Rear link"
+    case rearOuter = "Rear outer bellows"
+    case rearCab = "Rear cab"
 }
 
 extension Vehicle {
@@ -118,6 +126,18 @@ extension Vehicle {
                     .leftLamp,
                     .rightLamp,
                     .steering,
+                ]
+            case .gvb15g:
+                [
+                    .body,
+                    .frontInner,
+                    .frontLink,
+                    .frontOuter,
+                    .frontCab,
+                    .rearInner,
+                    .rearLink,
+                    .rearOuter,
+                    .rearCab,
                 ]
             case .r68:
                 [

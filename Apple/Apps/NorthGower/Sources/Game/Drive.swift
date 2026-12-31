@@ -29,6 +29,11 @@ struct Suspension {
                 pitchResponse = 0.0013
                 rollResponse = 0.0041
                 preview(headlights: headlights)
+            case .gvb15g:
+                rate = 4
+                pitchResponse = 0
+                rollResponse = 0
+                preview(headlights: headlights)
         }
         let damping = 1 - exp(-rate * seconds)
         pitch += (car.acceleration * pitchResponse - pitch) * damping

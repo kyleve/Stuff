@@ -1,5 +1,6 @@
 import { DoubleSide, MeshPhysicalMaterial, MeshStandardMaterial } from 'three';
 import { label } from '../car/parts.ts';
+import { instruments } from './desk.ts';
 
 const ink = '#123f82';
 const ivory = '#f5f9ff';
@@ -60,6 +61,31 @@ function destination(end: boolean) {
     return sign;
 }
 
+function accessibility() {
+    return label(128, 128, ctx => {
+        ctx.fillStyle = '#155cac';
+        ctx.fillRect(0, 0, 128, 128);
+        ctx.fillStyle = ctx.strokeStyle = ivory;
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 9;
+        ctx.beginPath();
+        ctx.arc(44, 20, 10, 0, 2 * Math.PI);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(46, 78, 30, 0.29, 4.14);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(45, 37);
+        ctx.lineTo(50, 66);
+        ctx.lineTo(80, 66);
+        ctx.lineTo(97, 96);
+        ctx.lineTo(108, 92);
+        ctx.moveTo(48, 47);
+        ctx.lineTo(72, 47);
+        ctx.stroke();
+    });
+}
+
 export function finishes() {
     const solid = (color: number, roughness: number, metalness = 0) =>
         new MeshStandardMaterial({ color, roughness, metalness, side: DoubleSide });
@@ -77,7 +103,10 @@ export function finishes() {
         white: coach(0xf4f6f7), blue: coach(0x0755ad), surround: coach(0x0b141e), glass,
         black: solid(0x13171b, 0.64), iron: solid(0x333b43, 0.49, 0.51),
         seal: solid(0x272932, 0.71), metal: solid(0xb6bec8, 0.36, 0.69),
-        liner: lit(0xb7bcc2, 0x53555a), seat: lit(0x174285, 0x102852), rail: lit(0xffc92e, 0x5a4004),
+        liner: lit(0xced2d6, 0x7c8083), seat: lit(0x173264, 0x0d1c38), priority: lit(0xaa2b36, 0x4f111b),
+        rail: lit(0xffbc18, 0x754904), access: accessibility(),
+        desk: instruments(), mirror: solid(0xb0c9db, 0.07, 0.93),
+        green: lit(0x058356, 0x056729), stop: lit(0xb0130b, 0x670805),
         tube: lit(0xfffcec, 0xfffbe4), amber: lit(0xe77819, 0x944000),
         beam: lit(0xd8f4ff, 0xf0faff), red: lit(0xaf1013, 0x9e0604),
         operator: operator(ink), inverse: operator(ivory), number: number(ink), fleet: number(ivory),

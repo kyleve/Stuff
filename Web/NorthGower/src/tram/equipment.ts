@@ -7,21 +7,22 @@ import type { Finishes } from './finish.ts';
 // the surrounding panels on the inside of a corner and emerge outside.
 export function bellows(g: Group, m: Finishes, depth: number) {
     const crest = [
-        [-1.015, 0.168], [-1.121, 0.218], [-1.121, 3.113], [-1.103, 3.29],
-        [-1.054, 3.395], [-0.966, 3.456], [-0.859, 3.48],
+        [-1.015, 0.168], [-1.121, 0.218], [-1.121, 3.058], [-1.103, 3.215],
+        [-1.054, 3.311], [-0.966, 3.35], [-0.859, 3.371],
     ];
     const profile = [...crest, ...crest.map(([x, y]) => [-x, y]).reverse(), crest[0]];
     const fold = (z: number, rise: number): XYZ[] =>
         profile.map(([x, y]) => [x + Math.sign(x) * rise, y + (y > 3 ? rise : 0), z - depth]);
+    const pitch = tram.gap / 6;
     for (let i = -5; i <= 5; i++) {
-        const z = i * 0.094;
+        const z = i * pitch;
         const a = fold(z - 0.006, 0.026);
         const b = fold(z + 0.006, 0.026);
-        surface(g, m.seal, [fold(z - 0.047, -0.037), a]);
+        surface(g, m.seal, [fold(z - pitch / 2, -0.037), a]);
         surface(g, m.metal, [a, b]);
-        surface(g, m.black, [b, fold(z + 0.047, -0.037)]);
+        surface(g, m.black, [b, fold(z + pitch / 2, -0.037)]);
     }
-    block(g, m.iron, [0, 0.262, -depth], [1.964, 0.095, 0.949]);
+    block(g, m.iron, [0, 0.262, -depth], [1.964, 0.095, 1.133]);
 }
 
 // Single-arm collector on the suspended module. The sprung twin strips

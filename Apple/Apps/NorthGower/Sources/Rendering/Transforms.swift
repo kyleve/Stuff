@@ -77,6 +77,15 @@ extension Viewpoint {
     }
 }
 
+extension Pose {
+    var transform: simd_float4x4 {
+        if self == .identity {
+            return matrix_identity_float4x4
+        }
+        return .translation(position.atHeight(0)) * .rotation(-heading, axis: [0, 1, 0])
+    }
+}
+
 extension Car {
     var chassis: simd_float4x4 {
         let base = simd_float4x4.translation(pose.position.atHeight(plane.height))
@@ -117,6 +126,30 @@ extension Drive {
             switch joint.name {
                 case .body:
                     transforms[joint.name] = body
+                    continue
+                case .frontInner:
+                    transforms[joint.name] = body * car.rig.front.inner.transform
+                    continue
+                case .frontLink:
+                    transforms[joint.name] = body * car.rig.front.link.transform
+                    continue
+                case .frontOuter:
+                    transforms[joint.name] = body * car.rig.front.outer.transform
+                    continue
+                case .frontCab:
+                    transforms[joint.name] = body * car.rig.front.cab.transform
+                    continue
+                case .rearInner:
+                    transforms[joint.name] = body * car.rig.rear.inner.transform
+                    continue
+                case .rearLink:
+                    transforms[joint.name] = body * car.rig.rear.link.transform
+                    continue
+                case .rearOuter:
+                    transforms[joint.name] = body * car.rig.rear.outer.transform
+                    continue
+                case .rearCab:
+                    transforms[joint.name] = body * car.rig.rear.cab.transform
                     continue
                 case .frontLeft, .frontRight:
                     parent = chassis

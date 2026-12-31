@@ -34,13 +34,27 @@ struct Lane {
     float wearRate;
 };
 
+// On either side of a joint use the bisector to choose the closer
+// section. Each inverse turn returns that section to straight coordinates.
+inline float2 unfold(float2 p, float pivot, float2 turn) {
+    float2 q = p - float2(0, pivot);
+    if (q.x * turn.x + q.y * (1.0 + turn.y) <= 0.0) return p;
+    return float2x2(turn.y, turn.x, -turn.x, turn.y) * q + float2(0, pivot);
+}
+
+inline float2 vehicleDistance(float2 local, float4 joints) {
+    if (joints.z == 0.0) return abs(local);
+    float2 link = unfold(float2(local.x, abs(local.y)), joints.x, joints.zw);
+    return abs(unfold(link, joints.y, joints.zw));
+}
+
 // Apply contact darkening directly to the sloping surface. A flat
 // transparent quad intersects the road crown or clips at a ditch.
 inline float contact(float2 p, constant NGFrame &f) {
     float4 wheels = f.tyres;
     float axle = f.focus.w;
     float2 local = (f.inverseCar * float4(p.x, f.focus.y, p.y, 1.0)).xz;
-    float2 d = abs(local);
+    float2 d = vehicleDistance(local, f.joints);
     float gap = length(max(d - (f.hull.xy - float2(0.31, 0.5)), float2(0.0)));
     float under = 0.86 * (1.0 - smoothstep(0.0, 0.77, gap));
     float2 wheel = local.y < 0.0 ? wheels.xy : wheels.zw;

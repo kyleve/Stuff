@@ -101,12 +101,21 @@ struct Lighting {
         var result = NGFrame()
         result.projection = view.projection(aspect: aspect)
         result.inverseProjection = result.projection.inverse
-        result.car = car.chassis
-        result.inverseCar = result.car.inverse
-        // The beams and flares pitch and roll with the body. Tyre spray
-        // and the contact shadow stay level with the axles.
-        result.body = car.body(on: drive.suspension)
-        result.inverseBody = result.body.inverse
+        let chassis = car.chassis
+        let body = car.body(on: drive.suspension)
+        let front = car.rig.front.cab.transform
+        let rear = car.rig.rear.cab.transform
+        // The lamps pitch with their own cabs. Spray follows the trailing
+        // axle in either direction, independent of suspension travel.
+        result.inverseCar = chassis.inverse
+        result.spray = chassis * (car.speed > 0 ? rear : front)
+        result.front = body * front
+        result.rear = body * rear
+        result.inverseFront = result.front.inverse
+        result.inverseRear = car.rig.angle == 0 ? result.inverseFront : result.rear.inverse
+        if let pins = car.spec.hinges {
+            result.joints = SIMD4(pins.inner, pins.outer, sin(car.rig.angle), cos(car.rig.angle))
+        }
         result.eye = SIMD4(view.eye, drive.seconds)
         result.sun = SIMD4(time.sun.direction, illumination.slope)
         result.light = SIMD4(illumination.direction, 0)
@@ -141,7 +150,7 @@ struct Lighting {
         )
         let markers = switch car.vehicle {
             case .opel: time.headlights
-            case .r68: true
+            case .r68, .gvb15g: true
         }
         result.motion = SIMD4(
             drive.suspension.opening >= 1 ? 1 : 0,

@@ -12,51 +12,63 @@ final class EngineSound {
     private enum Motor {
         case opel(idle: AVAudioPlayer, running: AVAudioPlayer)
         case r68(compressor: AVAudioPlayer, traction: AVAudioPlayer, air: AVAudioPlayer)
+        case gvb15g(motor: AVAudioPlayer, air: AVAudioPlayer, gong: AVAudioPlayer)
     }
 
+    private var stopped = false
     private let motor: Motor
     private let road: AVAudioPlayer
     let vehicle: Vehicle
 
-    private var players: [AVAudioPlayer] {
+    private var loops: [AVAudioPlayer] {
         switch motor {
             case let .opel(idle, running): [idle, running, road]
             case let .r68(compressor, traction, air): [compressor, traction, air, road]
+            case let .gvb15g(motor, air, _): [motor, air, road]
         }
     }
 
     init(folder: URL, vehicle: Vehicle) throws {
-        func loop(_ name: String) throws -> AVAudioPlayer {
+        func player(_ name: String, loops: Bool = true) throws -> AVAudioPlayer {
             let player = try AVAudioPlayer(contentsOf: folder.appending(path: name + ".wav"))
-            player.enableRate = true
-            player.numberOfLoops = -1
-            player.volume = 0
+            player.enableRate = loops
+            player.numberOfLoops = loops ? -1 : 0
+            player.volume = loops ? 0 : 0.68
             guard player.prepareToPlay() else { throw PlaybackError.unavailable(name) }
             return player
         }
         self.vehicle = vehicle
         switch vehicle {
             case .opel:
-                motor = try .opel(idle: loop("idle"), running: loop("run"))
+                motor = try .opel(idle: player("idle"), running: player("run"))
             case .r68:
                 motor = try .r68(
-                    compressor: loop("compressor"),
-                    traction: loop("traction"),
-                    air: loop("airbrake"),
+                    compressor: player("compressor"),
+                    traction: player("traction"),
+                    air: player("airbrake"),
+                )
+            case .gvb15g:
+                motor = try .gvb15g(
+                    motor: player("tram"),
+                    air: player("airbrake"),
+                    gong: player("gong", loops: false),
                 )
         }
-        road = try loop("road")
+        road = try player("road")
     }
 
     func play() throws {
-        guard players.allSatisfy({ $0.play() }) else {
+        guard loops.allSatisfy({ $0.play() }) else {
             pause()
             throw PlaybackError.unavailable(vehicle.rawValue)
         }
     }
 
     func pause() {
-        for player in players {
+        if case let .gvb15g(_, _, gong) = motor {
+            gong.stop()
+        }
+        for player in loops {
             player.pause()
         }
     }
@@ -83,6 +95,23 @@ final class EngineSound {
                 set(traction, rate: 0.48 + speed * 0.066, volume: volume)
                 set(air, rate: 1, volume: car.brakes ? min(0.59, speed * 0.25) : 0)
                 set(road, rate: 0.48 + speed * 0.016, volume: max(speed * 0.008, car.impact * 0.83))
+            case let .gvb15g(motor, air, gong):
+                // Arm only after a stop so enabling sound in motion stays quiet.
+                if speed == 0 {
+                    stopped = true
+                }
+                if stopped, speed > 0.45 {
+                    stopped = false
+                    if throttle, car.speed > 0 {
+                        gong.currentTime = 0
+                        gong.play()
+                    }
+                }
+                let power = throttle || car.speed < 0 || car.brakes
+                let volume = 0.12 + min(1, speed / 2) * (power ? 0.68 : 0.36)
+                set(motor, rate: 0.62 + speed * 0.064, volume: volume)
+                set(air, rate: 1.29, volume: car.brakes ? min(0.31, speed * 0.16) : 0)
+                set(road, rate: 0.59 + speed * 0.023, volume: max(speed * 0.012, car.impact * 0.74))
         }
     }
 

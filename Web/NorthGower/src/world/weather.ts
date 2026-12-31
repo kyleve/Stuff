@@ -65,6 +65,9 @@ export function weather(chassis: Group, patches: Texture) {
         air.headlamp.value.set(head.x, head.y, head.z);
         wetness.value = conditions.wetness;
         tailLights.value = conditions.headlights || rearLighting[car.vehicle].constant;
+        const { cab } = car.speed > 0 ? car.rig.rear : car.rig.front;
+        spray.position.set(cab.x, 0, cab.z);
+        spray.rotation.y = -cab.heading;
         spray.visible = wetness.value > 0 && Math.abs(car.speed) > 3 && !car.offRoad;
         snowfall.value = conditions.precipitation === 'snow';
         veil.visible = conditions.precipitation !== 'none';

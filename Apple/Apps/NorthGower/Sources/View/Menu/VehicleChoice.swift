@@ -64,6 +64,7 @@ private struct VehicleTitle: View {
             switch vehicle {
                 case .opel: EmptyView()
                 case .r68: RouteBullet(size: 26)
+                case .gvb15g: LineFive(size: 26)
             }
             Spacer(minLength: 4)
             Image(systemSymbol: selected ? .checkmarkCircleFill : .circle)

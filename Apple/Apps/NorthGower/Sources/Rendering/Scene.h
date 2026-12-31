@@ -38,9 +38,12 @@ typedef struct {
     NGMatrix roadMirror;
     NGMatrix creekMirror;
     NGMatrix inverseCar;
-    NGMatrix car;
-    NGMatrix inverseBody;
-    NGMatrix body;
+    NGMatrix spray;
+    NGMatrix inverseFront;
+    NGMatrix front;
+    NGMatrix inverseRear;
+    NGMatrix rear;
+    NGVector joints;     // inner and outer pivots, sine and cosine of the turn per hinge
     NGVector eye;        // camera position, seconds
     NGVector sun;        // direction, slope of sky panorama
     NGVector light;      // direction, shadow texel size

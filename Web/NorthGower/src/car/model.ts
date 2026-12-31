@@ -1,10 +1,11 @@
 import { r68 } from '../r68/r68.ts';
+import { gvb15g } from '../tram/tram.ts';
 import { shadowLayer } from '../world/layers.ts';
 import { opel } from './opel.ts';
 import { castShadows } from './shadows.ts';
 import type { Vehicle } from './vehicles.ts';
 
-const builders = { opel, r68 };
+const builders = { opel, r68, gvb15g };
 
 export function buildVehicle(vehicle: Vehicle) {
     const model = builders[vehicle]();

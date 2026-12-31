@@ -1,4 +1,5 @@
 import { cabDepth, rail } from '../r68/dimensions.ts';
+import { nose, tram } from '../tram/dimensions.ts';
 import { front, rear, wheelbase } from './dimensions.ts';
 
 const lampDepth = (cabDepth(rail.markerX) + 0.064) * rail.scale;
@@ -6,12 +7,20 @@ const truck = {
     track: rail.gauge * rail.scale, radius: rail.radius * rail.scale, halfWidth: 0.068 * rail.scale,
 };
 
+const tramTruck = {
+    track: tram.gauge * tram.scale, radius: tram.radius * tram.scale, halfWidth: 0.066 * tram.scale,
+};
+const tramLamp = {
+    x: tram.lamp.x * tram.scale, y: tram.lamp.y * tram.scale,
+    z: (nose(tram.lamp.x, tram.lamp.y) + 0.035) * tram.scale,
+};
+
 // The map expands walls, trees and poles by about 0.8 m per probe.
-// Two overlapping rows keep the sides and both ends of the R68 covered
-// as the trucks turn. Bake these same local coordinates for Metal.
-function trainFootprint() {
-    const end = rail.length * rail.scale / 2 - 0.68;
-    const side = rail.width * rail.scale / 2 - 0.65;
+// Two overlapping rows keep the sides and both ends of a rail car
+// covered as the trucks turn. Bake these same local coordinates for Metal.
+function trainFootprint({ length, width, scale }: typeof rail | typeof tram) {
+    const end = length * scale / 2 - 0.68;
+    const side = width * scale / 2 - 0.65;
     const steps = Math.ceil(end);
     return Array.from({ length: steps * 2 + 1 }, (_, i) => {
         const forward = end * (i - steps) / steps;
@@ -21,6 +30,7 @@ function trainFootprint() {
 
 export const vehicles = {
     opel: {
+        hinges: null,
         probes: [0, -1.25, 1.25].map(forward => ({ right: 0, forward })),
         handling: {
             thrust: 7.3, reverse: 4.5, brake: 12.9, emergency: 14.8, lift: 1.12, maxSpeed: 54, maxReverse: 9,
@@ -31,7 +41,7 @@ export const vehicles = {
         head: { x: 0.474, y: 0.634, z: -1.798 }, tail: { x: 0.546, y: 0.572, z: 1.929 },
     },
     r68: {
-        probes: trainFootprint(),
+        hinges: null, probes: trainFootprint(rail),
         // A single car on road-going, counter-steering trucks. Enough
         // low-speed lock to round the corner onto Russvern Drive.
         handling: {
@@ -47,13 +57,29 @@ export const vehicles = {
         head: { x: rail.markerX * rail.scale, y: rail.lampY * rail.scale, z: -lampDepth },
         tail: { x: rail.markerX * rail.scale, y: rail.markerY * rail.scale, z: lampDepth },
     },
+    gvb15g: {
+        hinges: { inner: tram.inner * tram.scale, outer: tram.outer * tram.scale, limit: 0.335 },
+        probes: trainFootprint(tram),
+        // Keep the production 70 km/h limit. As for the R68, shorten
+        // the stopping distance and allow small residential turns.
+        handling: {
+            thrust: 3.62, reverse: 2.85, brake: 7.15, emergency: 9.2, lift: 0.41, maxSpeed: 70 / 3.6, maxReverse: 6,
+            lock: 0.653, steeringFalloff: 0.0043, steeringAxles: 2, lateral: 7.3,
+        },
+        front: { ...tramTruck, z: -tram.truck * tram.scale }, rear: { ...tramTruck, z: tram.truck * tram.scale },
+        wheelbase: 2 * tram.truck * tram.scale,
+        length: tram.length * tram.scale, width: tram.width * tram.scale, height: tram.height * tram.scale,
+        eye: { x: 0, y: 2.067 * tram.scale, z: -13.157 * tram.scale },
+        head: { ...tramLamp, z: -tramLamp.z }, tail: tramLamp,
+    },
 };
 export type Vehicle = keyof typeof vehicles;
 
-// The red end markers on the subway stay on in daylight.
+// The red end markers on the trains stay on in daylight.
 export const rearLighting = {
     opel: { plate: true, constant: false, spill: { down: 0.19, back: 0.51, power: 1 } },
     // Keep the small marker's reflection inside its surround. The GT's
     // wider pool of light would put a second red spot on the cab door.
+    gvb15g: { plate: false, constant: true, spill: { down: 0.074, back: 0.16, power: 0.19 } },
     r68: { plate: false, constant: true, spill: { down: 0, back: 0.115, power: 0.039 } },
 } satisfies Record<Vehicle, { plate: boolean; constant: boolean; spill: { down: number; back: number; power: number } }>;

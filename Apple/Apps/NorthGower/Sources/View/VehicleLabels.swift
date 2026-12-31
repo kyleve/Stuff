@@ -6,6 +6,7 @@ extension Vehicle {
         switch self {
             case .opel: .gameModel
             case .r68: .garageModel
+            case .gvb15g: .garageGvb
         }
     }
 
@@ -13,13 +14,14 @@ extension Vehicle {
         switch self {
             case .opel: .gameVehicle
             case .r68: .garageSubway
+            case .gvb15g: .garageTram
         }
     }
 
     var symbol: SFSymbol {
         switch self {
             case .opel: .carFill
-            case .r68: .tramFill
+            case .r68, .gvb15g: .tramFill
         }
     }
 
@@ -27,6 +29,7 @@ extension Vehicle {
         switch self {
             case .opel: .gameYear
             case .r68: .garageNumber
+            case .gvb15g: .garageFleet
         }
     }
 
@@ -34,6 +37,7 @@ extension Vehicle {
         switch self {
             case .opel: .garageSports
             case .r68: .garageTrain
+            case .gvb15g: .garageAmsterdam
         }
     }
 }

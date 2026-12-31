@@ -77,8 +77,8 @@ inline float shadow(constant NGFrame &frame, LightMaps maps, float3 p, float3 n,
 inline float3 artificialLight(constant NGFrame &f, constant NGLamp *lamps, float3 world, float3 n) {
     float3 light = 0;
     if (f.motion.x > 0.0 || f.motion.z > 0.0) {
-        float3 p = (f.inverseBody * float4(world, 1)).xyz;
-        float3 normal = (f.inverseBody * float4(n, 0)).xyz;
+        float3 p = (f.inverseFront * float4(world, 1)).xyz;
+        float3 normal = (f.inverseFront * float4(n, 0)).xyz;
         if (p.z < f.headlamp.z && f.motion.x > 0.0) {
             float forward = f.headlamp.z - p.z;
             float reach = 1.0 - smoothstep(27.0, 70.0, forward);
@@ -90,6 +90,10 @@ inline float3 artificialLight(constant NGFrame &f, constant NGLamp *lamps, float
                 float grazing = max(0.13, -dot(normal, normalize(ray)));
                 light += float3(1.0, 0.869, 0.64) * intensity * grazing * mix(294.0, 148.0, f.season.z) / (12.0 + dot(ray, ray));
             }
+        }
+        if (f.joints.z != 0.0 && f.motion.z > 0.0) {
+            p = (f.inverseRear * float4(world, 1)).xyz;
+            normal = (f.inverseRear * float4(n, 0)).xyz;
         }
         if (p.z > f.marker.z - 0.25 && p.z < f.marker.z + 4.4) {
             float3 ray = float3(abs(p.x), p.y, p.z) - f.marker.xyz;

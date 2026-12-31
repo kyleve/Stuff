@@ -83,7 +83,7 @@ struct SceneFiles {
         let contents = try JSONDecoder().decode(SceneCatalog.self, from: json)
         let maps = contents.maps
         let survey = contents.survey
-        guard contents.version == 5, maps.span == 3584, maps.side == 128, maps.resolution == 520,
+        guard contents.version == 6, maps.span == 3584, maps.side == 128, maps.resolution == 520,
               maps.patches.count == (maps.span / maps.side) * (maps.span / maps.side),
               maps.columns > 0, maps.columns <= 16384,
               maps.records.size.isMultiple(of: 16 * maps.columns),
@@ -118,7 +118,19 @@ extension SceneCatalog {
         let car = vehicles[vehicle]
         let spec = survey.vehicles[vehicle]
         let expected = vehicle.joints
+        guard (spec.hinges != nil) == expected.contains(.frontLink) else { return false }
+        if let hinges = spec.hinges {
+            // Two turns separate each truck from the centre. Keep the
+            // projected tyre track positive even at the steering limit.
+            guard hinges.inner > 0, hinges.outer > hinges.inner,
+                  hinges.outer < -spec.front.z, spec.rear.z == -spec.front.z,
+                  spec.front.track == spec.rear.track, hinges.limit > 0, hinges.limit < .pi / 4
+            else { return false }
+        }
         guard spec.wheelbase > 0, spec.front.radius > 0, spec.rear.radius > 0,
+              spec.front.track > 0, spec.rear.track > 0,
+              -spec.front.z < spec.length / 2, spec.rear.z < spec.length / 2,
+              abs(spec.rear.z - spec.front.z - spec.wheelbase) < 0.0001,
               spec.width > 0, spec.length > 0, spec.height > 0, !spec.probes.isEmpty,
               car.joints.count == expected.count, Set(car.joints.map(\.name)) == expected,
               car.joints.allSatisfy({ abs(simd_length($0.axis) - 1) < 0.001 })

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Euler, Quaternion, Vector3 } from 'three';
 import { vehicles } from '../src/car/vehicles.ts';
+import { articulate, inWorld, unfolded } from '../src/drive/articulation.ts';
 import { rail } from '../src/r68/dimensions.ts';
 import { advance, fits, parked, wheelPlane, type Controls } from '../src/drive/car.ts';
 import { changeVehicle, startAt } from '../src/drive/placement.ts';
@@ -43,47 +44,148 @@ void test('both ends and the gap between the trucks can hit an obstacle', () => 
     for (const forward of [-8.8, -2.67, 0, 4.8, 8.8]) {
         const pole = offset(home, home.heading, 1.1, forward);
         const contact = (p: typeof pole) => distance(p, pole) < 0.9;
-        assert.equal(fits(train, 'r68', contact), false, 'pole at ' + forward);
-        assert.equal(fits(train, 'opel', contact), true);
+        assert.equal(fits(train, 'r68', contact, unfolded), false, 'pole at ' + forward);
+        assert.equal(fits(train, 'opel', contact, unfolded), true);
     }
 });
 
-void test('R68 starts clear on both lanes and can leave every road closure facing town', () => {
+for (const id of ['r68', 'gvb15g'] as const) {
+    void test(id + ' starts clear on both lanes and can leave every road closure facing town', () => {
+        for (const { pose, name } of starts) {
+            const train = startAt(pose, id);
+            assert.equal(distance(train, pose), 0, name);
+        }
+        for (const { a, b, length, heading, road } of segments) {
+            for (let d = 0; d < length; d += 3) {
+                const centre = mix(a, b, d / length);
+                for (const side of [-1, 1]) {
+                    const pose = { ...offset(centre, heading, side * road.width / 4), heading };
+                    const train = startAt(pose, id);
+                    assert.ok(fits(train, id, blocked, train.rig), road.name);
+                    assert.ok(distance(train, pose) <= vehicles[id].length, road.name);
+                    assert.equal(train.heading, heading);
+                }
+            }
+        }
+        for (const end of barriers) {
+            const train = startAt(laneStart(nearestRoad(end)), id);
+            const start = distance(end, train);
+            assert.ok(start > vehicles[id].length / 2, end.approaches[0].road.name);
+            for (let i = 0; i < 10; i++) advance(train, throttle, 0.1, level);
+            assert.ok(distance(end, train) > start + 1);
+            train.heading += Math.PI;
+            train.speed = 15;
+            for (let i = 0; i < 2; i++) advance(train, { ...throttle, throttle: false }, 0.1, level);
+            assert.equal(train.speed, 0);
+            assert.ok(train.impact > 0);
+        }
+    });
+}
+
+void test('the 15G keeps both cabs and the pantograph in the parked view at every named start', () => {
+    const view = drivingView(level.elevation);
     for (const { pose, name } of starts) {
-        const train = startAt(pose, 'r68');
-        assert.equal(distance(train, pose), 0, name);
-    }
-    for (const { a, b, length, heading, road } of segments) {
-        for (let d = 0; d < length; d += 3) {
-            const centre = mix(a, b, d / length);
-            for (const side of [-1, 1]) {
-                const pose = { ...offset(centre, heading, side * road.width / 4), heading };
-                const train = startAt(pose, 'r68');
-                assert.ok(fits(train, 'r68', blocked), road.name);
-                assert.ok(distance(train, pose) <= 18.3, road.name);
-                assert.equal(train.heading, heading);
+        const train = startAt(pose, 'gvb15g');
+        view.reset(train);
+        for (const aspect of [390 / 844, 844 / 390, 1440 / 900]) {
+            view.resize(aspect);
+            for (const backwards of [false, true]) {
+                view.update(train, 0, backwards, wheelPlane(train, level.elevation));
+                checkFrame(view, train);
+                const wire = offset(train, train.heading, 0, 3.5);
+                const roof = new Vector3(wire.x, 4.2, wire.z).project(view.camera);
+                assert.ok(Math.abs(roof.y) < 1, name);
             }
         }
     }
-    for (const end of barriers) {
-        const train = startAt(laneStart(nearestRoad(end)), 'r68');
-        const start = distance(end, train);
-        assert.ok(start > vehicles.r68.length / 2, end.approaches[0].road.name);
-        for (let i = 0; i < 10; i++) advance(train, throttle, 0.1, level);
-        assert.ok(distance(end, train) > start + 1);
-        train.heading += Math.PI;
-        train.speed = 15;
-        for (let i = 0; i < 2; i++) advance(train, { ...throttle, throttle: false }, 0.1, level);
-        assert.equal(train.speed, 0);
-        assert.ok(train.impact > 0);
+});
+
+void test('overhead keeps both ends of the 24 metre tram on screen', () => {
+    const train = parked(home, 'gvb15g');
+    const view = drivingView(level.elevation);
+    view.reset(train);
+    view.cycle();
+    view.cycle();
+    for (const aspect of [390 / 844, 844 / 390]) {
+        view.resize(aspect);
+        for (const backwards of [false, true]) {
+            view.update(train, 0, backwards, wheelPlane(train, level.elevation));
+            checkFrame(view, train);
+        }
     }
 });
 
+void test('the portrait camera follows the near destination sign through a turn', () => {
+    const start = starts.find(p => p.name === 'Andrew Street');
+    assert.ok(start);
+    for (const backwards of [false, true]) {
+        const train = startAt(start.pose, 'gvb15g');
+        const view = drivingView(level.elevation);
+        view.resize(390 / 844);
+        view.reset(train);
+        for (let i = 0; i < 120; i++) {
+            advance(train, { ...throttle, right: true }, 1 / 60, level);
+            view.update(train, 1 / 60, backwards, wheelPlane(train, level.elevation));
+        }
+        assert.ok(train.rig.angle > 0.2);
+        const end = inWorld(train, (backwards ? train.rig.front : train.rig.rear).cab);
+        view.camera.updateMatrixWorld();
+        for (const side of [-0.8, 0.8]) {
+            const p = offset(end, end.heading, side, backwards ? 11.42 : -11.42);
+            const edge = new Vector3(p.x, 2.29, p.z).project(view.camera);
+            assert.ok(Math.max(Math.abs(edge.x), Math.abs(edge.y)) < 1);
+        }
+    }
+});
+
+void test('the centre stays on grade as the tram folds on a banked road', () => {
+    for (const angle of [-1, 0, 1]) {
+        const train = parked({ x: 0, z: 0, heading: 0 }, 'gvb15g');
+        train.rig = articulate(vehicles.gvb15g.hinges, angle);
+        const plane = wheelPlane(train, p => 91 + 0.1 * p.x - 0.06 * p.z);
+        assert.ok(Math.abs(plane.y - 91) < 1e-9);
+        assert.ok(Math.abs(Math.tan(plane.roll) - 0.1) < 1e-9);
+        assert.ok(Math.abs(Math.tan(plane.pitch) - 0.06) < 1e-9);
+    }
+});
+
+void test('each cab follows the turn, collides outside the straight body and stays put when blocked', () => {
+    const clear = { ...level, blocked: () => false };
+    const train = parked(home, 'gvb15g');
+    const steer = { ...throttle, right: true };
+    for (let i = 0; i < 20; i++) advance(train, steer, 0.1, clear);
+    assert.ok(train.rig.angle > 0.2);
+    const view = drivingView(level.elevation);
+    view.reset(train);
+    view.cycle();
+    for (const backwards of [false, true]) {
+        const side = backwards ? -1 : 1;
+        const { cab } = backwards ? train.rig.rear : train.rig.front;
+        const part = inWorld(train, cab);
+        const eye = offset(part, part.heading, 0, -side * vehicles.gvb15g.eye.z);
+        view.update(train, 0, backwards, wheelPlane(train, level.elevation));
+        assert.ok(distance(view.camera.position, eye) < 0.001);
+        const pole = offset(part, part.heading, 0, 11.6 * side);
+        const contact = (p: typeof pole) => distance(p, pole) < 0.65;
+        assert.ok(fits(train, 'gvb15g', contact, unfolded));
+        assert.ok(!fits(train, 'gvb15g', contact, train.rig));
+    }
+    const { rig, trip, heading } = train;
+    advance(train, steer, 0.01, { ...level, blocked: () => true });
+    assert.ok(train.impact > 0);
+    advance(train, { ...steer, throttle: false, left: true }, 0.1, clear);
+    assert.equal(train.rig, rig);
+    assert.equal(train.heading, heading);
+    assert.equal(train.trip, trip);
+    assert.equal(changeVehicle(train, 'opel').rig.angle, 0);
+});
+
 function checkFrame(view: ReturnType<typeof drivingView>, train: ReturnType<typeof parked>) {
-    const { width, height } = vehicles.r68;
+    const { width, height, length } = vehicles[train.vehicle];
+    const extent = train.vehicle === 'r68' ? rail.endWall * rail.scale : length / 2;
     view.camera.updateMatrixWorld();
     for (const side of [-1, 1]) for (const end of [-1, 1]) for (const y of [0, height]) {
-        const p = offset(train, train.heading, side * width / 2, end * rail.endWall * rail.scale);
+        const p = offset(train, train.heading, side * width / 2, end * extent);
         const corner = new Vector3(p.x, y, p.z).project(view.camera);
         assert.ok(Math.max(Math.abs(corner.x), Math.abs(corner.y)) < 1, JSON.stringify({ p, corner, aspect: view.camera.aspect }));
     }

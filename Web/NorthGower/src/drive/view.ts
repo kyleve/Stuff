@@ -1,4 +1,4 @@
-import { Euler, PerspectiveCamera, Quaternion } from 'three';
+import { Euler, PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import { vehicles, type Vehicle } from '../car/vehicles.ts';
 import type { Elevation } from '../world/elevation.ts';
 import { creekStart } from '../world/locations.ts';
@@ -6,14 +6,17 @@ import { nearWalls } from '../world/neighbourhood.ts';
 import { hallLot } from '../world/recreationSite.ts';
 import { schoolLot } from '../world/schoolSite.ts';
 import { crossing } from '../world/traffic.ts';
-import { clamp, distance, offset, type Pose } from '../world/roads.ts';
+import { clamp, distance, offset, type Point } from '../world/roads.ts';
 import { home } from '../world/starts.ts';
 import type { Car, wheelPlane } from './car.ts';
 
 const cameras = ['Chase', 'Driver', 'Overhead'] as const;
+const rail = { kind: 'rail', homeOrbit: -0.64, parked: 3.92, driver: 'Cab', chase: 7.55, reset: 7.55, drag: 0.026, low: 0.81, high: 13 } as const;
+const up = new Vector3(0, 1, 0);
 const profiles = {
     opel: { kind: 'sportsCar', driver: 'Hood', chase: 2.77, reset: 2.53, drag: 0.014, low: 0.5, high: 5.8 },
-    r68: { kind: 'subway', driver: 'Cab', chase: 7.55, reset: 7.55, drag: 0.026, low: 0.81, high: 13 },
+    r68: rail,
+    gvb15g: { ...rail, homeOrbit: -0.43, parked: 2.87, chase: 8.4, reset: 8.4 },
 } as const;
 const levelBody = new Quaternion();
 
@@ -25,7 +28,7 @@ const entrances = [
 
 // Test the whole sight line, including an orbit that ends beyond a
 // garage. The clearance covers the edge of the lens and projecting trim.
-function roomBehind(car: Pose, angle: number, radius: number) {
+function roomBehind(car: Point, angle: number, radius: number) {
     for (let d = 0.4; d < radius + 0.4; d += 0.4) {
         const p = offset(car, angle, 0, -Math.min(d, radius));
         if (nearWalls(p, 0.79)) return Math.max(0.2, d - 0.4);
@@ -49,15 +52,15 @@ export function drivingView(elevation: Elevation) {
     function reset(pose: Car) {
         profile = profiles[pose.vehicle];
         const atHome = pose.x === home.x && pose.z === home.z && pose.heading === home.heading;
-        if (profile.kind === 'subway') {
+        if (profile.kind === 'rail') {
             showcase = mode === 'Chase' ? 1 : 0;
             // Check the arc between portrait and landscape once on arrival.
             // Where a wall cuts it short, start closer to the centreline
             // so the cab stays in frame without steering the user's orbit.
             const tight = [0.29, 0.4, 0.52].some(swing =>
                 roomBehind(pose, pose.heading + swing, 23) < 23 || roomBehind(pose, pose.heading + Math.PI + swing, 23) < 23);
-            orbit = atHome ? -0.64 : tight ? 0.08 : 0.52;
-            height = 3.92;
+            orbit = atHome ? profile.homeOrbit : tight ? 0.08 : 0.52;
+            height = profile.parked;
             zoom = 1;
         } else {
             const entrance = entrances.find(site => distance(pose, site.pose) < 1);
@@ -93,11 +96,15 @@ export function drivingView(elevation: Elevation) {
         // over the long wheelbase can push it through a fixed camera.
         camera.quaternion.setFromEuler(orientation).multiply(suspension);
         const { x, y, z } = vehicles[car.vehicle].eye;
-        camera.position.set(side * x, y, side * z).applyQuaternion(camera.quaternion);
+        const { cab } = backwards ? car.rig.rear : car.rig.front;
+        camera.position.set(side * x, y, side * z).applyAxisAngle(up, -cab.heading);
+        camera.position.x += cab.x;
+        camera.position.z += cab.z;
+        camera.position.applyQuaternion(camera.quaternion);
         camera.position.x += car.x;
         camera.position.y += plane.y;
         camera.position.z += car.z;
-        if (backwards) camera.rotateY(Math.PI);
+        camera.rotateY((backwards ? Math.PI : 0) - cab.heading);
         camera.rotateX(-0.154);
         camera.fov = 64 + Math.min(6, Math.abs(car.speed) * 0.28);
     }
@@ -109,15 +116,20 @@ export function drivingView(elevation: Elevation) {
         const angle = follow + swing + look;
         camera.fov = (high ? 51 : 43) + Math.min(8, Math.abs(car.speed) * 0.34) + (portrait - 1) * 8;
         const halfWidth = camera.aspect * Math.tan(camera.fov * Math.PI / 360);
-        const parked = (half + 4.93 + 2.19 / halfWidth) * zoom;
+        const parked = (half + 4.93 + Math.max(2.19, half * 0.209) / halfWidth) * zoom;
         const chase = half + (high ? 4 : 11.92 * zoom + (portrait - 1) * 1.55);
         // At full zoom the nearest cab still fits the short edge of
         // the screen, including a narrow phone held in portrait.
         const close = half + Math.max(3.96, 1.34 / halfWidth);
         const radius = high ? chase : Math.max(close, chase + (parked - chase) * showcase);
-        const room = roomBehind(car, angle, radius);
+        // Both cabs swing to the same side. In portrait the nearest end
+        // can leave the frame unless the orbit follows it into the bend.
+        const cab = look ? car.rig.front.cab : car.rig.rear.cab;
+        const shift = offset(cab, cab.heading, 0, look ? half : -half).x;
+        const centre = offset(car, car.heading, shift * (high ? 0.5 : 0.74));
+        const room = roomBehind(centre, angle, radius);
         clearance = Math.min(room, clearance + dt * 12);
-        const eye = offset(car, angle, 0, -clearance);
+        const eye = offset(centre, angle, 0, -clearance);
         // A side street can put the camera directly above the coupler.
         // Ease the target towards the centre as the view opens up.
         const reach = Math.min(radius, half + 6.2);
@@ -128,12 +140,13 @@ export function drivingView(elevation: Elevation) {
         const fraction = half / radius + (1 - half / radius) * blend;
         const aim = high ? 3.3 : -showcase * half * Math.cos(swing) * fraction * (1 - squeeze);
         camera.fov += 24 * Math.sqrt(squeeze);
-        const target = offset(car, car.heading + look, 0, aim);
+        const target = offset(centre, car.heading + look, 0, aim);
         // Rise above the roof as a house forces the camera closer.
         const lift = Math.sqrt(Math.max(0, reach ** 2 - clearance ** 2));
         // The lift protects the sight line near walls. In the open a
         // driver can drag down to platform height to inspect either cab.
-        const y = Math.max(high ? 25.5 : height + (portrait - 1) * 0.68, Math.min(3.65, height) + 1.32 * lift);
+        const top = Math.max(25.5, 2.68 * half);
+        const y = Math.max(high ? top : height + (portrait - 1) * 0.68, Math.min(3.65, height) + 1.32 * lift);
         camera.position.set(eye.x, Math.max(plane.y + y, elevation(eye) + 0.59), eye.z);
         camera.lookAt(target.x, plane.y + (high ? 0 : 1.89 - showcase * 0.41), target.z);
         return clearance < room;
@@ -156,7 +169,7 @@ export function drivingView(elevation: Elevation) {
         }
         const portrait = clamp(1.32 / camera.aspect, 1, 2.7);
         const look = backwards ? Math.PI : 0;
-        if (profile.kind === 'subway') {
+        if (profile.kind === 'rail') {
             if (mode === 'Driver') cab(car, backwards, plane, suspension);
             else recovering = train(car, dt, look, portrait, plane);
         } else if (mode === 'Driver') {

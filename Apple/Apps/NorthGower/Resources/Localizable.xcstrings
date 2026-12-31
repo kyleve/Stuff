@@ -683,6 +683,17 @@
         }
       }
     },
+    "garage.amsterdam" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amsterdam · 3048"
+          }
+        }
+      }
+    },
     "garage.change" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -701,6 +712,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Close vehicle chooser"
+          }
+        }
+      }
+    },
+    "garage.fleet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3048"
+          }
+        }
+      }
+    },
+    "garage.gvb" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GVB 15G"
+          }
+        }
+      }
+    },
+    "garage.line" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5"
           }
         }
       }
@@ -778,6 +822,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "NYC Subway · 2924"
+          }
+        }
+      }
+    },
+    "garage.tram" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GVB 15G tram, line 5 to Westergasfabriek"
           }
         }
       }

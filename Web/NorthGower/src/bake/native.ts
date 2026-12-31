@@ -3,6 +3,7 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildVehicle } from '../car/model.ts';
 import type { Vehicle } from '../car/vehicles.ts';
 import type { Finishes } from '../r68/finish.ts';
+import type { Finishes as TramFinishes } from '../tram/finish.ts';
 import { parked } from '../drive/car.ts';
 import { brush } from '../world/brush.ts';
 import { campers } from '../world/campers.ts';
@@ -41,9 +42,20 @@ const subwayFinish = {
     number: 'detail', roundel: 'detail', flag: 'detail',
 } satisfies Record<keyof Finishes, string>;
 
+const tramFinish = {
+    white: 'paint', blue: 'paint', surround: 'paint', glass: 'glass',
+    black: 'black', iron: 'detail', seal: 'detail', metal: 'alloy',
+    liner: 'interior', seat: 'interior', priority: 'interior', rail: 'interior', access: 'detail',
+    desk: 'illuminated', mirror: 'chrome', green: 'interior', stop: 'interior',
+    tube: 'illuminated', amber: 'detail',
+    beam: 'beam', red: 'tail', operator: 'detail', inverse: 'detail', number: 'detail', fleet: 'detail',
+    sign: 'illuminated', sideSign: 'illuminated',
+} satisfies Record<keyof TramFinishes, string>;
+
 const materialRole = {
     opel: (name: string) => name,
     r68: (name: string) => subwayFinish[name as keyof Finishes],
+    gvb15g: (name: string) => tramFinish[name as keyof TramFinishes],
 } satisfies Record<Vehicle, (name: string) => string>;
 
 async function vehicle(writer: GeometryWriter, id: Vehicle) {
@@ -191,12 +203,16 @@ export async function bake() {
     // Append the train after the existing draws. Unrelated terrain and
     // village slices keep their offsets when adding a vehicle.
     const opel = { ...vehicleModel, shadow: await writer.write(silhouettes) };
-    const { silhouettes: trainShadow, ...train } = await vehicle(writer, 'r68');
-    const r68 = { ...train, shadow: await writer.write(trainShadow) };
+    async function railVehicle(id: Exclude<Vehicle, 'opel'>) {
+        const { silhouettes, ...model } = await vehicle(writer, id);
+        return { ...model, shadow: await writer.write(silhouettes) };
+    }
+    const r68 = await railVehicle('r68');
+    const gvb15g = await railVehicle('gvb15g');
     const decals = await writer.decals(archive);
-    const vehicles = { opel, r68 } satisfies Record<Vehicle, typeof opel>;
+    const vehicles = { opel, r68, gvb15g } satisfies Record<Vehicle, typeof opel>;
     const catalog = {
-        version: 5, survey: survey(), vehicles, maps, models, canopies, trees,
+        version: 6, survey: survey(), vehicles, maps, models, canopies, trees,
         heights, sites, shapes, leaf, verges: roots, blocks, stationary, lights,
         surfaces: writer.surfaces, banks: ploughBanks, snow: snow.surfaces, decals,
         textures: Object.entries(textures).map(([name, value]) => ({ name, srgb: value.colorSpace === 'srgb' })),

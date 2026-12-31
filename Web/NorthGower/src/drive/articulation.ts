@@ -46,6 +46,20 @@ export function bend(current: Articulation, hinges: Hinges | null, wheelbase: nu
     return articulate(hinges, Math.abs(angle) < 1e-6 ? 0 : angle);
 }
 
+// Return a pose at the actual axle centre so terrain and tread samples
+// follow its path even when a cab rotates about a distant hinge.
+export function axlePose(cab: Pose, axle: { z: number }): Pose {
+    return { ...offset(cab, cab.heading, 0, -axle.z), heading: cab.heading };
+}
+
+// Pose of a cab's original model coordinates in world space. The
+// translation includes both hinges, so distances still use the straight
+// vehicle's origin even when the cab has moved several metres sideways.
+export function inWorld(car: Pose, part: Pose): Pose {
+    if (part === fixed) return car;
+    return { ...offset(car, car.heading, part.x, -part.z), heading: car.heading + part.heading };
+}
+
 export function section(rig: Articulation, hinges: Hinges | null, forward: number) {
     if (!hinges || Math.abs(forward) <= hinges.inner) return fixed;
     const wing = forward > 0 ? rig.front : rig.rear;

@@ -3,6 +3,7 @@ import {
     LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, RepeatWrapping,
 } from 'three';
 import { vehicles, type Vehicle } from '../car/vehicles.ts';
+import { axlePose, inWorld } from '../drive/articulation.ts';
 import type { Car } from '../drive/car.ts';
 import type { Elevation } from './elevation.ts';
 import { viewLayer } from './layers.ts';
@@ -58,7 +59,7 @@ export function tyreTracks(elevation: Elevation) {
         for (let i = 0; i < 4; i++) {
             const side = i < 2 ? -1 : 1;
             const outer = i % 2;
-            const q = offset(p, p.heading, side * rear.track / 2 + (2 * outer - 1) * rear.halfWidth, -rear.z);
+            const q = offset(p, p.heading, side * rear.track / 2 + (2 * outer - 1) * rear.halfWidth);
             const vertex = start + (i < 2 ? 0 : 4) + outer;
             position.setXYZ(vertex, q.x, elevation(q) + 0.012, q.z);
             uv.setXY(vertex, outer, metres / 0.37);
@@ -75,16 +76,16 @@ export function tyreTracks(elevation: Elevation) {
             mesh.visible = false;
         }
         if (!winter) return;
-        const { x, z, heading } = car;
-        last ??= { x, z, heading };
-        const length = distance(last, car);
+        const axle = inWorld(car, axlePose(car.rig.rear.cab, vehicles[car.vehicle].rear));
+        last ??= axle;
+        const length = distance(last, axle);
         if (length < 0.28) return;
         const count = Math.ceil(length / 0.51);
         const from = last;
         for (let i = 1; i <= count; i++) {
             print(last, index * 8, car.vehicle);
             metres += length / count;
-            last = { ...mix(from, car, i / count), heading: from.heading + (heading - from.heading) * i / count };
+            last = { ...mix(from, axle, i / count), heading: from.heading + (axle.heading - from.heading) * i / count };
             print(last, index * 8 + 2, car.vehicle);
             geometry.drawRange.count = Math.max(geometry.drawRange.count, (index + 1) * 12);
             index = (index + 1) % capacity;

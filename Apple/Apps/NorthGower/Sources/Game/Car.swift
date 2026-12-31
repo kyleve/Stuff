@@ -12,16 +12,25 @@ struct DriverInput: Equatable {
 struct WheelPlane {
     let height, pitch, roll: Float
 
-    init(pose: Pose, spec: VehicleSpec, map: DrivingMap) {
+    init(pose: Pose, rig: Articulation = .straight, spec: VehicleSpec, map: DrivingMap) {
         let front = spec.front
         let rear = spec.rear
-        let fl = map.height(at: pose.offset(right: -front.track / 2, forward: -front.z))
-        let fr = map.height(at: pose.offset(right: front.track / 2, forward: -front.z))
-        let rl = map.height(at: pose.offset(right: -rear.track / 2, forward: -rear.z))
-        let rr = map.height(at: pose.offset(right: rear.track / 2, forward: -rear.z))
-        height = (fl + fr + rl + rr) / 4
-        pitch = atan((fl + fr - rl - rr) / (2 * spec.wheelbase))
-        roll = atan((fr + rr - fl - rl) / (front.track + rear.track))
+        let a = rig.front.axle(front)
+        let b = rig.rear.axle(rear)
+        let leading = pose.placing(a)
+        let trailing = pose.placing(b)
+        let fl = map.height(at: leading.offset(right: -front.track / 2, forward: 0))
+        let fr = map.height(at: leading.offset(right: front.track / 2, forward: 0))
+        let rl = map.height(at: trailing.offset(right: -rear.track / 2, forward: 0))
+        let rr = map.height(at: trailing.offset(right: rear.track / 2, forward: 0))
+        // A bend shortens the wheelbase and moves both trucks to one
+        // side. Return the grade to the chassis centre on banked roads.
+        let span = b.z - a.z
+        let track = (front.track + rear.track) * cos(a.heading)
+        let slope = (fr + rr - fl - rl) / track
+        height = (fl + fr + rl + rr) / 4 - slope * a.x
+        pitch = atan((fl + fr - rl - rr) / (2 * span))
+        roll = atan(slope)
     }
 }
 
@@ -56,6 +65,7 @@ struct Car {
     let spec: VehicleSpec
     private(set) var pose: Pose
     private(set) var plane: WheelPlane
+    private(set) var rig = Articulation.straight
     private(set) var speed: Float = 0
     private(set) var steer: Float = 0
     private(set) var yawRate: Float = 0
@@ -94,19 +104,22 @@ struct Car {
         offRoad = !map.isPaved(pose.position)
         let velocity = accelerate(input, dt: dt, pitch: plane.pitch, grip: grip)
         turn(input, dt: dt, velocity: velocity, grip: grip)
-        let heading = pose.heading + yawRate * dt
+        let yaw = velocity == 0 ? 0 : yawRate * dt
+        let heading = pose.heading + yaw
+        let candidate = rig.bending(spec: spec, distance: velocity * dt, yaw: yaw)
         let position = pose.position + (heading - slip).offset(right: 0, forward: velocity * dt)
         let next = Pose(x: position.x, z: position.y, heading: heading)
         impact = max(0, impact - 2.5 * dt)
-        guard map.fits(next, vehicle: vehicle) else {
+        guard map.fits(next, vehicle: vehicle, rig: candidate) else {
             impact = max(impact, min(1, abs(velocity) / 9))
             speed = 0
             acceleration = 0
             yawRate = 0
             return
         }
-        if pose != next {
-            plane = WheelPlane(pose: next, spec: spec, map: map)
+        if pose != next || candidate.angle != rig.angle {
+            rig = candidate
+            plane = WheelPlane(pose: next, rig: rig, spec: spec, map: map)
         }
         pose = next
         acceleration = (velocity - speed) / dt

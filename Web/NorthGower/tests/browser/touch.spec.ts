@@ -332,6 +332,56 @@ test('holding the round camera looks through the opposite cab until the finger l
     expect(errors).toEqual([]);
 });
 
+test('line 5 fits the phone chooser and plays the gong once per departure', async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.addInitScript(() => {
+        let bells = 0;
+        const start: AudioBufferSourceNode['start'] = Reflect.get(AudioBufferSourceNode.prototype, 'start');
+        AudioBufferSourceNode.prototype.start = function (this: AudioBufferSourceNode, ...args: Parameters<typeof start>) {
+            if (!this.loop) document.body.dataset.bells = String(++bells);
+            start.apply(this, args);
+        };
+    });
+    await page.goto('/');
+    await waitForDrive(page);
+    const badge = page.getByRole('button', { name: /Change vehicle/ });
+    await badge.tap();
+    const chooser = page.getByRole('dialog', { name: 'Choose a vehicle' });
+    const tram = chooser.getByRole('button', { name: /GVB 15G/ });
+    await expect(tram).toBeInViewport({ ratio: 1 });
+    await page.setViewportSize({ width: 568, height: 320 });
+    await expect(tram).toBeInViewport({ ratio: 1 });
+    await tram.tap();
+    await expect(badge).toHaveAccessibleName(/GVB 15G/);
+    await expect(page.locator('#view')).toHaveAccessibleName(/Westergasfabriek/);
+    await expect(page.locator('#route')).toHaveText('5');
+    await page.setViewportSize({ width: 390, height: 844 });
+    const speaker = page.getByRole('button', { name: 'Vehicle sound' });
+    await speaker.tap();
+    await expect(speaker).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('body')).not.toHaveAttribute('data-bells');
+    const hit = (await page.getByRole('button', { name: 'Accelerate' }).boundingBox())!;
+    const client = await page.context().newCDPSession(page);
+    for (const count of [1, 2]) {
+        await client.send('Input.dispatchTouchEvent', {
+            type: 'touchStart', touchPoints: [{ x: hit.x + hit.width / 2, y: hit.y + hit.height / 2 }],
+        });
+        await expect(page.locator('#gear')).toHaveText('F');
+        await expect.poll(async () => Number(await page.locator('#speed').textContent())).toBeGreaterThan(8);
+        await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await expect(page.locator('body')).toHaveAttribute('data-bells', String(count));
+        await page.getByRole('button', { name: 'Pause and show map' }).tap();
+        await page.getByRole('button', { name: 'Return to start' }).tap();
+        await expect(page.locator('#gear')).toHaveText('N');
+    }
+    await badge.tap();
+    await expect(tram).toHaveAttribute('aria-pressed', 'true');
+    await chooser.getByRole('button', { name: /Opel GT/ }).tap();
+    await expect(speaker).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#route')).toBeHidden();
+    expect(errors).toEqual([]);
+});
+
 test('a touch driver can retry train audio after switching with sound enabled', async ({ page }) => {
     let attempts = 0;
     await page.route('**/sounds/airbrake.wav', route => {

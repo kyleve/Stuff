@@ -401,11 +401,12 @@ export function ground(
     const chassis = new Vector4();
     const wheels = new Vector4();
     const footprint = new Vector4();
+    const joints = new Vector4();
     far.draw({ x: 0, z: 0 });
     const material = new MeshLambertMaterial();
     const shade: MeshLambertMaterial['onBeforeCompile'] = shader => {
         for (const [name, value] of Object.entries({
-            ...textures, ...lanes, fields, chassis, wheels, footprint,
+            ...textures, ...lanes, fields, chassis, wheels, footprint, joints,
             localMap: near.texture, regionMap: far.texture,
             localOrigin: near.centre, localSpan: near.span, regionSpan: far.span,
         })) shader.uniforms[name] = { value };
@@ -450,7 +451,8 @@ export function ground(
     return {
         plane, decks: spans(deck, textures), turf: turf(textures, elevation, near, fields, far.span, year),
         follow(p: Car) {
-            const { front, rear, length, width } = vehicles[p.vehicle];
+            const { front, rear, length, width, hinges } = vehicles[p.vehicle];
+            joints.set(hinges?.inner ?? 0, hinges?.outer ?? 0, Math.sin(p.rig.angle), Math.cos(p.rig.angle));
             wheels.set(front.track / 2, front.halfWidth, rear.track / 2, rear.halfWidth);
             footprint.set(width / 2 - 0.31, length / 2 - 0.5, rear.z, 0);
             chassis.set(p.x, p.z, Math.cos(p.heading), Math.sin(p.heading));

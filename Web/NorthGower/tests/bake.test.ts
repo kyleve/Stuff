@@ -42,7 +42,7 @@ async function loadCatalog() {
 
 void test('the bundled streets and lane starts agree with the playable survey', async () => {
     const catalog = await loadCatalog();
-    assert.equal(catalog.version, 5);
+    assert.equal(catalog.version, 6);
     assert.deepEqual(Object.keys(catalog.vehicles).sort(), Object.keys(vehicles).sort());
     // Chromium and Node can differ in the last digit of a trig result.
     // Compare the single-precision coordinates Metal actually receives.
@@ -69,10 +69,10 @@ void test('the lightweight shadows follow every moving GT part', async () => {
     assert.equal(bytes.length, shadow.vertexCount * 28 + indices(shadow) * 4);
 });
 
-void test('the flares on both vehicles sit on the faces of the baked lenses', async () => {
+void test('the flares on all vehicles sit on the faces of the baked lenses', async () => {
     const { vehicles: models, surfaces } = await loadCatalog();
     const file = await read('Village.ng');
-    for (const id of ['opel', 'r68'] as const) {
+    for (const id of Object.keys(vehicles) as Vehicle[]) {
         const { mesh } = models[id];
         const bytes = unpack(file, mesh.data);
         for (const end of ['head', 'tail'] as const) {
@@ -185,6 +185,42 @@ void test('both cabs carry the red rollsign with a white 1 inside the window', a
         }
     }
     assert.deepEqual(ends, new Set([-1, 1]));
+});
+
+void test('both 15G cabs carry the line 5 display behind the raked windshield', async () => {
+    const { vehicles: models, surfaces, decals } = await loadCatalog();
+    const { mesh, shadow, joints } = models.gvb15g;
+    const ends = ['Front', 'Rear'];
+    const pieces = ['inner bellows', 'link', 'outer bellows', 'cab'];
+    const expected = new Set(['Body', ...ends.flatMap(end => pieces.map(piece => end + ' ' + piece))]);
+    assert.deepEqual(new Set(joints.map(j => j.name)), expected);
+    for (const model of [mesh, shadow]) assert.deepEqual(new Set(model.draws.map(d => d.joint)), expected);
+    const bytes = unpack(await read('Village.ng'), mesh.data);
+    for (const end of ends) {
+        const draws = mesh.draws.filter(d => d.joint === end + ' cab');
+        const glass = draws.filter(d => surfaces[d.surface].role === 'glass');
+        const centre: { y: number; depth: number }[] = [];
+        for (const d of glass) {
+            for (let i = d.first; i < d.first + d.count; i++) {
+                const v = bytes.readUInt32LE(mesh.vertexCount * 28 + i * 4) * 28;
+                if (Math.abs(bytes.readFloatLE(v)) > 0.01) continue;
+                centre.push({ y: bytes.readFloatLE(v + 4), depth: Math.abs(bytes.readFloatLE(v + 8)) });
+            }
+        }
+        centre.sort((a, b) => a.y - b.y);
+        const sill = centre[0], brow = centre.at(-1);
+        assert.ok(sill && brow && brow.y - sill.y > 1.45);
+        const rake = Math.atan2(sill.depth - brow.depth, brow.y - sill.y) * 180 / Math.PI;
+        assert.ok(rake > 18 && rake < 22, end + ' windshield angle ' + rake);
+        const lit = draws.filter(d => surfaces[d.surface].role === 'illuminated');
+        const sign = decals.find(d => d.height === 382 && lit.some(part => surfaces[part.surface].map === d.name));
+        assert.ok(sign);
+        // Amsterdam identifies line 5 with green above yellow next to the digit.
+        const image = unpack(await read('Terrain.ng'), sign.data);
+        const at = (y: number) => 4 * (y * sign.width + 446);
+        assert.ok(image[at(66) + 1] > 2 * image[at(66)]);
+        assert.ok(image[at(138)] > 2 * image[at(138) + 2] && image[at(138) + 1] > 120);
+    }
 });
 
 void test('both R68 cabs bow toward the centre and turn smoothly into the roof', async () => {

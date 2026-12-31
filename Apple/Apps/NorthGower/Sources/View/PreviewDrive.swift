@@ -14,7 +14,11 @@
             )
             let north = Survey.Road.Chord(a: [0, 420], b: [0, -420], starts: [car])
             let east = Survey.Road.Chord(a: [-420, 0], b: [420, 0], starts: [start.pose])
-            func model(length: Float, axle: Float) -> VehicleSpec {
+            func model(
+                length: Float,
+                axle: Float,
+                hinges: VehicleSpec.Hinges? = nil,
+            ) -> VehicleSpec {
                 VehicleSpec(
                     front: .init(track: 1.32, radius: 0.29, z: -axle, halfWidth: 0.1),
                     rear: .init(track: 1.32, radius: 0.29, z: axle, halfWidth: 0.1),
@@ -39,12 +43,18 @@
                         steeringAxles: 1,
                         lateral: 15,
                     ),
+                    hinges: hinges,
                 )
             }
             return Survey(
                 vehicles: Fleet(
                     opel: model(length: 4, axle: 1.2),
                     r68: model(length: 18, axle: 6.6),
+                    gvb15g: model(
+                        length: 24,
+                        axle: 8.096,
+                        hinges: .init(inner: 1.8, outer: 6.2096, limit: 0.335),
+                    ),
                 ),
                 home: car,
                 origin: Survey.Origin(
