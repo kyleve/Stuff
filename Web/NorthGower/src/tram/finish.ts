@@ -40,15 +40,15 @@ function destination(end: boolean) {
         ctx.fillRect(0, 0, 1024, ctx.canvas.height);
         if (end) {
             ctx.fillStyle = '#28eb6b';
-            ctx.fillRect(383, 39, 125, 63);
+            ctx.fillRect(337, 39, 122, 63);
             ctx.fillStyle = '#ffed0d';
-            ctx.fillRect(383, 102, 125, 63);
+            ctx.fillRect(337, 102, 122, 63);
         }
         ctx.fillStyle = '#ff9517';
         ctx.textAlign = 'center';
-        ctx.font = end ? 'bold 214px Arial, sans-serif' : 'bold 136px Arial, sans-serif';
-        ctx.fillText('5', end ? 595 : 64, end ? 181 : 120, end ? 104 : 76);
-        ctx.font = 'bold 126px Arial, sans-serif';
+        ctx.font = end ? '194px Arial, sans-serif' : 'bold 136px Arial, sans-serif';
+        ctx.fillText('5', end ? 631 : 64, end ? 181 : 120, end ? 104 : 76);
+        ctx.font = end ? '125px Arial, sans-serif' : 'bold 126px Arial, sans-serif';
         ctx.fillText('Westergasfabriek', end ? 512 : 575, end ? 325 : 111, end ? 919 : 852);
         ctx.fillStyle = 'rgba(10, 12, 18, 0.46)';
         for (let x = 0; x < 1024; x += 9) ctx.fillRect(x, 0, 2, ctx.canvas.height);

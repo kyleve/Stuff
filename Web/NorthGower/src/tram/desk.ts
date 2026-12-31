@@ -80,7 +80,7 @@ export function desk(g: Group, m: Finishes) {
     const y = 1.318, z = -14.185;
     const point = (x: number, h: number, bias = 0): XYZ => [x, h, z - 0.339 * (h - y) + bias];
     const pitch = -Math.atan(0.339);
-    block(g, m.metal, point(0, y, -0.066), [1.488, 0.543, 0.115], 0.047).rotation.x = pitch;
+    block(g, m.seal, point(0, y, -0.066), [1.488, 0.543, 0.115], 0.047).rotation.x = pitch;
     block(g, m.black, point(0, y, -0.014), [1.445, 0.515, 0.046], 0.021).rotation.x = pitch;
     const edge = (h: number) => [point(-0.687, h, 0.015), point(0.687, h, 0.015)];
     surface(g, m.desk, [edge(y + 0.216), edge(y - 0.216)]);
@@ -103,8 +103,8 @@ export function desk(g: Group, m: Finishes) {
         block(g, m.iron, [s * 0.641, 1.338, -13.84], [0.387, 0.026, 0.477], 0.012).rotation.y = 0.22 * s;
         // Pale inner pillar liners and the two thin blind guides.
         const pillar = (x: number, h: number): XYZ => [s * x, h, -nose(x, h) + 0.092];
-        trim(g, m.liner, 0.051, [pillar(1.045, 1.287), pillar(1.045, 2.645)]);
-        trim(g, m.seal, 0.004, [pillar(0.956, 1.287), pillar(0.956, 2.653)]);
+        trim(g, m.liner, 0.035, [pillar(1.052, 1.18), pillar(1.052, 2.574)]);
+        trim(g, m.seal, 0.004, [pillar(0.956, 1.18), pillar(0.956, 2.653)]);
     }
     block(g, m.black, [-0.614, 1.368, -13.902], [0.093, 0.038, 0.203], 0.014);
     trim(g, m.black, 0.018, [[-0.614, 1.372, -13.92], [-0.614, 1.466, -13.938]]);

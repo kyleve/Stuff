@@ -27,7 +27,7 @@ function doors(g: Group, m: Finishes, s: number, opening: typeof tram.single) {
     const step = 0.279;
     const inset = (upper + step) / 2;
     block(g, m.black, [x, 0.207, -centre], [0.045, 0.144, count * width]);
-    block(g, m.rail, [x, 0.294, -centre], [0.055, 0.03, count * width - 0.05]);
+    block(g, m.rail, [s * 1.229, 0.278, -centre], [0.024, 0.021, count * width - 0.05]);
     block(g, m.surround, [x, 2.61, -centre], [0.048, 0.12, count * width]);
     for (let i = 0; i < count; i++) {
         const d = start + (i + 0.5) * width;

@@ -217,7 +217,7 @@ void test('both 15G cabs carry the line 5 display behind the raked windshield', 
         assert.ok(sign);
         // Amsterdam identifies line 5 with green above yellow next to the digit.
         const image = unpack(await read('Terrain.ng'), sign.data);
-        const at = (y: number) => 4 * (y * sign.width + 446);
+        const at = (y: number) => 4 * (y * sign.width + 399);
         assert.ok(image[at(66) + 1] > 2 * image[at(66)]);
         assert.ok(image[at(138)] > 2 * image[at(138) + 2] && image[at(138) + 1] > 120);
     }

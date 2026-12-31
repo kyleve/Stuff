@@ -9,9 +9,9 @@ export const tram = {
     inner, outer: inner + 5.512, gap: 0.675, truck: 10.12, gauge: 1.435, radius: 0.295,
     single: { centre: endDoor, clear: 0.7, leaves: 1 },
     double: { centre: endDoor - 8.3125, clear: 1.3, leaves: 2 },
-    cab: halfLength - 2.288, sill: 1.14, lintel: 2.67, screen: 3.165, skirt: 0.72,
-    waist: 1.274, rake: 0.36,
-    lamp: { x: 0.775, y: 0.938 },
+    cab: halfLength - 2.288, sill: 1.14, lintel: 2.67, screen: 3.184, skirt: 0.72,
+    waist: 1.177, rake: 0.36,
+    lamp: { x: 0.555, y: 0.914 },
 };
 
 // The glass leans back and wraps around both corners. Below the sill
