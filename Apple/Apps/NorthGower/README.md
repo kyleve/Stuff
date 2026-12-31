@@ -1,6 +1,6 @@
 # North Gower
 
-A Swift and Metal driving game for iPhone and Mac Catalyst. The 1971 Opel GT starts outside the double garage on Michelangelo Court. The vehicle badge also offers New York R68 subway car 2924 and Amsterdam GVB tram 3048. All three models, the map and the sounds travel with the app. It works without a server, map credentials or location permission.
+A Swift and Metal driving game for iPhone and Mac Catalyst. The 1971 Opel GT starts outside the double garage on Michelangelo Court. The vehicle badge also offers New York R68 subway car 2924, Amsterdam GVB tram 3048 and three generations of San Francisco light rail. All six models, the map and the sounds travel with the app. It works without a server, map credentials or location permission.
 
 The [web game](../../../Web/NorthGower/README.md#native-assets) owns the models and the [survey notes](../../../Web/NorthGower/src/world/data/README.md). Run its exporter when a source model changes. No browser code runs in the app.
 
@@ -26,7 +26,7 @@ The Catalyst product can inherit a newer minimum OS from the build SDK. For loca
 
 Tap the badge at the upper left, choose **Change vehicle** on the pause screen or press **G** on a keyboard. The vehicles share a trip counter and the same driving conditions. Changing vehicles stops you and releases the pedals. If the longer vehicle would hit a tree, a building or a barrier, the game looks for space nearby. Reset and map jumps keep the chosen vehicle and start a fresh trip.
 
-![Choosing the Opel, R68 or GVB 15G on iPhone](Screenshots/vehicles.jpg)
+![The six-vehicle garage on iPhone with the Siemens T Third selected](Screenshots/vehicles.jpg)
 
 The [R68 model and references](../../../Web/NorthGower/README.md) use the proportions of a 75-foot New York subway car. At 80% size it measures 18.29 metres over the couplers. Both trucks steer to make turns possible on village streets. The game gives it a full-width cab at each end and a fictional red **1** assignment.
 
@@ -39,6 +39,10 @@ The [Amsterdam 15G](../../../Web/NorthGower/README.md#amsterdam-tram-3048) shows
 Use the overhead camera to watch the rear clear a corner. Here the driver turns from Michelangelo Court onto Russvern Drive. The distances include the approach. At 43 metres the front is straight, but the rear is still rounding the bend.
 
 ![Four overhead views of the tram entering the turn, crossing the junction and straightening out on Russvern Drive](Screenshots/tram-turn.jpg)
+
+The [San Francisco Muni cars](../../../Web/NorthGower/README.md#san-francisco-muni) each have a single joint over the centre truck. Choose **Boeing** for the J Church to 30th Street, **Breda** for the N Judah to Ocean Beach or **Siemens** for the T Third to Chinatown. From chase view, tap the camera twice to watch the rear cab follow the front around the corner.
+
+![The Boeing, Breda and Siemens on the same stretch of Michelangelo Court in daylight on iPhone](Screenshots/muni.jpg)
 
 On iPhone, hold a steering arrow and a pedal together. The orange pedal accelerates. Hold the brake through a short stop to reverse. Hold the round camera button to look back. The other round button sets the handbrake. With VoiceOver, double-tap a pedal or steering button once to hold and again to release. Drag the view to orbit, then pinch to zoom. With the train parked, drag upwards to lower the view to platform height. The camera follows the vehicle when you pull away.
 
@@ -60,11 +64,11 @@ On Mac use the keyboard, then drag and scroll to adjust the chase camera. The in
 | M, P or Escape | Pause and open the map, or resume |
 | R | Return to the garage |
 
-The cab camera sits behind the right-hand windscreen in the R68 and over the centre of the desk in the 15G. Hold the round camera button or **B** to look through the cab at the other end.
+The cab camera sits behind the right-hand windscreen in the R68 and over the centre of the desk in the 15G and the Muni cars. Hold the round camera button or **B** to look through the cab at the other end.
 
 ![The operator’s view along Michelangelo Court](Screenshots/cab.jpg)
 
-Tap the speaker for the Opel’s engine, the R68’s compressor and air brakes or the 15G’s electric motors and departure gong. The sound, pedals and trip pause when the game loses focus. The loading bar follows actual preparation stages, including the first frame reaching the GPU.
+Tap the speaker for the Opel’s engine, the R68’s compressor and air brakes, the 15G’s departure gong or each Muni car’s traction motors and bell. The sound, pedals and trip pause when the game loses focus. The loading bar follows actual preparation stages, including the first frame reaching the GPU.
 
 ![Starting the village and loading textures](Screenshots/loading.jpg)
 
@@ -94,7 +98,7 @@ Swift owns the simulation. The renderer consumes a snapshot of the drive, update
 
 The exporter writes a versioned catalog and independently compressed raw DEFLATE streams in little-endian order. The first four bytes of `Catalog.ng` give the decompressed JSON length. Its slices store file offset, compressed length and decompressed size in bytes.
 
-- `Village.ng` holds the three vehicles, scenery tiles, bridge decks, signals, water and tree templates. Each vehicle has its own full mesh and a lighter silhouette for both shadow maps. The detailed and shadow meshes share pivots, including the R68’s trucks and four wheelsets. The 15G uses the same section and joint transforms for both meshes, the cabs, lights and ground contact. The catalog also records the dimensions, handling, camera and lamp locations and clearance probes used by each vehicle. Each mesh has 28-byte vertices followed by 32-bit indices. Draw offsets count indices.
+- `Village.ng` holds all six vehicles, scenery tiles, bridge decks, signals, water and tree templates. Each vehicle has its own full mesh and a lighter silhouette for both shadow maps. The detailed and shadow meshes share pivots, including the R68’s trucks and four wheelsets. Both meshes, cab views, lights and ground contacts follow the same moving sections. Catalog version 7 describes each Muni car with one central pivot. Only the 15G has intermediate links between its cabs and centre section. The catalog also records the dimensions, handling, camera and lamp locations and clearance probes used by each vehicle. Each mesh has 28-byte vertices followed by 32-bit indices. Draw offsets count indices.
 - `Terrain.ng` holds ground heights, planting sites, light-independent road masks, lane records, decals and the distant survey. A one-metre apron around each close road tile lets adjacent tiles filter across their shared edge.
 - `Groves.ng` holds transforms and colours for surveyed limbs and leaf clusters. Winter reuses those transforms for bare twigs. `Winter.ng` adds the plough banks.
 
