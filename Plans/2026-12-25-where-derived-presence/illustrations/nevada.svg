@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 852 478" width="852" height="478" fill="#173240" font-family="Helvetica Neue, Arial, sans-serif" role="img" aria-labelledby="title desc">
+  <title id="title">One correction changes Nevada’s visit history</title>
+  <desc id="desc">Illustrative example. Two untracked Las Vegas fixes both count as Other. A correction to explicit Other for June 1 removes only that date from Nevada. The July 5 visit survives. The June 30 answer changes from yes to no.</desc>
+  <style>
+    text { font-family: "Helvetica Neue", Arial, sans-serif }
+    .title { font-size: 26px; font-weight: 700 }
+    .detail { font-size: 17px; fill: #476271 }
+    .k { font-weight: 600; font-size: 18px }
+    .cell { font-size: 19px }
+    .accent { fill: #006352; font-size: 20px; font-weight: 700 }
+    .answer { fill: #fff; font-weight: 600; font-size: 19px }
+  </style>
+  <rect width="852" height="478" rx="16" fill="#f5f8fa"/>
+  <text x="24" y="40" class="title" font-weight="bold">One correction changes Nevada’s visit history</text>
+  <text x="24" y="70" class="detail">Illustration · Two GPS points in Las Vegas on June 1 and July 5. Nevada is untracked.</text>
+  <rect x="16" y="95" width="820" height="296" rx="10" fill="white"/>
+  <rect x="16" y="245" width="820" height="75" fill="#dcf4ea"/>
+  <path d="M16 165 H836 M16 245 H836 M16 320 H836 M285 95 V391 M563 95 V391" fill="none" stroke="#cad7df"/>
+  <g class="k" font-weight="bold">
+    <text x="32" y="128">June 1 decision</text>
+    <text x="307" y="128">Before</text>
+    <text x="585" y="128">After correction</text>
+    <text x="32" y="198">Daily Presence</text>
+    <text x="32" y="277">Visited Regions</text>
+    <text x="32" y="352">GPS Region Attribution</text>
+  </g>
+  <g class="detail" fill="#476271">
+    <text x="307" y="151">Automatic</text>
+    <text x="585" y="151">Explicit Other</text>
+    <text x="32" y="222">Reported days</text>
+    <text x="32" y="300">Nevada’s day links</text>
+    <text x="32" y="375">Tracked match</text>
+    <text x="307" y="300">2 distinct days</text>
+    <text x="585" y="300">1 distinct day</text>
+  </g>
+  <g class="cell">
+    <text x="307" y="198">June 1 · Other</text>
+    <text x="307" y="222">July 5 · Other</text>
+    <text x="585" y="198">June 1 · Other</text>
+    <text x="585" y="222">July 5 · Other</text>
+    <text x="307" y="364">Neither point matches</text>
+    <text x="585" y="364">Neither point matches</text>
+  </g>
+  <g class="accent" fill="#006352" font-size="20" font-weight="bold">
+    <text x="307" y="277">June 1 and July 5</text>
+    <text x="585" y="277">July 5 only</text>
+  </g>
+  <rect x="16" y="401" width="820" height="60" rx="10" fill="#173240"/>
+  <g class="answer" fill="#ffffff" font-size="19" font-weight="bold">
+    <text x="32" y="438">Nevada by June 30?</text>
+    <text x="307" y="438">Yes</text>
+    <text x="585" y="438">No</text>
+  </g>
+</svg>

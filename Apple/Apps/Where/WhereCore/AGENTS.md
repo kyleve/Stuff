@@ -66,6 +66,19 @@ Read matching contracts before changing or reviewing the behavior, including tes
   Keep early-year clock adjustments inside the in-memory demo.
   Guard: `DemoDataBuilderTests.holdsItsShapeWhereverInTheYearItIsEntered`.
 
+### When should Where store a derived result?
+
+When adding or changing a model or query, ask who needs the result, how often and how the work grows with history.
+For example, reports and reminders could share stored daily presence to avoid scanning a year of GPS points.
+With at most 366 daily results per year, calculating regional totals on demand may cost less than maintaining a separate table.
+
+For repeated or growing work, compare deriving on demand, reusing existing rows and adding a table.
+Measure read costs, including freshness checks, on the same representative history.
+Weigh any savings against extra writes, storage, iCloud traffic and rebuilds.
+
+If storing a result, identify its authoritative inputs, what invalidates it and who rebuilds it.
+Verify that readers agree with a fresh calculation after corrections and when iCloud delivers only some rows or sends them out of order.
+
 ### Manual entries
 
 `DayJournal` manual-entry writes require an explicit `audit:` argument with no default.
